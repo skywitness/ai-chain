@@ -322,7 +322,8 @@ export const FC_META: Record<FcCompany, FcMeta> = {
     descLead: '以交車量、每輛車售價與成本、監管積分和儲能部署拆解特斯拉的營收與毛利率',
   },
   // Checked 2026-11-18 against the 2026-11-10 preliminary prospectus (SEC FWPs): quarters start 2025Q1; gross margin =
-  // revenue − functional cost of revenue (Note 8). Not trading yet on 2026-11-18: drop 「預計」 from nameFull once ANT lists.
+  // revenue − functional cost of revenue (Note 8). Listed on Nasdaq as ANT since 2026-11-19 (priced 11-18, closed 11-20;
+  // checked 2026-12-11); no post-IPO 10-Q or 10-K yet, so the 7 prospectus quarters are still all there is.
   anthropic: {
     id: 'anthropic',
     topic: 'forecast',
@@ -330,12 +331,12 @@ export const FC_META: Record<FcCompany, FcMeta> = {
     segment: 'foundation-models',
     order: 2,
     name: 'Anthropic',
-    nameFull: 'Anthropic（Anthropic, PBC，預計以代號 ANT 掛牌）',
+    nameFull: 'Anthropic（Anthropic, PBC，ANT）',
     title: 'Anthropic 財報模型',
     h1: 'Anthropic 財報模型：年化營收、算力費用與毛利率',
     promise: '把公司說過的年化營收、招股書揭露的算力與基礎設施費用和服務客戶的銷貨成本串起來，看 Anthropic 的營收、毛利率與營業損益怎麼隨年化營收、算力承諾與算力效率變動。',
     kicker: '基礎模型 · 財報模型 · 年化營收與算力成本',
-    blurb: '用年化營收換算當季營收，毛利率看銷貨成本占算力費用的比例，訓練算力則計入研發費用；招股書只揭露 2025 年起的 7 季財報，回測樣本很少，又代入了季中與季末的年化營收，2027 年依算力承諾與算力效率的假設推估。',
+    blurb: '用年化營收換算當季營收，毛利率看銷貨成本占算力費用的比例，訓練算力則計入研發費用；公司在 2026 年 11 月上市，招股書只揭露 2025 年起的 7 季財報，回測樣本很少，又代入了季中與季末的年化營收，2027 年依算力承諾與算力效率的假設推估。',
     currency: 'USD',
     epsUnit: '美元',
     summaryQuarters: 2,

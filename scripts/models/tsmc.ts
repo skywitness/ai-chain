@@ -23,12 +23,12 @@ import { companyDrivers, companyInputs, marketPrices, type CompanyDrivers, type 
 import { addQ, mean, metrics, ols, predict, qIndex, qRange, round, sum, type Pair } from './lib';
 import { fitNodeMix, fitWaferOnly, median, mixRevenue, nodeH, percentile, quarterTable, seasonalFactors, seriesPoint, type TQ } from './tsmc-lib';
 
-const GENERATED_ON = '2026-11-17';
+const GENERATED_ON = '2026-12-11';
 const TRAIN_FROM = '2016Q2'; // 第一個有上一季資料的季度
 const TRAIN_TO = '2024Q4';
 const TEST_FROM = '2025Q1';
 const TEST_TO = '2026Q3';
-const NEXT = '2026Q4'; // 已有財測與 10 月營收的季度
+const NEXT = '2026Q4'; // 已有財測與 10–11 月營收的季度
 const Y2027 = ['2027Q1', '2027Q2', '2027Q3', '2027Q4'];
 const ELIGIBLE = ['dr-level', 'margin-bridge', 'cost-elasticity'];
 const SELECTED_EXPECTED = 'cost-elasticity';
@@ -71,6 +71,11 @@ const DIL = new Map(DILUTION.map((d) => [d.period, d.pp]));
 const DIL_BT = new Map(DILUTION.map((d) => [d.period, d.bt?.pp ?? d.pp]));
 /** 業外的一次性項目：2026Q2 處分與評價世界先進股票利益 632.0 億元（mr-2026q2），下一季的業外規則先扣除。 */
 const ONE_OFF_NONOP = new Map([['2026Q2', 63200]]);
+/**
+ * 已公布月營收的月份的新台幣兌美元平均匯率：中央銀行公布的每日銀行間收盤匯率簡單平均（cbc-ntd-usd，2026 年 10 月
+ * 19 個交易日、11 月 21 個交易日），只用來粗估月營收的美元金額，不是台積電財報的加權平均匯率，也不進入情境計算。
+ */
+const FX_MONTHLY: Record<string, number> = { '2026-10': 32.18, '2026-11': 32.88 };
 
 /* ───────────── scenarios (assumptions; sources in tsmc-inputs.yaml / tsmc-drivers.yaml) ───────────── */
 
@@ -337,10 +342,39 @@ export function buildModel(inputs: CompanyInputs, _prices: MarketPrices | undefi
   const gFx = seriesPoint(drivers, 'fx-guidance', NEXT).value;
   const taxGuide = seriesPoint(drivers, 'effective-tax-rate-guidance', NEXT.slice(0, 4));
   const TAX = taxGuide.value / 100;
-  const october = inputs.monthly.find((m) => m.period === `${NEXT.slice(0, 4)}-10`);
-  if (!october) throw new Error('October revenue missing');
+  // 預測季已公布的月營收（2026Q4：10–11 月）。三個月都公布時季營收已知，要改成「已公布」並重寫相關文字。
   const monthly = new Map(inputs.monthly.map((m) => [m.period, m.revenue]));
-  const q4Ratios = qRange('2016Q4', LAST).filter((p) => p.endsWith('Q4')).map((p) => row(p).R / monthly.get(`${p.slice(0, 4)}-10`)!);
+  const monthsOf = (q: string) => [1, 2, 3].map((i) => `${q.slice(0, 4)}-${String((Number(q.slice(5)) - 1) * 3 + i).padStart(2, '0')}`);
+  const nextMonths = monthsOf(NEXT);
+  const nKnown = nextMonths.filter((p) => monthly.has(p)).length;
+  if (nKnown < 1 || nKnown > 2 || nextMonths.slice(0, nKnown).some((p) => !monthly.has(p))) {
+    throw new Error(`${NEXT}: expected monthly revenue for the first one or two months (got ${nKnown}); review the known-month texts`);
+  }
+  const knownMs = nextMonths.slice(0, nKnown);
+  const restMs = nextMonths.slice(nKnown);
+  const mNum = (p: string) => Number(p.slice(5));
+  const mSpan = (ps: string[]) => (ps.length === 1 ? `${mNum(ps[0]!)} 月` : `${mNum(ps[0]!)}–${mNum(ps.at(-1)!)} 月`);
+  const knownLabel = mSpan(knownMs); // 「10–11 月」
+  const restLabel = mSpan(restMs); // 「12 月」
+  const lastKnownLabel = `${mNum(knownMs.at(-1)!)} 月`;
+  const knownRev = sum(knownMs.map((p) => monthly.get(p)!));
+  const lastKnownRev = monthly.get(knownMs.at(-1)!)!;
+  const knownSrc = inputs.monthly.find((m) => m.period === knownMs.at(-1))!.src;
+  for (const p of knownMs) if (FX_MONTHLY[p] === undefined) throw new Error(`FX_MONTHLY: ${p} missing`);
+  const knownUsd = sum(knownMs.map((p) => monthly.get(p)! / FX_MONTHLY[p]!));
+  const knownFx = knownRev / knownUsd;
+  // 歷年同一季：季營收 ÷ 同樣幾個月的月營收合計；其餘月份平均相對最後一個已知月份的變化
+  const sameQ = qRange('2016Q1', LAST).filter((p) => p.slice(4) === NEXT.slice(4));
+  const qRatios = sameQ.map((p) => row(p).R / sum(monthsOf(p).slice(0, nKnown).map((m) => monthly.get(m)!)));
+  const restMoms = sameQ.map((p) => { const ms = monthsOf(p); return (sum(ms.slice(nKnown).map((m) => monthly.get(m)!)) / restMs.length / monthly.get(ms[nKnown - 1]!)! - 1) * 100; });
+  const histYears = `${sameQ[0]!.slice(0, 4)}–${sameQ.at(-1)!.slice(0, 4)} 年`;
+  /** 季營收 R（新台幣）扣除已公布月份後，其餘月份的平均營收與相對最後一個已知月份的變化（%）。 */
+  const restOf = (R: number) => { const v = (R - knownRev) / restMs.length; return { v, mom: (v / lastKnownRev - 1) * 100 }; };
+  const restName = restMs.length === 1 ? restLabel : `${restLabel}平均`;
+  const restText = (R: number) => `${restName} ${yi(restOf(R).v)}（較 ${lastKnownLabel} ${signed(restOf(R).mom, 1)}）`;
+  const nUp = restMoms.filter((v) => v > 0).length;
+  const histRest = `${histYears} ${restName}營收較 ${lastKnownLabel} ${signed(Math.min(...restMoms), 1)} 到 ${signed(Math.max(...restMoms), 1)}，${restMoms.length} 年中${nUp <= restMoms.length / 2 ? '只' : ''}有 ${nUp} 年增加`;
+  const histShare = `${histYears}第四季中 ${knownLabel}占 ${num(100 / Math.max(...qRatios), 0)}–${num(100 / Math.min(...qRatios), 0)}%`;
   const rawQ4 = costStep(stateOf(last), { Ru: gRev.value, fx: gFx, R: gRev.value * gFx, D: last.D, d: 0 }, costFull);
   /** 2026Q4 美元營收：財測中值 ×（1 + 財測誤差百分位）。 */
   const q4Ru = (sc: Scenario) => gRev.value * (1 + percentile(revBeats, sc.pct) / 100);
@@ -602,7 +636,13 @@ export function buildModel(inputs: CompanyInputs, _prices: MarketPrices | undefi
 
   /* ── parameters ── */
   const fxSens = (r: { C: number; R: number }) => (r.C / r.R) * (1 - U_USD); // 個百分點／1%
-  const q4Share = (october.revenue / (gRev.value * gFx)) * 100;
+  const q4Share = (knownRev / (gRev.value * gFx)) * 100;
+  const gTwd = { low: gRev.low! * gFx, mid: gRev.value * gFx, high: gRev.high! * gFx };
+  const fxDep = (knownFx / gFx - 1) * 100; // 正值 = 新台幣比財測假設貶值
+  const usdImplied = { low: knownUsd * Math.min(...qRatios), mid: knownUsd * median(qRatios), high: knownUsd * Math.max(...qRatios) };
+  /** 依歷年比例粗估的第四季美元營收中位數相對財測的位置 */
+  const usdPos = usdImplied.mid < gRev.low! ? '接近或略低於財測下緣' : usdImplied.mid < gRev.value ? '低於財測中值' : '不低於財測中值';
+  const fxWord = fxDep >= 0 ? '貶值' : '升值';
   const parameters: ModelOutput['parameters'] = [
     { name: '成本對美元營收的彈性 κ', value: round(costFull.kappa, 3), note: `全期 ${TRAIN_FROM}–${LAST} 共 ${costFull.n} 季估計（u = ${U_USD}），標準誤 ${num(costFull.seKappa!, 3)}；訓練期（至 ${TRAIN_TO}，同樣 u = ${U_USD}）為 ${num(costTrU25.kappa, 3)}。美元營收成長 10%，銷貨成本（匯率不變）約成長 ${num((Math.pow(1.1, costFull.kappa) * Math.exp(costFull.g) - 1) * 100, 1)}%（含成本趨勢）。` },
     { name: '成本趨勢 g', value: round(costFull.g * 100, 3), unit: '%／季', note: `營收與匯率不變時成本每季的平均變化（全期估計），標準誤 ${num(costFull.seG! * 100, 2)}%／季，統計上${Math.abs(costFull.g) < 2 * costFull.seG! ? '與 0 沒有顯著差異（見敏感度「成本趨勢 g 設為 0」）' : '顯著不為 0'}；訓練期（同樣 u = ${U_USD}）為 ${num(costTrU25.g * 100, 3)}%／季。全期估計較${costFull.g < costTrU25.g ? '低' : '高'}，反映 2025–2026 年毛利率上升得比訓練期的關係多。` },
@@ -619,7 +659,10 @@ export function buildModel(inputs: CompanyInputs, _prices: MarketPrices | undefi
     { name: `${qText(NEXT)}財測：美元營收中值`, value: gRev.value, unit: '百萬美元', note: `${usdYi(gRev.low!)}–${usdYi(gRev.high!)}，匯率假設 ${gFx}（er-2026q3）。` },
     { name: `${qText(NEXT)}財測：毛利率中值`, value: gGm.value, unit: '%', note: `${gGm.low}–${gGm.high}%；營業利益率 ${gOm.low}–${gOm.high}%（er-2026q3）。公司說明毛利率中值比第三季低，主因 2 奈米持續放量與海外廠稀釋（tr-2026q3）。` },
     { name: `${qText(NEXT)}模型（未調整）毛利率`, value: round(rawQ4.gm, 2), unit: '%', note: `以財測美元營收中值、匯率 ${gFx}、不加新的稀釋推算；比財測中值${rawQ4.gm >= gGm.value ? '高' : '低'} ${fmtN(rawQ4.gm - gGm.value, 2)} 個百分點。差距視為財測隱含的額外稀釋（公司說明為 2 奈米放量與海外廠），再扣掉財測歷來的保守程度（毛利率偏差的第 10、50、90 百分位）：各情境以自己的第四季美元營收重算未調整毛利率後反推，三個情境的額外稀釋分別為 ${SCENARIOS.map((s) => `${s.name} ${num(q4Dil(s), 2)}`).join('、')} 個百分點（不低於 0），第四季毛利率因此等於財測中值加上該百分位的偏差。` },
-    { name: `${qText(NEXT)}：10 月營收占財測中值`, value: round(q4Share, 1), unit: '%', note: `10 月營收 ${yi(october.revenue)}（tsmc-monthly）÷ 財測中值換算的新台幣營收 ${yi(gRev.value * gFx)}。2016–2025 年第四季營收是 10 月的 ${num(Math.min(...q4Ratios), 2)}–${num(Math.max(...q4Ratios), 2)} 倍（中位數 ${num(median(q4Ratios), 2)}），即 10 月約占第四季的 ${num(100 / Math.max(...q4Ratios), 0)}–${num(100 / Math.min(...q4Ratios), 0)}%；10 月營收與財測一致，但單月資訊範圍太寬，本模型不另行調整。` },
+    {
+      name: `${qText(NEXT)}：${knownLabel}營收占財測中值`, value: round(q4Share, 1), unit: '%',
+      note: `${knownLabel}營收 ${yi(knownRev)}（${knownMs.map((p) => `${mNum(p)} 月 ${yi(monthly.get(p)!, 1)}（${inputs.monthly.find((m) => m.period === p)!.src}）`).join('、')}）÷ 財測中值以匯率假設 ${gFx} 換算的新台幣營收 ${yi(gTwd.mid)}。${histYears}第四季營收是 ${knownLabel}合計的 ${num(Math.min(...qRatios), 2)}–${num(Math.max(...qRatios), 2)} 倍（中位數 ${num(median(qRatios), 2)}），即 ${knownLabel}約占第四季的 ${num(100 / Math.max(...qRatios), 0)}–${num(100 / Math.min(...qRatios), 0)}%；照這個比例，第四季營收約 ${num((knownRev * Math.min(...qRatios)) / 1e6, 2)}–${twd(knownRev * Math.max(...qRatios))}（中位數 ${twd(knownRev * median(qRatios))}）。財測區間換算新台幣為 ${num(gTwd.low / 1e6, 2)}–${twd(gTwd.high)}，隱含 ${restName}營收 ${num(restOf(gTwd.low).v / 100, 0)}–${yi(restOf(gTwd.high).v)}（較 ${lastKnownLabel} ${signed(restOf(gTwd.low).mom, 1)} 到 ${signed(restOf(gTwd.high).mom, 1)}）；${histRest}。匯率：依中央銀行公布的每日收盤匯率（cbc-ntd-usd），${knownMs.map((p) => `${mNum(p)} 月`).join('、')}平均分別為 ${knownMs.map((p) => num(FX_MONTHLY[p]!, 2)).join('、')}，依月營收加權約 ${num(knownFx, 2)}（不是財報使用的匯率），比財測假設 ${gFx} ${fxWord}約 ${fmtN(Math.abs(fxDep), 1)}%，新台幣營收因此${fxDep >= 0 ? '偏高' : '偏低'}；換成美元約 ${usdYi(knownUsd)}、占美元營收財測中值的 ${pct((knownUsd / gRev.value) * 100, 1)}，照同樣的歷年比例粗估第四季美元營收約 ${num(usdImplied.low / 100, 0)}–${usdYi(usdImplied.high)}（中位數 ${usdYi(usdImplied.mid)}，${usdPos}；財測 ${num(gRev.low! / 100, 0)}–${usdYi(gRev.high!)}）。月營收推算的範圍比三個情境寬，本模型不依月營收調整第四季（見限制）。`,
+    },
     { name: '有效稅率（預測期）', value: taxGuide.value, unit: '%', note: `公司 2026 年全年預估 ${taxGuide.low}–${taxGuide.high}%（tr-2025q4、tr-2026q1 重申）；2027 年沿用。` },
   ];
 
@@ -635,7 +678,7 @@ export function buildModel(inputs: CompanyInputs, _prices: MarketPrices | undefi
     const hpcDrop = [hpcRev.get('2023Q1')! / hpcRev.get('2022Q4')! - 1, hpcRev.get('2023Q2')! / hpcRev.get('2023Q1')! - 1].map((x) => fmtN(x * 100, 0));
     const assumptions: ModelOutput['scenarios'][number]['assumptions'] = [
       { name: `${qText(NEXT)}美元營收`, value: `${usdYi(q4.Ru, 1)}：財測中值 ${usdYi(gRev.value)}（${num(gRev.low! / 100, 0)}–${usdYi(gRev.high!)}）×（1 ${term(percentile(revBeats, sc.pct), 2)}%），後者為 2017 年第三季以來實際美元營收相對財測中值的第 ${num(sc.pct * 100, 0)} 百分位`, src: 'er-2026q3' },
-      { name: `${qText(NEXT)}匯率`, value: `${gFx} 元（公司財測假設，三個情境相同）`, src: 'er-2026q3' },
+      { name: `${qText(NEXT)}匯率`, value: `${gFx} 元（公司財測假設，er-2026q3）；${knownLabel}新台幣實際平均約 ${num(knownFx, 1)}（cbc-ntd-usd），比假設${fxWord}約 ${fmtN(Math.abs(fxDep), 0)}%，本模型未依此調整` },
       {
         name: `${qText(NEXT)}毛利率`,
         value: q4Dil(sc) > 0
@@ -644,7 +687,7 @@ export function buildModel(inputs: CompanyInputs, _prices: MarketPrices | undefi
         src: 'tr-2026q3',
       },
       { name: `${qText(NEXT)}營業費用`, value: `營業費用率 ${pct(q4OpexRatio, 2)}：財測隱含的 ${fmtN(gGm.value - gOm.value, 1)}%（毛利率中值減營業利益率中值）減去歷史上實際低於財測的中位數`, src: 'er-2026q3' },
-      { name: '10 月營收', value: `${yi(october.revenue)}，占本情境第四季營收的 ${num((october.revenue / q4.R) * 100, 1)}%（2016–2025 年第四季中 10 月占 ${num(100 / Math.max(...q4Ratios), 0)}–${num(100 / Math.min(...q4Ratios), 0)}%）`, src: 'tsmc-monthly' },
+      { name: `${knownLabel}營收`, value: `${yi(knownRev)}已公布，占本情境第四季營收的 ${num((knownRev / q4.R) * 100, 1)}%，隱含 ${restName} ${yi(restOf(q4.R).v)}、較 ${lastKnownLabel} ${signed(restOf(q4.R).mom, 1)}。${histShare}；${histRest}`, src: knownSrc },
       {
         name: '2027 年 HPC 美元營收',
         value: `每季成長 ${sc.hpcQoq}%（約當年化 ${num((Math.pow(1 + sc.hpcQoq / 100, 4) - 1) * 100, 0)}%；2025 年第一季至 2026 年第三季實際平均每季 ${signed(hpcAvg, 1)}，約當年化 ${num((Math.pow(1 + hpcAvg / 100, 4) - 1) * 100, 0)}%）。${
@@ -672,14 +715,14 @@ export function buildModel(inputs: CompanyInputs, _prices: MarketPrices | undefi
       { name: '2027 年海外廠稀釋', value: sc.dil['2027Q3'] ? `第三季多 ${sc.dil['2027Q3']} 個百分點：亞利桑那第二座廠 2027 年第三季量產，公司表示海外廠稀釋未來幾年會由接近 2 擴大到 3–4 個百分點（幅度與時點為本模型假設）` : '維持接近 2 個百分點：規模擴大吸收新廠成本（2025 年公司曾因整體規模較大而下修海外廠稀釋）', src: sc.dil['2027Q3'] ? 'tr-2026q3' : 'tr-2025q3' },
       { name: '成本彈性與趨勢', value: `κ = ${num(costFull.kappa, 3)}、g = ${signed(costFull.g * 100, 2)}／季（${TRAIN_FROM}–${LAST} 全期估計）；不另外假設 2027 年的漲價或折舊增加（見敏感度）` },
       { name: '營業費用、業外、稅率與股數', value: `2027 年營業費用依彈性規則隨營收成長（ε = ${num(opexFull.e1, 3)}）；業外收支每季維持 ${qText(LAST)}的 ${yi(nonopBase)}；有效稅率 ${taxGuide.value}%（公司 2026 年預估 ${taxGuide.low}–${taxGuide.high}%，2027 年沿用）；稀釋股數 ${fmtN(last.shares, 0)} 百萬股`, src: 'tr-2025q4' },
-      { name: '隱含的美元營收成長', value: `2026 年 ${signed((usd2026(sc.id) / usd2025 - 1) * 100, 1)}（公司 10 月預估約 44%）、2027 年 ${signed(growth27(sc.id), 1)}；${qText(NEXT)}的營收水準已比 2026 年平均高約 ${fmtN((q4.Ru * 4 / usd2026(sc.id) - 1) * 100, 0)}%，即使 2027 年各季持平，全年也會成長`, src: 'tr-2026q3' },
+      { name: '隱含的美元營收成長', value: `2026 年 ${signed((usd2026(sc.id) / usd2025 - 1) * 100, 1)}（公司 2026 年 10 月法說會預估約 44%）、2027 年 ${signed(growth27(sc.id), 1)}；${qText(NEXT)}的營收水準已比 2026 年平均高約 ${fmtN((q4.Ru * 4 / usd2026(sc.id) - 1) * 100, 0)}%，即使 2027 年各季持平，全年也會成長`, src: 'tr-2026q3' },
     ];
     const forecasts: ModelOutput['scenarios'][number]['forecasts'] = rs.map((r, i) => ({
       period: r.period,
       revenue: round(r.R, 0), grossMargin: round(r.gm, 2), operatingIncome: round(r.oi, 0), netIncome: round(r.ni, 0), eps: round(r.eps, 2),
       known: [],
       note: i === 0
-        ? `美元營收 ${usdYi(r.Ru, 1)} × 匯率 ${r.fx}；10 月營收 ${yi(october.revenue)}已公布，其餘兩個月與毛利率為模型推估。財測：營收 ${num(gRev.low! / 100, 0)}–${usdYi(gRev.high!)}（中值換算新台幣約 ${yi(gRev.value * gFx)}）、毛利率 ${gGm.low}–${gGm.high}%、營業利益率 ${gOm.low}–${gOm.high}%；本情境營業利益率 ${pct((r.oi / r.R) * 100, 1)}。`
+        ? `美元營收 ${usdYi(r.Ru, 1)} × 匯率 ${r.fx}；${knownLabel}營收 ${yi(knownRev)}已公布，本情境隱含 ${restText(r.R)}，毛利率為模型推估。財測：營收 ${num(gRev.low! / 100, 0)}–${usdYi(gRev.high!)}（中值換算新台幣約 ${yi(gRev.value * gFx)}）、毛利率 ${gGm.low}–${gGm.high}%、營業利益率 ${gOm.low}–${gOm.high}%；本情境營業利益率 ${pct((r.oi / r.R) * 100, 1)}。`
         : `美元營收 ${usdYi(r.Ru, 1)}（HPC ${usdYi(r.hpc, 0)}、其他平台 ${usdYi(r.non, 0)}）× 匯率 ${r.fx}${r.d ? `；新增稀釋 ${r.d} 個百分點` : ''}；營業利益率 ${pct((r.oi / r.R) * 100, 1)}。`,
     }));
     forecasts.push({
@@ -703,13 +746,14 @@ export function buildModel(inputs: CompanyInputs, _prices: MarketPrices | undefi
   const bearY = y27('bear');
   const bullY = y27('bull');
   const exVsG = E.grossMargin!.mae - G.grossMargin!.mae;
-  const summary = `選定模型是「成本彈性模型」：銷貨成本隨美元營收成長但成長得較慢（κ = ${num(costTr.kappa, 2)}），再計入匯率與公司事先說明的新製程、海外廠稀釋；營收由晶圓出貨與製程組合拆解。${TEST_FROM}–${TEST_TO} 逐季回測代入當季實際的營收、匯率、晶圓出貨與製程組合，毛利率誤差 ${num(S.grossMargin!.mae, 2)} 個百分點（天真模型 ${num(N.grossMargin!.mae, 2)}）、營收拆解誤差 ${pct(S.revenue!.mape!, 1)}；這是已知當季營收下的條件式回測，不能直接和事前的台積電財測（營收 ${pct(G.revenue!.mape!, 1)}、毛利率 ${num(G.grossMargin!.mae, 2)}）比較。改用季初的財測營收與匯率時毛利率誤差為 ${num(E.grossMargin!.mae, 2)}，${Math.abs(exVsG) < 0.1 ? '與財測相當' : exVsG < 0 ? '只略優於財測' : '不如財測'}；一季前最準的是財測加上歷史偏差（${pct(B.revenue!.mape!, 1)}、${num(B.grossMargin!.mae, 2)}）。基準情境 ${qText(NEXT)}營收約 ${twd(q4b.R)}、毛利率 ${pct(q4b.gm, 1)}；2027 年營收約 ${twd(baseY.R)}、毛利率 ${pct(baseY.gm, 1)}、EPS ${num(baseY.eps, 1)} 元（保守至樂觀：營收 ${num(bearY.R / 1e6, 2)}–${twd(bullY.R)}、EPS ${num(bearY.eps, 1)}–${num(bullY.eps, 1)} 元）。這是依假設推算的模型結果，不是投資建議。`;
+  const summary = `選定模型是「成本彈性模型」：銷貨成本隨美元營收成長但成長得較慢（κ = ${num(costTr.kappa, 2)}），再計入匯率與公司事先說明的新製程、海外廠稀釋；營收由晶圓出貨與製程組合拆解。${TEST_FROM}–${TEST_TO} 逐季回測代入當季實際的營收、匯率、晶圓出貨與製程組合，毛利率誤差 ${num(S.grossMargin!.mae, 2)} 個百分點（天真模型 ${num(N.grossMargin!.mae, 2)}）、營收拆解誤差 ${pct(S.revenue!.mape!, 1)}；這是已知當季營收下的條件式回測，不能直接和事前的台積電財測（營收 ${pct(G.revenue!.mape!, 1)}、毛利率 ${num(G.grossMargin!.mae, 2)}）比較。改用季初的財測營收與匯率時毛利率誤差為 ${num(E.grossMargin!.mae, 2)}，${Math.abs(exVsG) < 0.1 ? '與財測相當' : exVsG < 0 ? '只略優於財測' : '不如財測'}；一季前最準的是財測加上歷史偏差（${pct(B.revenue!.mape!, 1)}、${num(B.grossMargin!.mae, 2)}）。基準情境 ${qText(NEXT)}營收約 ${twd(q4b.R)}、毛利率 ${pct(q4b.gm, 1)}；${knownLabel}已公布 ${twd(knownRev)}，這需要 ${restName}比 ${lastKnownLabel}${restOf(q4b.R).mom >= 0 ? '多' : '少'} ${fmtN(Math.abs(restOf(q4b.R).mom), 1)}%（${histYears}的 ${restMoms.length} 年中${nUp <= restMoms.length / 2 ? '只' : ''}有 ${nUp} 年 ${restLabel}高於 ${lastKnownLabel}），而且新台幣比財測假設${fxDep >= 0 ? '弱' : '強'}，${knownLabel}換成美元後照歷年比例推算的第四季美元營收約 ${usdYi(usdImplied.mid)}，${usdPos}。基準情境 2027 年營收約 ${twd(baseY.R)}、毛利率 ${pct(baseY.gm, 1)}、EPS ${num(baseY.eps, 1)} 元（保守至樂觀：營收 ${num(bearY.R / 1e6, 2)}–${twd(bullY.R)}、EPS ${num(bearY.eps, 1)}–${num(bullY.eps, 1)} 元）。這是依假設推算的模型結果，不是投資建議。`;
 
   const limitations = [
     `回測代入當季實際的營收、匯率、晶圓出貨與製程組合，衡量的是「這些因素已知時」模型拆解營收與毛利率的能力；真正預測時這些都要先猜。改用季初的財測營收與匯率時，毛利率誤差（${num(E.grossMargin!.mae, 2)} 個百分點）${Math.abs(exVsG) < 0.1 ? `與公司財測（${num(G.grossMargin!.mae, 2)}）相當，沒有明顯優勢` : exVsG < 0 ? `只比公司財測（${num(G.grossMargin!.mae, 2)}）略好` : `比公司財測（${num(G.grossMargin!.mae, 2)}）差`}。`,
     `2025–2026 年毛利率由 59% 左右升到 66% 以上，比歷史的營運槓桿能解釋的多（從 ${TRAIN_TO} 連續推 ${test.length} 季、不用新財報重設時，${qText(TEST_TO)}低估 ${num(row(TEST_TO).gm - dyn.get(TEST_TO)!, 1)} 個百分點）。漲價、先進封裝與產品組合沒有單獨建模：營收成長來自漲價時成本幾乎不增加，來自產能擴充時成本增加較多，模型用同一個彈性 κ 處理，2027 年若漲價幅度不同，毛利率會偏離。`,
     '稀釋幅度取自公司法說會的區間說法並換算成中值（例如「低於 1 個百分點」取 0.5、「3–4 個百分點」取 3.5），只計入新製程與海外廠：全期估計與預測用目前已知的季度或半年說法（含事後說明），回測只用該季財報公布前的說法，只有全年區間時以全年中值當作稀釋水準；2025 年電價等通膨成本、2 奈米量產準備、地震等一次性事件都沒有計入，會出現在「其他」。',
     `折舊沒有單獨建模（φ = ${costTr.phi}）：台積電 2026 年資本預算 600–640 億美元、比 2025 年多約五成，新廠折舊在 2027 年以後才陸續增加；若折舊成長明顯快於營收，毛利率會比模型低。毛利率橋接模型直接使用折舊密度，可作為對照。`,
+    `${qText(NEXT)}的三個情境錨定公司財測（匯率假設 ${gFx}）加上歷史財測誤差，沒有依已公布的 ${knownLabel}營收與實際匯率調整。${knownLabel}營收 ${twd(knownRev)}：保守、基準、樂觀情境分別隱含 ${restName}較 ${lastKnownLabel} ${SCENARIOS.map((s) => signed(restOf(fc[s.id][0]!.R).mom, 1)).join('、')}，${histRest}。新台幣在 ${knownLabel}平均約 ${num(knownFx, 1)}（cbc-ntd-usd），比假設${fxWord}約 ${fmtN(Math.abs(fxDep), 0)}%：換成美元後，照歷年比例粗估第四季美元營收中位數約 ${usdYi(usdImplied.mid)}，${usdPos}（${usdYi(gRev.low!)}），也低於三個情境的 ${SCENARIOS.map((s) => num(q4Ru(s) / 100, 1)).join('、')} 億美元；新台幣營收與毛利率則因${fxWord}而${fxDep >= 0 ? '偏高' : '偏低'}（公司說法：新台幣每貶值 1%，毛利率約增加 0.4 個百分點，tr-2025q2）。`,
     '2027 年各季營收是本模型的情境假設：公司沒有 2027 年財測，只有長期複合成長（營收接近 25%、AI 加速器 50% 中高段）與產能說法；HPC 與其他平台的比重用管理報告的整數百分比推算，第四季平台比重沿用第三季。',
     '營業費用、業外收支、稅率與股數採簡化規則：業外收支維持最近一季水準（2026 年第二季的處分世界先進股票利益已排除）、稅率用公司 2026 年預估並沿用到 2027 年；第二季因未分配盈餘加徵稅率通常較高，單季淨利與 EPS 的分配會因此和模型不同。回測中 2026 年第二季的一次性業外利益也使所有模型的淨利與 EPS 低估。',
   ];
@@ -718,7 +762,8 @@ export function buildModel(inputs: CompanyInputs, _prices: MarketPrices | undefi
     ...[...qRange('2016Q1', LAST)].map((p) => `fs-${p.toLowerCase()}`),
     ...[...qRange('2016Q1', LAST)].map((p) => `mr-${p.toLowerCase()}`),
     ...DILUTION.flatMap((d) => (d.bt ? [d.src, d.bt.src] : [d.src])),
-    'er-2026q3', 'tr-2026q3', 'tr-2025q4', 'tr-2026q1', 'tr-2025q2', 'tr-2025q3', 'tr-2023q4', 'tsmc-monthly', 'fs-2025q1',
+    'er-2026q3', 'tr-2026q3', 'tr-2025q4', 'tr-2026q1', 'tr-2025q2', 'tr-2025q3', 'tr-2023q4', 'tsmc-monthly', 'fs-2025q1', 'cbc-ntd-usd',
+    ...knownMs.map((p) => inputs.monthly.find((m) => m.period === p)!.src),
   ])];
 
   return {

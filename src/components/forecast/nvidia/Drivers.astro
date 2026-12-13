@@ -180,6 +180,9 @@ const splitKeys = splitQs.map((q) => noteKey(b, q, 'dcSplit'));
 const split1Cfo = split1 ? /^cfo-/.test(noteKey(b, split1, 'dcSplit') ?? '') : false;
 const rubin = /Vera Rubin 單季帶來近 (\d+) 億美元的季增營收（([a-z0-9-]+)）/.exec(lastQ.note ?? '');
 const rubinKey = rubin && b.sourceByKey.has(rubin[2]!) ? rubin[2] : undefined;
+/** a later networking figure without the compute split (the CFO's 「網路營收逾 210 億美元（tr-fy2027q3）」 in the latest quarter's note) */
+const netLater = /網路營收逾 ([\d,]+) 億美元（([a-z0-9-]+)）/.exec(lastQ.note ?? '');
+const netLaterKey = netLater && b.sourceByKey.has(netLater[2]!) ? netLater[2] : undefined;
 
 // ── D. gross margin ──
 const core = derivedMap(b, 'gm-core');
@@ -293,7 +296,8 @@ const supKeys = supQs.filter((q) => extraOf(q, '供應與產能承諾') != null)
 const sup1 = extraOf(lastQ, '供應與產能承諾');
 const sup0 = extraOf(ago, '供應與產能承諾');
 const cover = derivedMap(b, 'supply-commitment-cover').get(last)?.value;
-const supEvent = inputs.events.find((e) => e.src === lastQ.src && /記憶體採購/.test(e.detail));
+/** the results event after the latest quarter that explains the commitments (the quarter's src is XBRL once the 10-Q is filed) */
+const supEvent = [...inputs.events].reverse().find((e) => e.date > lastQ.end && /記憶體採購/.test(e.detail));
 const constrained = inputs.events.map((e) => ({ e, m: /供給瓶頸至少延續到 (FY\d{4}) 年底/.exec(e.detail) })).find((x) => x.m);
 const cowos = (driverOf(b, 'cowos-capacity-tsmc')?.points ?? []).filter((p) => /^\d{4}$/.test(p.period)).sort((x, y) => Number(x.period) - Number(y.period));
 const cowosK = /^千片/.test(driverOf(b, 'cowos-capacity-tsmc')?.unit ?? '');
@@ -328,6 +332,8 @@ const hopperQuiet = hopper.filter((p, i) => i > 0 && p !== hopperLast && p.value
 const hopperNote = driverOf(b, 'china-dc-hopper')?.note;
 const hopperQuietKeys = [...new Set([...hopperQuiet.map((p) => p.src), ...citesIn(b, hopperNote)])];
 const hopperUntil = hopperLast ? inputs.quarters.find((x) => qIndex(x.period) === qIndex(hopperLast.period) - 1)?.period : undefined;
+/** the company said shipments stopped after the latest Hopper quarter (point note 「…已停止出貨…（tr-fy2027q3）」) */
+const hopperStopKey = hopperLast && /已停止出貨/.test(hopperLast.note ?? '') ? citesIn(b, hopperLast.note)[0] : undefined;
 const gRevNext = driverMap(b, 'guidance-revenue').get(next);
 ---
 
@@ -421,7 +427,7 @@ const gRevNext = driverMap(b, 'guidance-revenue').get(next);
 <h3 class="fc-h3">客戶與產品：超大規模雲端、AI 雲與網路</h3>
 <p class="fc-p">
   輝達{newFrom ? `自 ${periodLabel(newFrom.period)} 起` : ''}把資料中心營收拆成「超大規模」（大型雲端業者）與「ACIE」（AI 雲、產業與企業）{custQs[0] && `，並重編 ${periodLabel(custQs[0].period)} 以後的季度`}。{hsFirst != null && hsLast != null && hsVals.length > 0 && `超大規模占資料中心營收由 ${periodLabel(custQs[0]!.period)} 的 ${n0(hsFirst)}% 升到最高 ${n0(Math.max(...hsVals))}%，${periodLabel(last)} 為 ${n0(hsLast)}%。`}{acie != null && acie0 != null && hyp != null && hyp0 != null && `${periodLabel(last)} ACIE 營收年增 ${n0((acie / acie0 - 1) * 100)}%，超大規模年增 ${n0((hyp / hyp0 - 1) * 100)}%`}{custKeys.at(-1) && <FcCite k={custKeys.at(-1)!} />}{acie != null && acie0 != null && hyp != null && hyp0 != null && '：AI 雲與企業客戶成長得更快時，只看五大雲端業者的資本支出會低估需求，反之則會高估。'}
-  {split0 && split1 && netShares.length > 0 && netShare(split1) != null && <>產品方面，網路（NVLink、InfiniBand、Spectrum-X 交換器與網路卡）占資料中心營收在 {periodLabel(split0.period)}–{periodLabel(split1.period)} 介於 {n0(Math.min(...netShares))}–{n0(Math.max(...netShares))}%，{periodLabel(split1.period)} 為 {n0(netShare(split1)!)}%{split1Cfo ? '（財務長評論的約數）' : ''}{splitKeys.at(-1) && <FcCite k={splitKeys.at(-1)!} />}，之後公司沒有再分開揭露。</>}{rubin && rubinKey && <>{periodLabel(last)} Vera Rubin 開始出貨，公司說單季就帶來近 {rubin[1]} 億美元的季增營收<FcCite k={rubinKey} />。</>}
+  {split0 && split1 && netShares.length > 0 && netShare(split1) != null && <>產品方面，網路（NVLink、InfiniBand、Spectrum-X 交換器與網路卡）占資料中心營收在 {periodLabel(split0.period)}–{periodLabel(split1.period)} 介於 {n0(Math.min(...netShares))}–{n0(Math.max(...netShares))}%，{periodLabel(split1.period)} 為 {n0(netShare(split1)!)}%{split1Cfo ? '（財務長評論的約數）' : ''}{splitKeys.at(-1) && <FcCite k={splitKeys.at(-1)!} />}，之後公司沒有再分開揭露{netLater && netLaterKey && qIndex(last) > qIndex(split1.period) && <>（{periodLabel(last)} 財務長在法說會說網路營收逾 {netLater[1]} 億美元<FcCite k={netLaterKey} />）</>}。</>}{rubin && rubinKey && <>{periodLabel(last)} Vera Rubin 開始出貨，公司說單季就帶來近 {rubin[1]} 億美元的季增營收<FcCite k={rubinKey} />。</>}
 </p>
 <div class="mem-grid mem-grid--charts">
   <MultiLine
@@ -595,7 +601,7 @@ const gRevNext = driverMap(b, 'guidance-revenue').get(next);
 
 <h3 class="fc-h3">中國與出口管制</h3>
 <p class="fc-p">
-  {billMax && <>依客戶帳單地址，中國（含香港）占營收在 {periodLabel(billMax.period)} 最高 {n1(billMax.value)}%<FcCite k={billMax.src} /></>}{billLast && <>，{periodLabel(billLast.period)} 降到 {n1(billLast.value)}%<FcCite k={billLast.src} /></>}{billMax && '。'}{h20Event && <>{formatDate(h20Event.date)}美國政府要求 H20 出口中國須取得許可<FcCite k={h20Event.src} />{hopper[0] && hopper[0].value > 0 && <>，{periodLabel(hopper[0].period)} H20 對中國銷售 {n0(hopper[0].value / 100)} 億美元（新規前）<FcCite k={hopper[0].src} /></>}{hopperQuiet.length > 0 && hopperUntil && <>，之後到 {periodLabel(hopperUntil)}，對中國的資料中心 Hopper 出貨為零或不重大{hopperQuietKeys.map((k) => <FcCite k={k} />)}</>}。</>}{hqLast && <>公司自 {hqFrom ? periodLabel(hqFrom) : '近年'} 起改依客戶總部所在地揭露，{periodLabel(last)} 為 {n1(hqLast.value)}%<FcCite k={hqLast.src} />{hopperLast && hopperLast.value > 0 && hopperLast.period === last && <>，其中資料中心 Hopper 對中國出貨 {n0(hopperLast.value / 100)} 億美元<FcCite k={hopperLast.src} /></>}。</>}
+  {billMax && <>依客戶帳單地址，中國（含香港）占營收在 {periodLabel(billMax.period)} 最高 {n1(billMax.value)}%<FcCite k={billMax.src} /></>}{billLast && <>，{periodLabel(billLast.period)} 降到 {n1(billLast.value)}%<FcCite k={billLast.src} /></>}{billMax && '。'}{h20Event && <>{formatDate(h20Event.date)}美國政府要求 H20 出口中國須取得許可<FcCite k={h20Event.src} />{hopper[0] && hopper[0].value > 0 && <>，{periodLabel(hopper[0].period)} H20 對中國銷售 {n0(hopper[0].value / 100)} 億美元（新規前）<FcCite k={hopper[0].src} /></>}{hopperQuiet.length > 0 && hopperUntil && <>，之後到 {periodLabel(hopperUntil)}，對中國的資料中心 Hopper 出貨為零或不重大{hopperQuietKeys.map((k) => <FcCite k={k} />)}</>}。</>}{hqLast && <>公司自 {hqFrom ? periodLabel(hqFrom) : '近年'} 起改依客戶總部所在地揭露，{periodLabel(last)} 為 {n1(hqLast.value)}%<FcCite k={hqLast.src} />{hopperLast && hopperLast.value > 0 && hopperLast.period === last && <>，其中資料中心 Hopper 對中國出貨 {n0(hopperLast.value / 100)} 億美元<FcCite k={hopperLast.src} />{hopperStopKey && <>，公司在法說會表示之後已停止出貨<FcCite k={hopperStopKey} /></>}</>}。</>}
   輝達的財測不含中國資料中心運算營收{gRevNext && <FcCite k={gRevNext.src} />}，本模型的三種情境也不另外加計。{chinaSens && <>敏感度分析：{chinaSens.driver}<FcText b={b} text={chinaSens.change} />時，<FcText b={b} text={chinaSens.effect} />。</>}
 </p>
 <MultiLine

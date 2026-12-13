@@ -1,7 +1,8 @@
 ---
 /**
  * 數量與營收（聯發科）: quarterly revenue and margins with the base scenario after the latest reported quarter, the
- * October check of the first forecast quarter (how much of it the ASIC ramp still has to deliver), and the annual
+ * monthly check of the first forecast quarter (the months already reported, what the rest of the quarter needs in each
+ * scenario and under the company's guidance, against the same months of past years), and the annual
  * revenue built from the product lines and the data-center ASIC. Slot `Volume` of /forecast/mediatek/; the generic
  * table of the model's derived series follows in a disclosure.
  *   <Volume b={bundle} />
@@ -25,7 +26,7 @@ import {
   scenarioOf,
   type FcBundle,
 } from '../../../lib/forecast-data';
-import { formatMoneyRange, formatNumber } from '../../../lib/format';
+import { formatDate, formatMoneyRange, formatNumber } from '../../../lib/format';
 import { LINES, asicFacts, derivedYear, driverAt, isForecastQ, uniq } from './mtk';
 
 interface Props {
@@ -76,11 +77,40 @@ const implied = partial
 const yearPrefix = partial ? partial.period.slice(0, 4) + '-' : '';
 const yearMonths = partial ? inputs.monthly.filter((x) => x.period.startsWith(yearPrefix)) : [];
 const maxMonth = [...yearMonths].sort((x, y) => y.revenue - x.revenue)[0];
-const share = derivedOf(m, 'october-share-of-q4')?.points ?? [];
+const shareSeries = derivedOf(m, 'q4-known-months-share');
+const share = shareSeries?.points ?? [];
 const shareHist = share.filter((p) => p.status === 'actual');
 const shareAvg = shareHist.length ? shareHist.reduce((s, p) => s + p.value, 0) / shareHist.length : undefined;
 const shareNow = partial ? share.find((p) => p.period === partial.period.slice(0, 4) && p.status !== 'actual') : undefined;
 const monthKeys = uniq(inputs.monthly.slice(-16).map((x) => x.src));
+const restN = 3 - known.length;
+const lastKnown = known.at(-1);
+const mLabel = (ps: string[]) => (ps.length === 1 ? `${qMonth(ps[0]!)} 月` : `${qMonth(ps[0]!)}–${qMonth(ps.at(-1)!)} 月`);
+const knownLabel = mLabel(known.map((x) => x.period));
+const restLabel = implied.length ? mLabel(implied.map((x) => x.period)) : '';
+/** change of the remaining month against the last reported one (one month left: December against November) */
+const momOf = (perMonth: number) => (restN === 1 && lastKnown ? (perMonth / lastKnown.revenue - 1) * 100 : undefined);
+const baseMoM = needPerMonth != null ? momOf(needPerMonth) : undefined;
+// what the company's revenue guidance range leaves for the remaining months
+const gRest =
+  partial && g && g.period === partial.period && g.revenueLow != null && g.revenueHigh != null
+    ? { lo: (g.revenueLow - knownSum) / restN, hi: (g.revenueHigh - knownSum) / restN, src: g.src }
+    : undefined;
+// the same change in the years of the share chart (December against November)
+const histMoM =
+  restN === 1 && lastKnown && implied[0]
+    ? shareHist
+        .map((p) => {
+          const a = inputs.monthly.find((x) => x.period === `${p.period}-${implied[0]!.period.slice(5)}`);
+          const b0 = inputs.monthly.find((x) => x.period === `${p.period}-${lastKnown.period.slice(5)}`);
+          return a && b0 ? (a.revenue / b0.revenue - 1) * 100 : undefined;
+        })
+        .filter((v): v is number => v != null)
+    : [];
+// the company's explanation of the latest month (an event of the quarter whose title names the ASIC)
+const qStart = partial ? `${partial.period.slice(0, 4)}-${String(firstMonth).padStart(2, '0')}-01` : '';
+const rampEvent = partial ? [...inputs.events].reverse().find((e) => e.date >= qStart && /ASIC/.test(e.title) && /營收/.test(e.title)) : undefined;
+const sg = (v: number, d = 1) => formatNumber(v, { digits: d, signed: true });
 
 // ── annual revenue by product line ──
 const asic = asicFacts(b);
@@ -190,15 +220,32 @@ const cell = (v: number | undefined) => (v == null ? '—' : fcYi(v, 0));
       </h3>
       <p class="fc-p">
         {known.map((x) => `${qMonth(x.period)} 月`).join('、')}營收 {formatNumber(knownSum / 100)} 億元
-        <FcCite k={known[0]!.src} />
+        {uniq(known.map((x) => x.src)).map((k) => <FcCite k={k} />)}
         ，只占基準情境 {periodLabel(partial.period, 'long')}營收 {fcYi(partial.revenue, 0)} 億元的 {formatNumber((knownSum / partial.revenue) * 100, { digits: 1 })}%
-        {shareAvg != null && `；${shareHist[0]!.period}–${shareHist.at(-1)!.period} 年第四季第一個月平均占 ${formatNumber(shareAvg, { digits: 1 })}%`}
-        。要達到基準情境，其餘月份平均每月需約 {formatNumber(needPerMonth / 100)} 億元
-        {maxMonth && `，${maxMonth.period.slice(0, 4)} 年到目前單月最高是 ${qMonth(maxMonth.period)} 月的 ${formatNumber(maxMonth.revenue / 100)} 億元`}
-        。差額主要要靠資料中心 ASIC 在年底前放量
+        {shareAvg != null && `；${shareHist[0]!.period}–${shareHist.at(-1)!.period} 年第四季的 ${knownLabel}平均占 ${formatNumber(shareAvg, { digits: 1 })}%`}
+        。要達到基準情境，{restN === 1 ? `${restLabel}需約` : `其餘月份平均每月需約`} {formatNumber(needPerMonth / 100)} 億元
+        {baseMoM != null && lastKnown && `（較 ${qMonth(lastKnown.period)} 月 ${sg(baseMoM)}%）`}
+        {gRest && (
+          <>
+            ；公司財測區間{gRest.hi < needPerMonth ? '只需' : '需要'} {formatNumber(gRest.lo / 100, { digits: 0 })}–{formatNumber(gRest.hi / 100, { digits: 0 })} 億元
+            {momOf(gRest.lo) != null && lastKnown && `（較 ${qMonth(lastKnown.period)} 月 ${sg(momOf(gRest.lo)!)}% 到 ${sg(momOf(gRest.hi)!)}%）`}
+            {gRest.src && <FcCite k={gRest.src} />}
+          </>
+        )}
+        {histMoM.length > 0 && lastKnown && `。${shareHist[0]!.period}–${shareHist.at(-1)!.period} 年 ${restLabel}相對 ${qMonth(lastKnown.period)} 月的變化在 ${sg(Math.min(...histMoM))}% 到 ${sg(Math.max(...histMoM))}% 之間`}
+        {maxMonth && !known.some((x) => x.period === maxMonth.period) && `；${maxMonth.period.slice(0, 4)} 年到目前單月最高是 ${qMonth(maxMonth.period)} 月的 ${formatNumber(maxMonth.revenue / 100)} 億元`}
+        。差額要靠資料中心 ASIC 在年底前放量
         {asic.quarterUsd != null && `（公司預期這一季約 ${formatNumber(asic.quarterUsd / 100)} 億美元`}
         {asic.quarterUsd != null && asic.targetSrc && <FcCite k={asic.targetSrc} />}
-        {asic.quarterUsd != null && '）'}；若出貨遞延，這一季的營收可能低於保守情境。
+        {asic.quarterUsd != null && '）'}
+        {rampEvent && (
+          <>
+            。{formatDate(rampEvent.date)}公布的 {rampEvent.title.replace(/：.*$/, '')}，公司說明「{/「([^」]+)」/.exec(rampEvent.detail)?.[1] ?? rampEvent.title}」
+            <FcCite k={rampEvent.src} />
+            ，但沒有揭露 ASIC 的金額
+          </>
+        )}
+        。{gRest && gRest.hi < needPerMonth ? `${restLabel || '其餘月份'}若只落在財測區間，這一季的營收會低於基準情境；若出貨遞延，可能低於保守情境。` : '若出貨遞延，這一季的營收可能低於保守情境。'}
       </p>
       <div class="mem-grid mem-grid--charts">
         <QuarterBars
@@ -223,7 +270,7 @@ const cell = (v: number | undefined) => (v == null ? '—' : fcYi(v, 0));
         />
         {share.length > 0 && (
           <QuarterBars
-            title="第四季第一個月營收占全季比重"
+            title={shareSeries?.name ?? '第四季已公布月份營收占全季比重'}
             subtitle={`${share[0]!.period}–${share.at(-1)!.period} 年；${shareNow ? `${shareNow.period} 年為已公布月份 ÷ 基準情境的季營收（斜線）` : '財報與月營收'}`}
             unit="%"
             digits={1}

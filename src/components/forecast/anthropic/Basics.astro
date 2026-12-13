@@ -71,6 +71,11 @@ const rr = runRateStatements(b).filter((s) => s.status === 'actual');
 const rrLast = rr.at(-1);
 const rrPrev = rr.at(-2);
 const s1 = events(b, /公開遞交 S-1/)[0];
+// listing: the first-trading-day event (「…以代號 ANT 開始交易」); before it exists the page says the IPO is pending
+const listed = events(b, /開始交易/)[0];
+const tickerOf = (title: string) => title.match(/代號 ([A-Z]+)/)?.[1];
+/** the latest quarter still comes from the IPO prospectus (SEC FWPs), not from a post-IPO 10-Q or 10-K */
+const fromProspectus = /^sec-fwp/.test(last.src);
 
 // compute and the functional split
 const { compute, other, donation, bartz } = costByNature(last);
@@ -186,7 +191,13 @@ const fmtYi = (v: number) => (v === 0 ? '不變' : `${formatNumber(v, { digits: 
       }。
     </p>
     <p>
-      {s1 && (
+      {s1 && listed && (
+        <>
+          公司在 {dateZh(s1.date)}公開遞交上市申請（S-1）<FcCite k={s1.src} />，{dateZh(listed.date)}起在 Nasdaq{tickerOf(listed.title) ? ` 以代號 ${tickerOf(listed.title)}` : ''} 交易
+          <FcCite k={listed.src} />{fromProspectus ? `；截至 ${dateZh(b.inputs.asOf)}還沒有公布上市後的第一份季報，也沒有公布營收或毛利率財測，所以下面的財報仍是招股書揭露的季度` : ''}。
+        </>
+      )}
+      {s1 && !listed && (
         <>
           公司在 {dateZh(s1.date)}公開遞交上市申請（S-1），截至 {dateZh(b.inputs.asOf)}還沒有掛牌，也沒有公布營收或毛利率財測
           <FcCite k={s1.src} />。
@@ -214,7 +225,7 @@ const fmtYi = (v: number) => (v === 0 ? '不變' : `${formatNumber(v, { digits: 
       }。
     </p>
     <p>
-      {PL} GAAP 營業{oi != null && oi < 0 ? '損失' : '利益'} {usd(oi != null ? Math.abs(oi) : undefined)}{P === '2026Q3' && donation ? `，公司說明主要來自上述短期算力與 ${usd(donation)}員工捐款配捐計畫的非現金費用` : ''}；加回股份基礎給付、非現金捐贈與 Bartz 著作權和解費用的<strong>調整後營業利益</strong>（公司定義的非 GAAP 指標）是 {usd(adjOi)}<FcCite k={last.src} />。GAAP 淨損 {usd(ni != null ? Math.abs(ni) : undefined)}更大，主要是可轉換票據等金融工具隨公司估值上升認列的公允價值變動{fv != null ? `（當季 ${usd(Math.abs(fv))}）` : ''}<FcCite k={last.src} />：這是非現金項目，上市後也會隨這些工具轉換而改變，所以本頁的模型只預測營收、毛利率與營業損益，不預測淨利與 EPS。
+      {PL} GAAP 營業{oi != null && oi < 0 ? '損失' : '利益'} {usd(oi != null ? Math.abs(oi) : undefined)}{P === '2026Q3' && donation ? `，公司說明主要來自上述短期算力與 ${usd(donation)}員工捐款配捐計畫的非現金費用` : ''}；加回股份基礎給付、非現金捐贈與 Bartz 著作權和解費用的<strong>調整後營業利益</strong>（公司定義的非 GAAP 指標）是 {usd(adjOi)}<FcCite k={last.src} />。GAAP 淨損 {usd(ni != null ? Math.abs(ni) : undefined)}更大，主要是可轉換票據等金融工具隨公司估值上升認列的公允價值變動{fv != null ? `（當季 ${usd(Math.abs(fv))}）` : ''}<FcCite k={last.src} />：這是非現金項目，{fromProspectus ? '這些工具上市後怎麼處理、流通股數多少，要等上市後的第一份財報才知道' : '金額隨公司估值與這些工具的條款變動'}，所以本頁的模型只預測營收、毛利率與營業損益，不預測淨利與 EPS。
     </p>
   </div>
   <aside class="mem-basics__aside fc-figs" aria-label="關鍵數字">

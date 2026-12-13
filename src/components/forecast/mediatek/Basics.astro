@@ -8,7 +8,7 @@
 import FlowSteps from '../../content/FlowSteps.astro';
 import FcCite from '../../memory/forecast/FcCite.astro';
 import { fcPct, nextGuidance, paramStarting, periodLabel, spanLabel, type FcBundle } from '../../../lib/forecast-data';
-import { formatMoney, formatMoneyRange, formatNumber } from '../../../lib/format';
+import { formatDate, formatMoney, formatMoneyRange, formatNumber } from '../../../lib/format';
 import { asicFacts, driverAt, guidanceRecord, quarterBack } from './mtk';
 
 interface Props {
@@ -41,11 +41,19 @@ const trainSpan = spanLabel(m.train.from, m.train.to);
 const asic = asicFacts(b);
 const idcNow = driverAt(b, 'smartphone-shipments-idc', last.period);
 const idcYa = driverAt(b, 'smartphone-shipments-idc', ya);
-const idcYoy = idcNow && idcYa ? (idcNow.value / idcYa.value - 1) * 100 : undefined;
+// IDC's own year-on-year change when the point's note states it (「3Q26 最終值，年減 21.2%」, from unrounded units),
+// otherwise computed from the two published figures
+const idcYoyNote = /^[^（]*年(增|減) ([\d.]+)%/.exec(idcNow?.note ?? '');
+const idcYoy = idcYoyNote ? (idcYoyNote[1] === '減' ? -1 : 1) * Number(idcYoyNote[2]) : idcNow && idcYa ? (idcNow.value / idcYa.value - 1) * 100 : undefined;
 const mobYoy = driverAt(b, 'revenue-yoy-mobile', last.period);
-const memEvent = inputs.events.find((e) => e.src === idcNow?.src) ?? inputs.events.find((e) => /記憶體/.test(e.title) && /IDC/.test(e.title));
+// the latest IDC event that explains the memory squeeze (the point's own release, else the newest IDC forecast)
+const memEvent =
+  inputs.events.find((e) => e.src === idcNow?.src) ?? [...inputs.events].reverse().find((e) => /IDC/.test(e.title) && /記憶體/.test(e.detail));
 const fxEvent = inputs.events.find((e) => /匯率|新台幣/.test(e.title) && /毛利率/.test(e.title));
 const fxGm = /每升值 1%，毛利率約減少 ([\d.]+) 個百分點/.exec(fxEvent?.detail ?? '')?.[1];
+// the monthly-revenue event of the guided quarter that reports the ASIC ramp (2026-12-10: November revenue)
+const gStart = g ? `${g.period.slice(0, 4)}-${String((Number(g.period.slice(5)) - 1) * 3 + 1).padStart(2, '0')}-01` : '';
+const ramp = g ? [...inputs.events].reverse().find((e) => e.date >= gStart && /ASIC/.test(e.title) && /營收/.test(e.title)) : undefined;
 const rd = last.extra?.['研究發展費用'];
 const rdShare = rd != null && last.operatingExpenses ? (rd / last.operatingExpenses) * 100 : undefined;
 ---
@@ -83,6 +91,12 @@ const rdShare = rd != null && last.operatingExpenses ? (rd / last.operatingExpen
           ，毛利率財測卻{gPrevGm && g.grossMargin != null ? `從 ${fcPct(gPrevGm.value, 0)} 調低到 ${fcPct(g.grossMargin, 0)}` : '調低'}
           {g.src && <FcCite k={g.src} />}：公司表示資料中心業務的毛利率低於公司平均
           {asic.targetSrc && <FcCite k={asic.targetSrc} />}。
+          {ramp && (
+            <>
+              {formatDate(ramp.date)}公布的 {ramp.title.replace(/：.*$/, '')}，公司說明主要因資料中心 ASIC 營收首度大幅放量
+              <FcCite k={ramp.src} />。
+            </>
+          )}
           {asic.target && (
             <>
               公司對 {asic.target.period} 年的 ASIC 營收目標約 {formatNumber(asic.target.value / 100)} 億美元

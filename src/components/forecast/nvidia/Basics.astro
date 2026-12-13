@@ -95,9 +95,12 @@ const median = sorted.length ? (sorted.length % 2 ? sorted[(sorted.length - 1) /
 const gParam = b.model.parameters.find((p) => p.name.startsWith(`${next} 財測：營收`));
 const noChina = /不含中國資料中心運算營收/.test(gParam?.note ?? '');
 const gKey = gRev?.src;
-// the CFO's preliminary outlook for the next fiscal year (note of the guidance series)
-const fyOutlook = /（(\d{4}-\d{2}-\d{2})）初步預期 (FY\d{4}) 營收年增約 (\d+)%/.exec(gRevS?.note ?? '');
-const fyOutlookKey = fyOutlook ? citesIn(b, gRevS?.note)[0] : undefined;
+// the CFO's latest outlook for the next fiscal year and the earlier preliminary one (note of the guidance series:
+// 「…（2026-11-17）預期 FY2028 營收年增約 75%…；…（2026-08-26）的初步預期是約 70%…」)
+const fyOutlook = /（(\d{4}-\d{2}-\d{2})）(?:初步)?預期 (FY\d{4}) 營收年增約 (\d+)%/.exec(gRevS?.note ?? '');
+const fyPrev = /（(\d{4}-\d{2}-\d{2})）的初步預期是約 (\d+)%/.exec(gRevS?.note ?? '');
+const fyOutlookKeys = fyOutlook ? citesIn(b, gRevS?.note) : [];
+const fyBase = param(b, /^FY\d{4} 營收年增率（基準情境）/);
 const weeks14 = /14 週/.test(gRev?.note ?? '');
 
 // supply commitments
@@ -120,7 +123,7 @@ const range = (lo?: number, hi?: number, digits = 0) => (lo != null && hi != nul
       <strong>毛利率看產品轉換、記憶體成本與存貨提列。</strong>{coreVals.length > 0 && gmVals.length > 0 && `${periodLabel(m.test.from)}–${periodLabel(last)} 的 ${coreVals.length} 季，扣除存貨與採購承諾提列前的「核心毛利率」（本站推算）在 ${n1(Math.min(...coreVals))}–${n1(Math.max(...coreVals))}% 之間，GAAP 毛利率則在 ${n1(Math.min(...gmVals))}–${n1(Math.max(...gmVals))}% 之間。`}{topProv && <>差距主要來自提列：{periodLabel(topProv.q.period, 'long')}{topEvent ? `（${topEvent.title}）` : ''}提列占營收 {n1(topProv.v)}%，GAAP 毛利率降到 {fcPct(actualGrossMargin(b.company, topProv.q))}<FcCite k={topProv.q.src} />{noteKey(b, topProv.q, 'provision') !== topProv.q.src && <FcCite k={noteKey(b, topProv.q, 'provision')!} />}{topEvent && <FcCite k={topEvent.src} />}。</>}{memEvent && gGm && <>財務長在 {formatDate(memEvent.date)}表示記憶體價格漲幅超出預期<FcCite k={memEvent.src} />；{periodLabel(next, 'long')}的毛利率財測為 {gGm.low != null && gGm.high != null ? `${range(gGm.low, gGm.high, 1)}%` : fcPct(gGm.value)}<FcCite k={gGm.src} />{gGmYear && gGmYear.low != null && gGmYear.high != null && <>，{gGmYear.period} 約 {range(gGmYear.low, gGmYear.high)}%<FcCite k={gGmYear.src} /></>}。</>}
     </p>
     <p>
-      輝達每季在財報新聞稿公布下一季的營收、GAAP 毛利率與營業費用財測{band != null && `，營收以中值上下 ${n0(band)}% 表示`}{bandNext != null && band != null && bandNext !== band && `（${periodLabel(next)} 為 ${bandNext}%）`}。{beats.length > 0 && median != null && `${periodLabel(beats[0]![0])} 以來 ${beats.length} 季中，有 ${above} 季的實際營收高於財測中值，中位數高 ${n1(median)}%（本站由各季財測與財報計算）。`}本頁 {periodLabel(next, 'long')}的三種情境以財測加上歷史偏差設定{noChina && <>；財測不含中國資料中心運算營收{gKey && <FcCite k={gKey} />}</>}。{fyOutlook && <>{fyOutlook[2]} 公司沒有數字財測，只有財務長在 {formatDate(fyOutlook[1])}初步預期營收年增約 {fyOutlook[3]}%、屬供給受限的展望{fyOutlookKey && <FcCite k={fyOutlookKey} />}；本頁 {fyOutlook[2]} 的各季數字是模型依雲端資本支出情境推算的結果。</>}
+      輝達每季在財報新聞稿公布下一季的營收、GAAP 毛利率與營業費用財測{band != null && `，營收以中值上下 ${n0(band)}% 表示`}{bandNext != null && band != null && bandNext !== band && `（${periodLabel(next)} 為 ${bandNext}%）`}。{beats.length > 0 && median != null && `${periodLabel(beats[0]![0])} 以來 ${beats.length} 季中，有 ${above} 季的實際營收高於財測中值，中位數高 ${n1(median)}%（本站由各季財測與財報計算）。`}本頁 {periodLabel(next, 'long')}的三種情境以財測加上歷史偏差設定{noChina && <>；財測不含中國資料中心運算營收{gKey && <FcCite k={gKey} />}</>}。{fyOutlook && <>{fyOutlook[2]} 公司沒有數字財測，只有財務長在 {formatDate(fyOutlook[1])}{fyPrev ? '' : '初步'}預期營收年增約 {fyOutlook[3]}%{fyPrev && `（${formatDate(fyPrev[1])}初步預期約 ${fyPrev[2]}%）`}、屬供給受限的展望{fyOutlookKeys.map((k) => <FcCite k={k} />)}；本頁 {fyOutlook[2]} 的各季數字是模型依雲端資本支出情境推算的結果，沒有以公司的展望為錨{fyBase && `（基準情境年增 ${n1(fyBase.value)}%）`}。</>}
     </p>
   </div>
   <aside class="mem-basics__aside fc-figs" aria-label="關鍵數字">

@@ -27,6 +27,26 @@
   - 參數產生器：`scripts/plan/make-update-args.mjs`。
   - `content-wf.js` 新增了 `financials-update` 與 `refresh` 兩種類型，以及 `asOf`（資料基準日）參數。
 
+## ✅ 緊急更新：公司動態、財報模型與過時文字（2026-12-11）
+
+使用者要求「請幫我更新資料」。先做唯讀稽核（`research/plan/audit-2026-12-11.md`），使用者選「只做最急的」：Anthropic、輝達與併購等公司動態、財報模型頁、已經過時的文字；約 366 家公司的季財報與台股月營收、47 個大模型系列、全站 `DATA_DATE`（仍為 2026-10-06）留到下次。
+
+- **抓資料修正**：stockanalysis 改了頁面格式（資料改在 `data:{revenue:[…]}`，日期在 `overviewPeriods`），`scripts/harvest/fin.ts` 的 `extract()` 已相容新舊格式；重抓後 138 家成功、1 家失敗（fermi-america）。
+- **公司動態＋趨勢**（`content-wf.js`，參數由 `research/plan/make-urgent-args-2026-12.mjs` 產生，run `wf_ba282ff1-dc8`，44 個 agent、0 錯誤；查核 1,864 項、修正 211 處）：
+  - 7 家財報＋事件：輝達（FY2027Q3、黃仁勳 11-11 辭職與 11-22 復職、內控重大缺失、12-09 的 10-Q）、Anthropic（11-18 訂價 83 美元、11-19 在 Nasdaq 以 ANT 掛牌；財報檔改為招股書的 7 季 US GAAP 數字）、CrowdStrike（收購 Zscaler）、Modine（更名 Modexus Solutions、三星收購）、Tempus AI（完成收購 Personalis）、特斯拉與 SpaceX（合併評估終止、Apollo 租約約 513 億美元）。
+  - 19 家公司事件與過期文字：World Labs 與 Taalas 併入 AMD（11-13、11-17）、Character.AI 拍賣結果、Cohere 完成收購 AISLE、Amazon 與 Decart、Cognition 780 億美元估值、CoreWeave 增資、Blaize 執行長異動與財報不可依賴、Nscale 上市延至 2027、階躍星辰暫停港股上市、Jio Platforms 10-28 在印度掛牌等。
+  - 5 篇趨勢：AI 上市潮、著作權與資料授權（和解金首批發放）、前沿資安能力、主權 AI（EuroHPC 截止日延後）、美中出口管制（BIS 遠端存取規則 11-19 生效、正式廢止 AI 擴散規則）。
+- **跨頁一致性**（1 個 agent）：10 個檔案的同一批事實改為最新（World Labs／Taalas 完成收購、Modexus 新名、Anthropic 掛牌、Character.AI 拍賣、台積電子公司認購 Anthropic N 類股）。
+- **名冊**（主 session，依已查核的公司頁）：anthropic 與 reliance-jio 改為上市（NASDAQ ANT、NSE JPL）；world-labs、taalas 改為 acquired、parent amd；modine 名稱改為 Modexus Solutions（id 不變）；blaize 總部改為聖荷西；另更新 20 家的 statusNote、aleph-alpha 的模型名（Bienenelfe，原名 Kolibri）、hugging-face 的收購金額說明。
+- **財報模型**（`research/plan/workflows/forecast-update-wf.js`，run `wf_8658ce1f-11f`，12 個 agent、0 錯誤；另 2 個 agent 處理美光）：
+  - 群聯：11 月營收、庫藏股 200 萬股（EPS 股數扣除）、TrendForce 11-19 下修 NAND 4Q26 為 +8–13%、1Q27 −0–5%（`market-prices.yaml`）。2027 年基準 EPS 555.2 → 436.1 元。
+  - 美光：NAND 情境路徑改用新預測，FY2027 基準 EPS 182.94 → 175.11 美元；FY2027Q1 基準營收 596 億美元，略低於財測下緣。`nand.yaml` 與名詞、環節、趨勢各一處同步；`dram.yaml` 加入 TrendForce 11-27 的 2027–2028 年展望，記憶體專題的風險段落改用 11 月的 NAND 預測。
+  - 台積電、聯發科：11 月營收與 12 月隱含值；聯發科基準第四季高於財測上緣（12 月需月增約 39%），頁面已說明。
+  - 輝達：法說會逐字稿（FY2028 約 75%）、10-Q 地區與客戶集中度、11 月約 127 億美元未實現利益計入 FY2027Q4（基準 EPS 2.98 → 3.42），執行長事件與內控缺失；基準情境沒有拉到公司展望，頁面說明差距。
+  - Anthropic：改為已上市的文字（`FC_META.anthropic`、Basics、限制說明），數字不變。SpaceX／特斯拉：Apollo 租約與合併終止，數字不變。
+- **驗證**：`astro check` 0 錯誤；`check-forecast`（9 家都可重現）、`check-memory`、`validate-data`（1,659 檔）、`check-zh`、`check-content-rules`、`check-roster` 0 錯誤；`BASE_PATH=/ai-chain/` 建置 873 頁，連結 35,703 條 0 失效；海報 24 個場景 0 問題；預算通過，其中 `/memory/` HTML 壓縮後 200.1 KB（NAND 圖表多一季預測欄），上限由 200 KB 改為 210 KB 並在 `scripts/check-budgets.ts` 註明原因；E2E 1,747 項通過、1 項略過（第一次在高負載下 44 項逾時，只重跑這些後全部通過）；axe 48 項通過（總覽、輝達、Anthropic、聯發科模型頁，記憶體專題、群聯、美光，Anthropic、輝達、Modexus、World Labs 公司頁，AI 上市潮；淺色與深色、桌機與手機）。
+- **待追蹤**：美光 FY2027Q1（12-17）；Character.AI 出售聽證（12-14／15）與交割（約 12-31）；Cohere／Aleph Alpha 合併仍未完成；Anthropic 著作權和解最後一期（約 12-20）；Nscale 的輝達增資與 Anthropic 第二棟合約；Blaize 重編財報（`financials/blaize.json` 尚未加註）；HPE FY2026Q4 與 Nittobo 上半年財報檔；階躍星辰 Step 5、World Labs 模型頁（Marble 2027-01-08 停止服務）、OpenAI GPT-6.2 等模型頁留給下次大模型更新。
+
 ## ✅ 財報模型：輝達與 Anthropic（2026-11-18 上線）
 
 使用者要求：輝達等 FY2027Q3 財報（2026-11-17 美股盤後）公布後再做；之後加做 Anthropic（2026-10-26 公開 S-1，預計 11-18 訂價、11-19 在 Nasdaq 以 ANT 掛牌）。
@@ -40,7 +60,7 @@
   - Anthropic「年化營收換算模型」：5 季回測，代入當季年化營收時營收誤差 6.9%，只用季初資訊時 17.8%（對天真模型不顯著）；嚴格只用季初以前說法約 32%。基準 2026Q4 營收 223 億美元（191–230 億）、毛利率約 86%；2027 年 1,541 億美元（1,274–1,777 億）。只預測營收、毛利率與營業損益，不預測淨利與 EPS（淨損主要是金融工具公允價值變動）。頁面有利益揭露（本站由 Claude 撰寫），風險因素與成長數字並列。
 - **共用程式的修改**（審查 agent）：頁首在延續成長的天真模型較準時也列出它；敏感度表的「變動」欄可引用來源；`/companies/<id>/` 模型頁連結的頁尾依各公司 `noticeInputs`；專題卡片避免單字換行；沒有 EPS 預測時摘要卡隱藏 EPS 列、候選模型註腳不提 EPS；`oiLabel` 為「營業損益」時手機卡片也用同一詞；`/companies/anthropic/` 補上模型頁連結並改寫「沒有公開財報」的說明。群聯、美光頁內容不變。
 - **驗證**：`astro check` 0 錯誤；`check-forecast`（9 家都可重現）、`validate-data`、`check-zh`、`check-content-rules`、`check-memory`、`check-roster` 0 錯誤；`BASE_PATH=/ai-chain/` 建置後連結 873 頁、35,245 條 0 失效；預算與海報通過；E2E 1,747 項通過（1 項略過）；axe 32 項通過（總覽、輝達與 Anthropic 模型頁和公司頁、台積電、SpaceX、美光，淺色與深色、桌機與手機）。
-- **待辦**：`/companies/anthropic/` 的公司內容仍停在 2026-10-06（寫「私人公司」、年化營收到 5 月），要在 11-19 掛牌後依 `docs/UPDATING.md` 更新，並把 `FC_META.anthropic.nameFull` 的「預計代號 ANT」改掉；輝達 11-17 法說會逐字稿公布後，複查 FY2028 毛利率（72–73%）與營收（約 70%）的錨點。
+- **待辦**（2026-12-11 已完成，見上一節）：`/companies/anthropic/` 的公司內容仍停在 2026-10-06（寫「私人公司」、年化營收到 5 月），要在 11-19 掛牌後依 `docs/UPDATING.md` 更新，並把 `FC_META.anthropic.nameFull` 的「預計代號 ANT」改掉；輝達 11-17 法說會逐字稿公布後，複查 FY2028 毛利率（72–73%）與營收（約 70%）的錨點。
 
 ## ✅ 財報模型專題 `/forecast/`：台積電、聯發科、SpaceX、特斯拉（2026-11-18 上線）
 

@@ -21,7 +21,7 @@ import {
   actualSeries, annualLaunches, at, geoGrowth, lastN, meanOf, num, pct, pointOf, pp, qText, quarterTable, signed, signedYi, thousands, yi, type SQ,
 } from './spacex-lib';
 
-const GENERATED_ON = '2026-11-17';
+const GENERATED_ON = '2026-12-11';
 const TRAIN = { from: '2025Q1', to: '2025Q2' }; // 第一個測試季的訓練資料；之後每季擴張到 t−1
 const TEST = { from: '2025Q3', to: '2026Q3' };
 const LAST = '2026Q3';
@@ -34,6 +34,9 @@ const QUARTER_DAYS = 92; // 2026 年第四季天數，用來把第三季的 48 �
 const CONN_ONE_OFF_PP = 3; // 第三季連網毛利率約 3 個百分點為關稅退款等一次性利益（tr-q3-2026）
 const BEAR_AI_GM_CUT = 5; // 保守情境 2027 年 AI 部門毛利率比第四季反推值低 5 個百分點（本模型假設）
 const TAX_RATE = 21; // 美國聯邦法定稅率（本模型假設；公司未提供稅率展望）
+// 2026-12-01 與 Apollo 簽訂的 GPU 設備融資租賃主約（sec-8k-apollo-lease）：設備購買價最高約 513 億美元、租金中融資成本部分約 436 億美元、
+// 加權平均利率約 8.28%、每批租期約 5 年。模型的營收與資本支出都沒有直接使用這些數字，只在文字中說明租賃對資本支出與業外收支的影響。
+const LEASE = { date: '2026-12-01', equipment: 51300, financed: 43600, rate: 8.28 };
 
 /* ───────────── context ───────────── */
 
@@ -630,7 +633,7 @@ export function buildModel(inputs: CompanyInputs, _prices?: MarketPrices, driver
       ...hist((r) => (100 * r.capex) / r.revenue, 0),
       { period: '2026Q4', value: round((100 * capexQ4.value) / base[0]!.rev, 0), status: 'forecast' as const },
     ],
-    note: `現金流量表的購置不動產廠房設備支出 ÷ 營收，本站計算。2026Q4 以財務長財測中值 ${yi(capexQ4.value)}（${thousands(capexQ4.low! / 100)}–${yi(capexQ4.high!)}）除以基準情境營收。以融資租賃取得的 GPU（例如 2026-10 與 Apollo 約 400 億美元的租賃承諾）不計入資本支出。`,
+    note: `現金流量表的購置不動產廠房設備支出 ÷ 營收，本站計算。2026Q4 以財務長財測中值 ${yi(capexQ4.value)}（${thousands(capexQ4.low! / 100)}–${yi(capexQ4.high!)}）除以基準情境營收。以融資租賃取得的 GPU 不計入資本支出，例如 ${LEASE.date} 與 Apollo 簽訂的租賃主約，設備購買價最高約 ${yi(LEASE.equipment)}（sec-8k-apollo-lease）。`,
   });
 
   /* ── parameters ── */
@@ -649,7 +652,7 @@ export function buildModel(inputs: CompanyInputs, _prices?: MarketPrices, driver
     { name: '模型未調整的 2026Q4 合併毛利率', value: round(q4raw.gm, 1), unit: '%', note: `部門毛利率全部沿用第三季（連網扣除一次性利益）時的結果，比財務長的說法高 ${num(q4raw.gm - gmQ2, 1)} 個百分點。` },
     { name: '營業費用（不含併購相關股份基礎給付）每季成長', value: round(F.opexG, 1), unit: '%', note: `2025Q3 至 2026Q3 的幾何平均（${yi(opexExAcq(row(ctx, addQ(LAST, -4))))} → ${yi(F.opexExAcq)}），三個情境相同。` },
     { name: '併購相關股份基礎給付（每季）', value: round(F.acqSbcQ, 0), unit: '百萬美元', note: `第三季 48 天認列 ${thousands(last.sbcAcq)} 百萬美元換算整季並假設持平（本模型假設）。Cursor 併購另有 234 億美元的股權獎酬要在員工後續服務期間認列（pr-q3-2026），公司未揭露各期金額。` },
-    { name: '業外收支（每季）', value: round(F.nonOp, 0), unit: '百萬美元', note: `2026Q3 利息收入 ${thousands(last.interestIncome)} 減利息費用 ${thousands(last.interestExpense)}；不含投資公允價值變動等其他收支（第三季 ${thousands(last.other)}，含對 The Boring Company 投資的利益 5.61 億美元）。` },
+    { name: '業外收支（每季）', value: round(F.nonOp, 0), unit: '百萬美元', note: `2026Q3 利息收入 ${yi(last.interestIncome, 2)}減利息費用 ${yi(last.interestExpense, 2)}；不含投資公允價值變動等其他收支（第三季 ${yi(last.other, 2)}，含對 The Boring Company 投資的利益 5.61 億美元），也不含 Apollo 設備融資租賃起租後的利息（見限制）。` },
     { name: '所得稅率', value: TAX_RATE, unit: '%', note: '美國聯邦法定稅率，本模型假設；稅前虧損時不計所得稅利益。公司過去各季的稅負與稅率差異很大（2026Q3 認列所得稅利益 3.9 億美元）。' },
     { name: '稀釋加權平均股數', value: round(F.shares, 0), unit: '百萬股', note: '2026Q3 的值，預測期持平（本模型假設）；Cursor 併購與股份基礎給付會增加股數。' },
     { name: '2027Q1 營收財測中值', value: g27.value, unit: '百萬美元', note: `財務長 2026-10-20 財測 ${thousands(g27.low! / 100)}–${yi(g27.high!)}（tr-q3-2026）；基準情境模型值 ${yi(q1.base.rev)}，${guideText(q1.base.rev)}。` },
@@ -740,18 +743,18 @@ export function buildModel(inputs: CompanyInputs, _prices?: MarketPrices, driver
     `回測是條件式的：代入當季實際的用戶數、客戶發射次數與額定算力（Cursor 營收也用實際值），衡量的是「驅動因子已知時」模型拆解營收的能力；驅動因子改用趨勢推估時營收誤差升到 ${pct(EA.revenue!.mape!)}。2026 年第二、三季的大幅低估來自季中新簽的雲端算力合約，任何只看過去資料的模型都難以事前預知。`,
     `AI 營收高度集中：2026 年第三季單一 AI 客戶（Customer B）占合併營收 ${num(at(actualSeries(drivers, 'customer-b-share'), LAST, 'customer B'), 1)}%，雲端算力合約多可提前 90 天通知終止；未完成合約只計不可取消期間，基準情境未來四季的合約型營收只有約 ${num((100 * bl12) / next4Contract, 0)}% 有未完成合約支撐。2027 年的算力擴充（樂觀情境的約 ${num(gw27.value, 0)} GW 是執行長口頭目標）與每瓦營收都是假設，三個情境 2027 年營收相差約 ${num(y27.bull.rev / y27.bear.rev, 1)} 倍。`,
     `新增算力的每瓦年營收（約 ${num(dataYieldW, 1)} 美元）只由 2026 年第二到第三季一次變化估計，平均每 GW 版本與本模型的回測差距也集中在${segConcentrated ? ` ${qText(segTop.p)}` : '少數幾季'}。這段增量包含 5 月起的 Anthropic 合約第一次整季認列（第二季已開始認列，所用算力在第二季已上線），因此可能高估新算力的變現速度；它與財務長「略高於每瓦 30–50 美元上緣」的說法相近，基準與樂觀情境假設之後新增的算力都和這段增量一樣變現（自用比例不變）。新增算力每瓦少 10 美元，基準情境 2027 年營收變動約 ${signed(sensYieldDown, 1)}（見敏感度）。`,
-    `毛利率：部門毛利率沿用最近一季或最近四季，沒有分開建模折舊、電力與新算力爬坡成本；Cursor 的毛利率未單獨揭露，模型以 AI 部門整體毛利率計；2026 年第四季的 AI 部門毛利率是依財務長「與第二季相近」的口頭說法反推（未給數字）。以融資租賃取得的 GPU（2026-10 與 Apollo 約 400 億美元的租賃承諾，2027 上半年起租）不計入資本支出，租賃成本與利息會影響之後的毛利率與淨利。`,
+    `毛利率：部門毛利率沿用最近一季或最近四季，沒有分開建模折舊、電力與新算力爬坡成本；Cursor 的毛利率未單獨揭露，模型以 AI 部門整體毛利率計；2026 年第四季的 AI 部門毛利率是依財務長「與第二季相近」的口頭說法反推（未給數字）。以融資租賃取得的 GPU 不計入資本支出：${LEASE.date} 與 Apollo 簽訂的租賃主約，設備購買價最高約 ${yi(LEASE.equipment)}，租金中屬於融資成本的部分約 ${yi(LEASE.financed)}、加權平均利率約 ${num(LEASE.rate, 2)}%，每批租期約 5 年（sec-8k-apollo-lease）；10 月的承諾函預計 2027 上半年起隨 GPU 交貨陸續起租（sec-8k-apollo）。起租後要認列使用權資產攤提與租賃利息；全部設備都起租時，一年利息最多約 ${yi(LEASE.financed * LEASE.rate / 100)}（本站以融資成本 × 利率粗估；本金逐季攤還，實際依各批起租時間而定），模型的業外收支沿用 2026Q3 的利息收支，沒有扣除這筆利息。`,
     '營業費用、併購相關股份基礎給付（Cursor 的 234 億美元股權獎酬認列時程未揭露）、業外收支、21% 稅率與股數都是簡化假設；Cursor 營收只有第三季 48 天的資料，預測期假設持平。EPS 對這些假設很敏感。',
     ...(() => {
       const q3s = ctx.rows.filter((r) => r.period.endsWith('Q3'));
       const rest = ctx.rows.filter((r) => !r.period.endsWith('Q3')).map((r) => r.launchDev);
       if (q3s.length < 2 || Math.min(...q3s.map((r) => r.launchDev)) <= Math.max(...rest)) return [];
-      return [`太空部門的發射與開發營收用最近四季平均，但 ${q3s.map((r) => r.period.slice(0, 4)).join('、')} 年都是第三季最高（${q3s.map((r) => thousands(r.launchDev)).join('、')} 百萬美元，其他季度 ${thousands(Math.min(...rest))}–${thousands(Math.max(...rest))} 百萬美元），可能有季節性，模型沒有處理；太空部門只占基準情境 2027 年營收約 ${num((100 * y27.base.space) / y27.base.rev, 1)}%，對合併數影響小。`];
+      return [`太空部門的發射與開發營收用最近四季平均，但 ${q3s.map((r) => r.period.slice(0, 4)).join('、')} 年都是第三季最高（${q3s.map((r) => num(r.launchDev / 100, 1)).join('、')} 億美元，其他季度 ${num(Math.min(...rest) / 100, 1)}–${num(Math.max(...rest) / 100, 1)} 億美元），可能有季節性，模型沒有處理；太空部門只占基準情境 2027 年營收約 ${num((100 * y27.base.space) / y27.base.rev, 1)}%，對合併數影響小。`];
     })(),
-    'SpaceX 與 Tesla 的董事會已各自成立特別委員會評估合併（尚無決定），EchoStar 與 800 MHz 頻譜收購、Starship 商業發射與 Starlink 直連手機服務等事件都可能改變營收結構，模型沒有納入。',
+    'SpaceX 與 Tesla 各自成立特別委員會評估的合併，已在 2026-12-07 因無法就價格與其他條件達成協議而終止（sec-8k-merger-end），模型維持 SpaceX 單獨的財報；EchoStar 與 800 MHz 頻譜收購、Starship 商業發射與 Starlink 直連手機服務等事件都可能改變營收結構，模型沒有納入。',
   ];
 
-  const sourceKeys = ['sec-424b4', 'pr-q2-2026', 'pr-q3-2026', 'sec-10q-q2-2026', 'sec-10q-q3-2026', 'tr-q2-2026', 'tr-q3-2026', 'sec-fwp-google', 'sec-8k-apollo', 'sec-companyfacts'];
+  const sourceKeys = ['sec-424b4', 'pr-q2-2026', 'pr-q3-2026', 'sec-10q-q2-2026', 'sec-10q-q3-2026', 'tr-q2-2026', 'tr-q3-2026', 'sec-fwp-google', 'sec-8k-apollo', 'sec-8k-apollo-lease', 'sec-8k-merger-end', 'sec-companyfacts'];
 
   const out: ModelOutput = {
     company: 'spacex',

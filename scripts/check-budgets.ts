@@ -60,9 +60,9 @@ const HTML_EXCEPTIONS: Record<string, { budget: number; reason: string }> = {
     reason: 'the whole company table is server-rendered, so filters, sorting and the no-JS view need no data fetch',
   },
   '/memory/': {
-    budget: 200 * KB,
+    budget: 210 * KB,
     reason:
-      'memory topic: four markets, 59 fabs, 36 expansions and ~213 merged sources on one page; every [n] citation links to /memory/#src-<key> and the topic cards on other pages link to /memory/#<market>; measured ≈ 163 KB on the dev server (2026-10-23)',
+      'memory topic: four markets, 59 fabs, 36 expansions and ~213 merged sources on one page; every [n] citation links to /memory/#src-<key> and the topic cards on other pages link to /memory/#<market>; measured ≈ 163 KB on the dev server (2026-10-23); ≈ 200.1 KB gzip after the 2026-12-11 update (NAND 2027 Q1 forecast point adds a column to every NAND chart), so the budget was raised from 200 KB to 210 KB',
   },
   '/glossary/': {
     budget: 300 * KB,

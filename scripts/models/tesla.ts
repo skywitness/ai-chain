@@ -14,7 +14,7 @@ import { companyDrivers, companyInputs, marketPrices, type CompanyDrivers, type 
 import { addQ, mean, metrics, predict, qIndex, qRange, round, sum, type Pair } from './lib';
 import { BASIC, driver, driverMap, drvOf, fitRegression, fitUnit, histTo, quarterTable, rulesAt, seasonalGuess, step, type Drv, type DriverMap, type Over, type TQ, type UnitParams } from './tesla-lib';
 
-const GENERATED_ON = '2026-11-17';
+const GENERATED_ON = '2026-12-11';
 const FIRST = '2018Q3'; // 第一個有監管積分、租賃交車與季度儲能部署的季度
 const TRAIN_FROM = '2018Q4'; // 第一個能算出季變化的季度
 const TRAIN_TO = '2024Q4';
@@ -172,6 +172,12 @@ const usd = (v: number, d = 2) => `${signed(v, d, '')} 美元`;
 const veh = (v: number) => `${num(v, 0)} 輛`;
 const annualPct = (gq: number) => (Math.exp(4 * gq) - 1) * 100;
 const yiSigned = (m: number) => `${signed(m / 100, 1, '')} 億美元`;
+/** 百萬美元 → 1 億以上寫「x.x 億美元」，不到 1 億寫「x,x00 萬美元」（頁面只會把緊接「百萬美元」的那個數字換成億，列舉時每個數字都要自帶單位）。 */
+const amt = (m: number) => (Math.abs(m) >= 100 ? `${num(m / 100, 1)} 億美元` : `${num(Math.round(m) * 100, 0)} 萬美元`);
+/** 百萬美元的列舉 → 「a、b、c 億美元」。 */
+const yiList = (ms: number[], d = 1) => `${ms.map((m) => num(m / 100, d)).join('、')} 億美元`;
+// 特斯拉持有的 SpaceX 股權 2026-09-30 公允價值（百萬美元，sec-10q-q3-2026 Note 2）；只用於限制中的敏感度文字
+const SPACEX_STAKE_FV = 2865;
 
 /* ───────────── build ───────────── */
 
@@ -288,7 +294,7 @@ export function buildModel(inputs: CompanyInputs, _prices: MarketPrices | undefi
   const msU = multi(unitTr.P);
   const msB = multi(BASIC);
   const lo = (v: number) => (v < 0 ? '低' : '高');
-  const vsBasic = `與不估計參數的「上季單價直接放大」相比，${test.length} 季中本模型營收誤差明顯較小（差 0.5 個百分點以上）的有 ${wins} 季、明顯較大的 ${losses} 季、其餘 ${test.length - wins - losses} 季相近；${sumGap > 0 && top.d >= 0.5 * sumGap ? '平均誤差的差距主要來自' : '本模型領先最多的是'} ${top.p}（本模型 ${pct(ape('unit-model', top.p))}、上季單價放大 ${pct(ape('unit-basic', top.p))}；該季本模型的汽車銷售營收${lo(topAuto)}估 ${num(Math.abs(topAuto), 0)}、能源營收${lo(topEn)}估 ${num(Math.abs(topEn), 0)} 百萬美元${Math.sign(topAuto) !== Math.sign(topEn) ? '，部分互相抵銷' : ''}）。逐季差距的成對 t 值（差距平均 ÷ 標準誤，絕對值小於 2 通常視為不顯著）為 ${num(gapT, 1)}，${gapSig ? '差距在統計上顯著' : '差距在統計上不顯著'}。`;
+  const vsBasic = `與不估計參數的「上季單價直接放大」相比，${test.length} 季中本模型營收誤差明顯較小（差 0.5 個百分點以上）的有 ${wins} 季、明顯較大的 ${losses} 季、其餘 ${test.length - wins - losses} 季相近；${sumGap > 0 && top.d >= 0.5 * sumGap ? '平均誤差的差距主要來自' : '本模型領先最多的是'} ${top.p}（本模型 ${pct(ape('unit-model', top.p))}、上季單價放大 ${pct(ape('unit-basic', top.p))}；該季本模型的汽車銷售營收${lo(topAuto)}估 ${amt(Math.abs(topAuto))}、能源營收${lo(topEn)}估 ${amt(Math.abs(topEn))}${Math.sign(topAuto) !== Math.sign(topEn) ? '，部分互相抵銷' : ''}）。逐季差距的成對 t 值（差距平均 ÷ 標準誤，絕對值小於 2 通常視為不顯著）為 ${num(gapT, 1)}，${gapSig ? '差距在統計上顯著' : '差距在統計上不顯著'}。`;
   const vsBasicMulti = `代入實際交車、往前 2–4 季的多季回測（起點 ${TRAIN_TO}–${addQ(TEST_TO, -2)}，共 ${msU.n} 組、彼此重疊）：營收誤差本模型 ${pct(msU.rev)}、上季單價放大 ${pct(msB.rev)}；毛利率誤差 ${num(msU.gm, 2)} 對 ${num(msB.gm, 2)} 個百分點${msU.gm > msB.gm ? '，本模型較差' : ''}；服務及其他營收按前八季趨勢成長的部分在多季時明顯較準（往前 4 季的服務營收平均誤差 ${num(msU.sv4, 0)} 百萬美元，不成長為 ${num(msB.sv4, 0)} 百萬美元），所以基準與樂觀情境保留這個成長規則。`;
 
   // 營業費用規則：訓練期與測試期的一季前誤差（上季不變 vs 近八季平均增加額）
@@ -320,7 +326,7 @@ export function buildModel(inputs: CompanyInputs, _prices: MarketPrices | undefi
   const range = (xs: number[], d = 1, unit = '%') => `${num(Math.min(...xs), d)}${unit}–${num(Math.max(...xs), d)}${unit}`;
   const enGmRange = range(y26q.map((r) => 100 * (1 - r.enC / r.en)));
   const gmRange = range(y26q.map((r) => r.gm));
-  const creditsList = y26q.map((r) => num(r.credits, 0)).join('、');
+  const creditsList = yiList(y26q.map((r) => r.credits), 2);
   const fsd = driver(dm, 'fsd-subscriptions').get(LAST);
   const capex25 = qRange('2025Q1', '2025Q4').map((p) => A(p).capex / 100);
   const capex26 = qRange('2026Q2', LAST).map((p) => num(A(p).capex / 100, 0)).join('、');
@@ -392,7 +398,7 @@ export function buildModel(inputs: CompanyInputs, _prices: MarketPrices | undefi
       description: '在「上季單價直接放大」之上，用訓練期資料估計售價與成本的變化：每輛車售價有長期趨勢，並隨高價車款（Model S／X、Cybertruck）占比上升而提高；每輛車成本除了趨勢與車款組合，還有「量大時固定成本被攤薄」的效果；能源營收對儲能部署的彈性小於 1（營收含太陽能等不隨部署變動的部分）；服務及其他營收按前八季平均成長率成長。監管積分幾乎沒有成本，直接墊高毛利率，所以單獨處理。',
       equations: eqUnit,
       metrics: mt('unit-model'), selected: true,
-      note: `以 ${TRAIN_FROM}–${TRAIN_TO} 共 ${unitTr.n} 季估計：${fitNote(unitTr)}。毛利率規則依訓練期一季前的分段毛利誤差選擇（能源：上季 ${num(unitTr.ruleErr.en.last, 0)}、前四季平均 ${num(unitTr.ruleErr.en.ttm, 0)} 百萬美元；服務：${num(unitTr.ruleErr.sv.last, 0)}、${num(unitTr.ruleErr.sv.ttm, 0)} 百萬美元）。選擇規則：在代入當季實際交車與部署的三個模型（交車與部署迴歸、單位經濟上季單價放大、本模型）中，取「營收 MAPE（%）＋ 毛利率 MAE（個百分點）」最小者：本模型 ${num(score('unit-model'), 2)}、上季單價放大 ${num(score('unit-basic'), 2)}、迴歸 ${num(score('regression'), 2)}。${vsBasic}${vsBasicMulti}${beatsGm ? '' : `本模型的營收誤差遠小於天真模型（${pct(sel.revenue!.mape!, 1)} 對 ${pct(nv.revenue!.mape!, 1)}），但毛利率誤差 ${num(sel.grossMargin!.mae, 2)} 個百分點並沒有比天真模型（${num(nv.grossMargin!.mae, 2)} 個百分點）小：特斯拉的毛利率常被保固費用、關稅相關利益與退款等一次性項目推動，模型沿用上季的每輛車成本與分段毛利率，會把上季的一次性項目帶進下一季。`}`,
+      note: `以 ${TRAIN_FROM}–${TRAIN_TO} 共 ${unitTr.n} 季估計：${fitNote(unitTr)}。毛利率規則依訓練期一季前的分段毛利誤差選擇（能源：上季 ${amt(unitTr.ruleErr.en.last)}、前四季平均 ${amt(unitTr.ruleErr.en.ttm)}；服務：上季 ${amt(unitTr.ruleErr.sv.last)}、前四季平均 ${amt(unitTr.ruleErr.sv.ttm)}）。選擇規則：在代入當季實際交車與部署的三個模型（交車與部署迴歸、單位經濟上季單價放大、本模型）中，取「營收 MAPE（%）＋ 毛利率 MAE（個百分點）」最小者：本模型 ${num(score('unit-model'), 2)}、上季單價放大 ${num(score('unit-basic'), 2)}、迴歸 ${num(score('regression'), 2)}。${vsBasic}${vsBasicMulti}${beatsGm ? '' : `本模型的營收誤差遠小於天真模型（${pct(sel.revenue!.mape!, 1)} 對 ${pct(nv.revenue!.mape!, 1)}），但毛利率誤差 ${num(sel.grossMargin!.mae, 2)} 個百分點並沒有比天真模型（${num(nv.grossMargin!.mae, 2)} 個百分點）小：特斯拉的毛利率常被保固費用、關稅相關利益與退款等一次性項目推動，模型沿用上季的每輛車成本與分段毛利率，會把上季的一次性項目帶進下一季。`}`,
     },
     {
       id: 'unit-model-ex-ante', name: '單位經濟模型（事前版本：交車與部署也要預測）',
@@ -461,21 +467,21 @@ export function buildModel(inputs: CompanyInputs, _prices: MarketPrices | undefi
     { name: '量的攤提效果 c1（成本對交車量的彈性）', value: round(full.P.cVol, 3), note: `非租賃交車季增 10%，每輛車成本約${full.P.cVol < 0 ? '降' : '升'} ${num(Math.abs(full.P.cVol) * 10, 2)}%；訓練期為 ${num(unitTr.P.cVol, 3)}。效果不大，表示汽車成本大多隨量變動。` },
     { name: '其他車款占比對成本的影響 c2', value: round(full.P.cMix, 3), note: `訓練期為 ${num(unitTr.P.cMix, 3)}；與售價係數 a1 接近，高價車款的售價與成本一起高。` },
     { name: '能源營收對儲能部署的彈性 e1', value: round(full.P.e1, 3), note: `部署增加 10%，能源營收約增 ${num(full.P.e1 * 10, 1)}%；訓練期為 ${num(unitTr.P.e1, 3)}。彈性小於 1，因為能源營收也含太陽能與服務等不隨部署變動的部分，部署量與營收認列的時點也可能不同。` },
-    { name: '能源毛利率（情境起點）', value: round(r0.enGm, 2), unit: '%', note: `全期資料下，一季前的能源毛利誤差以「${full.P.enRule === 'ttm' ? '前四季平均' : '上季'}」較小（上季 ${num(full.ruleErr.en.last, 0)}、前四季平均 ${num(full.ruleErr.en.ttm, 0)} 百萬美元；訓練期選的是「${unitTr.P.enRule === 'ttm' ? '前四季平均' : '上季'}」），情境預測採 ${full.P.enRule === 'ttm' ? `${addQ(LAST, -3)}–${LAST} 平均` : `${LAST} 的值`}。2026 年前三季能源毛利率在 ${enGmRange} 之間：第一季有保固與關稅相關的一次性利益（ex-q1-2026）、第二季有供應商電芯問題的保固費用（ex-q2-2026）。` },
+    { name: '能源毛利率（情境起點）', value: round(r0.enGm, 2), unit: '%', note: `全期資料下，一季前的能源毛利誤差以「${full.P.enRule === 'ttm' ? '前四季平均' : '上季'}」較小（上季 ${amt(full.ruleErr.en.last)}、前四季平均 ${amt(full.ruleErr.en.ttm)}；訓練期選的是「${unitTr.P.enRule === 'ttm' ? '前四季平均' : '上季'}」），情境預測採 ${full.P.enRule === 'ttm' ? `${addQ(LAST, -3)}–${LAST} 平均` : `${LAST} 的值`}。2026 年前三季能源毛利率在 ${enGmRange} 之間：第一季有保固與關稅相關的一次性利益（ex-q1-2026）、第二季有供應商電芯問題的保固費用（ex-q2-2026）。` },
     { name: '服務及其他營收成長（前八季平均）', value: round(annualPct(r0.svG), 1), unit: '%／年', note: `每季約 ${pct((Math.exp(r0.svG) - 1) * 100, 1)}（${addQ(LAST, -8)}–${LAST}）；成長並不平均：${addQ(LAST, -1)} 季增 ${pct((A(addQ(LAST, -1)).sv / A(addQ(LAST, -2)).sv - 1) * 100, 1)}、${LAST} 季增 ${pct((last.sv / A(addQ(LAST, -1)).sv - 1) * 100, 1)}。特斯拉表示車隊擴大與效率改善會讓服務獲利持續成長（ex-q2-2026），但沒有給數字；毛利率沿用 ${LAST} 的 ${pct(r0.svGm, 1)}。` },
     { name: '公司彙整共識隱含的 2026Q4 交車', value: round(pa.implied.dQ4, 0), unit: '輛', note: `2026-09-29 公布的全年共識 ${veh(driver(dm, 'deliveries-consensus-annual').get('2026')!)}減去第一、二季實際與第三季共識 ${veh(consD.get('2026Q3')!)}（第三方估計，consensus-q3-2026）。實際第三季交車 ${veh(A('2026Q3').D)}，比共識多 ${pct((A('2026Q3').D / consD.get('2026Q3')! - 1) * 100, 1)}。` },
     { name: '公司彙整的 2027 年交車共識', value: round(pa.implied.d2027, 0), unit: '輛', note: `2026-09-29 公布（第三方估計，consensus-q3-2026-dtc；報導只寫到萬輛，約 ${num(pa.implied.d2027 / 1e4, 0)} 萬輛），在 ${LAST} 交車公布之前；6 月公布的 2027 年共識較低，當時 2026 年共識還沒上修。2027 年交車約比基準情境的 2026 年多 ${pct((pa.implied.d2027 / (sum(qRange('2026Q1', LAST).map((p) => A(p).D)) + pa.implied.dQ4) - 1) * 100, 1)}。各季依 2023–2025 年平均季節比重分配（第一至第四季 ` + pa.implied.dShares.map((v) => pct(v * 100, 1)).join('、') + '）。' },
     { name: '公司彙整共識隱含的 2026Q4 儲能部署', value: round(pa.implied.gQ4, 1), unit: 'GWh', note: `全年共識 ${num(driver(dm, 'storage-consensus-annual').get('2026')!, 1)} GWh 減第一、二季實際與第三季共識（consensus-q3-2026）。2026 年三季的共識都高於實際（實際比共識少 ${consPeriods.map((p) => pct((1 - A(p).gwh / consG.get(p)!) * 100, 0)).join('、')}），所以基準情境取共識與 ${LAST} 水準（${num(last.gwh, 1)} GWh）的中間。` },
     { name: '租賃交車占比（前四季）', value: round(pa.leaseShare * 100, 2), unit: '%', note: '適用營業租賃會計的交車占總交車比重，2025Q4–2026Q3 合計；預測期三個情境相同。' },
     { name: '營業費用每季增加額（近八季平均）', value: round(below.opexInc8, 0), unit: '百萬美元', note: `${addQ(LAST, -8)} 到 ${LAST} 的營業費用增加額 ÷ 8。訓練期（2020Q4–${TRAIN_TO}）一季前誤差以「上季不變」較小（MAPE ${pct(oxTr.naive.mape!, 1)}，這個規則 ${pct(oxTr.lin8.mape!, 1)}）；測試期營業費用每季增加，這個規則較準（MAPE ${pct(oxTe.lin8.mape!, 1)}，上季不變 ${pct(oxTe.naive.mape!, 1)}），而且特斯拉表示 SI 研發與股份基礎給付推高費用、年底前把 SI 訓練運算擴大到 400 MW（ex-q3-2026），所以三個情境都採這個規則（看過測試期後的選擇，在此揭露）；維持 ${LAST} 水準的影響見敏感度。` },
-    { name: '業外收支（每季，前四季平均）', value: round(below.nonOp, 0), unit: '百萬美元', note: `含利息收支、匯兌與數位資產公允價值變動，波動大；${addQ(LAST, -3)}–${LAST} 各季為 ${l4q.map((r) => num(r.nonOp, 0)).join('、')} 百萬美元。` },
+    { name: '業外收支（每季，前四季平均）', value: round(below.nonOp, 0), unit: '百萬美元', note: `含利息收支、匯兌、數位資產與 SpaceX 股權投資的公允價值變動，波動大；${addQ(LAST, -3)}–${LAST} 各季為 ${yiList(l4q.map((r) => r.nonOp))}。` },
     { name: '歸屬普通股股東淨利 ÷ 稅前淨利（前四季）', value: round(below.niRatio, 3), note: '反映所得稅與少數股權；三個情境相同。' },
     { name: '稀釋股數', value: below.shares, unit: '百萬股', note: `${LAST} 的稀釋加權平均股數，預測期不變。` },
   ];
 
   // ── scenarios
   const creditsText = (s: Scenario) =>
-    s.credits === 'flat' ? `維持 ${LAST} 的 ${num(last.credits, 0)} 百萬美元` : s.credits === 'avg' ? `回到 2026 年前三季平均約 ${num(mean(qRange('2026Q1', '2026Q3').map((p) => A(p).credits)), 0)} 百萬美元` : `每季減半（2026Q4 約 ${num(last.credits / 2, 0)} 百萬美元，2027Q4 約 ${num(last.credits / 32, 0)} 百萬美元）`;
+    s.credits === 'flat' ? `維持 ${LAST} 的 ${amt(last.credits)}` : s.credits === 'avg' ? `回到 2026 年前三季平均約 ${amt(mean(qRange('2026Q1', '2026Q3').map((p) => A(p).credits)))}` : `每季減半（2026Q4 約 ${amt(last.credits / 2)}，2027Q4 約 ${amt(last.credits / 32)}）`;
   const scenarioOut: ModelOutput['scenarios'] = SCENARIOS.map((sc) => {
     const rowsF = fc[sc.id];
     const y26 = Y(sc.id, '2026');
@@ -522,7 +528,7 @@ export function buildModel(inputs: CompanyInputs, _prices: MarketPrices | undefi
             : `模型趨勢之外每季多降 ${num(Math.abs(sc.cpvAdd), 1)}%（本模型假設）：材料成本下降（ex-q1-2026）、BNEF 估計 2025 年電動車電池包均價降到每 kWh 99 美元並預期續降（第三方估計）`,
         src: sc.cpvAdd > 0 ? 'ex-q4-2025' : sc.cpvAdd < 0 ? 'bnef-2025' : 'ex-q3-2026',
       },
-      { name: '監管積分營收', value: `${creditsText(sc)}；2026 年各季為 ${creditsList} 百萬美元，持續下降`, src: 'ex-q3-2026' },
+      { name: '監管積分營收', value: `${creditsText(sc)}；2026 年各季為 ${creditsList}，持續下降`, src: 'ex-q3-2026' },
       { name: '2026 年第四季儲能部署', value: storageQ4, src: sc.storage === 'run-rate' ? 'ex-q3-2026' : 'consensus-q3-2026' },
       { name: '2027 年儲能部署', value: storage27, src: sc.storage === 'run-rate' ? 'ex-q3-2026' : 'consensus-q3-2026-dtc' },
       { name: '能源毛利率', value: `${pct(r0.enGm + sc.enGmAdd, 1)}（${full.P.enRule === 'ttm' ? '前四季平均' : '上季'}${sc.enGmAdd === 0 ? '' : ` ${pp(sc.enGmAdd, 0)}`}）；2026 年前三季在 ${enGmRange} 之間，含一次性保固費用與關稅相關的客戶退款`, src: 'ex-q3-2026' },
@@ -534,7 +540,7 @@ export function buildModel(inputs: CompanyInputs, _prices: MarketPrices | undefi
       period: r.period,
       revenue: round(r.rev, 0), grossMargin: round(r.gm, 2), operatingIncome: round(r.oiF, 0), netIncome: round(r.niF, 0), eps: round(r.epsF, 2),
       known: [],
-      note: `交車 ${veh(r.D)}、每輛車售價 ${num(r.asp, 0)} 美元、成本 ${num(r.cpv, 0)} 美元；汽車營收 ${yi(r.autoSales + r.credits + r.lease)}（監管積分 ${num(r.credits, 0)} 百萬美元）、能源 ${yi(r.en)}（部署 ${num(r.gwh, 1)} GWh）、服務及其他 ${yi(r.sv)}；營業費用 ${yi(r.opexF)}。`,
+      note: `交車 ${veh(r.D)}、每輛車售價 ${num(r.asp, 0)} 美元、成本 ${num(r.cpv, 0)} 美元；汽車營收 ${yi(r.autoSales + r.credits + r.lease)}（監管積分 ${amt(r.credits)}）、能源 ${yi(r.en)}（部署 ${num(r.gwh, 1)} GWh）、服務及其他 ${yi(r.sv)}；營業費用 ${yi(r.opexF)}。`,
     }));
     forecasts.push(
       { period: '2026', revenue: round(y26.rev, 0), grossMargin: round(y26.gm, 2), operatingIncome: round(y26.oi, 0), netIncome: round(y26.ni, 0), eps: round(y26.eps, 2), known: [], note: `第一至第三季為實際值，第四季為模型值；全年交車 ${veh(y26.D)}、儲能部署 ${num(y26.gwh, 1)} GWh。EPS 為四季加總。` },
@@ -549,6 +555,9 @@ export function buildModel(inputs: CompanyInputs, _prices: MarketPrices | undefi
   const opexFlat = sens({ opexMult: 0 });
   const summary = `選定模型是「交車驅動的單位經濟模型」：汽車銷售營收＝非租賃交車 × 每輛車售價、成本＝非租賃交車 × 每輛車成本，再加上監管積分、租賃、隨儲能部署變動的能源營收與服務營收。${TEST_FROM}–${TEST_TO} 回測代入當季實際交車與部署（產銷報告公布後、財報公布前的推估），營收平均誤差（MAPE）${pct(sel.revenue!.mape!, 1)}；不估計參數、只把上季每輛車售價與成本乘上當季交車的版本為 ${pct(M['unit-basic']!.revenue!.mape!, 1)}，${gapSig ? '差距顯著' : '差距在統計上不顯著'}；不知道交車的天真模型為 ${pct(nv.revenue!.mape!, 1)}。毛利率平均誤差 ${num(sel.grossMargin!.mae, 1)} 個百分點，${beatsGm ? `優於天真模型的 ${num(nv.grossMargin!.mae, 1)} 個百分點` : `沒有比天真模型（${num(nv.grossMargin!.mae, 1)} 個百分點）好`}；交車也要事前預測時，營收誤差升到 ${pct(ea.revenue!.mape!, 1)}。基準情境（交車採公司彙整的分析師共識：2026 年第四季隱含約 ${num(pa.implied.dQ4 / 1e4, 1)} 萬輛、2027 年約 ${num(pa.implied.d2027 / 1e4, 0)} 萬輛；營業費用照近八季平均增幅延續）2026 年第四季營收約 ${yi(q4.rev)}、毛利率 ${pct(q4.gm, 1)}；2027 年營收約 ${yi(b27.rev)}（保守至樂觀 ${num(bear27.rev / 100, 0)}–${yi(bull27.rev)}）、毛利率 ${pct(b27.gm, 1)}、營業利益約 ${yi(b27.oi)}（${num(bear27.oi / 100, 0)} 至 ${yi(bull27.oi)}），營業費用若維持 ${LAST} 水準，營業利益多約 ${yi(opexFlat.oi)}。這是依假設推算的模型結果，不是投資建議。`;
 
+  // SpaceX 股價變動 10% 對業外收支的影響（以 2026-09-30 公允價值計）與基準情境第一個預測季的稅前淨利
+  const stake10 = SPACEX_STAKE_FV / 10;
+  const pre0 = base[0]!.oiF + below.nonOp;
   const limitations = [
     `回測代入當季實際的交車量與儲能部署，衡量的是「交車已知時」模型拆解營收與毛利的能力；特斯拉在季末約 2 天後公布產銷報告，比財報早約 3 週，所以這相當於財報前的推估。交車也要事前預測的版本（上一季財報公布後就能做），營收誤差是 ${pct(ea.revenue!.mape!, 1)}（交車本身誤差 ${pct(ea.deliveries!.mape!, 1)}）。選定模型和不估計參數的「上季單價直接放大」差距${gapSig ? '雖然顯著，但樣本只有 7 季' : '在統計上不顯著'}；往前 2–4 季的多季回測中，後者的毛利率誤差${msB.gm < msU.gm ? '反而較小' : '較大'}（${num(msB.gm, 2)} 對 ${num(msU.gm, 2)} 個百分點），估計的售價、成本與能源參數對較長期預測的幫助有限。`,
     `毛利率的回測誤差（${num(sel.grossMargin!.mae, 1)} 個百分點）${beatsGm ? '只略小於' : '沒有小於'}天真模型：${LAST} 每輛車售價與成本只差約 ${num(last.asp - last.cpv, 0)} 美元，售價差 1%，汽車銷售毛利率就差約 ${num(margin1, 1)} 個百分點；2026 年前三季總毛利率在 ${gmRange} 之間跳動，其中有保固費用、關稅相關利益與退款等一次性項目，模型無法事先知道。測試期只有 ${test.length} 季，指標的不確定性很大。`,
@@ -557,12 +566,13 @@ export function buildModel(inputs: CompanyInputs, _prices: MarketPrices | undefi
     `能源營收以 ${LAST} 為起點，該季能源營收部分受關稅相關的客戶退款影響（ex-q3-2026），每 kWh 部署對應的能源營收約 ${num(last.en / last.gwh, 0)} 美元，${addQ(LAST, -3)}–${addQ(LAST, -1)} 為 ${range(qRange(addQ(LAST, -3), addQ(LAST, -1)).map((p) => A(p).en / A(p).gwh), 0, '')} 美元；模型的能源營收對部署彈性約 ${num(full.P.e1, 2)}，部署增加時每 kWh 營收還會下降。退款若只是一次性的，情境的能源營收可能偏低；儲能電池價格下跌（bnef-2025）則可能讓售價續降。`,
     `營業費用是獲利預測中影響最大的假設：近八季平均每季增加約 ${yi1(below.opexInc8)}，三個情境都假設延續，2027 年營業費用約 ${yi(sum(base.slice(1).map((r) => r.opexF)))}。資本支出由 2025 年每季約 ${num(Math.min(...capex25), 0)}–${num(Math.max(...capex25), 0)} 億美元升到 2026 年第二、三季的 ${capex26} 億美元，之後的折舊會逐步進入銷貨成本或營業費用，模型沒有單獨推算折舊。`,
     `Robotaxi、Cybercab、Semi、Optimus 等新業務還沒有單獨揭露的營收與成本，模型沒有分開處理，只隱含在汽車與服務營收的趨勢中；這些業務放量或延後都可能讓實際結果偏離情境。記憶體合約價在 2026 年大幅上漲（TrendForce 估計，見記憶體專題），但特斯拉沒有揭露記憶體成本對每輛車成本的影響，模型沒有使用記憶體價格，影響可用「每輛車銷貨成本」的敏感度估算。`,
-    `業外收支含數位資產公允價值變動，${addQ(LAST, -3)}–${LAST} 單季在 ${num(Math.min(...l4q.map((r) => r.nonOp)), 0)} 至 ${num(Math.max(...l4q.map((r) => r.nonOp)), 0)} 百萬美元之間擺動，淨利與 EPS 的不確定性因此比營業利益更大。淨利 ÷ 稅前淨利的比例（${num(below.niRatio, 3)}）在稅前虧損時也照樣套用，等於假設虧損可以認列所得稅利益；實際上各地區分開課稅，虧損季度的淨損可能更大。`,
+    `業外收支含數位資產與 SpaceX 股權投資的公允價值變動，${addQ(LAST, -3)}–${LAST} 單季在 ${num(Math.min(...l4q.map((r) => r.nonOp)) / 100, 1)} 至 ${num(Math.max(...l4q.map((r) => r.nonOp)) / 100, 1)} 億美元之間擺動，淨利與 EPS 的不確定性因此比營業利益更大。SpaceX 股權 2026-09-30 的公允價值為 28.65 億美元，前九個月認列利益 8.63 億美元、第三季損失 1.42 億美元（sec-10q-q3-2026），之後隨 SpaceX 股價變動：以 9 月底的公允價值計，SpaceX 股價每變動 10%，業外收支約變動 ${yi1(stake10)}${pre0 > 0 ? `，約為基準情境 ${FORECAST[0]} 稅前淨利（${yi1(pre0)}）的 ${pct((100 * stake10) / pre0, 0)}` : ''}（本站計算；模型的業外收支用前四季平均，沒有預測股價）；兩家公司的合併討論已在 2026-12-07 終止（sec-8k-merger-end），模型以特斯拉單獨的財報推估。淨利 ÷ 稅前淨利的比例（${num(below.niRatio, 3)}）在稅前虧損時也照樣套用，等於假設虧損可以認列所得稅利益；實際上各地區分開課稅，虧損季度的淨損可能更大。`,
   ];
 
   const sourceKeys = [
     'sec-companyfacts', 'ex-q3-2026', 'ex-q2-2026', 'ex-q1-2026', 'ex-q4-2025', 'ex-q3-2025', 'deck-q2-2025', 'deck-q4-2024',
     'consensus-q1-2026', 'consensus-q2-2026', 'consensus-q3-2026', 'consensus-q3-2026-dtc', 'bnef-2025', 'letter-q3-2019', 'deck-q4-2020',
+    'sec-10q-q3-2026', 'sec-8k-merger-end',
   ];
 
   return {

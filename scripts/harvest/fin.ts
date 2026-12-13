@@ -46,12 +46,21 @@ function parseArr(src: string): (string | number | null)[] {
 /** Extract the first income-statement data object from a stockanalysis financials page. */
 function extract(html: string) {
   const sec = html.indexOf('id:"revenue-income"');
-  const start = html.indexOf('data:{datekey:[', sec >= 0 ? sec : 0);
-  if (start < 0) return null;
+  // Two page formats: the older one has the dates inside the data object (data:{datekey:[…],revenue:[…]});
+  // since about 2026-12 many pages have data:{revenue:[…]} and the dates in a separate overviewPeriods:{datekey:[…]}.
+  let start = html.indexOf('data:{datekey:[', sec >= 0 ? sec : 0);
+  let periods = '';
+  if (start < 0) {
+    start = html.indexOf('data:{revenue:[', sec >= 0 ? sec : 0);
+    if (start < 0) return null;
+    const p = html.indexOf('overviewPeriods:{datekey:[', start);
+    if (p < 0) return null;
+    periods = html.slice(p, html.indexOf('}', p));
+  }
   const end = html.indexOf('}', start);
   const blob = html.slice(start, end);
   const pick = (k: string) => {
-    const m = blob.match(new RegExp(`[{,]${k}:\\[([^\\]]*)\\]`));
+    const m = blob.match(new RegExp(`[{,]${k}:\\[([^\\]]*)\\]`)) ?? periods.match(new RegExp(`[{,]${k}:\\[([^\\]]*)\\]`));
     return m ? parseArr(m[1]!) : [];
   };
   const cur = html.slice(0, start).match(/currency:"([A-Z]{3})"/g)?.pop()?.slice(10, 13)

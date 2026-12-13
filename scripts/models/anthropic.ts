@@ -25,7 +25,7 @@ import {
   type AQ, type PathPoint, type RRPoint,
 } from './anthropic-lib';
 
-const GENERATED_ON = '2026-11-18';
+const GENERATED_ON = '2026-12-11';
 const TRAIN = { from: '2025Q1', to: '2025Q2' }; // 第一個測試季的訓練資料；之後每季擴張到 t−1
 const TEST = { from: '2025Q3', to: '2026Q3' };
 const LAST = '2026Q3';
@@ -387,7 +387,7 @@ export function buildModel(inputs: CompanyInputs, _prices?: MarketPrices, driver
       description: '假設本季營收與毛利率都和上一季一樣。這是最簡單的對照組：模型如果贏不了它，就沒有存在的價值。Anthropic 的營收在測試期每季成長 47–144%，這種假設會系統性低估。',
       equations: ['營收_t = 營收_t−1', '毛利率_t = 毛利率_t−1'],
       metrics: M.naive!, selected: false,
-      note: `${missText('naive')}。Anthropic 上市前沒有公布任何營收或毛利率財測，2026-11-10 的初步招股書直接揭露第三季實際財報，沒有區間式的初步數字，因此沒有「公司財測」對照組。`,
+      note: `${missText('naive')}。Anthropic 沒有公布任何營收或毛利率財測（2026-11-19 上市後到 ${inputs.asOf} 也沒有），2026-11-10 的初步招股書直接揭露第三季實際財報，沒有區間式的初步數字，因此沒有「公司財測」對照組。`,
     },
     {
       id: 'log-linear-trend', name: '對數線性趨勢（最近四季的成長率外推）',
@@ -566,7 +566,7 @@ export function buildModel(inputs: CompanyInputs, _prices?: MarketPrices, driver
       { name: '2027 年的算力效率（營收 ÷ 算力費用）', value: `由第四季的 ${num(rs[0]!.eff, 2)} 倍逐季移到 ${num(sc.effTarget, 2)} 倍（${qText(sc.effFrom)}的實際值）${sc.id === 'bear' ? '：算力到位但用量或價格跟不上（降價、競爭、出口限制或客戶流失）' : sc.id === 'bull' ? '：長期合約算力取代短期承諾的高價算力，營收成長快於算力' : ''}`, src: 'sec-fwp-ipo-site' },
       { name: '銷貨成本 ÷ 算力費用', value: sc.shareText, src: 'sec-fwp-japan' },
       { name: '算力以外的營業費用與捐贈', value: `營收的 ${pct(100 * ncRatio)}（${qText(LAST)}，不含非現金捐贈）；非現金捐贈每季 ${yi(donationAvg, 1)}（最近四季平均）`, src: 'sec-fwp-eea' },
-      { name: '不預測的項目', value: '淨利與 EPS（淨損主要來自可轉換票據等金融工具的公允價值變動，上市後的股數與轉換條件要等最終招股書）；上市可能帶來的股份基礎給付變化', src: 'sec-fwp-eea' },
+      { name: '不預測的項目', value: `淨利與 EPS（淨損主要來自可轉換票據等金融工具的公允價值變動；這些工具上市後的處理與流通股數要等上市後的第一份季報或年報，截至 ${inputs.asOf} 尚未公布）；上市帶來的股份基礎給付變化`, src: 'sec-fwp-eea' },
     ];
     const forecasts: ModelOutput['scenarios'][number]['forecasts'] = rs.map((r, i) => ({
       period: r.period,
@@ -594,14 +594,14 @@ export function buildModel(inputs: CompanyInputs, _prices?: MarketPrices, driver
     `回測是條件式的：年化營收幾乎就是營收本身的年化，代入季中與季末的年化營收等於事先知道大部分答案，誤差 ${pct(S.revenue!.mape!)} 低估了真正預測的難度。事前版本（只用季初的年化營收）營收誤差 ${pct(EA.revenue!.mape!)}，而且季初的值要用前後兩次說法內插（${leakText}），仍不是嚴格的事前預測；只用季初以前已發布的說法時，可預測的 ${strictOk.length} 季營收 MAPE ${pct(strictMape)}，同期天真模型 ${pct(strictNaive)}。依「與財報同日公布的說法不用」的規則，${qText('2026Q3')}的回測不用 9 月底的 ${yi(rrSep.value)}與 10 月底的 ${yi(rrOct.value)}。`,
     `年化營收的資料點：2026 年 9 月以前來自募資與合作新聞稿（多是「逾」「約」的整數，計算方式未說明），7 月底的 650 億美元是 Bloomberg 引述知情人士（公司未證實）；各說法的時點（例如「5 月稍早」假設為 5 月中）是本模型的假設。換算倍數因此在 2025 年約 ${num(Math.min(...r25), 2)}–${num(Math.max(...r25), 2)}、2026 年第二、三季降到約 ${num(rQ2, 2)}、${num(kQ3, 2)}。預測期改依招股書定義換算（用量計費部分落後 ${USAGE_LAG_DAYS} 天，基準情境相當於倍數 ${num(defRatio.base, 2)}），這個換算方式只有 ${qText(LAST)}一季可以事後對照（${num(kDefQ3, 2)}）；不做落後調整，2026 年第四季營收會低約 ${pct((1 - q4NoLag / q4.base.rev) * 100, 0)}，改用全期平均 ${num(kAll.mean, 2)} 則高約 ${pct((q4kAll / q4.base.rev - 1) * 100, 0)}。招股書也提醒年化營收可能包含之後因違反使用政策被停權客戶的營收。`,
     `2027 年沒有年化營收可用，改以「算力受限」的假設推估：營收 = 算力效率 × 算力費用，算力費用依招股書揭露的未來 12 個月約 707 億美元承諾等比分配。付款承諾不等於費用（自建資料中心、租賃與預付款會先資本化），約 1,862 億美元的承諾附終止權或生效條件；同一個關係（上一季效率 × 當季算力）在回測中營收 MAPE ${pct(CE.revenue!.mape!)}，表現很差，算力效率在最近三季介於 ${num(effLo.e, 2)} 與 ${num(effHi.e, 2)} 倍。樂觀情境的 2027 年營收是保守情境的 ${num(y27.bull.rev / y27.bear.rev, 2)} 倍，營業損益在 ${yi(y27.bear.oi)}與 ${yi(y27.bull.oi)}之間，應看成情境，不是預測精度。`,
-    `毛利率：招股書的風險因素提醒，服務客戶所需的算力可能比相關營收增加得更快、今天簽下的算力日後可能變得較不具成本效益、開放權重模型可能帶來價格壓力（1.1.3、1.1.4、1.1.9 節，sec-fwp-eea）。2025 年毛利率 ${pct(gm2025)}、2026 年第二季 ${pct(row('2026Q2').gm)}、第三季 ${pct(last.gm)}，模型只用「銷貨成本 ÷ 算力費用」與算力效率兩個比例推算，沒有分開建模每 token 成本、硬體世代、短期承諾算力（第三季約 50 億美元，價格明顯高於多年期合約）與降價（Opus 5.5 比 Opus 5 低 20%，an-opus55；Fable 5.2 比 Fable 5.1 低 20%，an-fable52）。模型開發與內部使用的算力計入研發、免費使用的算力計入銷售與行銷，所以毛利率遠高於「營收減全部算力費用」的比率。`,
-    `營業損益：算力以外的營業費用沿用第三季占營收的比例（這個比例在 2026 年第一季到第三季由 ${pct((100 * nonCompute(row('2026Q1'))) / row('2026Q1').revenue, 0)} 降到 ${pct(100 * ncRatio, 0)}，若繼續下降，營業損益會比模型好），非現金捐贈用最近四季平均；上市可能帶來的股份基礎給付變化與上市相關費用，模型沒有納入。第四季的算力費用依承諾等比分配，是本模型的假設；第四季營收由年化營收決定，算力費用每多 10%，第四季營業損益約少 ${yi(0.1 * computePath[0]!)}。不預測淨利與 EPS：淨損主要來自可轉換票據、衍生負債與 SAFE 的公允價值變動（2026 年前九個月 ${yi(fvChange9m, 2)}），以及列在其他收支的票據購買協議公允價值變動（sec-fwp-eea），上市後這些工具如何轉換、流通股數多少，要等最終招股書；截至 2026-11-18 EDGAR 還沒有 424B4，2026-11-17 的 S-1/A 第 3 號主文件本站也未能讀取，無法排除其中有數字修正（sec-submissions）。`,
+    `毛利率：招股書的風險因素提醒，服務客戶所需的算力可能比相關營收增加得更快、今天簽下的算力日後可能變得較不具成本效益、開放權重模型可能帶來價格壓力（1.1.3、1.1.4、1.1.9 節，sec-fwp-eea）。2025 年毛利率 ${pct(gm2025)}、2026 年第二季 ${pct(row('2026Q2').gm)}、第三季 ${pct(last.gm)}，模型只用「銷貨成本 ÷ 算力費用」與算力效率兩個比例推算，沒有分開建模每 token 成本、硬體世代、短期承諾算力（第三季約 50 億美元，價格明顯高於多年期合約）與降價（Opus 5.5 比 Opus 5 低 20%（an-opus55）；Fable 5.2 比 Fable 5.1 低 20%（an-fable52））。模型開發與內部使用的算力計入研發、免費使用的算力計入銷售與行銷，所以毛利率遠高於「營收減全部算力費用」的比率。`,
+    `營業損益：算力以外的營業費用沿用第三季占營收的比例（這個比例在 2026 年第一季到第三季由 ${pct((100 * nonCompute(row('2026Q1'))) / row('2026Q1').revenue, 0)} 降到 ${pct(100 * ncRatio, 0)}，若繼續下降，營業損益會比模型好），非現金捐贈用最近四季平均；上市帶來的股份基礎給付變化與上市相關費用，模型沒有納入。第四季的算力費用依承諾等比分配，是本模型的假設；第四季營收由年化營收決定，算力費用每多 10%，第四季營業損益約少 ${yi(0.1 * computePath[0]!)}。不預測淨利與 EPS：淨損主要來自可轉換票據、衍生負債與 SAFE 的公允價值變動（2026 年前九個月 ${yi(fvChange9m, 2)}），以及列在其他收支的票據購買協議公允價值變動（sec-fwp-eea）；公司在 2026-11-20 完成上市，這些工具上市後的處理與流通股數要等上市後的第一份季報或年報（截至 ${inputs.asOf} 尚未公布，sec-submissions）。依 S-1/A 第 3 號編製的日本公開說明書 FWP 中，年度、前九個月與第三季的主要損益數字、10 月底年化營收與合約承諾都與本模型使用的數字相同（sec-fwp-japan-a3）。`,
     '集中度與關係人：2026 年前九個月前五大客戶約占營收 25%、經雲端業者市集的營收占 44%；Amazon 與 Google 同時是投資人、算力供應商、通路與客戶（sec-fwp-eea）。這些關係的變化會同時影響營收、通路費用與算力成本，模型沒有分開處理。美國國防部的供應鏈風險認定（an-dow）、2026 年 6 月對 Fable 5 與 Mythos 5 的出口限制等事件也可能影響營收，模型沒有納入。',
-    '治理與上市：Anthropic 是公益公司（PBC），長期利益信託（LTBT）選任過半董事，上市後創辦人 LLC 將握有 50.1% 投票權（sec-fwp-eea）。上市預計 2026-11-18 訂價、11-19 起在 Nasdaq 以代號 ANT 交易（sec-fwp-ipo-site），截至資料日尚未訂價；本站不推測發行價格，也不做估值。',
+    '治理與上市：Anthropic 是公益公司（PBC），長期利益信託（LTBT）選任過半董事（sec-fwp-eea）；上市交割前，創辦人 LLC 以 7 美元買下 1 股 F 類普通股，在一般表決事項（包括 T 類以外董事的選任）握有 50.1% 投票權（sec-8k-ipo-close）。公司在 2026-11-18 以每股 83 美元訂價（路演區間 70–78 美元，an-roadshow），11-19 起在 Nasdaq Global Select Market 以代號 ANT 交易（sec-fwp-pricing），11-20 完成交割：含全部行使的超額配售共發行 11.27 億股 A 類普通股，另以發行價私募約 260 億美元的 N 類普通股（sec-8k-ipo-close）。本站不評論股價，也不做估值。',
     '利益揭露：本站由 Anthropic 開發的 Claude 撰寫。為避免偏頗，模型只用招股書與公開資料，成長數字與招股書的風險因素並列，不使用推銷字眼，也不提供投資建議。',
   ];
 
-  const sourceKeys = ['sec-fwp-eea', 'sec-fwp-japan', 'sec-fwp-ipo-site', 'sec-s1', 'sec-submissions', 'an-series-f', 'an-series-g', 'an-google-broadcom', 'an-series-h', 'bbg-65b', 'an-opus55', 'an-fable52', 'an-dow'];
+  const sourceKeys = ['sec-fwp-eea', 'sec-fwp-japan', 'sec-fwp-japan-a3', 'sec-fwp-ipo-site', 'sec-s1', 'sec-submissions', 'sec-fwp-pricing', 'sec-8k-ipo-close', 'an-series-f', 'an-series-g', 'an-google-broadcom', 'an-series-h', 'bbg-65b', 'an-opus55', 'an-fable52', 'an-dow'];
 
   const out: ModelOutput = {
     company: 'anthropic',

@@ -13,7 +13,7 @@ import { companyDrivers, companyInputs, marketPrices, type CompanyDrivers, type 
 import { addQ, chainIndex, mean, metrics, ols, qRange, round, seriesOf, sum, type Pair } from './lib';
 import { bridge, driver, months, pnl, quantile, quarterTable, segUsd, slope0, usdOf, type Below, type MQ, type Pnl, type Seg } from './mediatek-lib';
 
-const GENERATED_ON = '2026-11-17';
+const GENERATED_ON = '2026-12-11';
 const TRAIN_FROM = '2016Q1';
 const TRAIN_TO = '2024Q4';
 const TEST_FROM = '2025Q1';
@@ -28,18 +28,22 @@ const Q_HIGH = 0.9;
 
 /* ───────────── outside assumptions (sources in mediatek-inputs.yaml / -drivers.yaml / market-prices.yaml) ───────────── */
 
-const IDC_2026_YOY = -16.7; // idc-2026-08：IDC 2026-08-26 預測 2026 年全球手機出貨年減 16.7%
+const IDC_2026_YOY = -14.0; // idc-2026-12：IDC 2026-12-02 預測 2026 年全球手機出貨年減 14.0%（2026-08-26 的預測為年減 16.7%，idc-2026-08）
+const IDC_2027_YOY = -12.6; // idc-2026-12：2027 年再年減 12.6%（9.53 億支）；基準情境的 2027 年出貨
+const IDC_2027_CUT = 72; // idc-2026-12：2027 年的預測比 2026 年 8 月時少 72 百萬支；保守／樂觀情境的出貨與基準相差這個幅度
+const IDC_ANDROID_2027 = -15.8; // idc-2026-12：Android 2027 年年減 15.8%（聯發科的手機晶片全部用在 Android 手機）
 const GM_FX_RULE = 0.2; // ir-2q25-call：新台幣每升值 1%，毛利率約減少 0.2 個百分點（預測期採用；回測只用訓練期估計）
 const GM_FX_BASE = ['2026Q1', '2026Q2', '2026Q3']; // 非 ASIC 毛利率的基準：2026 年前三季
-// 2026Q4 的聯準會 H.10 營業日：10/1–11/13 已有 30 日（fed-h10-tw，見 usd-ntd-avg-fed 的 2026Q4 註記），
-// 11/16–12/31 尚有 32 日（扣除感恩節 11/26 與聖誕節 12/25）。保守情境只讓尚未發生的營業日回到財測匯率。
-const FX_DAYS_KNOWN = 30;
-const FX_DAYS_LEFT = 32;
+// 2026Q4 的聯準會 H.10 營業日：10/1–12/4 已有 44 日（fed-h10-tw，2026-12-07 發布，見 usd-ntd-avg-fed 的 2026Q4 註記），
+// 12/7–12/31 尚有 18 日（扣除聖誕節 12/25）。保守情境只讓尚未發生的營業日回到財測匯率。
+const FX_DAYS_KNOWN = 44;
+const FX_DAYS_LEFT = 18;
+const FX_ASOF = '12 月 4 日'; // 季初至今平均的最後一個營業日（說明文字用）
 
 interface Scenario {
   id: 'bear' | 'base' | 'bull';
   name: string;
-  units: 'q4-implied' | 'q3-level' | 'flat-2026'; // 2027 年每季手機出貨水準
+  units: number; // 2027 年全球手機出貨相對基準（IDC 2026 年 12 月預測）的差（百萬支），全年平均分到四季
   rpu: number; // 每支全球手機帶給聯發科的營收（美元）2027 年年變化（%）
   edge: number; // 智慧邊緣平台（不含資料中心 ASIC）年增率（%）
   asic: number; // 2027 年資料中心 ASIC 營收（百萬美元）
@@ -49,9 +53,9 @@ interface Scenario {
   resid: 'low' | 'mid' | 'high'; // 2026Q4：財測誤差分位數
 }
 const SCENARIOS: Scenario[] = [
-  { id: 'bear', name: '保守', units: 'q4-implied', rpu: -8, edge: 0, asic: 12000, asicGm: 'low', coreGm: -1, fx: 'guidance', resid: 'low' },
-  { id: 'base', name: '基準', units: 'q3-level', rpu: 0, edge: 10, asic: 16000, asicGm: 'mid', coreGm: 0, fx: 'qtd', resid: 'mid' },
-  { id: 'bull', name: '樂觀', units: 'flat-2026', rpu: 5, edge: 20, asic: 16000, asicGm: 'beat', coreGm: 0, fx: 'qtd', resid: 'high' },
+  { id: 'bear', name: '保守', units: -IDC_2027_CUT, rpu: -8, edge: 0, asic: 12000, asicGm: 'low', coreGm: -1, fx: 'guidance', resid: 'low' },
+  { id: 'base', name: '基準', units: 0, rpu: 0, edge: 10, asic: 16000, asicGm: 'mid', coreGm: 0, fx: 'qtd', resid: 'mid' },
+  { id: 'bull', name: '樂觀', units: IDC_2027_CUT, rpu: 5, edge: 20, asic: 16000, asicGm: 'beat', coreGm: 0, fx: 'qtd', resid: 'high' },
 ];
 
 /* ───────────── text helpers ───────────── */
@@ -176,7 +180,10 @@ interface Outlook {
   units2026: number[]; // Q1..Q4（Q4 由 IDC 全年預測反推）
   idc2025: number;
   idc2026: number;
-  oct: number;
+  units2027: number; // 基準情境的 2027 年出貨（IDC 2026 年 12 月預測的年變化套用在 2026 年推算值）
+  oct: number; // 第四季第一個月營收
+  known: string[]; // 第四季已公布營收的月份
+  qtd: number; // 已公布月份的營收合計
   below: Below;
   opex2026: number[]; // Q1..Q4（Q4 為財測推算）
   opexGrowth: number; // 2016–2025 年營業費用年複合成長率（%）
@@ -211,7 +218,7 @@ function forecast2027(ctx: Ctx, F: Fit, O: Outlook, sc: Scenario, o: Opts = {}):
   const s3 = seg(ctx, '2026Q3');
   const t3 = s3.m + s3.e + s3.p;
   const base2026: Seg[] = [...GM_FX_BASE.map((p) => seg(ctx, p)), { m: (q4.nonAsic * s3.m) / t3, e: (q4.nonAsic * s3.e) / t3, p: (q4.nonAsic * s3.p) / t3 }];
-  const level = sc.units === 'q4-implied' ? O.units2026[3]! : sc.units === 'q3-level' ? O.units2026[2]! : O.idc2026 / 4;
+  const level = (O.units2027 + sc.units) / 4;
   const unitsLevel = level * (1 + (o.unitsAdd ?? 0) / 100);
   const rpuG = (sc.rpu + (o.rpuAdd ?? 0)) / 100;
   const edgeG = (sc.edge + (o.edgeAdd ?? 0)) / 100;
@@ -371,6 +378,10 @@ export function buildModel(inputs: CompanyInputs, prices: MarketPrices, drivers:
   const idc2026 = idc2025 * (1 + IDC_2026_YOY / 100);
   const units2026 = [...GM_FX_BASE.map((p) => idc.get(p)!.value)];
   units2026.push(idc2026 - sum(units2026));
+  const units2027 = idc2026 * (1 + IDC_2027_YOY / 100);
+  // 第四季已公布的月營收（10 月、11 月…）
+  const known = months(NEXT).filter((mo) => ctx.monthly.has(mo));
+  if (known.length === 0 || known.length === 3) throw new Error(`mediatek: ${known.length} months of ${NEXT} known; the texts handle one or two (review the ${NEXT} wording)`);
   const last4 = qRange(addQ(TEST_TO, -3), TEST_TO).map((p) => R(ctx, p));
   const below: Below = {
     nonop: mean(last4.map((r) => r.nonop)),
@@ -390,13 +401,13 @@ export function buildModel(inputs: CompanyInputs, prices: MarketPrices, drivers:
   const coreAtGuide = coreBase + GM_FX_RULE * lnFx(guide.fx, coreFx);
   const impliedAsic = (gm: number) => (gm - coreAtGuide * (1 - sQ4)) / sQ4;
   const O: Outlook = {
-    guide, fxQtd: fxQ4.value, fxQ4Low: (FX_DAYS_KNOWN * fxQ4.value + FX_DAYS_LEFT * guide.fx) / (FX_DAYS_KNOWN + FX_DAYS_LEFT), asicQ4: asic26.value, asicQ4Low: asic26.low ?? asic26.value, units2026, idc2025, idc2026,
-    oct: ctx.monthly.get(`${NEXT.slice(0, 4)}-10`)!, below,
+    guide, fxQtd: fxQ4.value, fxQ4Low: (FX_DAYS_KNOWN * fxQ4.value + FX_DAYS_LEFT * guide.fx) / (FX_DAYS_KNOWN + FX_DAYS_LEFT), asicQ4: asic26.value, asicQ4Low: asic26.low ?? asic26.value, units2026, idc2025, idc2026, units2027,
+    oct: ctx.monthly.get(months(NEXT)[0]!)!, known, qtd: sum(known.map((mo) => ctx.monthly.get(mo)!)), below,
     opex2026: [...GM_FX_BASE.map((p) => R(ctx, p).opex), opexQ4], opexGrowth, coreBase, coreFx,
     asicGm: { low: impliedAsic(guide.gm - 1.5), mid: impliedAsic(guide.gm), beat: impliedAsic(guide.gm + F.gmGamma) },
     asicShareQ4: sQ4,
   };
-  if (O.oct === undefined) throw new Error('mediatek: 2026-10 monthly revenue missing');
+  if (O.oct === undefined) throw new Error(`mediatek: ${months(NEXT)[0]} monthly revenue missing`);
 
   const fc = Object.fromEntries(SCENARIOS.map((s) => [s.id, forecast2027(ctx, F, O, s)])) as Record<Scenario['id'], ReturnType<typeof forecast2027>>;
   const baseSc = SCENARIOS.find((s) => s.id === 'base')!;
@@ -407,9 +418,32 @@ export function buildModel(inputs: CompanyInputs, prices: MarketPrices, drivers:
   const baseY27 = annualOf(base.rows);
   const y2025 = annualOf(qRange('2025Q1', '2025Q4').map((p) => { const r = R(ctx, p); return { rev: r.revenue, gm: r.gm, oi: r.oi, ni: r.ni, eps: r.eps, opex: r.opex }; }));
   const fmNow = O.oct / F.firstMonth[3]!;
-  const needNovDec = (base.q4.rev - O.oct) / 2;
-  const octShares = Array.from({ length: 10 }, (_, i) => 2016 + i).map((y) => ({ y, v: (100 * ctx.monthly.get(`${y}-10`)!) / R(ctx, `${y}Q4`).revenue }));
-  const octMean = mean(octShares.map((x) => x.v));
+  // 第四季已公布的月份與其餘月份：「10–11 月」已知，「12 月」要多少才能達到各情境
+  const moNum = (mo: string) => Number(mo.slice(5));
+  const mLabel = (ms: string[]) => (ms.length === 1 ? `${moNum(ms[0]!)} 月` : `${moNum(ms[0]!)}–${moNum(ms.at(-1)!)} 月`);
+  const restMonths = months(NEXT).slice(O.known.length);
+  const knownLabel = mLabel(O.known);
+  const restLabel = mLabel(restMonths);
+  const lastLabel = mLabel([O.known.at(-1)!]);
+  const lastKnown = ctx.monthly.get(O.known.at(-1)!)!;
+  const needRest = (rev: number) => (rev - O.qtd) / restMonths.length; // 其餘月份平均每月需要的營收
+  const needMoM = (rev: number) => (needRest(rev) / lastKnown - 1) * 100;
+  /** 「12 月需約 991 億元（較 11 月 +38.6%）」／「11–12 月平均每月需約 849 億元」 */
+  const needText = (rev: number) => (restMonths.length === 1 ? `${restLabel}需約 ${yi(needRest(rev))}（較 ${lastLabel} ${signed(needMoM(rev), 1)}）` : `${restLabel}平均每月需約 ${yi(needRest(rev))}`);
+  const guideRest = `${restMonths.length === 1 ? restLabel : `${restLabel}平均每月`} ${num(needRest(O.guide.low) / 100, 0)}–${yi(needRest(O.guide.high))}${restMonths.length === 1 ? `（較 ${lastLabel} ${signed(needMoM(O.guide.low), 1)}～${signed(needMoM(O.guide.high), 1)}）` : ''}`;
+  const HIST_YEARS = Array.from({ length: 10 }, (_, i) => 2016 + i);
+  const knownShares = HIST_YEARS.map((y) => ({ y, v: (100 * sum(O.known.map((mo) => ctx.monthly.get(`${y}-${mo.slice(5)}`)!))) / R(ctx, `${y}Q4`).revenue }));
+  const knownMean = mean(knownShares.map((x) => x.v));
+  // 過去十年「下一個月相對最後一個已公布月份」的變化（例如 12 月相對 11 月），對照基準情境隱含的月增
+  const histMoM = HIST_YEARS.map((y) => (ctx.monthly.get(`${y}-${restMonths[0]!.slice(5)}`)! / ctx.monthly.get(`${y}-${O.known.at(-1)!.slice(5)}`)! - 1) * 100);
+  const histMoMRange = `${signed(Math.min(...histMoM), 1)} 到 ${signed(Math.max(...histMoM), 1)}`;
+  const histMoMText = `${HIST_YEARS[0]}–${HIST_YEARS.at(-1)} 年 ${mLabel([restMonths[0]!])}相對 ${lastLabel}的變化在 ${histMoMRange} 之間`;
+  const nov = O.known.length >= 2 ? ctx.monthly.get(O.known[1]!)! : undefined;
+  const novYa = nov !== undefined ? ctx.monthly.get(`${Number(NEXT.slice(0, 4)) - 1}-${O.known[1]!.slice(5)}`)! : undefined;
+  /** 公司在月營收申報說明的 11 月變化原因（mops-monthly 的 2026-11 註記與 inputs 的 2026-12-10 事件） */
+  const novWhy = '公司在月營收申報說明主要因資料中心 AI 加速器 ASIC 營收首度大幅放量（未揭露金額）';
+  const novStats = nov !== undefined && novYa !== undefined ? `月增 ${pct((nov / O.oct - 1) * 100, 1)}、年增 ${pct((nov / novYa - 1) * 100, 1)}` : '';
+  const novText = novStats ? `${mLabel([O.known[1]!])}營收 ${yi(nov!, 1)}（${novStats}），${novWhy}` : '';
 
   // ── sensitivities (2027 base unless noted)
   const sens = (o: Opts) => { const r = forecast2027(ctx, F, O, baseSc, o); const y = annualOf(r.rows); return { rev: y.rev - baseY27.rev, revPct: (y.rev / baseY27.rev - 1) * 100, gm: y.gm - baseY27.gm, eps: y.eps - baseY27.eps, q4: r.q4 }; };
@@ -461,7 +495,7 @@ export function buildModel(inputs: CompanyInputs, prices: MarketPrices, drivers:
       description: '聯發科每月 10 日前公布上月營收。季度第一個月的營收公布後，用過去同一季「第一個月占全季」的平均比重放大成全季營收。財測在季度第一個月月底的法說會發布，首月營收約在 10 天後公布，所以這個做法比財測多一點資訊，但只有營收、沒有毛利率。',
       equations: [`營收_t = 第一個月營收 ÷ φ_q，φ_q 為 ${TRAIN_FROM}–${TRAIN_TO} 同一季第一個月的平均占比：第一至四季分別約 ${F.firstMonth.map((v) => pct(v * 100, 1)).join('、')}`],
       metrics: mt('first-month'), selected: false,
-      note: `不參與模型選擇（只預測營收）。用在 2026Q4：10 月營收 ${yi(O.oct)}，依第四季首月平均占比 ${pct(F.firstMonth[3]! * 100, 1)} 放大為約 ${yi(fmNow)}，遠低於財測區間 ${num(O.guide.low / 100, 0)}–${yi(O.guide.high)}；公司說明資料中心 ASIC 9 月才開始初期出貨、第四季約 ${usdYi(O.asicQ4)}，出貨集中在 11–12 月時首月比重就不適用，這是本推估在第四季最大的缺點。`,
+      note: `不參與模型選擇（只預測營收）。用在 2026Q4：10 月營收 ${yi(O.oct)}，依第四季首月平均占比 ${pct(F.firstMonth[3]! * 100, 1)} 放大為約 ${yi(fmNow)}，遠低於財測區間 ${num(O.guide.low / 100, 0)}–${yi(O.guide.high)}；公司說明資料中心 ASIC 9 月才開始初期出貨、第四季約 ${usdYi(O.asicQ4)}，出貨集中在 11–12 月時首月比重就不適用，這是本推估在第四季最大的缺點。${novText ? `之後公布的 ${novText}，印證首月比重在這一季不適用。` : ''}`,
     },
     {
       id: 'guidance', name: '聯發科財測（對照基準）',
@@ -528,7 +562,7 @@ export function buildModel(inputs: CompanyInputs, prices: MarketPrices, drivers:
   derived.push({
     id: 'guidance-beat', name: '實際營收相對財測中值', unit: '%',
     points: rows.filter((r) => r.guide).map((r) => pt(r.period, (r.revenue / r.guide!.rev - 1) * 100, 'actual')),
-    note: `（實際營收 ÷ 上一季法說會公布的營收財測中值 − 1）× 100。${TRAIN_FROM}–${TEST_TO} 共 ${rows.length} 季，平均 ${signed(mean(rows.map((r) => (r.revenue / r.guide!.rev - 1) * 100)), 2)}；一部分來自匯率與財測假設不同（見 fx-gap）。`,
+    note: `（實際營收 ÷ 上一季法說會公布的營收財測中值 − 1）× 100。${TRAIN_FROM}–${TEST_TO} 共 ${rows.length} 季，平均 ${signed(mean(rows.map((r) => (r.revenue / r.guide!.rev - 1) * 100)), 2)}；一部分來自匯率與財測假設不同（見「實際匯率相對財測假設匯率」）。`,
   });
   derived.push({
     id: 'guidance-gm-gap', name: '實際毛利率減財測中值', unit: '個百分點',
@@ -538,7 +572,7 @@ export function buildModel(inputs: CompanyInputs, prices: MarketPrices, drivers:
   derived.push({
     id: 'fx-gap', name: '實際匯率相對財測假設匯率', unit: '%',
     points: rows.map((r) => pt(r.period, (r.fx / r.guide!.fx - 1) * 100, 'actual')),
-    note: '（當季美元兌新台幣平均匯率 ÷ 財測假設匯率 − 1）× 100；正值代表新台幣比財測假設弱、新台幣營收因此偏高。平均匯率用聯準會 H.10。2026Q4 季初至 11 月 13 日的平均為 ' + num(O.fxQtd, 3) + ' 元，比財測假設 ' + num(O.guide.fx, 1) + ' 元弱 ' + pct((O.fxQtd / O.guide.fx - 1) * 100, 1) + '。',
+    note: '（當季美元兌新台幣平均匯率 ÷ 財測假設匯率 − 1）× 100；正值代表新台幣比財測假設弱、新台幣營收因此偏高。平均匯率用聯準會 H.10。2026Q4 季初至 ' + FX_ASOF + '的平均為 ' + num(O.fxQtd, 3) + ' 元，比財測假設 ' + num(O.guide.fx, 1) + ' 元弱 ' + pct((O.fxQtd / O.guide.fx - 1) * 100, 1) + '。',
   });
   derived.push({
     id: 'revenue-usd', name: '營收（美元）', unit: '百萬美元',
@@ -551,12 +585,12 @@ export function buildModel(inputs: CompanyInputs, prices: MarketPrices, drivers:
     return { id, name, unit: '百萬元', points: [...hist, fq4, ...base.rows.map((r) => pt(r.period, r.seg![key] * r.fx, 'forecast', 0))] };
   };
   derived.push({ ...segSeries('m', 'segment-revenue-mobile', '手機營收'), note: '合併營收 × 公司簡報的手機占比（整數，正規化到 100%）。2026Q4 起為基準情境：第四季的非 ASIC 營收依第三季占比拆分，2027 年為全球手機出貨 × 每支手機營收的年變化。' });
-  derived.push({ ...segSeries('e', 'segment-revenue-smart-edge', '智慧邊緣平台營收（預測期不含資料中心 ASIC）'), note: '歷史值含公司歸在智慧邊緣平台的資料中心 ASIC（2026 年 9 月開始初期出貨，第三季金額未揭露）；2026Q4 起的預測值不含 ASIC，ASIC 另列於 datacenter-asic-revenue。' });
+  derived.push({ ...segSeries('e', 'segment-revenue-smart-edge', '智慧邊緣平台營收（預測期不含資料中心 ASIC）'), note: '歷史值含公司歸在智慧邊緣平台的資料中心 ASIC（2026 年 9 月開始初期出貨，第三季金額未揭露）；2026Q4 起的預測值不含 ASIC，ASIC 另列於「資料中心 AI 加速器 ASIC 營收」。' });
   derived.push({ ...segSeries('p', 'segment-revenue-power-ic', '電源管理 IC 營收'), note: '合併營收 × 公司簡報的電源管理 IC 占比。2027 年假設與手機、智慧邊緣平台的平均成長率相同。' });
   derived.push({
     id: 'datacenter-asic-revenue', name: '資料中心 AI 加速器 ASIC 營收（基準情境）', unit: '百萬元',
     points: [pt(NEXT, base.q4.asic * base.q4.fx, 'forecast', 0), ...base.rows.map((r) => pt(r.period, r.asic * r.fx, 'forecast', 0))],
-    note: `2026Q4 為公司說法（約 ${usdYi(O.asicQ4)}），2027 年依公司目標約 ${usdYi(baseSc.asic)}、由第四季的水準線性爬升（${base.rows.map((r) => usdYi(r.asic, 1)).join('、')}），以基準匯率換算新台幣。各季分配是本模型假設，公司只給全年數字。`,
+    note: `2026Q4 為公司說法（約 ${usdYi(O.asicQ4)}${novText ? `；11 月營收月增 ${pct((nov! / O.oct - 1) * 100, 1)}，公司說明主要因 ASIC 營收首度大幅放量，未揭露金額` : ''}），2027 年依公司目標約 ${usdYi(baseSc.asic)}、由第四季的水準線性爬升（${base.rows.map((r) => usdYi(r.asic, 1)).join('、')}），以基準匯率換算新台幣。各季分配是本模型假設，公司只給全年數字。`,
   });
   derived.push({
     id: 'revenue-per-smartphone', name: '每支全球手機帶給聯發科的營收', unit: '美元／支',
@@ -579,9 +613,9 @@ export function buildModel(inputs: CompanyInputs, prices: MarketPrices, drivers:
     note: `合併毛利率 − 非 ASIC 毛利率。2026Q4 為公司財測（${pct(O.guide.gm, 0)}）隱含的影響：ASIC 約占第四季財測營收 ${pct(O.asicShareQ4 * 100, 1)}，推算 ASIC 毛利率約 ${pct(O.asicGm.mid, 1)}。2027 年 ASIC 比重升高，影響隨之擴大。`,
   });
   derived.push({
-    id: 'october-share-of-q4', name: '10 月營收占第四季營收比重', unit: '%',
-    points: [...octShares.map((x) => pt(String(x.y), x.v, 'actual', 1)), pt('2026', (100 * O.oct) / base.q4.rev, 'forecast', 1)],
-    note: `2016–2025 年平均 ${pct(octMean, 1)}。2026 年為 10 月營收 ${yi(O.oct)} ÷ 基準情境的第四季營收 ${yi(base.q4.rev)}：要達到基準，11–12 月平均每月需約 ${yi(needNovDec)}（2026 年單月最高為 8 月的 ${yi(ctx.monthly.get('2026-08')!)}）。`,
+    id: 'q4-known-months-share', name: `${knownLabel}營收占第四季營收比重`, unit: '%',
+    points: [...knownShares.map((x) => pt(String(x.y), x.v, 'actual')), pt(NEXT.slice(0, 4), (100 * O.qtd) / base.q4.rev, 'forecast')],
+    note: `${HIST_YEARS[0]}–${HIST_YEARS.at(-1)} 年平均 ${pct(knownMean, 1)}（${pct(Math.min(...knownShares.map((x) => x.v)), 1)}–${pct(Math.max(...knownShares.map((x) => x.v)), 1)}）。${NEXT.slice(0, 4)} 年為 ${knownLabel}營收 ${yi(O.qtd)} ÷ 基準情境的第四季營收 ${yi(base.q4.rev)}：要達到基準，${needText(base.q4.rev)}；公司財測區間隱含 ${guideRest}。${histMoMText}。`,
   });
   {
     const dram = prices?.series.find((s) => s.id === 'dram-contract-qoq');
@@ -592,7 +626,7 @@ export function buildModel(inputs: CompanyInputs, prices: MarketPrices, drivers:
       derived.push({
         id: 'dram-contract-index', name: 'DRAM 合約價指數（TrendForce，一般型）', unit: '指數（2021Q1 = 100）',
         points: [...idx.entries()].filter(([k]) => k >= '2021Q1').map(([k, v]) => pt(k, v, st.get(k) === 'forecast' ? 'forecast' : 'estimate', 1)),
-        note: '由 TrendForce DRAM 合約價季變化（2024Q3 起為一般型、不含 HBM）連乘，2026Q4 為 TrendForce 9 月預測。記憶體漲價推升手機物料成本、壓抑出貨，也推高聯發科電視晶片（含記憶體）的售價；本模型沒有直接用它預測，只作為解讀背景。',
+        note: '由 TrendForce DRAM 合約價季變化（2024Q3 起為一般型、不含 HBM）連乘，2026Q4 為 TrendForce 9 月預測（12 月 1 日重申）。記憶體漲價推升手機物料成本、壓抑出貨，也推高聯發科電視晶片（含記憶體）的售價；本模型沒有直接用它預測，只作為解讀背景。',
       });
     }
   }
@@ -606,12 +640,16 @@ export function buildModel(inputs: CompanyInputs, prices: MarketPrices, drivers:
     { name: '2026Q4 財測：毛利率中值', value: O.guide.gm, unit: '%', note: '± 1.5 個百分點；公司說明資料中心業務毛利率低於公司平均，所以財測調低 1 個百分點。' },
     { name: '2026Q4 財測：營業費用率中值', value: O.guide.opexRatio, unit: '%', note: '± 2 個百分點。' },
     { name: '2026Q4 財測：假設匯率', value: O.guide.fx, unit: '新台幣／美元' },
-    { name: '2026Q4 季初至 11 月 13 日平均匯率', value: O.fxQtd, unit: '新台幣／美元', note: `聯準會 H.10 的 30 個營業日平均；比財測假設弱 ${pct((O.fxQtd / O.guide.fx - 1) * 100, 1)}。基準與樂觀情境假設 2026Q4 與 2027 年維持這個水準；保守情境假設其餘 ${FX_DAYS_LEFT} 個營業日回到財測假設 ${num(O.guide.fx, 1)} 元（第四季平均約 ${num(O.fxQ4Low, 2)} 元），2027 年維持 ${num(O.guide.fx, 1)} 元。` },
-    { name: '2026 年 10 月營收', value: O.oct, unit: '百萬元', note: `約占財測中值的 ${pct((100 * O.oct) / O.guide.rev, 1)}、基準情境的 ${pct((100 * O.oct) / base.q4.rev, 1)}；2016–2025 年 10 月平均占第四季 ${pct(octMean, 1)}。依首月營收模型（${TRAIN_FROM}–${TRAIN_TO} 第四季首月平均占比 ${pct(F.firstMonth[3]! * 100, 1)}）放大只有約 ${yi(fmNow)}；要達到基準情境，11–12 月平均每月需約 ${yi(needNovDec)}。` },
-    { name: '2026Q4 資料中心 ASIC 營收（公司說法）', value: O.asicQ4, unit: '百萬美元', note: `2026-10-30 法說會：首款 AI 加速器 ASIC 9 月開始初期出貨，第四季約 ${usdYi(O.asicQ4)}（2026 年 4 月時說約 ${usdYi(O.asicQ4Low)}）。約占第四季財測營收的 ${pct(O.asicShareQ4 * 100, 1)}。` },
+    { name: `2026Q4 季初至 ${FX_ASOF}平均匯率`, value: O.fxQtd, unit: '新台幣／美元', note: `聯準會 H.10 的 ${FX_DAYS_KNOWN} 個營業日平均；比財測假設弱 ${pct((O.fxQtd / O.guide.fx - 1) * 100, 1)}。基準與樂觀情境假設 2026Q4 與 2027 年維持這個水準；保守情境假設其餘 ${FX_DAYS_LEFT} 個營業日回到財測假設 ${num(O.guide.fx, 1)} 元（第四季平均約 ${num(O.fxQ4Low, 2)} 元），2027 年維持 ${num(O.guide.fx, 1)} 元。` },
+    {
+      name: `${NEXT.slice(0, 4)} 年 ${knownLabel}營收`, value: round(O.qtd, 3), unit: '百萬元',
+      note: `${O.known.map((mo) => `${mLabel([mo])} ${yi(ctx.monthly.get(mo)!, 1)}`).join('、')}${novStats ? `（${mLabel([O.known[1]!])}${novStats}；${novWhy.replace(/（(.*)）$/, '，$1')}）` : ''}。約占財測中值的 ${pct((100 * O.qtd) / O.guide.rev, 1)}、基準情境的 ${pct((100 * O.qtd) / base.q4.rev, 1)}；${HIST_YEARS[0]}–${HIST_YEARS.at(-1)} 年 ${knownLabel}平均占第四季 ${pct(knownMean, 1)}。財測區間 ${num(O.guide.low / 100, 0)}–${yi(O.guide.high)}隱含 ${guideRest}，基準情境 ${needText(base.q4.rev)}；${histMoMText}。依首月營收模型（${TRAIN_FROM}–${TRAIN_TO} 第四季首月平均占比 ${pct(F.firstMonth[3]! * 100, 1)}）放大 ${mLabel([O.known[0]!])}營收只有約 ${yi(fmNow)}。`,
+    },
+    { name: '2026Q4 資料中心 ASIC 營收（公司說法）', value: O.asicQ4, unit: '百萬美元', note: `2026-10-30 法說會：首款 AI 加速器 ASIC 9 月開始初期出貨，第四季約 ${usdYi(O.asicQ4)}（2026 年 4 月時說約 ${usdYi(O.asicQ4Low)}）。約占第四季財測營收的 ${pct(O.asicShareQ4 * 100, 1)}。${novText ? `2026-12-10 公布的 11 月營收月增 ${pct((nov! / O.oct - 1) * 100, 1)}，公司說明主要因 ASIC 營收首度大幅放量，但未揭露金額。` : ''}` },
     { name: '第四季財測隱含的 ASIC 毛利率', value: round(O.asicGm.mid, 2), unit: '%', note: `假設非 ASIC 產品毛利率維持 2026 年前三季的 ${pct(O.coreBase, 2)}（換算到財測匯率為 ${pct(coreAtGuide, 2)}），由財測毛利率 ${pct(O.guide.gm, 0)} 反推：（${num(O.guide.gm, 1)} − ${num(coreAtGuide, 2)} × ${num(1 - O.asicShareQ4, 3)}）÷ ${num(O.asicShareQ4, 3)}。財測下緣 ${pct(O.guide.gm - 1.5, 1)} 對應 ${pct(O.asicGm.low, 1)}（保守情境），財測中值加歷史偏差 ${pct(O.guide.gm + F.gmGamma, 2)} 對應 ${pct(O.asicGm.beat, 1)}（樂觀情境）。這是推算值，公司未揭露 ASIC 毛利率。` },
     { name: '每支全球手機營收的趨勢（訓練期）', value: round(ann(F.cRpu), 2), unit: '%／年', note: `${RPU_FROM}–${TRAIN_TO}；2026 年前三季為 ${num(sum(GM_FX_BASE.map((p) => seg(ctx, p).m)) / sum(units2026.slice(0, 3)), 2)} 美元／支，2025 年同期為 ${num(sum(['2025Q1', '2025Q2', '2025Q3'].map((p) => seg(ctx, p).m)) / sum(['2025Q1', '2025Q2', '2025Q3'].map((p) => idc.get(p)!.value)), 2)} 美元／支（以低階機種為主的 Android 品牌受記憶體漲價衝擊最大）。` },
-    { name: 'IDC 2026 年全球手機出貨（推算）', value: round(O.idc2026, 1), unit: '百萬支', note: `2025 年 IDC 四季合計 ${num(O.idc2025, 1)} 百萬支 ×（1 − 16.7%）（IDC 2026 年 8 月預測）；扣除前三季後，第四季約 ${num(O.units2026[3]!, 1)} 百萬支（年減 ${pct((1 - O.units2026[3]! / idc.get('2025Q4')!.value) * 100, 1)}）。IDC 的 8 月預測早於第三季年減 22% 的初估，第四季的推算值只用於情境設定。` },
+    { name: 'IDC 2026 年全球手機出貨（推算）', value: round(O.idc2026, 1), unit: '百萬支', note: `2025 年 IDC 四季合計 ${num(O.idc2025, 1)} 百萬支 ×（1 − ${pct(-IDC_2026_YOY, 1)}）（IDC 2026 年 12 月預測；8 月時預測年減 16.7%）；扣除前三季（第三季採 IDC 的最終值 ${num(O.units2026[2]!, 1)} 百萬支）後，第四季約 ${num(O.units2026[3]!, 1)} 百萬支（年減 ${pct((1 - O.units2026[3]! / idc.get('2025Q4')!.value) * 100, 1)}）。IDC 公布的 2026 年約 10.9 億支以 2025 年 12.7 億支為基數，本站各季數字的年份版本不一，四季合計略低，所以改用年變化率推算。` },
+    { name: 'IDC 2027 年全球手機出貨（推算，基準情境）', value: round(O.units2027, 1), unit: '百萬支', note: `2026 年推算值 ×（1 − ${pct(-IDC_2027_YOY, 1)}）（IDC 2026 年 12 月預測，IDC 公布的數字為 9.53 億支，比 8 月時的預測少 ${IDC_2027_CUT} 百萬支）；每季平均約 ${num(O.units2027 / 4, 1)} 百萬支，較 2026 年第四季的推算值 ${signed((O.units2027 / 4 / O.units2026[3]! - 1) * 100, 1)}。保守與樂觀情境分別減、加 ${IDC_2027_CUT} 百萬支（IDC 這次下修的幅度）。IDC 預測 Android 2027 年年減 ${pct(-IDC_ANDROID_2027, 1)}，跌幅大於整體；聯發科的手機晶片都用在 Android 手機，這部分由「每支全球手機營收」的情境假設反映。` },
     { name: '2027 年營業費用成長率', value: round(O.opexGrowth, 2), unit: '%', note: '2016–2025 年營業費用的年複合成長率，三個情境相同；2026 年前三季年增約 ' + pct((sum(GM_FX_BASE.map((p) => R(ctx, p).opex)) / sum(['2025Q1', '2025Q2', '2025Q3'].map((p) => R(ctx, p).opex)) - 1) * 100, 1) + '。' },
     { name: '業外收支（每季）', value: round(O.below.nonop, 0), unit: '百萬元', note: `最近四季（${addQ(TEST_TO, -3)}–${TEST_TO}）平均，主要是利息收入；2026 年 10 月發行 39 億美元海外可轉換公司債，利息與可能的轉換都未納入。` },
     { name: '有效稅率', value: round(O.below.tax * 100, 2), unit: '%', note: '最近四季所得稅費用 ÷ 稅前淨利。' },
@@ -626,23 +664,23 @@ export function buildModel(inputs: CompanyInputs, prices: MarketPrices, drivers:
   const bullwhip = `2023 年第一、二季手機營收（美元）年減 ${num(-yoyM('2023Q1'), 0)}%、${num(-yoyM('2023Q2'), 0)}%，同期 IDC 出貨只年減 ${num(-yoyI('2023Q1'), 1)}%、${num(-yoyI('2023Q2'), 1)}%`;
   const rpuOf = (ps: string[]) => sum(ps.map((p) => seg(ctx, p).m)) / sum(ps.map((p) => R(ctx, p).idc!));
   const rpuChg = (rpuOf(GM_FX_BASE) / rpuOf(['2025Q1', '2025Q2', '2025Q3']) - 1) * 100;
-  const unitsText = (sc: Scenario) => sc.units === 'q4-implied'
-    ? `2027 年每季維持 2026 年第四季的推算水準約 ${num(O.units2026[3]!, 1)} 百萬支`
-    : sc.units === 'q3-level' ? `2027 年每季維持 2026 年第三季的 ${num(O.units2026[2]!, 1)} 百萬支` : `2027 年回到 2026 年全年水準（每季約 ${num(O.idc2026 / 4, 1)} 百萬支）`;
+  const unitsText = (sc: Scenario) => sc.units < 0
+    ? `比基準再少 ${-sc.units} 百萬支，假設 IDC 再下修一次與 12 月相同的幅度`
+    : sc.units === 0 ? `IDC 2026 年 12 月預測的年減 ${pct(-IDC_2027_YOY, 1)}，套用在本模型的 2026 年推算值` : `比基準多 ${sc.units} 百萬支，約回到 IDC 8 月時對 2027 年的預測`;
   const scenarioOut: ModelOutput['scenarios'] = SCENARIOS.map((sc) => {
     const f = fc[sc.id];
-    const units27 = 4 * (sc.units === 'q4-implied' ? O.units2026[3]! : sc.units === 'q3-level' ? O.units2026[2]! : O.idc2026 / 4);
+    const units27 = O.units2027 + sc.units;
     const fxq4 = q4FxOf(O, sc);
     const resid = sc.resid === 'mid' ? '' : `，再加上訓練期財測誤差的第 ${sc.resid === 'low' ? 10 : 90} 百分位（營收 ${signed((Math.exp(quantile(F.revResid, sc.resid === 'low' ? Q_LOW : Q_HIGH)) - 1) * 100, 1)}、毛利率 ${pp(quantile(F.gmResid, sc.resid === 'low' ? Q_LOW : Q_HIGH), 2)}）`;
     const assumptions: ModelOutput['scenarios'][number]['assumptions'] = [
       { name: '2026Q4 營收與毛利率', value: `財測校正模型：營收 = 財測中值 ${yi(O.guide.rev)} × ${num(Math.exp(F.beta), 4)}（歷史偏差）×（${num(fxq4, sc.fx === 'qtd' ? 3 : 2)} ÷ ${num(O.guide.fx, 1)}）（匯率），毛利率 = 財測 ${pct(O.guide.gm, 0)} 加 ${num(F.gmGamma, 2)} 個百分點（歷史偏差）${resid}`, src: O.guide.src },
       sc.fx === 'qtd'
-        ? { name: '匯率（2026Q4 與 2027 年）', value: `${num(O.fxQtd, 3)} 元（2026Q4 季初至 11 月 13 日共 ${FX_DAYS_KNOWN} 個營業日的平均，假設之後不變）`, src: 'fed-h10-tw' }
-        : { name: '匯率（2026Q4 與 2027 年）', value: `2026Q4 約 ${num(O.fxQ4Low, 2)} 元：季初至 11 月 13 日的 ${FX_DAYS_KNOWN} 個營業日平均 ${num(O.fxQtd, 3)} 元已知，其餘 ${FX_DAYS_LEFT} 個營業日假設新台幣升值回到第四季財測假設 ${num(O.guide.fx, 1)} 元；2027 年 ${num(O.guide.fx, 1)} 元`, src: 'ir-3q26-deck' },
-      { name: '全球手機出貨（2027 年）', value: `${unitsText(sc)}，全年約 ${num(units27, 0)} 百萬支（${Math.abs(units27 / O.idc2026 - 1) < 0.0005 ? '與 2026 年推算值持平' : `較 2026 年推算值 ${signed((units27 / O.idc2026 - 1) * 100, 1)}`}）。IDC 預估 2026 年年減 16.7%、第三季年減 22%，並認為市場到 2027 年仍受記憶體成本壓抑，最快 2028 年復甦（本模型假設）`, src: 'idc-3q26' },
-      { name: '記憶體價格（2026 年第四季）', value: 'TrendForce 預測一般型 DRAM 合約價再漲 10–15%，消費性需求持續承壓', src: 'tf-20260930-13258' },
-      { name: '記憶體供需（2027 年）', value: 'TrendForce 預期 2027 年 DRAM 供給仍吃緊，手機的記憶體成本壓力延續', src: 'tf-20260730-13158' },
-      { name: '每支全球手機帶給聯發科的營收（2027 年）', value: `${sc.rpu ? `${signed(sc.rpu, 0)}：` : ''}${sc.rpu < 0 ? `延續 2026 年前三季的下滑（較 2025 年同期 ${signed(rpuChg, 1)}；以低階機種為主的 Android 品牌受記憶體漲價衝擊最大）` : sc.rpu === 0 ? '持平：公司調漲售價反映供應鏈成本、旗艦市占擴大，抵銷低階機種的流失' : '公司調漲售價、2 奈米旗艦晶片擴大市占的效果大於低階機種流失'}（本模型假設）`, src: sc.rpu < 0 ? 'idc-2026-02' : 'ir-3q26-call' },
+        ? { name: '匯率（2026Q4 與 2027 年）', value: `${num(O.fxQtd, 3)} 元（2026Q4 季初至 ${FX_ASOF}共 ${FX_DAYS_KNOWN} 個營業日的平均，假設之後不變）`, src: 'fed-h10-tw' }
+        : { name: '匯率（2026Q4 與 2027 年）', value: `2026Q4 約 ${num(O.fxQ4Low, 2)} 元：季初至 ${FX_ASOF}的 ${FX_DAYS_KNOWN} 個營業日平均 ${num(O.fxQtd, 3)} 元已知，其餘 ${FX_DAYS_LEFT} 個營業日假設新台幣升值回到第四季財測假設 ${num(O.guide.fx, 1)} 元；2027 年 ${num(O.guide.fx, 1)} 元`, src: 'ir-3q26-deck' },
+      { name: '全球手機出貨（2027 年）', value: `全年約 ${num(units27, 0)} 百萬支（較 2026 年推算值 ${signed((units27 / O.idc2026 - 1) * 100, 1)}），平均分到四季、每季約 ${num(units27 / 4, 1)} 百萬支：${unitsText(sc)}。IDC 2026 年 12 月預測 2026 年年減 ${pct(-IDC_2026_YOY, 1)}、2027 年再減 ${pct(-IDC_2027_YOY, 1)}（Android 年減 ${pct(-IDC_ANDROID_2027, 1)}），記憶體供給到 2027 年仍吃緊、復甦延到 2028 下半年（情境幅度與季度分配是本模型假設）`, src: 'idc-2026-12' },
+      { name: '記憶體價格（2026 年第四季）', value: 'TrendForce 預測一般型 DRAM 合約價再漲 10–15%（2026 年 12 月 1 日重申）；近半採購量受長約的價格上限約束，PC 與手機廠也接近成本承受上限', src: 'tf-20261201-13333' },
+      { name: '記憶體供需（2027 年）', value: 'TrendForce 2026 年 11 月 27 日的基準情境：一般型 DRAM 合約價漲幅在 2027 年逐步收斂，2028 年第一季起下跌；悲觀情境下 2027 年第四季就轉跌。漲幅收斂但價格仍在高檔，手機的記憶體成本壓力延續（本模型解讀）', src: 'tf-20261127-13327' },
+      { name: '每支全球手機帶給聯發科的營收（2027 年）', value: `${sc.rpu ? `${signed(sc.rpu, 0)}：` : ''}${sc.rpu < 0 ? `延續 2026 年前三季的下滑（較 2025 年同期 ${signed(rpuChg, 1)}；以低階機種為主的 Android 品牌受記憶體漲價衝擊最大，IDC 預測 2027 年 Android 出貨年減 ${pct(-IDC_ANDROID_2027, 1)}、比整體多減 ${num(IDC_2027_YOY - IDC_ANDROID_2027, 1)} 個百分點）` : sc.rpu === 0 ? '持平：公司調漲售價反映供應鏈成本、旗艦市占擴大，抵銷低階機種的流失' : '公司調漲售價、2 奈米旗艦晶片擴大市占的效果大於低階機種流失'}（本模型假設）`, src: sc.rpu < 0 ? 'idc-2026-12' : 'ir-3q26-call' },
       { name: '智慧邊緣平台（不含資料中心 ASIC）', value: `2027 年${sc.edge ? `年增 ${signed(sc.edge, 0)}` : '持平'}（公司預期 2026 年雙位數成長，部分來自電視晶片反映 DRAM 成本的售價調升；2027 年為本模型假設）`, src: 'ir-1q26-call' },
       { name: '電源管理 IC', value: '與手機、智慧邊緣平台的平均年增率相同（本模型假設）' },
       { name: '資料中心 ASIC 營收', value: `2026Q4 約 ${usdYi(O.asicQ4)}；2027 年 ${usdYi(sc.asic)}，由第四季水準線性爬升（${f.rows.map((r) => usdYi(r.asic, 1)).join('、')}）。${sc.asic < asic27.value ? `公司 2026 年 7 月的目標區間下緣（可服務市場 800 億美元 × 市占 15%）` : '公司 2026 年 10 月的說法：達目標區間上緣、約 160 億美元'}`, src: sc.asic < asic27.value ? 'ir-2q26-call' : 'ir-3q26-call' },
@@ -653,7 +691,7 @@ export function buildModel(inputs: CompanyInputs, prices: MarketPrices, drivers:
     const q = f.q4;
     const fq4: ModelOutput['scenarios'][number]['forecasts'][number] = {
       period: NEXT, revenue: round(q.rev, 0), grossMargin: round(q.gm, 2), operatingIncome: round(q.oi, 0), netIncome: round(q.ni, 0), eps: round(q.eps, 2), known: [],
-      note: `10 月營收 ${yi(O.oct)}已公布，占本情境的 ${pct((100 * O.oct) / q.rev, 1)}（過去十年 10 月平均占第四季 ${pct(octMean, 1)}）。公司財測 ${num(O.guide.low / 100, 0)}–${yi(O.guide.high)}、毛利率 ${pct(O.guide.gm, 0)} ± 1.5 個百分點（假設匯率 ${num(O.guide.fx, 1)} 元）；本情境與財測中值相差營收 ${signed((q.rev / O.guide.rev - 1) * 100, 1)}、毛利率 ${pp(q.gm - O.guide.gm, 2)}。${sc.id === 'base' ? `財測校正模型的回測營收誤差約 ${pct(sel.revenue!.mape!, 1)}（匯率已知）至 ${pct(sel.revenueExAnte!.mape!, 1)}（只用財測假設匯率）、毛利率 ${num(sel.grossMargin!.mae, 2, true)} 個百分點。` : ''}`,
+      note: `${knownLabel}營收 ${yi(O.qtd)}已公布，本情境隱含 ${needText(q.rev)}。${knownLabel}占本情境的 ${pct((100 * O.qtd) / q.rev, 1)}（過去十年平均占第四季 ${pct(knownMean, 1)}）；${novText ? `${novText}；` : ''}財測區間隱含 ${guideRest}。公司財測 ${num(O.guide.low / 100, 0)}–${yi(O.guide.high)}、毛利率 ${pct(O.guide.gm, 0)} ± 1.5 個百分點（假設匯率 ${num(O.guide.fx, 1)} 元）；本情境與財測中值相差營收 ${signed((q.rev / O.guide.rev - 1) * 100, 1)}、毛利率 ${pp(q.gm - O.guide.gm, 2)}。${sc.id === 'base' ? `財測校正模型的回測營收誤差約 ${pct(sel.revenue!.mape!, 1)}（匯率已知）至 ${pct(sel.revenueExAnte!.mape!, 1)}（只用財測假設匯率）、毛利率 ${num(sel.grossMargin!.mae, 2, true)} 個百分點。` : ''}`,
     };
     const y26 = y2026(q);
     const y27 = annualOf(f.rows);
@@ -663,7 +701,7 @@ export function buildModel(inputs: CompanyInputs, prices: MarketPrices, drivers:
         period: r.period, revenue: round(r.rev, 0), grossMargin: round(r.gm, 2), operatingIncome: round(r.oi, 0), netIncome: round(r.ni, 0), eps: round(r.eps, 2), known: [],
         note: `資料中心 ASIC ${usdYi(r.asic, 1)}（占營收 ${pct((100 * r.asic) / r.usd, 0)}）、非 ASIC ${usdYi(r.nonAsic, 1)}；毛利率 = 非 ASIC ${pct(r.core, 1)} 與 ASIC ${pct(r.asicGm, 1)} 的加權。`,
       })),
-      { period: '2026', revenue: round(y26.rev, 0), grossMargin: round(y26.gm, 2), operatingIncome: round(y26.oi, 0), netIncome: round(y26.ni, 0), eps: round(y26.eps, 2), known: [], note: `2026Q1–Q3 為財報實際數，2026Q4 為本情境推估；全年營收較 2025 年 ${signed((y26.rev / y2025.rev - 1) * 100, 1)}（以美元計 ${signed((usd26(q) / usd2025 - 1) * 100, 1)}，公司 2026 年 10 月表示全年以美元計的成長將超過高個位數），EPS 為四季加總。` },
+      { period: '2026', revenue: round(y26.rev, 0), grossMargin: round(y26.gm, 2), operatingIncome: round(y26.oi, 0), netIncome: round(y26.ni, 0), eps: round(y26.eps, 2), known: [], note: `2026Q1–Q3 為財報實際數，2026Q4 為本情境推估（${knownLabel}營收已公布）；全年營收較 2025 年 ${signed((y26.rev / y2025.rev - 1) * 100, 1)}（以美元計 ${signed((usd26(q) / usd2025 - 1) * 100, 1)}，公司 2026 年 10 月表示全年以美元計的成長將超過高個位數），EPS 為四季加總。` },
       { period: '2027', revenue: round(y27.rev, 0), grossMargin: round(y27.gm, 2), operatingIncome: round(y27.oi, 0), netIncome: round(y27.ni, 0), eps: round(y27.eps, 2), known: [], note: `四季加總；資料中心 ASIC ${usdYi(sc.asic)}、占營收約 ${pct((100 * sum(f.rows.map((r) => r.asic))) / sum(f.rows.map((r) => r.usd)), 0)}。2027 年沒有公司財測，由產品線結構與情境假設推算；產品線模型逐季回測的營收誤差約 ${pct(sg.revenue!.mape!, 1)}，從 ${TRAIN_TO} 連續推 ${test.length} 季時約 ${pct(sg.revenueDynamic!.mape!, 1)}，多季的預測誤差應以後者看待；2027 年的不確定性主要來自 ASIC 營收與毛利率假設。` },
     ];
     return { id: sc.id, name: sc.name, assumptions, forecasts };
@@ -671,19 +709,19 @@ export function buildModel(inputs: CompanyInputs, prices: MarketPrices, drivers:
 
   const bear27 = annualOf(fc.bear.rows);
   const bull27 = annualOf(fc.bull.rows);
-  const summary = `選定模型是「財測校正模型」：以聯發科的營收與毛利率財測中值為起點，加上過去財測偏保守的平均幅度（營收約 ${signed((Math.exp(F.beta) - 1) * 100, 1)}、毛利率 ${pp(F.gmGamma, 1)}）與實際匯率的差距。2025Q1–2026Q3 回測營收平均誤差 ${pct(sel.revenue!.mape!, 1)}（匯率只用財測假設的事前版本為 ${pct(sel.revenueExAnte!.mape!, 1)}）、毛利率 ${num(sel.grossMargin!.mae, 2, true)} 個百分點；公司財測本身為 ${pct(gd.revenue!.mape!, 1)}、${num(gd.grossMargin!.mae, 2, true)} 個百分點，天真模型為 ${pct(nv.revenue!.mape!, 1)}、${num(nv.grossMargin!.mae, 2, true)} 個百分點，所以本模型只在營收上勝出，毛利率略遜；照 2026Q4 預測的做法（營收依實際匯率換算、營業費用由財測推算）回測，EPS 平均誤差 ${pct(q4WayEps.mape!, 1)}（匯率與營業費用都只用財測資訊時為 ${pct(sel.epsExAnte!.mape!, 1)}）；完全不用財測、以手機出貨拆解的產品線模型營收誤差 ${pct(sg.revenue!.mape!, 1)}，比天真模型還差。基準情境 2026Q4 營收約 ${yi(base.q4.rev)}（保守至樂觀 ${num(fc.bear.q4.rev / 100, 0)}–${yi(fc.bull.q4.rev)}）、毛利率 ${pct(base.q4.gm, 1)}，但 10 月營收只占 ${pct((100 * O.oct) / base.q4.rev, 0)}，要靠 11–12 月資料中心 ASIC 出貨放量。2027 年依公司資料中心 ASIC 目標約 ${usdYi(baseSc.asic)}推算，營收約 ${yi(baseY27.rev)}、毛利率 ${pct(baseY27.gm, 1)}、EPS ${num(baseY27.eps, 1, true)} 元（保守至樂觀 EPS ${num(bear27.eps, 1, true)}–${num(bull27.eps, 1, true)} 元），這是依假設推算的模型結果，不是投資建議。`;
+  const summary = `選定模型是「財測校正模型」：以聯發科的營收與毛利率財測中值為起點，加上過去財測偏保守的平均幅度（營收約 ${signed((Math.exp(F.beta) - 1) * 100, 1)}、毛利率 ${pp(F.gmGamma, 1)}）與實際匯率的差距。2025Q1–2026Q3 回測營收平均誤差 ${pct(sel.revenue!.mape!, 1)}（匯率只用財測假設的事前版本為 ${pct(sel.revenueExAnte!.mape!, 1)}）、毛利率 ${num(sel.grossMargin!.mae, 2, true)} 個百分點；公司財測本身為 ${pct(gd.revenue!.mape!, 1)}、${num(gd.grossMargin!.mae, 2, true)} 個百分點，天真模型為 ${pct(nv.revenue!.mape!, 1)}、${num(nv.grossMargin!.mae, 2, true)} 個百分點，所以本模型只在營收上勝出，毛利率略遜；照 2026Q4 預測的做法（營收依實際匯率換算、營業費用由財測推算）回測，EPS 平均誤差 ${pct(q4WayEps.mape!, 1)}（匯率與營業費用都只用財測資訊時為 ${pct(sel.epsExAnte!.mape!, 1)}）；完全不用財測、以手機出貨拆解的產品線模型營收誤差 ${pct(sg.revenue!.mape!, 1)}，比天真模型還差。基準情境 2026Q4 營收約 ${yi(base.q4.rev)}（保守至樂觀 ${num(fc.bear.q4.rev / 100, 0)}–${yi(fc.bull.q4.rev)}）、毛利率 ${pct(base.q4.gm, 1)}${base.q4.rev > O.guide.high ? `，高於財測上緣 ${yi(O.guide.high)}（新台幣比財測假設弱 ${pct((O.fxQtd / O.guide.fx - 1) * 100, 1)}，再加上歷史偏差）` : ''}。${knownLabel}營收 ${yi(O.qtd)}已公布${novText ? `，其中 ${mLabel([O.known[1]!])}月增 ${pct((nov! / O.oct - 1) * 100, 0)}，公司說明主要因資料中心 ASIC 營收首度大幅放量` : ''}；基準情境隱含 ${needText(base.q4.rev)}，財測區間只需${guideRest.replace(restLabel, '')}。2027 年依公司資料中心 ASIC 目標約 ${usdYi(baseSc.asic)}與 IDC 的手機出貨預測（年減 ${pct(-IDC_2027_YOY, 1)}）推算，營收約 ${yi(baseY27.rev)}、毛利率 ${pct(baseY27.gm, 1)}、EPS ${num(baseY27.eps, 1, true)} 元（保守至樂觀 EPS ${num(bear27.eps, 1, true)}–${num(bull27.eps, 1, true)} 元），這是依假設推算的模型結果，不是投資建議。`;
 
   const limitations = [
     `逐季預測的準確度主要來自公司財測本身：公司掌握訂單與客戶庫存，公開的驅動因子（IDC 手機出貨、匯率）在同一季的解釋力很低。產品線模型代入當季實際 IDC 出貨時營收誤差 ${pct(sg.revenue!.mape!, 1)}，比天真模型的 ${pct(nv.revenue!.mape!, 1)} 還差，因為聯發科的晶片比手機早一季出貨，又會被客戶的庫存調整放大（${bullwhip}）。IDC 的歷史出貨採最新修正值，與當時的初估略有不同（例如 2025Q3 初估 322.7 百萬支、修正後 327.3 百萬支）。`,
     `2027 年沒有公司財測，數字主要由情境假設決定：資料中心 ASIC 營收（公司目標約 160 億美元、單一未具名客戶、首款產品，第二款與第二家客戶要到 2028 年）、ASIC 毛利率（由第四季財測反推，公司未揭露）、全球手機出貨與每支手機營收、智慧邊緣平台成長率。ASIC 少 20 億美元或毛利率低 5 個百分點，對 2027 年 EPS 的影響見敏感度。2027 年各季以 2026 年同季為基礎：基準情境的第四季營收扣除約 ${usdYi(O.asicQ4)}的 ASIC 後，非 ASIC 營收（美元）比第三季全部營收少約 ${pct((1 - base.q4.nonAsic / usdOf(R(ctx, TEST_TO))) * 100, 0)}，這個低基期與 2026 年每支手機營收逐季下滑的走勢都會延續到 2027 年各季（例如 2027Q1 營收較 2026Q4 ${signed((base.rows[0]!.rev / base.q4.rev - 1) * 100, 0)}），年度合計比單季走勢可靠。`,
     '產品線營收由公司簡報的整數占比換算，每條產品線有約 ±0.5 個百分點的進位誤差；資料中心 ASIC 歸在智慧邊緣平台，2026 年第三季的 ASIC 金額未揭露，本模型把它留在 2026 年的智慧邊緣平台基數中，2027 年第三季可能因此略為重複計算。',
-    `財測校正的偏差是 ${TRAIN_FROM}–${TRAIN_TO} 的平均：測試期毛利率已貼近財測中值，訓練期 +${round(F.gmGamma, 2)} 個百分點的偏差可能不再成立；第四季的財測已含 ASIC 拉低毛利率約 1 個百分點的判斷，模型的毛利率仍以財測為準。10 月營收只占基準情境的 ${pct((100 * O.oct) / base.q4.rev, 0)}，若 ASIC 出貨遞延，第四季營收可能低於保守情境。`,
+    `財測校正的偏差是 ${TRAIN_FROM}–${TRAIN_TO} 的平均：測試期毛利率已貼近財測中值，訓練期 +${round(F.gmGamma, 2)} 個百分點的偏差可能不再成立；第四季的財測已含 ASIC 拉低毛利率約 1 個百分點的判斷，模型的毛利率仍以財測為準。${knownLabel}營收只占基準情境的 ${pct((100 * O.qtd) / base.q4.rev, 0)}（${HIST_YEARS[0]}–${HIST_YEARS.at(-1)} 年平均 ${pct(knownMean, 1)}），基準情境 ${needText(base.q4.rev)}，遠高於 ${HIST_YEARS[0]}–${HIST_YEARS.at(-1)} 年 ${mLabel([restMonths[0]!])}相對 ${lastLabel} ${histMoMRange} 的變化；${novText ? `${mLabel([O.known[1]!])}的 ASIC 營收已首度大幅放量（公司說明，未揭露金額），但 ` : ''}${restLabel}若落在財測區間隱含的 ${num(needRest(O.guide.low) / 100, 0)}–${yi(needRest(O.guide.high))}，第四季營收就是 ${num(O.guide.low / 100, 0)}–${yi(O.guide.high)}，低於基準情境（保守情境為 ${yi(fc.bear.q4.rev)}）。財測校正模型沒有使用月營收，季中公布的月營收只用來檢查情境是否合理。`,
     `匯率假設維持 2026Q4 季初至今的 ${num(O.fxQtd, 2)} 元（保守情境 2026Q4 約 ${num(O.fxQ4Low, 2)} 元、2027 年 ${num(O.guide.fx, 1)} 元），新台幣每升值 1%，新台幣營收約減 1%、毛利率約減 0.2 個百分點（公司說法；訓練期資料看不到毛利率的匯率效果，所以 2026Q4 的毛利率沿用財測校正模型、不含匯率項，2027 年的非 ASIC 毛利率才採用公司說法）。業外收支、稅率與股數依最近四季設定；2026 年 10 月發行的 39 億美元可轉換公司債若轉換，會稀釋 EPS，模型未納入。營業費用依 2016–2025 年的平均成長推估，沒有隨 2027 年獲利大增而額外提高；獎金與員工酬勞通常跟著獲利增加，營業費用多 10% 時 2027 年 EPS 約 ${ntd(sens({ opexMul: 1.1 }).eps)}。`,
     `回測期只有 ${test.length} 季，模型之間的差距（例如毛利率誤差差 0.1–0.4 個百分點）在統計上不顯著；選擇規則以營收誤差為主，毛利率方面排除一次性項目後沿用上一季（${round(sg.grossMargin!.mae, 2)} 個百分點）其實比財測校正（${round(sel.grossMargin!.mae, 2)}）更準。`,
   ];
 
   // ── source keys used by the model and its texts
-  const keys = new Set<string>(['mops-is', 'mops-bs', 'mops-monthly', 'ir-3q26-pr', 'ir-3q26-call', 'ir-3q26-deck', 'ir-2q26-call', 'ir-1q26-call', 'ir-4q25-call', 'ir-2q25-call', 'ir-3q25-call', 'ir-4q24-call', 'ir-1q24-call', 'idc-2026-02', 'idc-2026-08', 'idc-promo', 'idc-3q26', 'fed-h10-tw', 'tf-20260930-13258', 'tf-20260730-13158']);
+  const keys = new Set<string>(['mops-is', 'mops-bs', 'mops-monthly', 'ir-3q26-pr', 'ir-3q26-call', 'ir-3q26-deck', 'ir-2q26-call', 'ir-1q26-call', 'ir-4q25-call', 'ir-2q25-call', 'ir-3q25-call', 'ir-4q24-call', 'ir-1q24-call', 'idc-2026-02', 'idc-2026-08', 'idc-2026-12', 'idc-promo', 'idc-promo-3q26', 'idc-3q26', 'fed-h10-tw', 'tf-20260930-13258', 'tf-20261127-13327', 'tf-20261201-13333']);
   for (const r of rows) { keys.add(r.src); if (r.guide) keys.add(r.guide.src); }
   for (const id of ['revenue-share-mobile', 'revenue-share-smart-edge', 'revenue-share-power-ic', 'smartphone-shipments-idc', 'datacenter-asic-revenue', 'guidance-revenue', 'guidance-gross-margin', 'guidance-opex-ratio', 'guidance-fx']) for (const p of driver(drivers, id).values()) keys.add(p.src);
   for (const m of inputs.monthly) keys.add(m.src);

@@ -47,7 +47,11 @@ const armM = /(FY\d{4}) 第([一二三四])季另含 ([\d.]+) 億美元收購 Ar
 const armPeriod = armM ? `${armM[1]}Q${ZH_Q[armM[2]!]}` : undefined;
 const arm = armPeriod && rows.some((r) => r.period === armPeriod) ? { period: armPeriod, amount: armM![3]! } : undefined;
 const armEvent = b.inputs.events.find((e) => /終止收購 Arm/.test(e.title));
-const noMtm = /不假設權益證券的評價損益/.test(scenarioOf(m, 'base')?.assumptions.map((a) => a.value).join('') ?? '');
+const baseAssum = scenarioOf(m, 'base')?.assumptions ?? [];
+const noMtm = /不假設權益證券的評價損益/.test(baseAssum.map((a) => a.value).join(''));
+// a gain that already happened in the forecast quarter and is counted (「…已發生的約 127 億美元未實現利益（10-Q 期後事項…」 in the first forecast quarter's assumption)
+const knownGainA = fcRows[0] ? baseAssum.find((a) => a.name.startsWith(periodLabel(fcRows[0]!.period, 'long')) && /已發生的約 [\d,]+ 億美元未實現利益/.test(a.value)) : undefined;
+const knownGain = knownGainA ? /已發生的約 ([\d,]+) 億美元未實現利益/.exec(knownGainA.value)![1] : undefined;
 
 // capex → revenue table: the backtest window and the base scenario
 const capex = new Map(capexPath(b).map((p) => [p.period, p]));
@@ -181,7 +185,7 @@ const fmt = (v: number | undefined | null, d = 0) => (v == null || !Number.isFin
     </tbody>
   </table>
 </div>
-<p class="mem-fine">資本支出是五家公司現金購置不動產與設備的合計（不含融資租賃）；預測列的資料中心與邊緣運算營收取自模型的推算序列，相加可能和總營收差 1 億美元左右（四捨五入）。EPS 為 GAAP 稀釋{noMtm ? '，預測列不假設權益證券的評價損益' : ''}。</p>
+<p class="mem-fine">資本支出是五家公司現金購置不動產與設備的合計（不含融資租賃）；預測列的資料中心與邊緣運算營收取自模型的推算序列，相加可能和總營收差 1 億美元左右（四捨五入）。EPS 為 GAAP 稀釋{noMtm ? `，預測列不假設權益證券的評價損益${knownGain && fcRows[0] ? `（${periodLabel(fcRows[0].period)} 另計已發生的約 ${knownGain} 億美元未實現利益）` : ''}` : ''}。</p>
 
 <style is:global>
   /* phones: hide the last year label of the long fiscal axes (「FY28」 clamped onto 「FY27」); same rule as Drivers.astro */

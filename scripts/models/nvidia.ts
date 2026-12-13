@@ -16,7 +16,8 @@
 //     新財報）「營收 MAPE ＋ 毛利率 MAE」的平均最小者；差距在 TIE 以內取估計參數較少者。連續推估對應 FY2028 的用法。
 //  3. 預測：FY2027Q4 以財測加上歷史財測誤差的百分位；FY2028 以情境假設的 2027 年雲端業者資本支出成長 × 資料中心營收
 //     占資本支出的比例，毛利率以公司對 FY2028 的展望為錨；邊緣運算的情境年增率是全年（52 週）對 FY2027 扣除多出的一週；
-//     業外收支用第三季非 GAAP 數字（不假設權益證券損益，NONOP_Q3）。資料更新到新的一季時，TEST_TO、NEXT、FY28、NONOP_Q3
+//     業外收支用第三季非 GAAP 數字（不假設權益證券損益，NONOP_Q3）；FY2027Q4 另加 10-Q 期後事項揭露、11 月已發生的非上市
+//     權益證券未實現利益（Q4_EQUITY_GAIN）。資料更新到新的一季時，TEST_TO、NEXT、FY28、NONOP_Q3、Q4_EQUITY_GAIN、FY28_OUTLOOK
 //     與情境假設要跟著改。營業費用規則扣除一次性費用（OPEX_ONE_OFF）；淨利換算規則（CHAIN_RULES）以訓練期誤差選擇。
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -26,7 +27,7 @@ import { companyDrivers, companyInputs, marketPrices, type CompanyDrivers, type 
 import { addQ, chainIndex, mean, metrics, qRange, round, seriesOf, sum, type Pair } from './lib';
 import { calOf, captureRatio, coreGm, fq, growthForSum, median, n13, olsSE, pairedT, percentile, provRate, quarterTable, seriesPoint, tCrit, type NQ } from './nvidia-lib';
 
-const GENERATED_ON = '2026-11-18';
+const GENERATED_ON = '2026-12-11';
 const TRAIN_FROM = 'FY2017Q2'; // 第一個有上一季資料的季度
 const TRAIN_TO = 'FY2025Q4';
 const TEST_FROM = 'FY2026Q1';
@@ -39,7 +40,10 @@ const ELIGIBLE = ['capex-share', 'capex-regression'];
 const SELECTED_EXPECTED = 'capex-share';
 const TIE = 0.5; // 分數（「營收 MAPE ＋ 毛利率 MAE」兩種回測的平均）差距在 0.5 以內視為相近，取估計參數較少者
 
-/** pr-fy2027q3（2026-11-17 新聞稿 Outlook，2026-11-18 讀取）：第四季 GAAP 營業費用約 110 億美元、FY2027 全年 GAAP 稅率 16–18%。 */
+/**
+ * pr-fy2027q3（2026-11-17 新聞稿 Outlook，2026-11-18 讀取）：第四季 GAAP 營業費用約 110 億美元、FY2027 全年 GAAP 稅率 16–18%
+ * （不含個別項目）；tr-fy2027q3（法說會逐字稿，2026-12-11 讀取）：營業費用含多出的一週與交接相關費用。
+ */
 const Q4_OPEX_GUIDE = 11000;
 const TAX_FY2027 = { low: 16, high: 18 };
 const TAX = (TAX_FY2027.low + TAX_FY2027.high) / 2 / 100;
@@ -49,6 +53,19 @@ const TAX = (TAX_FY2027.low + TAX_FY2027.high) / 2 / 100;
  * 可轉債等）。預測不假設權益證券的評價損益，業外收支用非 GAAP 數字。
  */
 const NONOP_Q3 = { gaap: 1497, nonGaap: 253, equityGains: 1767, other: -523 };
+/**
+ * tenq-fy2027q3（2026-12-09 申報的第三季 10-Q，期後事項，2026-12-11 讀取）：2026 年 11 月一項非上市權益證券依可觀察的交易，
+ * 估計有 127 億美元未實現利益。10-Q 沒有寫明入帳季度，但非上市權益證券的未實現利益列在其他收益淨額，11 月在 FY2027 第四季
+ * （2026-10-26 至 2027-01-31）內，所以模型把它計入第四季的 GAAP 業外收支：
+ * 它已經發生、金額已揭露，不是對未來評價損益的假設，所以 GAAP 的第四季 EPS 計入（三個情境相同，稅率同全年假設）；
+ * 其他權益證券（含上市持股）在第四季剩餘期間的評價損益仍不假設。敏感度列出不計入時的差異。
+ */
+const Q4_EQUITY_GAIN = 12700;
+/**
+ * tr-fy2027q3（2026-11-17 法說會）：財務長預期 FY2028 營收年增約 75%（以較高的 FY2027 為基礎；2026-08-26 初步預期約 70%，
+ * tr-fy2027q2）。只作對照，模型不以它為錨；nvidia-drivers.yaml 的 guidance-revenue note 要寫同樣的說法。
+ */
+const FY28_OUTLOOK = { growth: 75, prev: 70, date: '2026-11-17', prevDate: '2026-08-26', src: 'tr-fy2027q3', prevSrc: 'tr-fy2027q2' };
 /** 一次性營業費用：FY2023 第一季 13.53 億美元收購 Arm 終止費用（pr-fy2023q1；inputs periodNote），估計營業費用規則時扣除。 */
 const OPEX_ONE_OFF: Record<string, number> = { FY2023Q1: 1353 };
 /** 淨利的換算規則（業外收支與有效稅率）：上一季、最近四季合計或去年同季，以訓練期「已知營業利益時的淨利誤差」選擇。 */
@@ -157,6 +174,9 @@ export function buildModel(inputs: CompanyInputs, prices: MarketPrices | undefin
   if (!/GAAP 營業費用約 110 億美元/.test(inputs.periodNote)) throw new Error('periodNote no longer states the FY2027Q4 opex guidance of 110 億美元; review Q4_OPEX_GUIDE');
   if (!/13\.53 億美元收購 Arm 終止費用/.test(inputs.periodNote)) throw new Error('periodNote no longer states the FY2023Q1 Arm termination charge; review OPEX_ONE_OFF');
   if (by.get(LAST)!.nonop !== NONOP_Q3.gaap || NONOP_Q3.nonGaap + NONOP_Q3.equityGains + NONOP_Q3.other !== NONOP_Q3.gaap) throw new Error('FY2027Q3 GAAP other income changed; review NONOP_Q3 (cfo-fy2027q3 reconciliation)');
+  if (!inputs.events.some((e) => e.src === 'tenq-fy2027q3' && new RegExp(`${fmtN(Q4_EQUITY_GAIN / 100, 0)} 億美元未實現利益`).test(e.detail))) throw new Error('inputs events no longer state the November equity gain; review Q4_EQUITY_GAIN (tenq-fy2027q3)');
+  const gRevNote = drivers.series.find((s) => s.id === 'guidance-revenue')?.note ?? '';
+  if (!gRevNote.includes(`（${FY28_OUTLOOK.date}）預期 FY2028 營收年增約 ${FY28_OUTLOOK.growth}%`) || !gRevNote.includes(`初步預期是約 ${FY28_OUTLOOK.prev}%`)) throw new Error('guidance-revenue note no longer states the FY2028 outlook; review FY28_OUTLOOK');
   const row = (p: string) => by.get(p)!;
   const prev = (p: string) => row(addQ(p, -1));
   const test = qRange(TEST_FROM, TEST_TO);
@@ -364,7 +384,7 @@ export function buildModel(inputs: CompanyInputs, prices: MarketPrices | undefin
 
   /* ── forecasts ── */
   interface FcRow { period: string; R: number; dc: number; edge: number; china: number; K?: number | undefined; gm: number; opex: number; oi: number; nonop: number; ni: number; eps: number }
-  interface FcOpts { capexAdd?: number; captureAdd?: number; gmAdd?: number; cogsMul?: number; edgeAdd?: number; opexMul?: number; taxAdd?: number; nonop?: number; china?: number; sharesMul?: number }
+  interface FcOpts { capexAdd?: number; captureAdd?: number; gmAdd?: number; cogsMul?: number; edgeAdd?: number; opexMul?: number; taxAdd?: number; nonop?: number; q4Gain?: number; china?: number; sharesMul?: number }
   interface FcOut { rows: FcRow[]; Kq4: number; K26: number; K27: number; g: number; c28: number; G: number; gm28: number; xe: number; edge27w: number }
   const gm28Of = (sc: Scenario) => (sc.gmAnchor === 'low' ? gGm28.low! : sc.gmAnchor === 'high' ? gGm28.high! : gGm28.value) + sc.gmAdd;
   const q4R = (sc: Scenario) => gRev.value * (1 + percentile(revBeats, sc.pct) / 100);
@@ -381,10 +401,11 @@ export function buildModel(inputs: CompanyInputs, prices: MarketPrices | undefin
     const gm4 = q4Gm(sc);
     const Rt4 = R4 + china;
     const oi4 = (Rt4 * gm4) / 100 - q4Opex;
-    // 業外收支：第三季非 GAAP 業外收支（不假設權益證券的評價損益；cfo-fy2027q3）
+    // 業外收支：第三季非 GAAP 業外收支（不假設權益證券的評價損益；cfo-fy2027q3）；第四季另加 11 月已發生的未實現利益（tenq-fy2027q3）
     const nonop = o.nonop ?? NONOP_Q3.nonGaap;
-    const ni4 = (oi4 + nonop) * (1 - TAX);
-    out.push({ period: NEXT, R: Rt4, dc: dc4 + china, edge: edge4, china, gm: gm4, opex: q4Opex, oi: oi4, nonop, ni: ni4, eps: ni4 / last.shares });
+    const nonop4 = nonop + (o.q4Gain ?? Q4_EQUITY_GAIN);
+    const ni4 = (oi4 + nonop4) * (1 - TAX);
+    out.push({ period: NEXT, R: Rt4, dc: dc4 + china, edge: edge4, china, gm: gm4, opex: q4Opex, oi: oi4, nonop: nonop4, ni: ni4, eps: ni4 / last.shares });
     // FY2028：資料中心營收 = 比例 × 雲端業者資本支出；2026Q4 資本支出由第四季資料中心營收（13 週）÷ 比例反推
     const Kq4 = (dc4 * 13) / wQ4 / cLast;
     const K26 = k26ytd + Kq4;
@@ -446,6 +467,18 @@ export function buildModel(inputs: CompanyInputs, prices: MarketPrices | undefin
     return `FY2028 ${parts.join('、')}${Math.abs(x.R) < 50 ? '（營收不變）' : ''}`;
   };
   const chinaSens = (() => { const f = forecast(baseSc, { china: chinaQ3.value }); const a = y27(f); return { R: a.R - baseY27.R, eps: a.eps - baseY27.eps, q4: f.rows[0]!.R - base.rows[0]!.R }; })();
+  // 11 月的權益證券未實現利益不計入時（第四季業外收支只用非 GAAP 數字）
+  const gainSens = (() => { const f = forecast(baseSc, { q4Gain: 0 }); return { q4: f.rows[0]!.eps - base.rows[0]!.eps, y27: y27(f).eps - baseY27.eps }; })();
+  // 公司 FY2028 展望（約 75%）在本模型的結構下需要什麼：比例不變時的 2027 年資本支出成長，或資本支出依預期時的比例（二分法）
+  const solveFor = (lo: number, hi: number, opt: (x: number) => FcOpts) => {
+    let a = lo;
+    let b = hi;
+    for (let i = 0; i < 60; i++) { const m = (a + b) / 2; if (g28(forecast(baseSc, opt(m))) < FY28_OUTLOOK.growth) a = m; else b = m; }
+    return (a + b) / 2;
+  };
+  const needCapexG = (baseSc.capexG ?? capexBase) + solveFor(-50, 200, (x) => ({ capexAdd: x }));
+  const needRatio = cLast * 100 + solveFor(-20, 40, (x) => ({ captureAdd: x }));
+  const outlookTxt = `財務長在 ${FY28_OUTLOOK.date} 把 FY2028 營收成長展望由約 ${FY28_OUTLOOK.prev}% 上調為約 ${FY28_OUTLOOK.growth}%（以較高的 FY2027 為基礎，考量需求與新增的供給，${FY28_OUTLOOK.src}）`;
   const sensitivities: ModelOutput['sensitivities'] = [
     { driver: '2027 年五大雲端業者資本支出成長', change: '多 10 個百分點', effect: sensText(sens({ capexAdd: 10 })) },
     { driver: '2027 年五大雲端業者資本支出成長', change: '少 10 個百分點', effect: sensText(sens({ capexAdd: -10 })) },
@@ -458,7 +491,8 @@ export function buildModel(inputs: CompanyInputs, prices: MarketPrices | undefin
     { driver: '業外收支（權益證券損益）', change: `每季維持第三季的 GAAP 數字 ${usdYi(last.nonop, 1)}（含權益證券淨利益 ${usdYi(NONOP_Q3.equityGains, 1)}；模型每季用非 GAAP 的 ${usdYi(NONOP_Q3.nonGaap, 1)}，cfo-fy2027q3）`, effect: sensText(sens({ nonop: last.nonop })) },
     { driver: '業外收支（權益證券損益）', change: `改用 FY2027 前三季 GAAP 平均（每季 ${usdYi(nonopYtd)}，主要是權益證券利益）`, effect: sensText(sens({ nonop: nonopYtd })) },
     { driver: '稀釋股數', change: '少 1%（買回庫藏股）', effect: sensText(sens({ sharesMul: 0.99 })) },
-    { driver: `${qText(NEXT)}對中國的資料中心出貨`, change: `與第三季相同（${usdYi(chinaQ3.value)}，cfo-fy2027q3；財測不含中國資料中心運算營收）`, effect: `${qText(NEXT)}營收 +${usdYi(chinaSens.q4)}；FY2027 全年 EPS +${usd(chinaSens.eps)}（不影響 FY2028 的推算）` },
+    { driver: `${qText(NEXT)}的權益證券利益`, change: `不計 11 月一項非上市權益證券約 ${usdYi(Q4_EQUITY_GAIN)}的未實現利益（10-Q 期後事項，tenq-fy2027q3；模型計入第四季 GAAP 業外收支）`, effect: `${qText(NEXT)} EPS ${gainSens.q4 >= 0 ? '+' : '−'}${usd(Math.abs(gainSens.q4))}；FY2027 全年 EPS ${gainSens.y27 >= 0 ? '+' : '−'}${usd(Math.abs(gainSens.y27))}（營收、營業利益與 FY2028 都不變）` },
+    { driver: `${qText(NEXT)}對中國的資料中心出貨`, change: `恢復到第三季的 ${usdYi(chinaQ3.value)}（cfo-fy2027q3）`, effect: `${qText(NEXT)}營收 +${usdYi(chinaSens.q4)}；FY2027 全年 EPS +${usd(chinaSens.eps)}（不影響 FY2028 的推算；公司在 2026-11-17 表示已停止出貨，財測也不含，tr-fy2027q3）` },
   ];
 
   /* ── candidates ── */
@@ -613,7 +647,7 @@ export function buildModel(inputs: CompanyInputs, prices: MarketPrices | undefin
   derived.push({
     id: 'provision-rate', name: '存貨與採購承諾提列占營收', unit: '%',
     points: provPs.filter((p) => row(p).provKind !== 'none').map((p) => ({ period: p, value: round(provRate(row(p)), 2), status: 'estimate' as St })),
-    note: '10-Q 揭露的「存貨與超額採購承諾提列」÷ 營收；沒有揭露總額的季度（多為第四季與 FY2027 第三季）改用 XBRL 的存貨跌價（不含採購承諾，偏低），FY2023 第四季兩者都沒有，空白。FY2026 第一季的 12% 來自 H20 出口管制。',
+    note: `10-Q 揭露的「存貨與超額採購承諾提列」÷ 營收；沒有揭露總額的季度（${provPs.filter((p) => row(p).provKind === 'writedown').map(qText).join('、')}）改用 XBRL 的存貨跌價（不含採購承諾，偏低），${provPs.filter((p) => row(p).provKind === 'none').map(qText).join('、')}兩者都沒有，空白。FY2026 第一季的 12% 來自 H20 出口管制。`,
   });
   derived.push({
     id: 'gm-core', name: '核心毛利率（扣除存貨與採購承諾提列前）', unit: '%',
@@ -621,7 +655,7 @@ export function buildModel(inputs: CompanyInputs, prices: MarketPrices | undefin
       ...provPs.filter((p) => row(p).provKind !== 'none').map((p) => ({ period: p, value: round(coreGm(row(p)), 2), status: 'estimate' as St })),
       ...base.rows.map((r) => ({ period: r.period, value: round(r.gm + provMed, 2), status: 'forecast' as St })),
     ],
-    note: `毛利率 + 提列率。${qText(NEXT)}起為基準情境的毛利率加上最近四季提列率的中位數 ${num(provMed, 2)}%；${qText(NEXT)}比第三季低約 ${fmtN(coreGm(last) - (base.rows[0]!.gm + provMed), 1)} 個百分點，財務長說明記憶體價格漲幅超出預期，毛利率在第四季觸底（tr-fy2027q2）。`,
+    note: `毛利率 + 提列率。${qText(NEXT)}起為基準情境的毛利率加上最近四季提列率的中位數 ${num(provMed, 2)}%；${qText(NEXT)}比第三季低約 ${fmtN(coreGm(last) - (base.rows[0]!.gm + provMed), 1)} 個百分點，財務長說明記憶體價格漲幅超出預期，毛利率在第四季觸底（tr-fy2027q2），2026-11-17 法說會重申（tr-fy2027q3）。`,
   });
   {
     const bp: { period: string; value: number; status: St }[] = [];
@@ -667,9 +701,10 @@ export function buildModel(inputs: CompanyInputs, prices: MarketPrices | undefin
   const seasNames = ['第一季', '第二季', '第三季', '第四季'];
   const parameters: ModelOutput['parameters'] = [
     { name: `${NEXT} 財測：營收中值`, value: gRev.value, unit: '百萬美元', note: `${usdYi(gRev.value, 0)} ± 3%，即 ${num(gRev.low! / 100, 0)}–${usdYi(gRev.high!, 0)}（pr-fy2027q3）；本季多一週（14 週），財測不含中國資料中心運算營收。` },
-    { name: `${NEXT} 財測：毛利率中值`, value: gGm.value, unit: '%', note: `GAAP 與非 GAAP 毛利率都是 ${num(gGm.low!, 1)}–${num(gGm.high!, 1)}%（pr-fy2027q3）；財務長 8 月表示記憶體價格漲幅超出預期，毛利率在第四季觸底（tr-fy2027q2）。` },
-    { name: `${NEXT} 財測：營業費用`, value: Q4_OPEX_GUIDE, unit: '百萬美元', note: 'GAAP 營業費用約 110 億美元（含多出的一週；pr-fy2027q3）。' },
-    { name: '有效稅率（預測期）', value: round(TAX * 100, 1), unit: '%', note: `公司預估 FY2027 全年 GAAP 稅率 ${TAX_FY2027.low}–${TAX_FY2027.high}%（pr-fy2027q3），取中值；FY2027 前三季實際為 ${pct((sum(ytd.map((_, i) => row(qRange('FY2027Q1', LAST)[i]!).tax)) / sum(qRange('FY2027Q1', LAST).map((p) => row(p).pretax))) * 100, 2)}。FY2028 沿用（公司尚未給 FY2028 稅率）。` },
+    { name: `${NEXT} 財測：毛利率中值`, value: gGm.value, unit: '%', note: `GAAP 與非 GAAP 毛利率都是 ${num(gGm.low!, 1)}–${num(gGm.high!, 1)}%（pr-fy2027q3）；財務長 8 月表示記憶體價格漲幅超出預期，毛利率在第四季觸底（tr-fy2027q2），11 月法說會重申第四季是谷底（tr-fy2027q3）。` },
+    { name: `${NEXT} 財測：營業費用`, value: Q4_OPEX_GUIDE, unit: '百萬美元', note: 'GAAP 營業費用約 110 億美元（pr-fy2027q3），含多出的一週與交接相關費用（tr-fy2027q3）。' },
+    { name: `${qText(NEXT)}已發生的權益證券未實現利益`, value: Q4_EQUITY_GAIN, unit: '百萬美元', note: `10-Q 期後事項：2026 年 11 月一項非上市權益證券依可觀察的交易，估計有 ${usdYi(Q4_EQUITY_GAIN)}未實現利益（tenq-fy2027q3）。三個情境都計入第四季 GAAP 業外收支（稅率同全年假設 ${num(TAX * 100, 0)}%），使第四季 EPS 增加約 ${usd(-gainSens.q4)}；其他權益證券在第四季剩餘期間的評價損益不假設。` },
+    { name: '有效稅率（預測期）', value: round(TAX * 100, 1), unit: '%', note: `公司預估 FY2027 全年 GAAP 稅率 ${TAX_FY2027.low}–${TAX_FY2027.high}%（pr-fy2027q3），取中值（公司的區間不含個別項目，第四季的權益證券利益也用同一稅率，實際稅負可能不同）；FY2027 前三季實際為 ${pct((sum(ytd.map((_, i) => row(qRange('FY2027Q1', LAST)[i]!).tax)) / sum(qRange('FY2027Q1', LAST).map((p) => row(p).pretax))) * 100, 2)}。FY2028 沿用（公司尚未給 FY2028 稅率）。` },
     { name: '資料中心營收占雲端業者資本支出的比例（最近四季）', value: round(cLast * 100, 2), unit: '%', note: `FY2026 第四季至 FY2027 第三季資料中心營收 ${usdYi(sum(qRange('FY2026Q4', LAST).map((p) => row(p).dc)))} ÷ 2025 年第四季至 2026 年第三季五大雲端業者資本支出 ${usdYi(sum(['2025Q4', '2026Q1', '2026Q2', '2026Q3'].map((c) => drivers.series.find((s) => s.id === 'hyperscaler-capex-total')!.points.find((x) => x.period === c)!.value)))}（sec-xbrl-hyperscalers）。會計年度：FY2025 ${pct(annualRatio(2025), 1)}、FY2026 ${pct(annualRatio(2026), 1)}；回測期第一季用的值（${qText(TRAIN_TO)}為止的四季）為 ${pct(c0 * 100, 1)}。這是計算值，不是迴歸估計。` },
     { name: '資料中心營收季成長對資本支出季成長的斜率', value: round(reg.coef[1]!, 3), note: `${span(regFrom, TRAIN_TO)}共 ${reg.n} 季估計，標準誤 ${num(reg.se[1]!, 3)}、t 值 ${num(reg.t[1]!, 2)}，與 0 沒有顯著差異；截距 ${signed(reg.coef[0]! * 100, 1)}／季（對數，標準誤 ${num(reg.se[0]! * 100, 1)}%）。選定模型因此不用季成長的關係，而用四季合計的比例。` },
     { name: '核心毛利率對資料中心營收比重的斜率', value: round(mix.coef[1]!, 3), unit: '個百分點／個百分點', note: `FY2017 第一季至 ${qText(TRAIN_TO)}共 ${mix.n} 季，標準誤 ${num(mix.se[1]!, 3)}（t 值 ${num(mix.t[1]!, 1)}）；截距 ${num(mix.coef[0]!, 2)}%。資料中心比重每高 10 個百分點，核心毛利率約高 ${fmtN(mix.coef[1]! * 10, 1)} 個百分點（資本支出成長迴歸用）。` },
@@ -682,7 +717,7 @@ export function buildModel(inputs: CompanyInputs, prices: MarketPrices | undefin
     { name: '提列率（預測期）', value: round(provMed, 2), unit: '%', note: `${qText(addQ(LAST, -3))}至 ${qText(LAST)}的中位數，只用於核心毛利率的推算序列；預測的毛利率本身已含正常水準的提列。` },
     { name: '2026 年第四季雲端業者資本支出（基準情境反推）', value: round(base.Kq4, 0), unit: '百萬美元', note: `${qText(NEXT)}資料中心營收（換算 13 週）÷ 比例；加上 2026 年前三季實際 ${usdYi(k26ytd)}，全年約 ${usdYi(base.K26)}（輝達引述的前五大雲端業者 2026 年預期接近 8,000 億美元，tr-fy2027q2）。保守、樂觀情境分別為 ${usdYi(fc.bear.Kq4)}、${usdYi(fc.bull.Kq4)}。` },
     { name: '2027 年雲端業者資本支出的季成長（基準情境）', value: round(base.g * 100, 2), unit: '%／季', note: `使 2027 年全年較 2026 年成長 ${pct(base.G, 1)} 的固定季成長；保守 ${pct(fc.bear.g * 100, 1)}、樂觀 ${pct(fc.bull.g * 100, 1)}。` },
-    { name: 'FY2028 營收年增率（基準情境）', value: round(g28(base), 1), unit: '%', note: `扣除 FY2027 多出的一週後為 ${pct(g28w(base), 1)}。財務長在 2026-08-26 初步預期 FY2028 營收年增約 70%，屬供給受限的展望（tr-fy2027q2）；本模型基準情境較低，因為假設比例不變、資本支出成長採財務長引述的預期。` },
+    { name: 'FY2028 營收年增率（基準情境）', value: round(g28(base), 1), unit: '%', note: `扣除 FY2027 多出的一週後為 ${pct(g28w(base), 1)}。${outlookTxt}；本模型基準情境較低，因為假設比例不變、資本支出成長採財務長 8 月引述的分析師預期（${pct(capexBase, 1)}，tr-fy2027q2），沒有以公司展望為錨。在本模型的結構下，要達到約 ${FY28_OUTLOOK.growth}%，比例不變時 2027 年五家資本支出需年增約 ${pct(needCapexG, 0)}，或資本支出依預期成長時比例需升到約 ${pct(needRatio, 1)}（最近四季 ${pct(cLast * 100, 1)}）。` },
   ];
 
   /* ── scenarios ── */
@@ -697,8 +732,8 @@ export function buildModel(inputs: CompanyInputs, prices: MarketPrices | undefin
     const assumptions: ModelOutput['scenarios'][number]['assumptions'] = [
       { name: `${qText(NEXT)}營收`, value: `${usdYi(q4.R, 0)}：財測中值 ${usdYi(gRev.value)}（± 3%，14 週，不含中國資料中心運算營收）×（1 ${term(percentile(revBeats, sc.pct), 2)}%），後者為 FY2017 第一季以來 ${allQ.length} 季實際營收相對財測中值的第 ${num(sc.pct * 100, 0)} 百分位`, src: 'pr-fy2027q3' },
       { name: `${qText(NEXT)}毛利率`, value: `${pct(q4.gm, 2)}：財測中值 ${num(gGm.value, 1)}%（${num(gGm.low!, 1)}–${num(gGm.high!, 1)}%）${term(percentile(gmBeats, sc.pct), 2)} 個百分點（歷史毛利率偏差的第 ${num(sc.pct * 100, 0)} 百分位）`, src: 'pr-fy2027q3' },
-      { name: `${qText(NEXT)}營業費用、業外與稅率`, value: `營業費用 ${usdYi(q4.opex, 1)}（財測約 110 億美元 ×（1 ${term(bOFull, 2)}%）歷史偏差中位數）；業外收支 ${usdYi(q4.nonop, 1)}（第三季的非 GAAP 業外收支，不假設權益證券的評價損益；cfo-fy2027q3）；有效稅率 ${num(TAX * 100, 0)}%（公司預估 FY2027 全年 ${TAX_FY2027.low}–${TAX_FY2027.high}%）`, src: 'pr-fy2027q3' },
-      { name: '中國資料中心營收', value: `${qText(NEXT)}與 FY2028 都不另外加計（與財測口徑相同）；${qText(LAST)}對中國的資料中心 Hopper 出貨為 ${usdYi(chinaQ3.value)}，若第四季再出貨相同金額，見敏感度`, src: 'cfo-fy2027q3' },
+      { name: `${qText(NEXT)}營業費用、業外與稅率`, value: `營業費用 ${usdYi(q4.opex, 1)}（財測約 110 億美元 ×（1 ${term(bOFull, 2)}%）歷史偏差中位數；財測含多出的一週與交接相關費用，tr-fy2027q3）；業外收支 ${usdYi(q4.nonop, 1)}：第三季的非 GAAP 業外收支 ${usdYi(NONOP_Q3.nonGaap, 1)}（cfo-fy2027q3），加上 11 月一項非上市權益證券已發生的約 ${usdYi(Q4_EQUITY_GAIN)}未實現利益（10-Q 期後事項，tenq-fy2027q3），其他權益證券的評價損益不假設；有效稅率 ${num(TAX * 100, 0)}%（公司預估 FY2027 全年 ${TAX_FY2027.low}–${TAX_FY2027.high}%）`, src: 'tenq-fy2027q3' },
+      { name: '中國資料中心營收', value: `${qText(NEXT)}與 FY2028 都不另外加計（與財測口徑相同）；${qText(LAST)}授權對中國出貨的資料中心 Hopper 產品為 ${usdYi(chinaQ3.value)}（cfo-fy2027q3），公司在 2026-11-17 表示之後已停止出貨（tr-fy2027q3）；若恢復出貨，見敏感度`, src: 'tr-fy2027q3' },
       {
         name: '2027 年五大雲端業者資本支出',
         value: sc.capexG === null
@@ -720,26 +755,26 @@ export function buildModel(inputs: CompanyInputs, prices: MarketPrices | undefin
       {
         name: 'FY2028 毛利率',
         value: sc.gmAnchor === 'mid'
-          ? `${pct(f.gm28, 1)}：財務長在 2026-08-26 預期毛利率在 ${qText(NEXT)}觸底，FY2028 約 ${num(gGm28.low!, 0)}–${num(gGm28.high!, 0)}%（已執行的漲價自 FY2028 第一季生效），取中值；第三季的財務長評論只更新第四季財測（cfo-fy2027q3）`
+          ? `${pct(f.gm28, 1)}：財務長在 2026-08-26 預期毛利率在 ${qText(NEXT)}觸底，FY2028 約 ${num(gGm28.low!, 0)}–${num(gGm28.high!, 0)}%（已執行的漲價自 FY2028 第一季生效，tr-fy2027q2），2026-11-17 法說會重申沒有改變（${gGm28.src}），取中值`
           : sc.gmAnchor === 'low'
-            ? `${pct(f.gm28, 1)}：比公司 FY2028 展望下緣（${num(gGm28.low!, 0)}%，tr-fy2027q2）低 ${fmtN(-sc.gmAdd, 0)} 個百分點（本模型假設：記憶體漲價多於產品漲價；TrendForce 預估 2027 年 HBM 混合平均售價年增 121%，tf-20260929-13255）`
-            : `${pct(f.gm28, 1)}：比公司 FY2028 展望上緣（${num(gGm28.high!, 0)}%，tr-fy2027q2）高 ${fmtN(sc.gmAdd, 0)} 個百分點（本模型假設：記憶體價格趨穩、漲價效果完整；仍低於 FY2027 前三季的 ${num(Math.min(...gm27ytd), 1)}–${num(Math.max(...gm27ytd), 1)}%，sec-companyfacts、pr-fy2027q3）`,
-        src: sc.gmAnchor === 'low' ? 'tf-20260929-13255' : 'tr-fy2027q2',
+            ? `${pct(f.gm28, 1)}：比公司 FY2028 展望下緣（${num(gGm28.low!, 0)}%，${gGm28.src}）低 ${fmtN(-sc.gmAdd, 0)} 個百分點（本模型假設：記憶體漲價多於產品漲價；TrendForce 預估 2027 年 HBM 混合平均售價年增 121%，tf-20260929-13255）`
+            : `${pct(f.gm28, 1)}：比公司 FY2028 展望上緣（${num(gGm28.high!, 0)}%，${gGm28.src}）高 ${fmtN(sc.gmAdd, 0)} 個百分點（本模型假設：記憶體價格趨穩、漲價效果完整；仍低於 FY2027 前三季的 ${num(Math.min(...gm27ytd), 1)}–${num(Math.max(...gm27ytd), 1)}%，sec-companyfacts、pr-fy2027q3）`,
+        src: sc.gmAnchor === 'low' ? 'tf-20260929-13255' : gGm28.src,
       },
       { name: '營業費用、業外、稅率與股數', value: `FY2028 營業費用依彈性規則隨營收成長（ε = ${num(opexFull.e1, 3)}、趨勢 ${signed(opexFull.e0 * 100, 1)}／季，從第四季換算 13 週後的水準出發）；業外收支每季 ${usdYi(NONOP_Q3.nonGaap, 1)}（${qText(LAST)}的非 GAAP 業外收支，不假設權益證券的評價損益；同季 GAAP 為 ${usdYi(last.nonop, 1)}，含權益證券淨利益 ${usdYi(NONOP_Q3.equityGains, 1)}，cfo-fy2027q3）；有效稅率 ${num(TAX * 100, 0)}%；稀釋股數 ${fmtN(last.shares, 0)} 百萬股（pr-fy2027q3）`, src: 'cfo-fy2027q3' },
-      { name: '隱含的營收成長與供給', value: `FY2028 營收年增 ${pct(g28(f), 1)}（扣除 FY2027 多出的一週為 ${pct(g28w(f), 1)}），資料中心營收年增約 ${pct(dcG, 0)}；財務長 8 月初步預期 FY2028 營收年增約 70%，並說供給瓶頸至少延續到 FY2028 年底（tr-fy2027q2）。高盛估台積電 CoWoS 2027 年產能年增 ${pct(cowosG, 0)}（tf-cowos-20261027，外部估計），輝達預期測試產能 2027 年倍增（nv-supply-20261021）`, src: 'tr-fy2027q2' },
+      { name: '隱含的營收成長與供給', value: `FY2028 營收年增 ${pct(g28(f), 1)}（扣除 FY2027 多出的一週為 ${pct(g28w(f), 1)}），資料中心營收年增約 ${pct(dcG, 0)}，${g28(f) >= FY28_OUTLOOK.growth ? '高於公司展望' : g28w(f) >= FY28_OUTLOOK.growth ? '以公布數字計略低於公司展望（扣除多出的一週則相近）' : '低於公司展望'}：${outlookTxt}${sc.id === 'base' ? `；在本模型中，比例不變時 2027 年五家資本支出需年增約 ${pct(needCapexG, 0)}（本情境 ${pct(f.G, 1)}），或資本支出依預期時比例需升到約 ${pct(needRatio, 1)}（本情境 ${pct(f.c28 * 100, 1)}），才會達到；公司的展望也包括五大雲端業者以外的客戶，例如財務長預期主要前沿模型實驗室今年約占資料中心營收 15%，並開始自建資料中心（tr-fy2027q3）` : ''}。財務長 8 月說供給瓶頸至少延續到 FY2028 年底（tr-fy2027q2）。高盛估台積電 CoWoS 2027 年產能年增 ${pct(cowosG, 0)}（tf-cowos-20261027，外部估計），輝達預期測試產能 2027 年倍增（nv-supply-20261021）`, src: FY28_OUTLOOK.src },
     ];
     const forecasts: ModelOutput['scenarios'][number]['forecasts'] = f.rows.map((r, i) => ({
       period: r.period,
       revenue: round(r.R, 0), grossMargin: round(r.gm, 2), operatingIncome: round(r.oi, 0), netIncome: round(r.ni, 0), eps: round(r.eps, 2),
       known: [],
       note: i === 0
-        ? `14 週。資料中心 ${usdYi(r.dc)}、邊緣運算 ${usdYi(r.edge)}；財測：營收 ${num(gRev.low! / 100, 0)}–${usdYi(gRev.high!)}、毛利率 ${num(gGm.low!, 1)}–${num(gGm.high!, 1)}%、營業費用約 110 億美元；本情境營業利益率 ${pct((r.oi / r.R) * 100, 1)}。`
+        ? `14 週；EPS 含 11 月已發生的約 ${usdYi(Q4_EQUITY_GAIN)}權益證券未實現利益（約 ${usd(-gainSens.q4)}，tenq-fy2027q3）。資料中心 ${usdYi(r.dc)}、邊緣運算 ${usdYi(r.edge)}；財測：營收 ${num(gRev.low! / 100, 0)}–${usdYi(gRev.high!)}、毛利率 ${num(gGm.low!, 1)}–${num(gGm.high!, 1)}%、營業費用約 110 億美元；本情境營業利益率 ${pct((r.oi / r.R) * 100, 1)}。`
         : `資料中心 ${usdYi(r.dc)}（比例 ${pct(f.c28 * 100, 1)} × 對應日曆季資本支出 ${usdYi(r.K!)}）、邊緣運算 ${usdYi(r.edge)}；營業利益率 ${pct((r.oi / r.R) * 100, 1)}。`,
     }));
     forecasts.push({
       period: 'FY2027', revenue: round(a27.R, 0), grossMargin: round(a27.gm, 2), operatingIncome: round(a27.oi, 0), netIncome: round(a27.ni, 0), eps: round(a27.eps, 2), known: [],
-      note: `前三季實際加上第四季預測（53 週）；營收年增 ${signed((a27.R / fy26.R - 1) * 100, 1)}。`,
+      note: `前三季實際加上第四季預測（53 週）；營收年增 ${signed((a27.R / fy26.R - 1) * 100, 1)}；EPS 含第四季已發生的權益證券未實現利益。`,
     });
     forecasts.push({
       period: 'FY2028', revenue: round(a28.R, 0), grossMargin: round(a28.gm, 2), operatingIncome: round(a28.oi, 0), netIncome: round(a28.ni, 0), eps: round(a28.eps, 2), known: [],
@@ -753,16 +788,16 @@ export function buildModel(inputs: CompanyInputs, prices: MarketPrices | undefin
   const bearY = y28(fc.bear);
   const bullY = y28(fc.bull);
   const summary1 = `選定模型是「雲端資本支出比例模型」：資料中心營收約等於五大雲端業者資本支出的 ${pct(cLast * 100, 0)}（最近四季），毛利率從扣除存貨提列的核心毛利率推算。${span(TEST_FROM, TEST_TO)}共 ${test.length} 季代入當季實際資本支出與提列的一季前回測，營收誤差 ${pct(S.revenue!.mape!, 1)}、毛利率 ${num(S.grossMargin!.mae, 1)} 個百分點，營收不如延續上季成長的天真模型（${pct(NM.revenue!.mape!, 1)}）與輝達財測（${pct(G.revenue!.mape!, 1)}）；改成事前預測時為 ${pct(E.revenue!.mape!, 1)}、${num(E.grossMargin!.mae, 1)} 個百分點，也不如財測；同樣只用季初資訊的方法中，最準的是財測加上歷史偏差（${pct(B.revenue!.mape!, 1)}、${num(B.grossMargin!.mae, 1)} 個百分點）。`;
-  const summary2 = `基準情境 ${qText(NEXT)}營收約 ${usdYi(q4b.R)}、毛利率 ${pct(q4b.gm, 1)}；FY2028 營收約 ${usdYi(baseY28.R)}（年增 ${pct(g28(base), 0)}，扣除 FY2027 多出的一週為 ${pct(g28w(base), 0)}；財務長 8 月的初步展望約 70%）、毛利率 ${pct(baseY28.gm, 1)}、EPS ${usd(baseY28.eps)}，保守至樂觀為營收 ${num(bearY.R / 100, 0)}–${usdYi(bullY.R)}、EPS ${num(bearY.eps, 2)}–${usd(bullY.eps)}。這是依假設推算的模型結果，不是投資建議。`;
+  const summary2 = `基準情境 ${qText(NEXT)}營收約 ${usdYi(q4b.R)}、毛利率 ${pct(q4b.gm, 1)}；FY2028 營收約 ${usdYi(baseY28.R)}（年增 ${pct(g28(base), 0)}，扣除 FY2027 多出的一週為 ${pct(g28w(base), 0)}；公司 11 月上調後的展望約 ${FY28_OUTLOOK.growth}%，本模型未以它為錨）、毛利率 ${pct(baseY28.gm, 1)}、EPS ${usd(baseY28.eps)}，保守至樂觀為營收 ${num(bearY.R / 100, 0)}–${usdYi(bullY.R)}、EPS ${num(bearY.eps, 2)}–${usd(bullY.eps)}。這是依假設推算的模型結果，不是投資建議。`;
   const summary = `${summary1}${summary2}`;
 
   const limitations = [
     `回測代入當季實際的雲端業者資本支出與存貨提列，衡量的是「這些已知時」模型的能力；即使如此，營收誤差（${pct(S.revenue!.mape!, 1)}）仍大於延續上季成長的天真模型（${pct(NM.revenue!.mape!, 1)}）與公司財測（${pct(G.revenue!.mape!, 1)}）。事前版本營收 ${pct(E.revenue!.mape!, 1)}、毛利率 ${num(E.grossMargin!.mae, 1)} 個百分點，同樣不如財測。回測只有 ${test.length} 季：毛利率與財測的比較主要由 ${qText(H20Q)}（H20 費用）一季決定，兩個結構模型的選擇主要由連續推估決定${Math.abs(tGm(selected, runnerUp)) < TC && Math.abs(tRev(selected, runnerUp)) < TC ? "，逐季的差距在統計上都不顯著" : ""}。`,
-    `「資料中心營收 ≈ 雲端業者資本支出 × 固定比例」只在 FY2025 以後穩定：FY2024 生成式 AI 需求爆發時比例由約 10% 跳到 40% 以上，逐季的資本支出成長也解釋不了資料中心營收的成長（斜率 ${num(reg.coef[1]!, 2)}，標準誤 ${num(reg.se[1]!, 2)}）。五大雲端業者只占資料中心營收約一半（tr-fy2026q4），AI 雲、產業與企業客戶（ACIE）若成長得更快或更慢，比例就會改變；雲端業者自研晶片（TPU、Trainium 等）與其他供應商的比重也會影響比例。`,
+    `「資料中心營收 ≈ 雲端業者資本支出 × 固定比例」只在 FY2025 以後穩定：FY2024 生成式 AI 需求爆發時比例由約 10% 跳到 40% 以上，逐季的資本支出成長也解釋不了資料中心營收的成長（斜率 ${num(reg.coef[1]!, 2)}，標準誤 ${num(reg.se[1]!, 2)}）。五大雲端業者只占資料中心營收約一半（tr-fy2026q4），財務長預期主要前沿模型實驗室今年約占 15%（tr-fy2027q3）；AI 雲、產業與企業客戶（ACIE）若成長得更快或更慢，比例就會改變；雲端業者自研晶片（TPU、Trainium 等）與其他供應商的比重也會影響比例。`,
     '資本支出序列是五家公司 XBRL 的現金購置不動產與設備，不含融資租賃（微軟、Meta 自己公布的數字含融資租賃），微軟與甲骨文以會計季度對應日曆季；資本支出也包括土地、建築與電力。輝達財務長引述的「前五大雲端業者」資本支出預期（接近 8,000 億、1.3 兆美元；tr-fy2027q2 未說明來源，先前兩次法說會稱這類數字為分析師預期）口徑與本序列可能不同，所以模型只借用它的成長率。',
-    `毛利率沒有用記憶體價格估計：訓練期一般型 DRAM 合約價對毛利率的影響不顯著（${num(dramReg.coef[1]!, 3)} 個百分點／1%，標準誤 ${num(dramReg.se[1]!, 3)}），HBM 混合價 2024 年下半年才有，輝達又簽有多年期記憶體採購承諾（pr-fy2027q3）。FY2028 毛利率以公司 8 月的展望（${num(gGm28.low!, 0)}–${num(gGm28.high!, 0)}%）為錨，記憶體漲價、產品漲價與 Vera Rubin 量產良率只透過情境假設反映；H20 這類一次性的存貨與採購承諾費用無法事前預測，而期末供應承諾已達 ${usdYi(last.supply!)}（約 ${num(last.supply! / last.R, 1)} 季營收）。`,
-    '公司與政策事件沒有量化：2026-11-11 黃仁勳辭去總裁、執行長與董事職務，財務長 Colette Kress 代理執行長並續任財務長（sec-8k-20261111）；獨立董事委任外部律師進行調查（nv-board-20261110）；董事會新設國家安全與出口管制監督委員會（nv-natsec-20261117）。財測與本模型都不含中國資料中心運算營收，出口管制的變化（2022、2023、2025 年都曾發生）可能使營收與存貨提列大幅偏離。',
-    `供給限制只作對照：公司表示 FY2028 的展望受供給限制（tr-fy2027q2），CoWoS 產能只有外部估計（tf-cowos-20261027 等）；若記憶體、載板或封裝產能不足，即使雲端業者的預算更高，營收也不會跟著成長。GAAP 業外收支以權益證券的評價損益為主（FY2027 各季在 ${num(Math.min(...qRange('FY2027Q1', LAST).map((p) => row(p).nonop)) / 100, 0)}–${usdYi(Math.max(...qRange('FY2027Q1', LAST).map((p) => row(p).nonop)))}之間），回測沿用歷史數字，預測則不假設這類損益（每季用第三季非 GAAP 業外收支 ${usdYi(NONOP_Q3.nonGaap, 1)}，cfo-fy2027q3），所以 GAAP EPS 可能因投資損益大幅偏離；稅率與股數採簡化規則；FY2027 為 53 週，年增率要扣除多出的一週再比較。第三季法說會（2026-11-17）的逐字稿在 2026-11-18 尚未公布，FY2028 的營收與毛利率展望都採 8 月法說會的說法（tr-fy2027q2）。`,
+    `毛利率沒有用記憶體價格估計：訓練期一般型 DRAM 合約價對毛利率的影響不顯著（${num(dramReg.coef[1]!, 3)} 個百分點／1%，標準誤 ${num(dramReg.se[1]!, 3)}），HBM 混合價 2024 年下半年才有，輝達又簽有多年期記憶體採購承諾（pr-fy2027q3）。FY2028 毛利率以公司 8 月提出、11 月重申的展望（${num(gGm28.low!, 0)}–${num(gGm28.high!, 0)}%）為錨，記憶體漲價、產品漲價與 Vera Rubin 量產良率只透過情境假設反映；H20 這類一次性的存貨與採購承諾費用無法事前預測，而期末供應承諾已達 ${usdYi(last.supply!)}（約 ${num(last.supply! / last.R, 1)} 季營收）。`,
+    '公司與政策事件沒有量化：黃仁勳在 2026-11-11 辭去總裁、執行長與董事職務（sec-8k-20261111），公司後來說明原因是違反行為準則與利益衝突政策（sec-8k-20261207）；2026-11-22 董事會讓他復任總裁、執行長與董事，Colette Kress 續任財務長（sec-8k-20261122），獨立董事委員會的調查仍在進行（nv-ceo-20261123，獨立董事委任外部律師，nv-board-20261110）。公司在 2026-12-03 認定財務報導內部控制有重大缺失，FY2026 年報的內控結論與會計師的內控報告不應再被依賴，但表示沒有造成過去財報的錯誤，並重新評估部分在台灣的管制產品出貨是否符合美國出口管制（sec-nt10q-20261204）；董事會新設國家安全與出口管制監督委員會（nv-natsec-20261117）。調查結果與可能的罰款都沒有計入。財測與本模型都不含中國資料中心運算營收；美國商務部在 2026-11-17 當週公布新的出口管制，公司仍在評估（tr-fy2027q3），出口管制的變化（2022、2023、2025 年都曾發生）可能使營收與存貨提列大幅偏離。',
+    `供給限制只作對照：公司表示 FY2028 的展望受供給限制、需求仍遠超過供給（tr-fy2027q2、tr-fy2027q3），CoWoS 產能只有外部估計（tf-cowos-20261027 等）；若記憶體、載板或封裝產能不足，即使雲端業者的預算更高，營收也不會跟著成長。GAAP 業外收支以權益證券的評價損益為主（FY2027 各季在 ${num(Math.min(...qRange('FY2027Q1', LAST).map((p) => row(p).nonop)) / 100, 0)}–${usdYi(Math.max(...qRange('FY2027Q1', LAST).map((p) => row(p).nonop)))}之間），回測沿用歷史數字；預測只計入 10-Q 期後事項揭露、11 月已發生的約 ${usdYi(Q4_EQUITY_GAIN)}未實現利益（${qText(NEXT)}，公司的估計值，tenq-fy2027q3），其餘每季用第三季非 GAAP 業外收支 ${usdYi(NONOP_Q3.nonGaap, 1)}（cfo-fy2027q3），不假設其他評價損益，所以 GAAP EPS 仍可能因投資損益大幅偏離；這筆利益的稅率沿用全年假設，實際稅負可能不同；稅率與股數採簡化規則；FY2027 為 53 週，年增率要扣除多出的一週再比較。FY2028 的營收與毛利率展望採第三季法說會（2026-11-17）的說法（${FY28_OUTLOOK.src}）：毛利率展望是 FY2028 情境的錨，營收成長約 ${FY28_OUTLOOK.growth}% 只作對照。`,
   ];
 
   const sourceKeys = [...new Set([
@@ -771,6 +806,7 @@ export function buildModel(inputs: CompanyInputs, prices: MarketPrices | undefin
     'pr-fy2027q3', 'cfo-fy2027q3', 'cfo-fy2026q1', 'cfo-fy2026q3', 'tr-fy2026q4', 'tr-fy2027q2', 'sec-8k-20250409',
     'tf-cowos-20261027', 'nv-supply-20261021', 'ap-googl-20261028', 'tf-20260929-13255', 'tf-20260930-13258', 'tf-20261111-13303',
     'sec-8k-20261111', 'nv-board-20261110', 'nv-natsec-20261117',
+    'tr-fy2027q3', 'tenq-fy2027q3', 'sec-8k-20261122', 'nv-ceo-20261123', 'sec-nt10q-20261204', 'sec-8k-20261207',
   ])];
   for (const k of sourceKeys) if (!allKeys.has(k)) throw new Error(`source key ${k} not in the inputs, drivers or market-prices files`);
   for (const s of scenarios) for (const a of s.assumptions) if (a.src && !allKeys.has(a.src)) throw new Error(`scenario ${s.id}: unknown src ${a.src}`);

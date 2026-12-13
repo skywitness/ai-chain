@@ -44,6 +44,22 @@ const lastPrev = inputs.quarters.find((q) => qIndex(q.period) === qIndex(lastQ.p
 const lastYearAgo = inputs.quarters.find((q) => qIndex(q.period) === qIndex(lastQ.period) - 4);
 const lo = partial ? forecastOf(m, 'bear', partial.period) : undefined;
 const hi = partial ? forecastOf(m, 'bull', partial.period) : undefined;
+// what the partial-quarter estimates imply for the months not yet reported (2026Q4: December)
+const lastKnown = partial ? partialMonths.at(-1) : undefined;
+const knownSum = partialMonths.reduce((s, x) => s + x.revenue, 0);
+const restN = 3 - partialMonths.length;
+const restOf = (r: number) => (r - knownSum) / restN;
+const cmpLast = (r: number) => {
+  const p = (restOf(r) / lastKnown!.revenue - 1) * 100;
+  const mo = `${Number(lastKnown!.period.slice(5))} 月`;
+  return Math.abs(p) < 0.05 ? `與 ${mo}持平` : `比 ${mo}${p > 0 ? '增加' : '減少'} ${formatNumber(Math.abs(p), { digits: 1 })}%`;
+};
+const impliedText =
+  partial && lastKnown
+    ? `隱含${restN === 1 ? ` ${Number(lastKnown.period.slice(5)) + 1} 月營收` : '其餘兩個月平均每月營收'}約 ${fcYi(restOf(partial.revenue))} 億元，${cmpLast(partial.revenue)}${
+        lo && hi ? `（保守 ${fcYi(restOf(lo.revenue))} 億元，${cmpLast(lo.revenue)}；樂觀 ${fcYi(restOf(hi.revenue))} 億元，${cmpLast(hi.revenue)}）` : ''
+      }。`
+    : '';
 
 // product mix (quarterly, from the notes to the statements)
 const PROD = [
@@ -124,7 +140,7 @@ const gapText = gap.length ? `${formatNumber(Math.min(...gap), { digits: 0 })}�
           ? `${periodLabel(lastQ.period)} 合計 ${formatNumber(lastQ.revenue / 100)} 億元，比上一季 ${formatNumber(lastPrev.revenue / 100)} 億元增加 ${formatNumber((lastQ.revenue / lastPrev.revenue - 1) * 100, { digits: 1 })}%，是一年前的 ${formatNumber(lastQ.revenue / lastYearAgo.revenue, { digits: 1 })} 倍。`
           : null,
       partial
-        ? `${partialMonths.map((x) => `${Number(x.period.slice(5))} 月 ${formatNumber(x.revenue / 100, { digits: 1 })} 億元`).join('、')}；基準情境推估 ${periodLabel(partial.period, 'long')}營收 ${fcYi(partial.revenue)} 億元${lo && hi ? `（保守 ${fcYi(lo.revenue)}、樂觀 ${fcYi(hi.revenue)} 億元）` : ''}。`
+        ? `${partialMonths.map((x) => `${Number(x.period.slice(5))} 月 ${formatNumber(x.revenue / 100, { digits: 1 })} 億元`).join('、')}；基準情境推估 ${periodLabel(partial.period, 'long')}營收 ${fcYi(partial.revenue)} 億元${lo && hi ? `（保守 ${fcYi(lo.revenue)}、樂觀 ${fcYi(hi.revenue)} 億元）` : ''}，${impliedText}`
         : null,
     ]}
   />
