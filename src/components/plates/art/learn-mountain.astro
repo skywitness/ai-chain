@@ -1,0 +1,175 @@
+---
+/**
+ * 學習之山 (/learn/): the curriculum as a hike. Three terraces (入門, 進階, 深入) climbed on one winding trail; every
+ * article is a numbered stop that links to its page, coloured by topic. The order numbers read along the trail.
+ * Steps follow meta.json: 總覽, 入門台地, 進階台地, 深入台地, 攻頂路線 (step 4 lights the trail up to one summit article and
+ * keeps only the articles to read before it). The hiker walks up with the steps. Data: curriculumSceneData() (falls back to curriculum.yaml).
+ * Geometry and scenery: ../learn-mountain.ts. Wide containers and phones get their own drawing; the links are shared.
+ */
+import { withBase } from '../../../lib/paths';
+import { buildLearnMountain, hiker, TRACK_HUE, TRACKS } from '../learn-mountain';
+import type { PlateArtProps } from '../registry';
+
+type Props = PlateArtProps;
+const m = buildLearnMountain(Astro.props.data);
+const pc = (n: number, of: number) => Math.round((n / of) * 1000) / 10;
+const xy = (p: [number, number], q: [number, number]) =>
+  `--x:${pc(p[0], m.wide.w)}%;--y:${pc(p[1], m.wide.h)}%;--u:${pc(q[0], m.tall.w)}%;--v:${pc(q[1], m.tall.h)}%`;
+const drawings = [
+  { key: 'wide', d: m.wide },
+  { key: 'tall', d: m.tall },
+];
+const used = TRACKS.filter((t) => m.levels.some((l) => l.stops.some((s) => s.a.track === t.id)));
+const walk = drawings.map(({ key, d }) =>
+  d.hiker.at.map((p, i) => `${i ? `ai-plate[data-step='${i}'] ` : ''}.lmt__${key} .lmt__hiker{transform:translate(${Math.round(p[0])}px,${Math.round(p[1])}px)}`).join(''),
+).join('');
+---
+
+<div class="lmt">
+  <ul class="lmt__key" role="list" aria-label="顏色代表主題">
+    {used.map((t) => <li><i style={`--k:var(--hue-${t.hue})`} />{t.label}</li>)}
+  </ul>
+  <div class="lmt__map" style={`--rw:${m.wide.w}/${m.wide.h};--rt:${m.tall.w}/${m.tall.h}`}>
+    {
+      drawings.map(({ key, d }) => (
+        <svg class={`art lmt__${key}`} viewBox={`0 0 ${d.w} ${d.h}`} style="--k:var(--hue-foundry-packaging)" aria-hidden="true" focusable="false">
+          <Fragment set:html={d.svg} />
+          <g class="lmt__hiker">
+            <g transform={`scale(${d.hiker.scale})`}>
+              <g data-show="0 1 2" set:html={hiker()} />
+              <g data-show="3 4" set:html={hiker(true)} />
+            </g>
+          </g>
+        </svg>
+      ))
+    }
+    {
+      m.levels.map((l) => (
+        <>
+          <p class="lmt__name" style={`--c:${l.color};${xy(l.wide, l.tall)}`} data-on={String(l.level)}>
+            <b aria-hidden="true">{l.level}</b>
+            <span>{l.label}</span>
+            <small>{l.n} 篇</small>
+          </p>
+          <ol class={`lmt__stops lmt__stops--${l.level}`} role="list" aria-label={`${l.label}篇`}>
+            {l.stops.map((s) => (
+              <li>
+                <a
+                  class:list={['lmt__stop', { 'is-right': s.right, 'is-end': s.wide[0] > m.wide.w * 0.85 }]}
+                  href={withBase(s.a.href)}
+                  style={`--k:var(--hue-${TRACK_HUE[s.a.track]});${xy(s.wide, s.tall)}`}
+                  aria-label={s.more ? `${s.a.order} ${s.a.title}` : undefined}
+                  data-on={s.on}
+                >
+                  <b>{s.a.order}</b>
+                  <span>{s.words.map((w, i) => <>{i > 0 && <wbr />}{w}</>)}</span>
+                </a>
+              </li>
+            ))}
+          </ol>
+        </>
+      ))
+    }
+    <p class:list={['lmt__goal', { 'is-right': m.tall.goal[0] > m.tall.w / 2 }]} style={xy(m.wide.goal, m.tall.goal)} data-show="4">先讀這 {m.before} 篇</p>
+  </div>
+</div>
+
+<style is:inline set:html={walk} />
+<style is:inline>
+  .lmt { position: relative; overflow: hidden; border-radius: var(--radius-l); background: var(--plate-bg); }
+  .lmt__map { position: relative; aspect-ratio: var(--rw); }
+  .lmt svg { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; }
+  .lmt__tall { display: none; overflow: visible; }
+  .lmt .ter { --dim: 0.42; }
+  .lmt .back { fill: var(--plate-bg); }
+
+  /* terrain: each terrace sets --t (its own rock colour) and --s (how much of it tints the ground) */
+  .lmt .low { --t: var(--art-leaf); --s: 24%; }
+  .lmt .mid { --t: var(--hue-networking-optics); --s: 17%; }
+  .lmt .high { --t: var(--hue-ai-accelerators); --s: 3%; }
+  .lmt .soil { fill: color-mix(in oklab, var(--t) var(--s), var(--room-base)); }
+  .lmt .high .soil, .lmt .high .soil2 { --snow: calc((var(--room-tint) - 17%) * 2); } /* 0 in light, 14% in dark: snow stays the brightest ground */
+  .lmt .soil2 { fill: color-mix(in oklab, var(--t) calc(var(--s) + 6%), var(--room-base)); }
+  .lmt :is(.mid, .high, .low) { --rock: color-mix(in oklab, var(--t) 45%, var(--art-metal)); }
+  .lmt .high .soil { fill: color-mix(in oklab, var(--art-paper) var(--snow), var(--room-base)); }
+  .lmt .high .soil2 { fill: color-mix(in oklab, var(--t) 7%, color-mix(in oklab, var(--art-paper) var(--snow), var(--room-base))); }
+  .lmt .rock1 { fill: color-mix(in oklab, var(--rock) 84%, var(--art-ink)); }
+  .lmt .rock2 { fill: color-mix(in oklab, var(--rock) 64%, var(--art-ink)); }
+  .lmt .rock3 { fill: color-mix(in oklab, var(--rock) 46%, var(--art-ink)); }
+  .lmt .snow { fill: var(--art-paper); }
+  .lmt .snow2 { fill: color-mix(in oklab, var(--t) 22%, var(--art-paper)); }
+  .lmt .far1 { fill: color-mix(in oklab, var(--map-land) 45%, var(--plate-bg)); }
+  .lmt .far2 { fill: color-mix(in oklab, var(--map-land) 75%, var(--plate-bg)); }
+  .lmt .sun { fill: var(--art-glow); }
+  .lmt .cloud { fill: color-mix(in oklab, var(--art-paper) 85%, var(--plate-bg)); }
+  .lmt .leaf2 { fill: color-mix(in oklab, var(--art-leaf) 68%, var(--art-ink)); }
+  .lmt .pack { fill: var(--hue-servers-systems); }
+  .lmt .plate { fill: var(--art-paper); }
+  .lmt__sign { fill: var(--art-ink); font-weight: 700; text-anchor: middle; }
+  .lmt :is(.trail, .trail0, .stairs, .trunk, .mast, .post, .pole, .leg, .plank) { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .lmt .trail0 { stroke: color-mix(in oklab, var(--art-glow) 45%, var(--art-ink)); stroke-width: 15; }
+  .lmt .trail { stroke: color-mix(in oklab, var(--art-glow) 62%, var(--art-paper)); stroke-width: 11; }
+  .lmt .trail0.thin { stroke-width: 8; }
+  .lmt .trail.thin { stroke-width: 5; }
+  .lmt .stairs { stroke: color-mix(in oklab, var(--art-glow) 45%, var(--art-ink)); stroke-width: 11; stroke-linecap: butt; stroke-dasharray: 2 5; }
+  .lmt .trunk { stroke: color-mix(in oklab, var(--hue-energy-power) 45%, var(--art-ink)); stroke-width: 3; }
+  .lmt .mast { stroke: var(--art-metal); stroke-width: 2.6; }
+  .lmt .post { stroke: color-mix(in oklab, var(--hue-energy-power) 45%, var(--art-ink)); stroke-width: 4; }
+  .lmt .pole { stroke: var(--art-metal); stroke-width: 1.6; }
+  .lmt .leg { stroke: color-mix(in oklab, var(--hue-servers-systems) 45%, var(--art-ink)); stroke-width: 3.6; }
+  .lmt .plank { stroke: var(--kd); stroke-width: 1.2; }
+  .lmt .trail.lit { stroke: var(--art-glow); }
+  .lmt .lit2 { stroke: var(--art-paper); stroke-width: 3; stroke-dasharray: 9 13; }
+  .lmt__tall .trail0 { stroke-width: 11; }
+  .lmt__tall .trail { stroke-width: 8; }
+  .lmt__tall :is(.stairs) { stroke-width: 8; }
+  .lmt__tall .lit2 { stroke-width: 2.4; }
+
+  /* text */
+  .lmt__key { position: absolute; inset-block-start: 3.2%; inset-inline-start: 3.2%; z-index: 1; display: flex; flex-wrap: wrap; gap: 0.3rem 1.1rem; max-inline-size: 62%; margin: 0; padding: 0; list-style: none; font-size: clamp(0.8rem, 1.2cqi, 0.95rem); font-weight: 600; }
+  .lmt__key li { display: inline-flex; align-items: center; gap: 0.45rem; }
+  .lmt__key i { inline-size: 0.95rem; block-size: 0.95rem; border-radius: 50%; background: var(--k); }
+  .lmt__stops { margin: 0; padding: 0; list-style: none; }
+  .lmt__name { position: absolute; inset-inline-start: var(--x); inset-block-start: var(--y); display: grid; gap: 0.3rem 0.35rem; margin: 0; line-height: 1.2; }
+  .lmt__name b { font-size: clamp(1.6rem, 2.9cqi, 2.3rem); line-height: 1; color: var(--c); }
+  .lmt__name span { font-size: clamp(0.95rem, 1.5cqi, 1.2rem); font-weight: 700; }
+  .lmt__name small { font-size: clamp(0.78rem, 1.15cqi, 0.9rem); color: var(--c-fg-muted); }
+  .lmt__stop { --d: clamp(1.65rem, 2.9cqi, 2.2rem); position: absolute; inset-inline-start: var(--x); inset-block-start: calc(var(--y) - var(--d) / 2); inline-size: 9.4cqi; translate: -50% 0; display: grid; justify-items: center; gap: 0.2rem; color: var(--c-fg); text-decoration: none; text-align: center; }
+  .lmt__stops--1 .lmt__stop { inline-size: 8cqi; }
+  .lmt__stop b { display: grid; place-items: center; inline-size: var(--d); block-size: var(--d); border: 2.5px solid var(--art-paper); border-radius: 50%; background: color-mix(in oklab, var(--k) 78%, var(--art-paper)); color: var(--art-ink); font-size: clamp(0.75rem, 1.15cqi, 0.85rem); font-weight: 700; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .lmt__stop span { font-size: clamp(0.75rem, 1.25cqi, 0.95rem); font-weight: 600; line-height: 1.32; word-break: keep-all; text-wrap: balance; }
+  .lmt__stop:is(:hover, :focus-visible) { z-index: 3; color: var(--c-fg); }
+  .lmt__stop:is(:hover, :focus-visible) b { background: var(--art-glow); }
+  .lmt__stop:is(:hover, :focus-visible) span { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.2em; }
+  .lmt__stop:focus-visible { outline: 3px solid var(--c-focus); outline-offset: 3px; border-radius: 0.5rem; }
+  .lmt__stop[aria-label]:is(:hover, :focus-visible)::after { content: attr(aria-label); position: absolute; inset-block-end: calc(100% + 0.4rem); inline-size: max-content; max-inline-size: 13rem; padding: 0.5rem 0.75rem; border-radius: 0.6rem; background: var(--art-ink); color: var(--art-paper); font-size: var(--fs-s); font-weight: 600; line-height: 1.5; text-align: start; pointer-events: none; }
+  ai-plate[data-step='4'] .lmt__stop[data-on~='4'] b { border-color: var(--art-ink); box-shadow: 0 0 0 3px var(--art-glow); }
+  .lmt__stop.is-end::after { inset-inline-end: 0; }
+  .lmt__goal { position: absolute; z-index: 2; inset-inline-start: var(--x); inset-block-start: var(--y); translate: -50% -210%; margin: 0; padding: 0.15rem 0.7rem; border-radius: var(--radius-pill); background: var(--art-glow); color: var(--art-ink); font-size: clamp(0.78rem, 1.2cqi, 0.9rem); font-weight: 700; white-space: nowrap; }
+
+  @container plate (max-width: 56rem) {
+    .lmt__map { aspect-ratio: var(--rt); max-inline-size: 27rem; margin-inline: auto; }
+    .lmt__wide { display: none; }
+    .lmt__tall { display: block; }
+    .lmt__key { position: static; justify-content: center; max-inline-size: none; padding: 1rem 0.75rem 0; gap: 0.3rem 0.9rem; font-size: 0.8rem; }
+    .lmt__key i { inline-size: 0.8rem; block-size: 0.8rem; }
+    .lmt__name { inset-inline-start: var(--u); inset-block-start: var(--v); display: flex; align-items: baseline; gap: 0.35rem; }
+    .lmt__name b { font-size: 1.5rem; }
+    .lmt__name span { font-size: 1.05rem; }
+    .lmt__name small { font-size: 0.78rem; }
+    .lmt__stop, .lmt__stops--1 .lmt__stop { --d: 1.65rem; inset-inline-start: calc(var(--u) + var(--d) / 2); inset-block-start: var(--v); inline-size: min(9.6rem, var(--u) + var(--d) / 2 - 0.4rem); min-block-size: 2.75rem; translate: -100% -50%; grid-template-columns: minmax(0, 1fr) auto; align-items: center; justify-items: end; gap: 0.4rem; text-align: end; }
+    .lmt__stop.is-right { inset-inline-start: calc(var(--u) - var(--d) / 2); inline-size: min(9.6rem, 100% - var(--u) + var(--d) / 2 - 0.4rem); translate: 0 -50%; grid-template-columns: auto minmax(0, 1fr); justify-items: start; text-align: start; }
+    .lmt__stop:not(.is-right) b { order: 2; }
+    .lmt__stop b { border-width: 2px; font-size: 0.6875rem; }
+    .lmt__stop span { font-size: 0.8rem; line-height: 1.28; }
+    .lmt__stop[aria-label]:is(:hover, :focus-visible)::after { content: none; }
+    .lmt__goal { inset-inline-start: calc(var(--u) - 1.2rem); inset-block-start: calc(var(--v) + 1.42rem); translate: -100% -50%; }
+    .lmt__goal.is-right { inset-inline-start: calc(var(--u) + 1.2rem); translate: 0 -50%; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .lmt__hiker { transition: transform 1.1s var(--ease-in-out); }
+    .lmt__stop b { transition: background var(--dur-1) ease; }
+    .lmt .wave { transform-box: fill-box; transform-origin: left; animation: lmt-wave 2.6s ease-in-out infinite alternate; }
+  }
+  @keyframes lmt-wave { from { transform: skewY(-5deg); } to { transform: skewY(6deg) scaleX(0.94); } }
+</style>

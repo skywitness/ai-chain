@@ -1,0 +1,217 @@
+---
+/**
+ * 台灣 AI 供應鏈地圖 (scene id taiwan-map): head offices as discs of dots in the north, plants strung along the west-coast
+ * corridor, which is drawn as a road. Steps follow one chip: 0 總覽, 1 晶片設計 (designs come in from the US), 2 晶圓製造 (EUV and
+ * materials come in, the design goes south), 3 封裝測試 (HBM comes in), 4 伺服器 (chips go north), 5 出貨全球 (routes leave the island).
+ * Geometry, data and drawings: ../taiwan-map.ts. Labels are HTML placed over the map, so they stay readable on phones.
+ */
+import { LAYERS } from '../../../lib/collections';
+import type { PlateArtProps } from '../registry';
+import * as T from '../taiwan-map';
+
+type Props = PlateArtProps;
+const { data } = Astro.props;
+const { discs, total, north } = T.buildTaiwanMap(data);
+const count = (id: string) => discs.find((d) => d.id === id)?.n ?? 0;
+const pos = (x: number, y: number) => `left:${T.r1((x / T.W) * 100)}%;top:${T.r1((y / T.H) * 100)}%`;
+
+// Plants stand on the land side of the road, labels in the sea. (x, y) = middle of the ground line.
+const FABS: [number, number][] = [[462, 184], [384, 264], [330, 464], [374, 464], [334, 532]];
+const PACKS: [number, number][] = [[404, 214], [384, 294], [326, 400], [378, 532]];
+
+type Label = { x: number; y: number; side: 'l' | 'r' | 'c'; name: string; n?: number; subs: Record<number, string> };
+const LABELS: Label[] = [
+  { x: 598, y: 84, side: 'r', name: '台北一帶', n: count('neihu-technology-park'), subs: { 0: '伺服器・電源・網通', 1: 'ASIC 設計', 4: '緯穎、華碩' } },
+  { x: 598, y: 150, side: 'r', name: '土城一帶', n: count('foxconn-tucheng'), subs: { 0: '伺服器・零組件', 4: '鴻海' } },
+  { x: 598, y: 150, side: 'r', name: '桃園龍潭', subs: { 3: '台積電 AP3' } },
+  { x: 440, y: 48, side: 'c', name: '龜山・林口', n: count('hwaya-technology-park'), subs: { 0: '', 4: '廣達' } },
+  { x: 398, y: 98, side: 'l', name: '中壢・平鎮', n: count('hq-taoyuan'), subs: { 0: '', 4: '電路板・載板' } },
+  { x: 348, y: 146, side: 'l', name: '新竹', n: count('hsinchu-science-park'), subs: { 0: 'IC 設計・晶圓代工', 2: '台積電 Fab 20' } },
+  { x: 334, y: 198, side: 'l', name: '竹南', subs: { 0: '先進封裝', 3: '台積電 AP6' } },
+  { x: 292, y: 250, side: 'l', name: '台中', subs: { 0: '晶圓廠・先進封裝', 2: '台積電 Fab 15、美光', 3: '台積電 AP5' } },
+  { x: 236, y: 392, side: 'l', name: '嘉義', subs: { 0: '先進封裝', 3: '台積電 AP7' } },
+  { x: 228, y: 458, side: 'l', name: '台南', subs: { 0: '晶圓廠', 2: '台積電 Fab 14、18' } },
+  { x: 236, y: 522, side: 'l', name: '高雄', subs: { 0: '晶圓廠・封裝測試', 2: '台積電 Fab 22', 3: '日月光' } },
+];
+const TSMC = '台積電 ';
+const steps = (l: Label) => Object.keys(l.subs).join(' ');
+const LEADS = 'M354 148L377 154M340 196L358 184M298 250L328 255M242 392L306 392M234 458L270 458M242 522L280 514';
+const NORTH_LEADS = 'M592 152L494 137M404 98L410 104M450 52L456 62';
+
+// What travels on the road, and what comes in from abroad (drawing, place, caption).
+const PILLS = [
+  { on: '0', x: 328, y: 318, t: '西部走廊' },
+  { on: '2', x: 328, y: 318, t: '設計檔' },
+  { on: '3', x: 328, y: 318, t: '晶圓' },
+  { on: '4', x: 328, y: 318, t: '晶片' },
+  { on: '5', x: 449, y: 126, t: '桃園機場' },
+  { on: '5', x: 334, y: 552, t: '高雄港' },
+];
+const SCENES = [
+  { on: '1', x: 34, y: 40, art: T.designTeam, cx: 109, cy: 150, name: '新竹與竹北', sub: '聯發科、瑞昱、聯詠' },
+  { on: '1', x: 592, y: 226, art: T.designDesk, cx: 662, cy: 336, name: '美國', sub: 'GPU、ASIC 的設計' },
+  { on: '2', x: 28, y: 40, art: T.euv, cx: 110, cy: 140, name: '荷蘭', sub: 'EUV 曝光機' },
+  { on: '2', x: 598, y: 226, art: T.materials, cx: 668, cy: 326, name: '日本', sub: '光阻、矽晶圓' },
+  { on: '3', x: 62, y: 36, art: T.hbm, cx: 112, cy: 132, name: '韓國', sub: 'HBM 記憶體' },
+  { on: '3', x: 590, y: 232, art: T.cowos, cx: 665, cy: 324, name: 'CoWoS 封裝', sub: 'GPU 與 HBM 並排' },
+  { on: '4', x: 598, y: 196, art: T.racks, cx: 672, cy: 334, name: 'AI 伺服器整櫃', sub: '電源・散熱・網通' },
+];
+const DEST = [
+  { x: 560, y: 26, t: '韓國' },
+  { x: 690, y: 96, t: '日本' },
+  { x: 700, y: 330, t: '美國' },
+  { x: 62, y: 250, t: '歐洲' },
+];
+const ROUTES = [T.arrow([449, 100], [522, 32], -22), T.arrow([449, 100], [648, 90], -64), T.arrow([449, 100], [696, 304], -90), T.arrow([449, 100], [80, 226], 90), T.arrow([288, 548], [66, 276], -70)];
+const LEGS = [
+  { on: '2', arrows: [T.leg(3.9, 8.8)] },
+  { on: '3', arrows: [T.leg(8.8, 4.1)] },
+  { on: '4', arrows: [T.leg(7.8, 2.3)] },
+  { on: '5', arrows: ROUTES },
+];
+const IN = [
+  { on: '1', c: 'eda-ip-design', a: T.arrow([586, 262], [448, 176], 30) },
+  { on: '1', c: 'eda-ip-design', a: T.arrow([196, 90], [370, 148], -26) },
+  { on: '2', c: 'semi-equipment-materials', a: T.arrow([200, 92], [378, 142], -24) },
+  { on: '2', c: 'semi-equipment-materials', a: T.arrow([590, 262], [488, 172], 24) },
+  { on: '3', c: 'memory-storage', a: T.arrow([172, 84], [372, 190], -30) },
+  { on: '3', c: 'silicon', a: T.arrow([428, 210], [584, 268], -14) },
+  { on: '4', c: 'servers-systems', a: T.arrow([492, 146], [606, 236], -18) },
+];
+---
+
+<div class="tmap">
+  <div class="tmap__map">
+    <svg class="art" viewBox={`0 0 ${T.W} ${T.H}`} style="--k:var(--hue-silicon)" role="img" aria-label={`台灣地圖：總部在台灣的 ${total} 家公司有 ${north} 家在新竹到基隆之間，晶圓廠與封測廠沿西部走廊一路分布到高雄`}>
+      <Fragment set:html={T.plantDefs} />
+      <path class="tmap__land" d={T.island} />
+      <path class="tmap__isle" d={T.islets} />
+      <path class="tmap__border" d={T.borders} />
+      <g set:html={T.peaks} />
+      <g class="tmap__far tmap__wide" set:html={T.r(22, 576, 84, 100, '', 8) + T.r(114, 576, 76, 100, '', 8)} />
+      <path class="tmap__isle tmap__wide" d={T.farIslands} />
+      <path class="tmap__lead" d={LEADS} data-show="0" />
+      <path class="tmap__lead" d={NORTH_LEADS} data-show="0 4" />
+      <path class="tmap__lead" d="M592 90L551 98" data-show="0 1 4" />
+      <path class="tmap__lead" d="M592 152L486 164" data-show="3" />
+      <path class="tmap__road" d={T.road} />
+      <path class="tmap__lane" d={T.road} data-on="none" />
+      {
+        discs.map((d) => (
+          <g>
+            <title set:text={`${d.name}：${d.n} 家`} />
+            <circle class="tmap__disc" cx={T.r1(d.x)} cy={T.r1(d.y)} r={T.r1(d.r + 1.5)} />
+            {d.dots.map((g) => <path class="tmap__dots" style={`stroke:var(--hue-${g.layer})`} d={g.d} data-on={g.on} />)}
+          </g>
+        ))
+      }
+      <g data-on="2" data-show="0 1 2 4 5" set:html={T.plants('fab', FABS.slice(0, 1))} />
+      <g data-on="2" set:html={T.plants('fab', FABS.slice(1))} />
+      <g data-on="3" set:html={T.plants('pack', PACKS)} />
+      <g data-show="3" set:html={T.plants('pack', [[466, 172]])} />
+      {LEGS.map((l) => (
+        <g data-show={l.on}>
+          <path class="tmap__case" d={l.arrows.flat().join('')} />
+          <path class="tmap__leg tmap__go" d={l.arrows.map((a) => a[0]).join('')} />
+          <path class="tmap__leg" d={l.arrows.map((a) => a[1]).join('')} />
+        </g>
+      ))}
+      {IN.map((i) => <path class="tmap__in" style={`--c:var(--hue-${i.c})`} data-show={i.on} d={i.a.join('')} />)}
+      <g data-show="0" set:html={T.pa('M520 176Q590 196 628 246', 'wire') + T.plane(664, 262, 1.25, 16) + T.ship(76, 540, 0.9)} />
+      <g data-show="5" set:html={T.plane(600, 170, 1.25, 39) + T.ship(194, 498, 0.85)} />
+      {SCENES.map((s) => <g data-show={s.on} transform={`translate(${s.x} ${s.y})`} set:html={s.art} />)}
+    </svg>
+    <p class="tmap__stat" style={pos(28, 40)} data-show="0">
+      <b>{north}<i>家</i></b>
+      <span class="tmap__say">公司總部在<wbr />新竹到基隆之間</span>
+      <span class="tmap__of">總部在台灣的公司共 {total} 家</span>
+    </p>
+    {
+      LABELS.map((l) => (
+        <p class={`tmap__l tmap__l--${l.side}`} style={pos(l.x, l.y)} data-show={steps(l)}>
+          <b>{l.name}{l.n && <span class="tmap__n" data-show="0"> {l.n} 家</span>}</b>
+          {Object.entries(l.subs).map(([k, t]) => t && <span class="tmap__sub" data-show={k}>{t.startsWith(TSMC) && <span class="tmap__co">{TSMC}</span>}{t.replace(TSMC, '')}</span>)}
+        </p>
+      ))
+    }
+    {PILLS.map((p) => <p class="tmap__pill" style={pos(p.x, p.y)} data-show={p.on}>{p.t}</p>)}
+    {DEST.map((p) => <p class="tmap__pill tmap__pill--w" style={pos(p.x, p.y)} data-show="5">{p.t}</p>)}
+    {
+      SCENES.map((s) => (
+        <p class:list={['tmap__l tmap__l--b', s.cx > 500 ? 'tmap__l--e' : 'tmap__l--w']} style={pos(s.cx, s.cy)} data-show={s.on}>
+          <b>{s.name}</b>
+          <span class="tmap__sub">{s.sub}</span>
+        </p>
+      ))
+    }
+    <p class="tmap__isl tmap__wide" style={pos(64, 664)}>金門</p>
+    <p class="tmap__isl tmap__wide" style={pos(152, 664)}>馬祖</p>
+  </div>
+  <ul class="tmap__legend" role="list" aria-label="圖例">
+    <li><b>一個點是一家公司</b></li>
+    {LAYERS.map((l) => <li><i style={`background:var(--hue-${l.id})`} />{l.title}</li>)}
+    <li><svg class="art" viewBox="-20 -28 40 29" style="--k:var(--hue-silicon)" aria-hidden="true" set:html={T.plants('fab', [[0, 0]])} />晶圓廠</li>
+    <li><svg class="art" viewBox="-20 -28 40 29" style="--k:var(--hue-silicon)" aria-hidden="true" set:html={T.plants('pack', [[0, 0]])} />封裝測試廠</li>
+  </ul>
+</div>
+
+<style is:inline>
+  .tmap { position: relative; max-inline-size: 50rem; margin-inline: auto; }
+  .tmap__map { position: relative; }
+  .tmap__map > svg { display: block; inline-size: 100%; block-size: auto; }
+  .tmap__land { fill: var(--map-land); stroke: color-mix(in oklab, var(--map-land) 42%, var(--plate-bg)); stroke-width: 20; stroke-linejoin: round; paint-order: stroke; }
+  .tmap__isle { fill: var(--map-land); stroke: var(--map-land); stroke-width: 1.4; stroke-linejoin: round; }
+  .tmap__far { fill: color-mix(in oklab, var(--map-land) 30%, var(--plate-bg)); }
+  .tmap__border { fill: none; stroke: var(--plate-bg); stroke-width: 1; opacity: .6; }
+  .tmap__hill { fill: color-mix(in oklab, var(--map-land) 52%, var(--art-metal)); stroke: var(--map-land); stroke-width: 1.6; paint-order: stroke; }
+  .tmap__face { fill: color-mix(in oklab, var(--map-land) 70%, var(--art-paper)); }
+  .tmap__road, .tmap__lane, .tmap__leg, .tmap__case, .tmap__in { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .tmap__road, .tmap__case { stroke: var(--art-night); stroke-width: 11; }
+  .tmap__lane { stroke: var(--art-glow); stroke-width: 2.6; stroke-dasharray: 6 5; stroke-linecap: butt; }
+  .tmap__leg { stroke: var(--art-glow); stroke-width: 5; }
+  .tmap__go { stroke-dasharray: 16 6; stroke-linecap: butt; }
+  .tmap__in { stroke: var(--c); stroke-width: 6; }
+  .tmap__disc { fill: var(--plate-bg); }
+  .tmap__ship .n { fill: color-mix(in oklab, var(--art-ink) 62%, var(--c-fg)); }
+  .tmap__dots { fill: none; stroke-width: 8; stroke-linecap: round; }
+  .tmap__lead { fill: none; stroke: var(--c-fg-muted); stroke-width: 1; }
+  .tmap p { position: absolute; margin: 0; white-space: nowrap; line-height: 1.3; }
+  .tmap__l { font-size: clamp(.75rem, 2.1cqi, 1rem); }
+  .tmap__l b { display: block; }
+  @layer components {
+    .tmap__sub { display: block; }
+    @container plate (max-width: 34rem) { .tmap__l:is(.tmap__l--l, .tmap__l--c) .tmap__sub { display: inline; margin-inline-start: .35em; } }
+  }
+  .tmap__n { font-weight: 500; }
+  .tmap__sub { font-size: clamp(.75rem, 1.75cqi, .8125rem); color: var(--c-fg-muted); }
+  .tmap__l--l { translate: -100% -50%; text-align: end; }
+  .tmap__l--r { translate: 0 -50%; }
+  .tmap__l--c { translate: -50% -100%; text-align: center; }
+  .tmap__l--b { translate: -50% 0; text-align: center; }
+  .tmap__pill { translate: -50% -50%; padding: .1rem .6rem; border-radius: 99px; background: var(--art-glow); color: #201600; font-size: clamp(.75rem, 1.9cqi, .875rem); font-weight: 700; }
+  .tmap__pill--w { background: #fff; color: #10172b; font-size: clamp(.75rem, 2.2cqi, 1rem); }
+  .tmap__stat { font-size: clamp(.75rem, 1.9cqi, .9375rem); font-weight: 700; }
+  .tmap__stat b { display: block; margin-block-end: .06em; font-size: clamp(2.25rem, 9.5cqi, 4.5rem); line-height: 1.1; letter-spacing: -.02em; }
+  .tmap__stat i { margin-inline-start: .25em; font-size: .36em; font-style: normal; letter-spacing: 0; }
+  .tmap__stat span { display: block; }
+  .tmap__stat .tmap__of { font-weight: 400; color: var(--c-fg-muted); }
+  .tmap__isl { translate: -50% -50%; font-size: .75rem; color: var(--c-fg-muted); }
+  .tmap__legend { position: absolute; inset-inline-end: 1.25rem; inset-block-end: 1.25rem; display: grid; gap: .3rem; margin: 0; padding: 0; list-style: none; font-size: clamp(.75rem, 1.8cqi, .8125rem); }
+  .tmap__legend li { display: flex; align-items: center; gap: .5rem; }
+  .tmap__legend i { inline-size: .7rem; block-size: .7rem; margin-inline: .45rem; border-radius: 50%; }
+  .tmap__legend svg { inline-size: 1.6rem; block-size: auto; }
+  @media (prefers-reduced-motion: no-preference) {
+    .tmap__lane, .tmap__go { animation: plate-flow 2.4s linear infinite; }
+  }
+  @container plate (max-width: 34rem) {
+    .tmap__wide, .tmap .tmap__sub[data-show='0'], .tmap .tmap__n, .tmap .tmap__of { display: none; }
+    .tmap .tmap__co { display: none; }
+    .tmap__l:is(.tmap__l--l, .tmap__l--c) b { display: inline; }
+    .tmap__l--e { inset-inline: auto .6rem !important; translate: 0 0; text-align: end; }
+    .tmap__l--w { inset-inline: .6rem auto !important; translate: 0 0; text-align: start; }
+    .tmap__pill { padding-inline: .4rem; }
+    .tmap__say { inline-size: 7.2em; white-space: normal; word-break: keep-all; }
+    .tmap__legend { position: static; display: flex; flex-wrap: wrap; gap: .3rem .9rem; padding: .25rem .85rem .85rem; }
+    .tmap__legend i { margin-inline: 0; }
+  }
+</style>

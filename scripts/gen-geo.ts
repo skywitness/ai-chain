@@ -1,8 +1,6 @@
 /**
- * Generates the geo assets used by the Globe kit and the taiwan-map scene:
+ * Generates the outline used by the Taiwan maps (plates/taiwan-map.ts, home/taiwan-shape.ts):
  *
- *   src/data/geo/land-dots.json  equal-area (Fibonacci-lattice) dot sampling of world land,
- *                                from world-atlas land-50m (Natural Earth, public domain)
  *   src/data/geo/taiwan.json     simplified Taiwan outline groups + county borders + county
  *                                label anchors, projected with projectTw (taiwan-atlas,
  *                                MOI data under 政府資料開放授權條款 第 1 版)
@@ -11,7 +9,7 @@
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { geoBounds, geoCentroid, geoContains } from 'd3-geo';
+import { geoCentroid } from 'd3-geo';
 import { feature, mesh } from 'topojson-client';
 import type { Feature, FeatureCollection, Geometry, MultiLineString, MultiPolygon, Polygon, Position } from 'geojson';
 import type { Topology } from 'topojson-specification';
@@ -21,52 +19,6 @@ const require = createRequire(import.meta.url);
 const readJson = <T>(p: string): T => JSON.parse(readFileSync(require.resolve(p), 'utf8')) as T;
 const OUT = 'src/data/geo';
 mkdirSync(OUT, { recursive: true });
-
-/* ───────────────────────── land dots ───────────────────────── */
-
-const LATTICE = 34000; // ≈ 29% land → ~10k dots, ~1.1° spacing
-
-function landDots(): void {
-  const topo = readJson<Topology>('world-atlas/land-50m.json');
-  const land = feature(topo, topo.objects['land']!) as FeatureCollection<Geometry> | Feature<Geometry>;
-  const feats = 'features' in land ? land.features : [land];
-  // Split into single polygons with bounding boxes for a cheap prefilter.
-  const polys: { f: Feature<Polygon>; lon0: number; lon1: number; lat0: number; lat1: number; wraps: boolean }[] = [];
-  for (const f of feats) {
-    const g = f.geometry;
-    const list: Position[][][] = g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : [];
-    for (const coords of list) {
-      const pf: Feature<Polygon> = { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: coords } };
-      const [[lon0, lat0], [lon1, lat1]] = geoBounds(pf);
-      polys.push({ f: pf, lon0, lon1, lat0, lat1, wraps: lon0 > lon1 });
-    }
-  }
-  const golden = Math.PI * (3 - Math.sqrt(5));
-  const pts: number[] = [];
-  for (let i = 0; i < LATTICE; i++) {
-    const y = 1 - (2 * (i + 0.5)) / LATTICE;
-    const lat = (Math.asin(y) * 180) / Math.PI;
-    let lon = ((i * golden * 180) / Math.PI) % 360;
-    if (lon > 180) lon -= 360;
-    const p: [number, number] = [lon, lat];
-    const hit = polys.some((q) => {
-      if (lat < q.lat0 - 0.01 || lat > q.lat1 + 0.01) return false;
-      const inLon = q.wraps ? lon >= q.lon0 || lon <= q.lon1 : lon >= q.lon0 - 0.01 && lon <= q.lon1 + 0.01;
-      return inLon && geoContains(q.f, p);
-    });
-    if (hit) pts.push(Math.round(lat * 10) / 10, Math.round(lon * 10) / 10);
-  }
-  const out = {
-    v: 1,
-    source: 'Natural Earth 1:50m land (public domain) via world-atlas 2.0.2',
-    lattice: LATTICE,
-    count: pts.length / 2,
-    /** flat [lat0, lon0, lat1, lon1, …], degrees rounded to 0.1 */
-    points: pts,
-  };
-  writeFileSync(`${OUT}/land-dots.json`, JSON.stringify(out));
-  console.log(`land-dots.json: ${out.count} dots`);
-}
 
 /* ───────────────────────── Taiwan ───────────────────────── */
 
@@ -203,5 +155,4 @@ function taiwan(): void {
   );
 }
 
-landDots();
 taiwan();

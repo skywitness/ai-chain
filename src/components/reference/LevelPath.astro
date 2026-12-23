@@ -1,10 +1,12 @@
 ---
 /**
- * The three reading levels (入門／進階／深入) as cards: what each level covers, how many articles it
- * has (curriculum registry) and a link to its first article. Used by /about/ (and AboutFallback).
+ * The three reading levels (入門／進階／深入) as a flight of stairs: what each level covers, how many articles
+ * it has (curriculum registry) and a link to its first article. Used by /about/ (and AboutFallback).
  * Render inside a .prose container or anywhere; the list resets prose list styles itself.
  *   <LevelPath />
  */
+import { person, plant } from '../plates/draw';
+import '../plates/plates.css';
 import { getCurriculum, LEVELS } from '../../lib/collections';
 import { learnHref, sectionHref } from '../../lib/paths';
 
@@ -16,6 +18,13 @@ const { class: className } = Astro.props;
 const articles = getCurriculum().articles;
 const firstOf = (level: number) => articles.find((a) => a.level === level);
 const countOf = (level: number) => articles.filter((a) => a.level === level).length;
+const HUE: Record<number, string> = { 1: 'cloud-neocloud', 2: 'servers-systems', 3: 'ai-accelerators' };
+// who stands on each step
+const ON_STEP: Record<number, string> = {
+  1: person(22, 40, { top: 'a', arm: 'up' }) + plant(66, 40),
+  2: person(40, 40, { top: 'g', skin: 2, hair: 1, arm: 'out' }) + '<path d="M54 22l11 -3l11 3v13l-11 -3l-11 3zM65 19v13" class="p"/>',
+  3: person(30, 40, { top: 'p', skin: 3, hair: 2, arm: 'up' }) + '<path d="M62 2h4v38h-4z" class="n"/><path d="M66 4h28l-7 8l7 8h-28z" class="a"/>',
+};
 const LEVEL_TEXT: Record<number, string> = {
   1: '不需要任何背景。先建立整體圖像：AI 是什麼、為什麼需要這麼多晶片與電力、產業鏈有哪些環節。',
   2: '選一個好奇的主題往下讀：Transformer、GPU 架構、先進封裝、HBM、資料中心網路，搭配產業鏈與公司頁面。',
@@ -29,10 +38,11 @@ const LEVEL_TEXT: Record<number, string> = {
       const first = firstOf(lv.level);
       const n = countOf(lv.level);
       return (
-        <li class="lp__item" style={`--lv: ${lv.color}`}>
+        <li class="lp__item" style={`--lv: var(--hue-${HUE[lv.level]})`}>
+          <svg class="art lp__art" viewBox="0 0 100 40" style="--k: var(--lv)" aria-hidden="true" focusable="false" set:html={ON_STEP[lv.level]} />
           <p class="lp__head">
-            <span class="lp__badge">{lv.label}</span>
-            {n > 0 && <span class="lp__n">{n} 篇</span>}
+            <b>{lv.label}</b>
+            {n > 0 && <span>{n} 篇</span>}
           </p>
           <p class="lp__text">{LEVEL_TEXT[lv.level]}</p>
           {first ? (
@@ -54,54 +64,76 @@ const LEVEL_TEXT: Record<number, string> = {
   @layer components {
     .lp {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
-      gap: var(--space-3);
+      gap: var(--space-2);
       max-width: none;
       margin: var(--space-4) 0 0;
       padding: 0;
       list-style: none;
     }
     .lp__item {
+      position: relative;
       display: grid;
       grid-template-rows: auto 1fr auto;
       gap: var(--space-2);
       margin: 0;
-      padding: var(--space-4) var(--space-4) var(--space-5);
-      border: 1px solid var(--c-border);
-      border-block-start: 3px solid var(--lv);
-      border-radius: var(--radius-l);
-      background: var(--c-bg-elev);
+      padding: var(--space-4) var(--space-5) var(--space-5);
+      background: color-mix(in oklab, var(--lv) var(--room-tint), var(--room-base));
+      line-height: 1.75;
     }
     .lp__item::marker {
       content: none;
     }
+    .lp__item > p {
+      margin: 0;
+    }
+    .lp__art {
+      display: none;
+    }
     .lp__head {
       display: flex;
-      align-items: center;
+      align-items: baseline;
       justify-content: space-between;
-      gap: var(--space-2);
-      margin: 0;
     }
-    .lp__badge {
-      font-size: var(--fs-l);
-      font-weight: var(--fw-bold);
-      color: var(--lv);
+    .lp__head b {
+      font-size: var(--fs-2xl);
+      line-height: 1.3;
     }
-    .lp__n {
-      font-size: var(--fs-xs);
-      color: var(--c-fg-subtle);
-      font-variant-numeric: tabular-nums;
-    }
+    .lp__head span,
     .lp__text {
-      margin: 0;
       font-size: var(--fs-s);
-      line-height: 1.75;
       color: var(--c-fg-muted);
     }
     .lp__start {
-      margin: 0;
-      font-size: var(--fs-s);
+      font-weight: var(--fw-semibold);
       line-height: 1.6;
+    }
+    @media (min-width: 760px) {
+      .lp {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0;
+        padding: 4.5rem var(--space-6) 0;
+        border-radius: var(--radius-l) var(--radius-l) 0 0;
+        border-block-end: 0.5rem solid color-mix(in oklab, var(--art-ink) 86%, var(--art-paper));
+        background: color-mix(in oklab, var(--hue-networking-optics) var(--room-tint), var(--room-base));
+      }
+      .lp__item {
+        border-block-start: 0.4rem solid var(--lv);
+        background: color-mix(in oklab, var(--lv) calc(var(--room-tint) + 12%), var(--room-base));
+      }
+      .lp__item:nth-child(1) {
+        margin-block-start: 7rem;
+      }
+      .lp__item:nth-child(2) {
+        margin-block-start: 3.5rem;
+      }
+      .lp__art {
+        display: block;
+        position: absolute;
+        inset-block-end: calc(100% + 0.4rem);
+        inset-inline-start: var(--space-5);
+        block-size: 3.5rem;
+        overflow: visible;
+      }
     }
   }
 </style>

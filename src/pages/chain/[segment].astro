@@ -1,20 +1,19 @@
 ---
 /**
  * /chain/[segment]/ — one page per segment (14, driven by the static taxonomy / SEGMENT_IDS).
- * Hero (title, tagline, layer badge, concentration, bottleneck) → segment scene (autoload visible) →
- * levelled MDX body with a sticky TOC (由淺入深) → 關鍵數字 (keyMetrics) → 市場規模 → 關鍵公司 (tier-1 cards,
- * then the roster grouped by tier, cross-segment participants and business units) → 台灣廠商 →
- * 上下游 → 延伸閱讀 → 資料來源. Every block degrades to registry data or a calm 「內容整理中」 note.
+ * PageHero in the segment hue → what it is, where it is tight, its place in the building → segment picture or 3D model →
+ * levelled MDX body with a sticky TOC (由淺入深) → 關鍵數字 (tinted band) → 市場規模 → 關鍵公司 (the leaders large, then
+ * the roster by tier, cross-segment participants and business units) → 台灣廠商 (tinted band) → 上下游 → 延伸閱讀 →
+ * the rooms next door → 資料來源. Every block degrades to registry data or a calm 「內容整理中」 note.
  */
 import type { MarkdownHeading } from 'astro';
 import { render } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import Scene3D from '../../components/scene/Scene3D.astro';
-import Badge from '../../components/ui/Badge.astro';
+import PageHero from '../../components/ui/PageHero.astro';
 import DataAsOf from '../../components/ui/DataAsOf.astro';
 import Icon from '../../components/ui/Icon.astro';
 import TOC from '../../components/layout/TOC.astro';
-import StatGrid from '../../components/content/StatGrid.astro';
 import SourcesList from '../../components/content/SourcesList.astro';
 import { mdxComponents } from '../../components/content/mdx-components';
 import SectionHead from '../../components/chain/SectionHead.astro';
@@ -22,12 +21,17 @@ import BottleneckMeter from '../../components/chain/BottleneckMeter.astro';
 import CompanyCard from '../../components/chain/CompanyCard.astro';
 import CompanyList from '../../components/chain/CompanyList.astro';
 import MarketSize from '../../components/chain/MarketSize.astro';
+import KeyFigures from '../../components/chain/KeyFigures.astro';
 import SegmentNav from '../../components/chain/SegmentNav.astro';
-import SegmentStrip from '../../components/chain/SegmentStrip.astro';
+import SegmentPager from '../../components/chain/SegmentPager.astro';
+import SegmentArt from '../../components/chain/SegmentArt.astro';
+import SegmentArtDefs from '../../components/chain/SegmentArtDefs.astro';
 import RelatedReading from '../../components/chain/RelatedReading.astro';
-import ChainPosition from '../../components/chain/ChainPosition.astro';
+import MiniBuilding from '../../components/chain/MiniBuilding.astro';
 import CampusTable from '../../components/chain/CampusTable.astro';
 import BodyScene from '../../components/chain/BodyScene.astro';
+import { TAIWAN_PATH, TW_H, TW_W } from '../../components/chain/taiwan-shape';
+import { hasPlate } from '../../components/plates/registry';
 import MemoryTopicCard from '../../components/memory/MemoryTopicCard.astro';
 import { registerSources } from '../../components/content/page-state';
 import {
@@ -38,7 +42,7 @@ import {
   splitMetricValue,
 } from '../../components/chain/chain-data';
 import { SEGMENTS, TIER_LABELS, safeCollection, type SegmentId } from '../../lib/collections';
-import { companyHref, sectionHref, segmentHref } from '../../lib/paths';
+import { companyHref, sectionHref } from '../../lib/paths';
 import { articleJsonLd, DATA_DATE } from '../../lib/seo';
 import { getFinancialsMap, rankSegmentCompanies } from '../../lib/scene-data/segments';
 import { buildCampusesSceneData, getCampusRows } from '../../lib/scene-data/campuses';
@@ -148,8 +152,10 @@ const statItems = view.keyMetrics.map((m) => {
     asOf: m.asOf,
   };
 });
-const statCols = statItems.length <= 4 ? Math.max(1, statItems.length) : statItems.length <= 6 ? 3 : 4;
 const statPublishers = [...new Set(view.keyMetrics.map((m) => m.source.publisher))];
+
+// The leaders get double-width cards; the number of wide cards is chosen so that the four-column grid ends flush.
+const wide = tier1.length % 4 === 0 ? 4 : 4 - (tier1.length % 4);
 
 const conc = view.concentration ? CONCENTRATION[view.concentration] : undefined;
 const pageSections: MarkdownHeading[] = [
@@ -173,8 +179,9 @@ const jsonLd = articleJsonLd({
   dateModified: view.lastVerified,
   section: '產業鏈',
 });
-const prevSeg = SEGMENTS[view.order - 2];
-const nextSeg = SEGMENTS[view.order];
+// 「AI 晶片與加速器（GPU／ASIC／CPU）」: the part in brackets is set smaller and never breaks away from its opening bracket
+const [, name = view.title, paren] = /^(.+?)(（.+）)?$/.exec(view.title) ?? [];
+const near = [SEGMENTS[view.order - 2], SEGMENTS[view.order]].flatMap((x) => (x ? [x.id] : []));
 ---
 
 <BaseLayout
@@ -187,53 +194,29 @@ const nextSeg = SEGMENTS[view.order];
   modifiedTime={view.lastVerified}
   section="chain"
 >
-  <article class="seg" style={`--seg-c: ${meta.color}; --layer-c: ${view.layer.color}`}>
-    <header class="container seg-hero">
-      <div class="seg-hero__text">
-      <span hidden data-pagefind-filter="類型:產業鏈"></span>
-      <span hidden data-pagefind-filter={`環節:${view.title}`}></span>
-      {view.lastVerified && <span hidden data-pagefind-sort={`updated:${view.lastVerified}`}></span>}
-      <p class="seg-hero__kicker">
-        <span class="seg-hero__order">第 {view.order} 環／共 14 環</span>
-        <span aria-hidden="true">·</span>
-        <span>{view.layer.title}層</span>
-      </p>
-      <h1 class="seg-hero__title" data-pagefind-weight="10">{view.title}</h1>
+  <article class="seg" style={`--seg-c: ${meta.color}; --k: var(--hue-${id})`}>
+    <span hidden data-pagefind-filter="類型:產業鏈"></span>
+    <span hidden data-pagefind-filter={`環節:${view.title}`}></span>
+    {view.lastVerified && <span hidden data-pagefind-sort={`updated:${view.lastVerified}`}></span>}
+
+    <PageHero title={view.title} kicker={`第 ${view.order} 環／共 14 環 · ${view.layer.title}層`} accent={`var(--hue-${id})`} class="seg-hero">
+      <span slot="title" data-pagefind-weight="10">{name}{paren && <span class="seg-hero__paren">{paren}</span>}</span>
+      <SegmentArt slot="art" id={id} />
       <p class="seg-hero__en" lang="en">{view.titleEn}</p>
       <p class="seg-hero__tagline">{view.tagline}</p>
-      <div class="seg-hero__meta">
-        <Badge segment={id} size="m" srPrefix="所屬層：">{view.layer.title}</Badge>
+      <div class="seg-hero__facts">
         {
           conc && (
-            <span class="seg-hero__fact" title={conc.note}>
-              <span class="seg-hero__fact-label">市場結構</span>
-              <strong>{conc.label}</strong>
+            <span title={conc.note}>
+              市場結構 <strong>{conc.label}</strong>
             </span>
           )
         }
-        {
-          view.bottleneck && (
-            <span class="seg-hero__fact">
-              <BottleneckMeter level={view.bottleneck.level} label color={meta.color} />
-            </span>
-          )
-        }
+        {view.bottleneck && <BottleneckMeter level={view.bottleneck.level} label color={meta.color} />}
         {/* without the segment entry the page shows registry data, which is as of the site's data date */}
         <DataAsOf date={view.lastVerified ?? DATA_DATE} />
       </div>
-      </div>
-      <ChainPosition current={id} class="seg-hero__pos" />
-    </header>
-
-    <div class="container seg-scene" data-pagefind-ignore>
-      <Scene3D
-        id={sceneId}
-        variant={view.scene.variant}
-        data={sceneData}
-        autoload="visible"
-        caption={`${view.title}：互動 3D 導覽（由淺入深，可用「導覽」逐步看）`}
-      />
-    </div>
+    </PageHero>
 
     <div class="container seg-intro">
       <div class="seg-intro__main">
@@ -241,37 +224,51 @@ const nextSeg = SEGMENTS[view.order];
         {
           view.bottleneck && (
             <div class="seg-intro__bn">
-              <p class="seg-intro__bn-title">
-                <Icon name="warn" />
-                瓶頸在哪裡
-              </p>
+              <h2 class="seg-intro__h">瓶頸在哪裡</h2>
               <p>{view.bottleneck.note}</p>
             </div>
           )
         }
+        {
+          (view.scopeIncludes.length > 0 || view.scopeExcludes.length > 0) && (
+            <div class="seg-scope">
+              <h2 class="seg-intro__h">這一環包含</h2>
+              <ul class="seg-scope__list">
+                {view.scopeIncludes.map((s) => (
+                  <li>{s}</li>
+                ))}
+              </ul>
+              {view.scopeExcludes.length > 0 && (
+                <details class="seg-scope__ex">
+                  <summary>不包含（歸其他環節）</summary>
+                  <ul class="seg-scope__list">
+                    {view.scopeExcludes.map((s) => (
+                      <li>{s}</li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+            </div>
+          )
+        }
       </div>
-      {
-        (view.scopeIncludes.length > 0 || view.scopeExcludes.length > 0) && (
-          <div class="seg-scope">
-            <p class="seg-scope__title">這一環包含</p>
-            <ul class="seg-scope__list">
-              {view.scopeIncludes.map((s) => (
-                <li>{s}</li>
-              ))}
-            </ul>
-            {view.scopeExcludes.length > 0 && (
-              <details class="seg-scope__ex">
-                <summary>不包含（歸其他環節）</summary>
-                <ul class="seg-scope__list seg-scope__list--ex">
-                  {view.scopeExcludes.map((s) => (
-                    <li>{s}</li>
-                  ))}
-                </ul>
-              </details>
-            )}
-          </div>
-        )
-      }
+      <div class="seg-place">
+        <p class="seg-place__title">
+          你在 {view.layer.order} 樓：{view.layer.title}
+        </p>
+        <MiniBuilding current={id} label="在產業鏈中的位置" />
+        <p class="seg-place__hint">亮燈的是這一頁。價值由下往上流動，點其他房間就能過去看看。</p>
+      </div>
+    </div>
+
+    <div class="container seg-scene" data-pagefind-ignore>
+      <Scene3D
+        id={sceneId}
+        variant={view.scene.variant}
+        data={sceneData}
+        autoload="visible"
+        caption={`${view.title}：${hasPlate(sceneId) ? '圖解' : '互動 3D 模型'}，可以按步驟由淺入深看。`}
+      />
     </div>
 
     {
@@ -313,10 +310,10 @@ const nextSeg = SEGMENTS[view.order];
     {/* 由淺入深: the levelled body comes first; the numbers follow, next to 市場規模. */}
     {
       statItems.length > 0 && (
-        <section class="container seg-section" aria-labelledby="key-metrics">
-          <SectionHead id="key-metrics" kicker="用數字看這一環" title="關鍵數字" accent={meta.color} />
-          <div class="seg-stats" style={`--cols: ${statCols}`}>
-            <StatGrid items={statItems} caption={`來源：${statPublishers.join('、')}（完整出處見本頁「資料來源」）。各數字的日期不同，請留意「資料截至」。`} />
+        <section class="seg-band" aria-labelledby="key-metrics">
+          <div class="container">
+            <SectionHead id="key-metrics" title="關鍵數字" />
+            <KeyFigures items={statItems} caption={`來源：${statPublishers.join('、')}（完整出處見本頁「資料來源」）。各數字的日期不同，請留意「資料截至」。`} />
           </div>
         </section>
       )
@@ -327,10 +324,8 @@ const nextSeg = SEGMENTS[view.order];
         <section class="container seg-section" aria-labelledby="market-size">
           <SectionHead
             id="market-size"
-            kicker="市場有多大"
             title="市場規模"
             lede="不同機構的統計範圍不同，數字只能在同一口徑內比較。實心長條是已發生的實際值，斜線長條是估計或預測值。"
-            accent={meta.color}
           />
           <MarketSize rows={view.marketSize} segmentTitle={meta.short} asOf={view.lastVerified} />
         </section>
@@ -342,10 +337,8 @@ const nextSeg = SEGMENTS[view.order];
         <section class="container seg-section" aria-labelledby="campuses">
           <SectionHead
             id="campuses"
-            kicker="算力蓋在哪裡"
             title="全球大型 AI 園區"
             lede="雲端與新雲的競爭，最後落在一座座吉瓦級園區：誰先拿到電力、蓋好機房，誰就能先上線算力。下表依規劃完成後的 IT 電力排序。"
-            accent={meta.color}
           />
           <CampusTable rows={campuses.rows} asOf={campuses.asOf} />
         </section>
@@ -360,13 +353,13 @@ const nextSeg = SEGMENTS[view.order];
         lede="一線龍頭依近四季營收（換算美元）排序；營收僅計入已公布的實際數字，不含估計值。"
         href={sectionHref('companies')}
         linkLabel="公司資料庫"
-        accent={meta.color}
+        accent={`color-mix(in oklab, ${meta.color} 78%, var(--c-fg))`}
       />
       {
         tier1.length > 0 ? (
           <div class="seg-cards">
-            {tier1.map((r) => (
-              <CompanyCard item={r} financials={fins.get(r.company.id)} />
+            {tier1.map((r, i) => (
+              <CompanyCard item={r} financials={fins.get(r.company.id)} wide={i < wide} />
             ))}
           </div>
         ) : (
@@ -424,18 +417,21 @@ const nextSeg = SEGMENTS[view.order];
 
     {
       taiwan.length > 0 && (
-        <section class="container seg-section" aria-labelledby="taiwan-players">
-          <SectionHead
-            id="taiwan-players"
-            kicker="台灣供應鏈"
-            title="台灣廠商"
-            lede={`本站收錄 ${taiwan.length} 家參與這一環的台灣公司（含以此為次要環節者），依層級與營收排序。`}
-            href={sectionHref('taiwan')}
-            linkLabel="台灣 AI 供應鏈"
-            accent="var(--scene-tw-accent)"
-          />
-          {view.taiwanRole && !Content && <p class="seg-tw-role">{view.taiwanRole}</p>}
-          <CompanyList items={taiwan} showTier showRegion={false} limit={12} label={`${view.title}：台灣廠商`} />
+        <section class="seg-band seg-band--tw" aria-labelledby="taiwan-players">
+          <div class="container seg-tw">
+            <svg class="seg-tw__map" viewBox={`0 0 ${TW_W} ${TW_H}`} aria-hidden="true" focusable="false">
+              <path d={TAIWAN_PATH} />
+            </svg>
+            <SectionHead
+              id="taiwan-players"
+              title="台灣廠商"
+              lede={`本站收錄 ${taiwan.length} 家參與這一環的台灣公司（含以此為次要環節者），依層級與營收排序。`}
+              href={sectionHref('taiwan')}
+              linkLabel="台灣 AI 供應鏈"
+            />
+            {view.taiwanRole && !Content && <p class="seg-tw-role">{view.taiwanRole}</p>}
+            <CompanyList items={taiwan} lead={taiwan.length < 6 ? 3 : 6} showTier showRegion={false} limit={12} label={`${view.title}：台灣廠商`} />
+          </div>
         </section>
       )
     }
@@ -443,60 +439,15 @@ const nextSeg = SEGMENTS[view.order];
     <section class="container seg-section" aria-labelledby="up-downstream">
       <SectionHead
         id="up-downstream"
-        kicker="在產業鏈中的位置"
         title="上下游"
         lede="AI 產業鏈由下而上：電力 → 晶片 → 系統 → 雲端與模型 → 應用。這一環向誰採購、又供應給誰？"
-        accent={meta.color}
       />
-      <SegmentNav upstream={view.upstream} downstream={view.downstream} taglines={taglines} />
-      <div class="seg-position">
-        <p class="seg-position__label">14 個環節中的位置</p>
-        <SegmentStrip current={id} compact label="AI 產業鏈 14 個環節（目前頁面已標示）" />
-      </div>
-      <nav class="seg-pager" aria-label="依產業鏈順序瀏覽" data-pagefind-ignore>
-        {
-          prevSeg ? (
-            <a class="seg-pager__link" href={segmentHref(prevSeg.id)} rel="prev">
-              <Icon name="arrow-left" />
-              <span>
-                <span class="seg-pager__dir">上一環</span>
-                <span class="seg-pager__name">{prevSeg.title}</span>
-              </span>
-            </a>
-          ) : (
-            <a class="seg-pager__link" href={sectionHref('chain')}>
-              <Icon name="arrow-left" />
-              <span>
-                <span class="seg-pager__dir">回到</span>
-                <span class="seg-pager__name">產業鏈總覽</span>
-              </span>
-            </a>
-          )
-        }
-        {
-          nextSeg ? (
-            <a class="seg-pager__link seg-pager__link--next" href={segmentHref(nextSeg.id)} rel="next">
-              <span>
-                <span class="seg-pager__dir">下一環</span>
-                <span class="seg-pager__name">{nextSeg.title}</span>
-              </span>
-              <Icon name="arrow-right" />
-            </a>
-          ) : (
-            <a class="seg-pager__link seg-pager__link--next" href={sectionHref('chain')}>
-              <span>
-                <span class="seg-pager__dir">回到</span>
-                <span class="seg-pager__name">產業鏈總覽</span>
-              </span>
-              <Icon name="arrow-right" />
-            </a>
-          )
-        }
-      </nav>
+      <SegmentArtDefs ids={[id, ...view.upstream, ...view.downstream, ...near]} />
+      <SegmentNav current={id} upstream={view.upstream} downstream={view.downstream} taglines={taglines} />
     </section>
 
     <section class="container seg-section" aria-labelledby="related">
-      <SectionHead id="related" kicker="繼續探索" title="延伸閱讀" accent={meta.color} />
+      <SectionHead id="related" title="延伸閱讀" />
       {
         view.relatedLearn.length + view.relatedTrends.length > 0 ? (
           <RelatedReading learn={view.relatedLearn} trends={view.relatedTrends} />
@@ -505,6 +456,10 @@ const nextSeg = SEGMENTS[view.order];
         )
       }
     </section>
+
+    <div class="container seg-pager">
+      <SegmentPager order={view.order} />
+    </div>
 
     {
       sources.length > 0 && (
@@ -517,205 +472,128 @@ const nextSeg = SEGMENTS[view.order];
 </BaseLayout>
 
 <style>
-  /* Short CJK titles and headline numbers break only at punctuation and spaces; overflow-wrap still
-     breaks a run that cannot fit at all. */
+  /* Short CJK titles break only at punctuation and spaces; overflow-wrap still breaks a run that cannot fit at all. */
   .seg :global(:is(h1, h2, h3, h4)),
-  .seg-stats :global(.stat__num),
   .seg-hero__tagline {
     word-break: keep-all;
     overflow-wrap: anywhere;
   }
-  .seg-hero {
-    display: grid;
-    gap: var(--space-6);
-    padding-block: var(--space-5) var(--space-6);
-    align-items: end;
-  }
-  .seg-hero__text {
-    display: grid;
-    gap: var(--space-2);
-    min-width: 0;
-  }
-  .seg-hero :global(.seg-hero__pos) {
-    display: none;
-  }
-  @media (min-width: 960px) {
-    .seg-hero {
-      grid-template-columns: minmax(0, 1fr) 19rem;
-    }
-    .seg-hero :global(.seg-hero__pos) {
-      display: grid;
-    }
-  }
-  .seg-hero__kicker {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    font-size: var(--fs-s);
-    font-weight: var(--fw-semibold);
-    letter-spacing: var(--tracking-wide);
-    color: var(--c-fg-muted);
-  }
-  .seg-hero__order {
-    color: color-mix(in srgb, var(--seg-c) 75%, var(--c-fg));
-  }
-  .seg-hero__title {
-    font-size: var(--fs-3xl);
-    line-height: 1.2;
-    text-wrap: balance;
-    max-width: 22em;
+
+  .seg-hero__paren {
+    display: block;
+    margin-block-start: 0.15em;
+    margin-inline-start: -0.45em;
+    font-size: 0.56em;
+    line-height: 1.4;
   }
   .seg-hero__en {
-    font-size: var(--fs-s);
-    color: var(--c-fg-subtle);
-    letter-spacing: 0.02em;
+    margin-block-start: calc(-1 * var(--space-2));
+    color: var(--c-fg-muted);
   }
   .seg-hero__tagline {
+    max-width: 30em;
     font-size: var(--fs-l);
-    line-height: 1.65;
-    color: var(--c-fg-muted);
-    max-width: 40em;
-    margin-block-start: var(--space-2);
-    padding-inline-start: var(--space-4);
-    border-inline-start: 4px solid var(--seg-c);
+    line-height: 1.7;
   }
-  .seg-hero__meta {
+  .seg-hero__facts {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-3) var(--space-5);
-    margin-block-start: var(--space-3);
-  }
-  .seg-hero__fact {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
+    gap: var(--space-2) var(--space-5);
+    margin-block-start: var(--space-2);
     font-size: var(--fs-s);
-  }
-  .seg-hero__fact-label {
     color: var(--c-fg-muted);
-    font-weight: var(--fw-semibold);
   }
-
-  .seg-scene {
-    margin-block-end: var(--space-6);
+  .seg-hero__facts strong {
+    color: var(--c-fg);
+  }
+  .seg-hero__facts :global(:is(.asof, .bn__label)) {
+    color: inherit;
+    font-weight: inherit;
   }
 
   .seg-intro {
     display: grid;
-    gap: var(--space-5);
-    margin-block-end: var(--space-7);
-  }
-  @media (min-width: 960px) {
-    .seg-intro {
-      grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-      gap: var(--space-7);
-      align-items: start;
-    }
+    gap: var(--space-6);
+    margin-block-end: var(--space-8);
   }
   .seg-intro__main {
     display: grid;
-    gap: var(--space-4);
-  }
-  /* 記憶體與儲存專題 card (memory-storage only), between the intro and the levelled body */
-  .seg-topic {
-    margin-block: calc(-1 * var(--space-4)) var(--space-4);
+    align-content: start;
+    gap: var(--space-5);
   }
   .seg-intro__desc {
     font-size: var(--fs-l);
-    line-height: 1.8;
+    line-height: 1.85;
+  }
+  .seg-intro__h {
+    margin-block-end: var(--space-2);
+    font-size: var(--fs-l);
+    line-height: 1.4;
   }
   .seg-intro__bn {
-    padding: var(--space-4) var(--space-5);
+    padding: var(--space-5);
     border-radius: var(--radius-l);
-    background: color-mix(in srgb, var(--c-warn) 8%, var(--c-bg-elev));
-    border: 1px solid color-mix(in srgb, var(--c-warn) 30%, var(--c-border));
-    display: grid;
-    gap: var(--space-2);
-    font-size: var(--fs-s);
-    line-height: 1.75;
-    color: var(--c-fg-muted);
-  }
-  .seg-intro__bn-title {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4em;
-    font-weight: var(--fw-bold);
-    color: var(--c-warn);
-  }
-  .seg-scope {
-    padding: var(--space-4) var(--space-5);
-    border-radius: var(--radius-l);
-    background: var(--c-bg-sunken);
-    font-size: var(--fs-s);
-    display: grid;
-    gap: var(--space-2);
-  }
-  .seg-scope__title {
-    font-weight: var(--fw-bold);
+    background: color-mix(in oklab, var(--art-hot) 11%, var(--c-bg));
   }
   .seg-scope__list {
     margin: 0;
     padding-inline-start: 1.1em;
-    display: grid;
-    gap: var(--space-1);
+    columns: 2 16rem;
+    column-gap: var(--space-6);
+    font-size: var(--fs-s);
+    line-height: 1.7;
     color: var(--c-fg-muted);
-    line-height: 1.65;
+  }
+  .seg-scope__list li {
+    break-inside: avoid;
+    padding-block-end: var(--space-1);
   }
   .seg-scope__list li::marker {
-    color: var(--seg-c);
-  }
-  .seg-scope__ex summary {
-    cursor: pointer;
-    font-weight: var(--fw-semibold);
-    min-block-size: var(--tap);
-    display: flex;
-    align-items: center;
-    gap: 0.5em;
-    color: var(--c-link);
-    list-style: none;
-  }
-  /* display:flex drops the native disclosure triangle; without a marker the summary read as an empty heading. */
-  .seg-scope__ex summary::-webkit-details-marker {
-    display: none;
-  }
-  .seg-scope__ex summary::before {
-    content: '';
-    flex: none;
-    inline-size: 0.45em;
-    block-size: 0.45em;
-    border-inline-end: 1.5px solid currentColor;
-    border-block-end: 1.5px solid currentColor;
-    rotate: -45deg;
-    transition: rotate var(--dur-1) ease;
-  }
-  .seg-scope__ex[open] summary::before {
-    rotate: 45deg;
-  }
-  .seg-scope__list--ex li::marker {
     color: var(--c-fg-subtle);
   }
-
-  .seg-section {
-    padding-block: var(--space-7) 0;
+  .seg-scope__ex summary {
+    inline-size: fit-content;
+    padding-block: var(--space-2);
+    font-size: var(--fs-s);
+    font-weight: var(--fw-semibold);
+    color: var(--c-link);
+    cursor: pointer;
   }
-  .seg-stats > :global(.stat-grid) {
-    margin: 0;
+  .seg-place {
+    align-self: start;
+    display: grid;
+    gap: var(--space-3);
   }
-  .seg-stats :global(.stat-grid__list) {
-    grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr));
+  .seg-place__title {
+    font-size: var(--fs-l);
+    font-weight: var(--fw-bold);
+    line-height: 1.4;
   }
-  @media (max-width: 899px) {
-    .seg-stats :global(.stat-grid__list) {
-      grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  .seg-place__hint {
+    font-size: var(--fs-s);
+    color: var(--c-fg-muted);
+  }
+  @media (min-width: 960px) {
+    .seg-intro {
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+      column-gap: var(--space-8);
     }
+  }
+
+  .seg-scene :global(> figure) {
+    margin-block: 0;
+  }
+  /* 記憶體與儲存專題 card (memory-storage only), between the picture and the levelled body */
+  .seg-topic {
+    margin-block-start: var(--space-7);
   }
 
   .seg-body {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-6);
-    padding-block-start: var(--space-6);
+    padding-block-start: var(--space-8);
   }
   .seg-body__aside {
     display: none;
@@ -730,7 +608,7 @@ const nextSeg = SEGMENTS[view.order];
   @media (min-width: 1100px) {
     .seg-body {
       grid-template-columns: minmax(0, 48rem) minmax(13rem, 16rem);
-      column-gap: clamp(var(--space-7), 5vw, var(--space-9));
+      justify-content: space-between;
     }
     .seg-body__aside {
       display: block;
@@ -748,6 +626,8 @@ const nextSeg = SEGMENTS[view.order];
   }
   .seg-prose > :global(.level-section:first-child) {
     margin-block-start: 0;
+    padding-block-start: 0;
+    border: 0;
   }
   /* A process diagram with 5+ steps would squeeze each step to ~6 characters in the 48rem column
      (「晶圓製／造（前／段）」): opt out of FlowSteps' container query so it keeps its vertical layout. */
@@ -756,9 +636,8 @@ const nextSeg = SEGMENTS[view.order];
   }
   .seg-pending {
     padding: var(--space-5);
-    border: 1px dashed var(--c-border-strong);
     border-radius: var(--radius-l);
-    background: var(--c-bg-sunken);
+    background: var(--c-bg-elev);
     display: grid;
     gap: var(--space-2);
     color: var(--c-fg-muted);
@@ -772,69 +651,94 @@ const nextSeg = SEGMENTS[view.order];
     color: var(--c-fg);
   }
 
+  .seg-section {
+    padding-block-start: clamp(var(--space-7), 6vw, var(--space-9));
+  }
+  .seg-band {
+    margin-block-start: clamp(var(--space-7), 6vw, var(--space-9));
+    padding-block: clamp(var(--space-6), 4.5vw, var(--space-8));
+    background: color-mix(in oklab, var(--k) calc(var(--room-tint) * 0.6), var(--c-bg));
+  }
+  .seg-band--tw {
+    background: var(--c-bg-elev);
+  }
+
   .seg-cards {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 17.5rem), 1fr));
-    gap: var(--space-4);
+    gap: var(--space-3);
+  }
+  @media (min-width: 600px) {
+    .seg-cards {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .seg-cards > :global(.cc--wide) {
+      grid-column: span 2;
+    }
+  }
+  @media (min-width: 1080px) {
+    .seg-cards {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
   }
   .seg-note {
     color: var(--c-fg-muted);
   }
   .seg-tier {
-    margin-block-start: var(--space-6);
+    margin-block-start: var(--space-7);
   }
   .seg-tier__title {
-    display: flex;
-    align-items: baseline;
-    gap: var(--space-3);
-    font-size: var(--fs-m);
-    padding-block-end: var(--space-2);
-    border-block-end: 2px solid var(--c-border);
+    font-size: var(--fs-xl);
+    line-height: 1.4;
+    margin-block-end: var(--space-2);
   }
   .seg-tier__count {
+    margin-inline-start: 0.4em;
     font-size: var(--fs-s);
     font-weight: var(--fw-regular);
-    color: var(--c-fg-subtle);
+    color: var(--c-fg-muted);
     font-variant-numeric: tabular-nums;
   }
   .seg-tier__hint {
     font-size: var(--fs-s);
-    color: var(--c-fg-subtle);
-    margin-block: var(--space-2) 0;
+    color: var(--c-fg-muted);
   }
   .seg-units {
     list-style: none;
-    margin: var(--space-3) 0 0;
+    margin: var(--space-4) 0 0;
     padding: 0;
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
-    gap: var(--space-3);
+    columns: 3 19rem;
+    column-gap: var(--space-7);
   }
   .seg-unit {
-    padding: var(--space-3) var(--space-4);
-    border: 1px solid var(--c-border);
-    border-radius: var(--radius-m);
-    background: var(--c-bg-elev);
     display: grid;
     gap: 2px;
+    padding-block-end: var(--space-5);
+    break-inside: avoid;
+    font-size: var(--fs-s);
+    color: var(--c-fg-muted);
   }
   .seg-unit__name {
+    font-size: var(--fs-m);
     font-weight: var(--fw-semibold);
+    color: var(--c-fg);
   }
   .seg-unit__name span {
     font-weight: var(--fw-regular);
-    color: var(--c-fg-subtle);
+    color: var(--c-fg-muted);
     font-size: var(--fs-s);
-  }
-  .seg-unit__parent {
-    font-size: var(--fs-xs);
-    color: var(--c-fg-subtle);
   }
   .seg-unit__desc {
-    font-size: var(--fs-s);
-    color: var(--c-fg-muted);
-    line-height: 1.65;
-    margin-block-start: var(--space-1);
+    line-height: 1.7;
+  }
+  .seg-tw__map {
+    float: inline-start;
+    inline-size: 3.4rem;
+    margin-inline-end: var(--space-5);
+    margin-block-start: -0.4rem;
+    fill: color-mix(in oklab, var(--k) 78%, var(--c-bg));
+  }
+  .seg-tw > :global(.cl) {
+    clear: both;
   }
   .seg-tw-role {
     max-width: var(--measure);
@@ -842,52 +746,8 @@ const nextSeg = SEGMENTS[view.order];
     line-height: 1.8;
     margin-block-end: var(--space-4);
   }
-
-  .seg-position {
-    margin-block-start: var(--space-6);
-    display: grid;
-    gap: var(--space-3);
-  }
-  .seg-position__label {
-    font-size: var(--fs-s);
-    font-weight: var(--fw-semibold);
-    color: var(--c-fg-muted);
-  }
   .seg-pager {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
-    gap: var(--space-3);
-    margin-block-start: var(--space-6);
-  }
-  .seg-pager__link {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    padding: var(--space-3) var(--space-4);
-    border: 1px solid var(--c-border);
-    border-radius: var(--radius-m);
-    color: var(--c-fg);
-    text-decoration: none;
-    min-block-size: var(--tap);
-  }
-  .seg-pager__link:hover {
-    background: var(--c-hover);
-    color: var(--c-fg);
-    border-color: var(--c-border-strong);
-  }
-  .seg-pager__link--next {
-    justify-content: flex-end;
-    text-align: end;
-  }
-  .seg-pager__link > span {
-    display: grid;
-  }
-  .seg-pager__dir {
-    font-size: var(--fs-xs);
-    color: var(--c-fg-subtle);
-  }
-  .seg-pager__name {
-    font-weight: var(--fw-semibold);
+    padding-block-start: var(--space-8);
   }
   .seg-sources > :global(.sources) {
     max-width: 52rem;

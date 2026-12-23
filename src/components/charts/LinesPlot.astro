@@ -107,6 +107,8 @@ const placed = spreadLabels(
 const ew = showEnd ? Math.max(...series.map((s) => textWidthCh(`${s.name} ${s.endValue ?? ''}`))) + 3.4 : 0;
 let prevGroup: string | undefined;
 const n = xs.length;
+/** a group of one period has no room for its label in a narrow chart: the next label would cover it */
+const crowded = (i: number) => n > 8 && i < n - 1 && xs[i + 1]!.group !== xs[i]!.group;
 ---
 
 <div
@@ -195,9 +197,9 @@ const n = xs.length;
                     {x.label}
                   </span>
                 )}
-                {showGroup && <span class="ch-xt" style={`--x0:${l}%`} />}
+                {showGroup && <span class="ch-xt" data-minor={crowded(i) ? '' : undefined} style={`--x0:${l}%`} />}
                 {showGroup && (
-                  <span class="ch-xg" style={`--x0:${l}%;--gw:${round(textWidthCh(x.group!) + 1.2, 1)}ch`}>
+                  <span class="ch-xg" data-minor={crowded(i) ? '' : undefined} style={`--x0:${l}%;--gw:${round(textWidthCh(x.group!) + 1.2, 1)}ch`}>
                     {x.group}
                   </span>
                 )}

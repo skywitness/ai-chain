@@ -105,14 +105,27 @@ const isHome = current === 'home';
       inset-block-start: 0;
       z-index: var(--z-header);
       view-transition-name: site-header;
-      background: color-mix(in srgb, var(--c-bg) 86%, transparent);
-      border-block-end: 1px solid var(--c-border);
-      backdrop-filter: saturate(1.4) blur(10px);
-      -webkit-backdrop-filter: saturate(1.4) blur(10px);
+      background: var(--c-bg);
     }
-    @supports not (backdrop-filter: blur(1px)) {
+    /* a line under the bar only once the page moves beneath it */
+    @supports (animation-timeline: scroll()) {
       .site-header {
-        background: var(--c-bg);
+        animation: header-line linear both;
+        animation-timeline: scroll();
+        animation-range: 0 4rem;
+      }
+      @keyframes header-line {
+        from {
+          box-shadow: 0 0 0 transparent;
+        }
+        to {
+          box-shadow: 0 1px 0 var(--c-border);
+        }
+      }
+    }
+    @supports not (animation-timeline: scroll()) {
+      .site-header {
+        box-shadow: 0 1px 0 var(--c-border);
       }
     }
     .site-header__inner {
@@ -154,30 +167,27 @@ const isHome = current === 'home';
       position: relative;
       display: inline-flex;
       align-items: center;
-      min-height: var(--tap);
-      padding: 0 0.7rem;
-      border-radius: var(--radius-m);
-      color: var(--c-fg-muted);
+      min-height: 2.25rem;
+      padding: 0 0.75rem;
+      border-radius: var(--radius-pill);
+      color: var(--c-fg);
       font-size: 0.95rem;
       text-decoration: none;
       white-space: nowrap;
     }
-    .primary-nav a:hover {
-      color: var(--c-fg);
-      background: var(--c-hover);
-    }
-    .primary-nav a[aria-current='page'] {
-      color: var(--c-fg);
-      font-weight: var(--fw-semibold);
-    }
-    .primary-nav a[aria-current='page']::after {
+    /* the pill is 36px high; the click target keeps 44px */
+    .primary-nav a::before {
       content: '';
       position: absolute;
-      inset-inline: 0.7rem;
-      inset-block-end: -1px;
-      block-size: 2px;
-      border-radius: 2px;
-      background: var(--c-accent);
+      inset: -4px 0;
+    }
+    .primary-nav a:hover {
+      color: var(--c-fg);
+      background: var(--c-bg-sunken);
+    }
+    .primary-nav a[aria-current='page'] {
+      background: var(--c-accent-soft);
+      font-weight: var(--fw-semibold);
     }
 
     .site-header__actions {
@@ -245,8 +255,7 @@ const isHome = current === 'home';
       max-height: calc(100dvh - var(--header-h));
       overflow-y: auto;
       padding: var(--space-2) var(--gutter) var(--space-5);
-      background: var(--c-bg-elev);
-      border-block-end: 1px solid var(--c-border);
+      background: var(--c-bg);
       box-shadow: var(--shadow-2);
     }
     .mobile-nav__panel ul {
@@ -257,18 +266,19 @@ const isHome = current === 'home';
       align-items: center;
       justify-content: space-between;
       min-height: 3rem;
-      padding: 0 var(--space-2);
-      border-block-end: 1px solid var(--c-border);
+      margin-inline: calc(-1 * var(--space-3));
+      padding: 0 var(--space-3);
+      border-radius: var(--radius-m);
       color: var(--c-fg);
       text-decoration: none;
       font-size: var(--fs-l);
+      font-weight: var(--fw-semibold);
     }
     .mobile-nav__panel a:hover {
-      background: var(--c-hover);
+      background: var(--c-bg-sunken);
     }
     .mobile-nav__panel a[aria-current='page'] {
-      font-weight: var(--fw-bold);
-      box-shadow: inset 3px 0 0 var(--c-accent);
+      background: var(--c-accent-soft);
     }
     .mobile-nav__panel a :global(.icon) {
       color: var(--c-fg-subtle);
@@ -278,8 +288,8 @@ const isHome = current === 'home';
     }
     .mobile-nav__secondary a {
       min-height: var(--tap);
-      border: 0;
       font-size: var(--fs-s);
+      font-weight: var(--fw-regular);
       color: var(--c-fg-muted);
     }
 
@@ -305,9 +315,6 @@ const isHome = current === 'home';
       .primary-nav a {
         padding: 0 0.48rem;
         font-size: 0.92rem;
-      }
-      .primary-nav a[aria-current='page']::after {
-        inset-inline: 0.48rem;
       }
       .site-header__actions :global(.search-btn__kbd) {
         display: none;

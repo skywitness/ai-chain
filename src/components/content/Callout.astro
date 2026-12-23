@@ -2,9 +2,13 @@
 /**
  * Callout box.  <Callout type="analogy" title="把晶圓廠想成印刷廠">…</Callout>
  * type: info (說明) · tip (小提醒) · warn (注意) · analogy (生活化比喻) · data (數據)
+ * An analogy gets a small drawing instead of the icon and keeps its label for assistive technology only: the
+ * articles put it under a heading that already says 「生活化比喻」.
  */
 import Icon from '../ui/Icon.astro';
 import type { IconName } from '../ui/icons';
+import { TALK, TALK_VIEWBOX } from '../learn/learn-art';
+import '../plates/plates.css';
 
 type CalloutType = 'info' | 'tip' | 'warn' | 'analogy' | 'data';
 interface Props {
@@ -24,71 +28,75 @@ const m = META[type] ?? META.info;
 ---
 
 <div class:list={['callout', `callout--${type}`, className]} role="note" aria-label={title ? `${m.label}：${title}` : m.label}>
-  <p class="callout__head">
-    <span class="callout__icon"><Icon name={m.icon} size="1.15em" /></span>
-    <span class="callout__kind">{m.label}</span>
-    {title && <span class="callout__title">{title}</span>}
-  </p>
-  <div class="callout__body">
-    <slot />
+  {
+    type === 'analogy' && (
+      <svg class="art callout__art" viewBox={TALK_VIEWBOX} style="--k: var(--hue-apps-agents)" aria-hidden="true" focusable="false" set:html={TALK} />
+    )
+  }
+  <div class="callout__panel">
+    <p class="callout__head">
+      {type !== 'analogy' && <span class="callout__icon"><Icon name={m.icon} size="1.15em" /></span>}
+      {(type !== 'analogy' || !title) && <span class="callout__kind">{m.label}</span>}
+      {title && <span class="callout__title">{title}</span>}
+    </p>
+    <div class="callout__body">
+      <slot />
+    </div>
   </div>
 </div>
 
 <style>
   @layer components {
     .callout {
-      --co: var(--c-accent);
-      margin-block: 1.6em;
-      padding: var(--space-4) var(--space-5);
-      border: 1px solid color-mix(in srgb, var(--co) 22%, var(--c-border));
-      border-inline-start: 3px solid var(--co);
+      --co: var(--hue-servers-systems);
+      margin-block: 1.8em;
+      max-width: var(--measure);
+    }
+    .callout__panel {
+      padding: var(--space-5);
       border-radius: var(--radius-m);
-      background: color-mix(in srgb, var(--co) 6%, var(--c-bg-elev));
-      max-width: calc(var(--measure) + 2.5rem);
-      font-size: 0.97em;
+      /* on the page colour, not the navy room colour, which turns yellow and orange grey in the dark theme */
+      background: color-mix(in oklab, var(--co) var(--room-tint), var(--c-bg));
     }
     .callout--tip {
-      --co: var(--level-1);
+      --co: var(--hue-cloud-neocloud);
     }
     .callout--warn {
-      --co: var(--c-warn);
+      --co: var(--hue-semi-equipment-materials);
     }
     .callout--analogy {
-      --co: var(--layer-foundation);
+      --co: var(--hue-apps-agents);
     }
     .callout--data {
-      --co: var(--layer-systems);
+      --co: var(--hue-datacenter-infra);
     }
     .callout__head {
       display: flex;
       flex-wrap: wrap;
-      align-items: baseline;
-      gap: 0.25em 0.6em;
-      margin: 0 0 0.4em;
+      align-items: center;
+      gap: 0.3em 0.65em;
+      margin: 0 0 0.6em;
       line-height: 1.5;
     }
     .callout__icon {
-      align-self: center;
-      color: var(--co);
-      line-height: 0;
+      display: grid;
+      place-items: center;
+      inline-size: 1.9rem;
+      block-size: 1.9rem;
+      border-radius: var(--radius-s);
+      background: var(--co);
+      color: var(--art-ink);
     }
     .callout__kind {
-      font-size: var(--fs-xs);
+      font-size: var(--fs-s);
       font-weight: var(--fw-bold);
-      letter-spacing: var(--tracking-wide);
-      /* pull the hue toward the text colour so small labels keep AA contrast in both themes */
-      color: color-mix(in srgb, var(--co) 72%, var(--c-fg));
+      color: var(--c-fg-muted);
     }
     .callout__title {
-      flex-basis: 100%;
       font-weight: var(--fw-bold);
-      font-size: var(--fs-m);
+      font-size: var(--fs-l);
+      line-height: 1.45;
       color: var(--c-fg);
-    }
-    @media (min-width: 480px) {
-      .callout__title {
-        flex-basis: auto;
-      }
     }
     .callout__body {
       line-height: 1.8;
@@ -98,6 +106,38 @@ const m = META[type] ?? META.info;
     }
     .callout__body :global(:where(ul, ol)) {
       padding-inline-start: 1.3em;
+    }
+    /* The two figures stand on the panel. They are in the flow, so they never cover the text above, whatever margins the
+       parent sets; under a short h2 (「生活化比喻」) they move up beside it. */
+    .callout__art {
+      --art-w: 9.5rem;
+      display: block;
+      inline-size: var(--art-w);
+      block-size: calc(var(--art-w) * 68 / 124);
+      margin: 0 var(--space-5) -1px auto;
+      overflow: visible;
+      pointer-events: none;
+    }
+    /* the figures stand on the page colour, where white (light theme) and near-black (dark theme) would vanish */
+    .callout__art :global(.p) {
+      fill: light-dark(color-mix(in oklab, var(--art-ink) 16%, var(--art-paper)), var(--art-paper));
+    }
+    .callout__art :global(.n) {
+      fill: light-dark(var(--art-ink), color-mix(in oklab, var(--art-ink) 58%, var(--art-paper)));
+    }
+    :global(h2) + .callout.callout--analogy {
+      margin-block-start: -2.9rem;
+    }
+    @media (max-width: 479px) {
+      .callout__panel {
+        padding: var(--space-4) var(--space-4) var(--space-5);
+      }
+      .callout__art {
+        --art-w: 8rem;
+      }
+      :global(h2) + .callout.callout--analogy {
+        margin-block-start: -2.4rem;
+      }
     }
   }
 </style>

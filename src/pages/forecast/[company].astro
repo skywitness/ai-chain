@@ -13,6 +13,8 @@
 import type { GetStaticPaths } from 'astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import DataAsOf from '../../components/ui/DataAsOf.astro';
+import PageHero from '../../components/ui/PageHero.astro';
+import ModelArt from '../../components/forecast/ModelArt.astro';
 import Icon from '../../components/ui/Icon.astro';
 import SourcesList from '../../components/content/SourcesList.astro';
 import NextSteps from '../../components/content/NextSteps.astro';
@@ -38,6 +40,7 @@ import DerivedTable from '../../components/forecast/DerivedTable.astro';
 import HistoryCharts from '../../components/forecast/HistoryCharts.astro';
 import GuidanceCompare from '../../components/forecast/GuidanceCompare.astro';
 import { companySection, companySourceKeys } from '../../components/forecast/registry';
+import '../../components/memory/memory-core.css';
 import '../../components/memory/memory.css';
 import '../../components/memory/forecast/forecast.css';
 import '../../components/forecast/forecast-topic.css';
@@ -204,42 +207,35 @@ const jsonLd = [
   {seg && <span hidden data-pagefind-filter={`環節:${seg.title}`}></span>}
   <span hidden data-pagefind-sort={`updated:${asOf}`}></span>
 
-  <div class="fct" style={`--seg-memory-storage: var(--seg-${meta.segment}); --fc-seg: var(--seg-${meta.segment})`}>
-    <div class="mem-hero fc-hero">
-      <div class="container">
-        <header class="page-head mem-head fc-head">
-          <p class="page-head__kicker mem-head__kicker">
-            <span class="mem-head__badge">財報模型</span>
-            {meta.kicker}
-          </p>
-          <h1 data-pagefind-weight="10">{meta.h1}</h1>
-          <p class="page-head__lede mem-head__lede">{meta.promise}</p>
-          <div class="mem-head__meta">
-            <DataAsOf date={asOf} note={`財報截至 ${periodLabel(lastReported)}${m.periodLabel ? `；${m.periodLabel.replace(/（.*$/, '')}` : ''}`} />
-          </div>
-          <p class="fc-head__model">
-            <span class="fc-role fc-role--selected">選定模型</span>
-            <span>
-              <strong>{sel.name}</strong>：{heroModel}
-            </span>
-          </p>
-          <div class="fc-notice" role="note" aria-label="重要提醒">
-            <Icon name="warn" size="1.25em" />
-            <p>
-              <strong>模型推估，不是投資建議；本頁不提供目標價或買賣建議。</strong>
-              <span>
-                數字是依{meta.noticeInputs}推算的教學模型，誤差區間大；{nm('', '實際的財報以公司公告為準')}{g ? `${nm('，', '自己的財測另以')}「${nm('', '財測')}」標示` : ''}。
-              </span>
-            </p>
-          </div>
-          <ul class="mem-head__facts" role="list" aria-label="本頁內容">
-            <li><strong>{m.candidates.length}</strong> 個模型比較</li>
-            <li><strong>{nTest}</strong> 季回測</li>
-            <li><strong>3</strong> 種情境</li>
-            <li><strong>{sources.length}</strong> 筆來源</li>
-          </ul>
-        </header>
+  <div class="fct" style={`--seg-memory-storage: var(--seg-${meta.segment}); --fc-seg: var(--seg-${meta.segment}); --fc-hue: var(--hue-${meta.segment})`}>
+    <PageHero title={meta.h1} kicker={meta.kicker.split(' · ').at(-1)} lede={meta.promise} accent={`var(--hue-${meta.segment})`} class="mem-hero">
+      <span slot="title" data-pagefind-weight="10">{meta.h1}</span>
+      <ModelArt b={b} slot="art" />
+      <ul class="mem-facts" role="list" aria-label="本頁內容">
+        <li><strong>{m.candidates.length}</strong> 個模型比較</li>
+        <li><strong>{nTest}</strong> 季回測</li>
+        <li><strong>3</strong> 種情境</li>
+        <li><strong>{sources.length}</strong> 筆來源</li>
+      </ul>
+      <DataAsOf date={asOf} note={`財報截至 ${periodLabel(lastReported)}${m.periodLabel ? `；${m.periodLabel.replace(/（.*$/, '')}` : ''}`} />
+    </PageHero>
+
+    <div class="container fc-brief">
+      <div class="fc-notice" role="note" aria-label="重要提醒">
+        <Icon name="warn" size="1.25em" />
+        <p>
+          <strong>模型推估，不是投資建議；本頁不提供目標價或買賣建議。</strong>
+          <span>
+            數字是依{meta.noticeInputs}推算的教學模型，誤差區間大；{nm('', '實際的財報以公司公告為準')}{g ? `${nm('，', '自己的財測另以')}「${nm('', '財測')}」標示` : ''}。
+          </span>
+        </p>
       </div>
+      <p class="fc-brief__item">
+        <span class="fc-brief__k">選定模型</span>
+        <span>
+          <strong>{sel.name}</strong>：{heroModel}
+        </span>
+      </p>
     </div>
 
     <nav class="mem-bar" aria-label="本頁段落" data-pagefind-ignore>
@@ -445,33 +441,16 @@ const jsonLd = [
         ]}
       />
       <div class="mem-sources">
-        <SourcesList sources={sources} note={`本頁 ${sources.length} 筆來源：${nm('', '的財報、法說會與公告在前')}，驅動因子的來源在後；方括號編號對應下列順序，括號內為讀取日期。`} />
+        <SourcesList sources={sources} note={`本頁 ${sources.length} 筆來源：${nm('', '的財報、法說會與公告在前')}，驅動因子的來源在後；方括號編號對應下列順序，括號內為讀取日期。清單可以上下捲動。`} />
       </div>
     </section>
   </div>
 </BaseLayout>
 
 <style>
-  .sec-head {
-    display: grid;
-    gap: var(--space-2);
-    margin-block-end: var(--space-5);
-  }
-  .sec-head h2 {
-    font-size: var(--fs-2xl);
-    scroll-margin-block-start: calc(var(--header-h) + var(--mem-bar-h, 0px) + var(--space-4));
-  }
-  .sec-head__lede {
-    margin: 0;
-    max-width: 46em;
-    color: var(--c-fg-muted);
-  }
   .fct-basics__h {
     margin-block-end: var(--space-4);
     font-size: var(--fs-2xl);
-  }
-  section[id] {
-    scroll-margin-block-start: calc(var(--header-h) + var(--mem-bar-h) + var(--space-2));
   }
 </style>
 

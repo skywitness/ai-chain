@@ -1,0 +1,496 @@
+---
+/**
+ * 訓練與推論: one factory, three halls.
+ * variant training (steps 0 總覽, 1 訓練迴圈, 2 梯度同步): eight GPU stations between a data rail and a ring conveyor.
+ * variant inference (steps 0, 3 批次推論, 4 預填與解碼, 5 KV 快取): one GPU serving four people at a time.
+ * variant pipeline (steps 0, 6 資料處理, 7 訓練到部署): two floors of rooms, data above, model below, joined by shafts.
+ * Drawings: ../train-infer.ts. Quantities are illustrative.
+ */
+import type { PlateArtProps } from '../registry';
+import * as T from '../train-infer';
+
+type Props = PlateArtProps;
+const { variant } = Astro.props;
+const u = `ti${variant.slice(0, 1)}`;
+const LOOP = [
+  { name: '分資料', note: '每張 GPU 一份' },
+  { name: '前向傳播', note: '逐層算出預測' },
+  { name: '算損失', note: '和答案差多少' },
+  { name: '反向傳播', note: '算出每個梯度' },
+  { name: '同步、更新', note: '再來下一批' },
+];
+const SYNC = [
+  { name: '交換前', note: '8 份梯度都不同' },
+  { name: '前 7 步：分段加總', note: '每張 GPU 收齊一段' },
+  { name: '後 7 步：傳回大家', note: '8 份變得完全相同' },
+] as const;
+const SERVE = [
+  { name: '排隊', note: '請求先進佇列' },
+  { name: '組成一批', note: '排程器來安排' },
+  { name: 'Prefill', note: '讀完提示詞' },
+  { name: 'Decode', note: '一次一個字' },
+  { name: '串流', note: '邊算邊送' },
+];
+const HBM = [
+  { name: '剛開始', note: 'HBM 還很空', kv: [6, 5] },
+  { name: '聊得更長', note: 'KV Cache 跟著變大', kv: [15, 12] },
+  { name: '服務更多人', note: 'HBM 快滿了', kv: [15, 12, 11, 13] },
+];
+const GOODS = [
+  { name: '原始資料', note: '好壞混雜、有重複' },
+  { name: '乾淨資料', note: '劣質與重複都拿掉' },
+  { name: 'Token', note: '切成小塊餵給模型' },
+  { name: '基礎模型', note: '只會接著往下寫' },
+  { name: 'AI 助理', note: '會照指令回答' },
+];
+const STAGES = [
+  { name: '收進 5 份', note: '好壞都有' },
+  { name: '剩 4 份', note: '濾掉低品質的' },
+  { name: '剩 3 份', note: '重複的只留一份' },
+  { name: '變成 Token', note: '每一份都切成小塊' },
+];
+const WORDS = ['台灣', '生產', 'AI', '晶片'];
+const TALK = [
+  { icon: 3, name: '基礎模型：只會接著寫', say: '「請幫我寫道歉信、請幫我寫推薦信……」' },
+  { icon: 4, name: '後訓練的助理：照著做', say: '「主管您好，我明天想請假一天……」' },
+];
+const goods = T.goods(u);
+const floors = [
+  { rooms: T.DATA_ROOMS, on: '6', from: 1 },
+  { rooms: T.MODEL_ROOMS, on: '7', from: 5 },
+];
+const n = (k: number) => Array.from({ length: k }, (_, i) => i);
+---
+
+<div class="ti">
+  <svg class="ti__defs art" aria-hidden="true"><defs set:html={T.slim(T.sprites(u) + T.serveSprites(u) + T.lineSprites(u))} /></svg>
+
+  <div class="ti__v ti__train" data-variant="training">
+    <div class="ti__hall">
+      <div class="ti__cell ti__silo" data-on="1">
+        <svg class="art ti-h2" viewBox={`0 0 150 ${T.TH}`} preserveAspectRatio="xMidYMin slice" aria-hidden="true" set:html={T.slim(T.silo(u))} />
+        <b class="ti__sign" style="left:50%;top:73.5%">訓練資料</b>
+      </div>
+      <div class="ti__cell ti__row" data-show="0 2">
+        <svg class="art" viewBox={`0 0 640 ${T.TH}`} role="img" aria-label="8 張 GPU 排成一列，每張都有一份相同的模型副本；上方軌道送來不同的資料，下方的環狀輸送帶讓它們交換梯度">
+          <g data-on="1" set:html={T.slim(T.rail(u))} />
+          <g data-show="0" set:html={T.slim(T.replicas(u))} />
+          <g data-show="2" set:html={T.slim(T.towers())} />
+          <g set:html={T.slim(T.cabinets(u))} />
+          <g data-on="2" set:html={T.slim(T.ring(u))} />
+        </svg>
+        <b class="ti__sign" style="left:50%;top:4.3%"><span data-show="0">8 張 GPU，各有一份相同的模型（綠色）</span><span data-show="2">每張 GPU 的梯度不同，各切成 8 段</span></b>
+        <b class="ti__sign ti__sign--dark" style="left:50%;top:87.2%"><span data-show="0">梯度同步環</span><span data-show="2">環狀 all-reduce：只和鄰居交換</span></b>
+      </div>
+      <div class="ti__cell ti__zoom" data-show="1">
+        <svg class="art" viewBox={`0 0 640 ${T.TH}`} role="img" aria-label="放大看一張 GPU：資料由上往下通過模型的四層，算出預測；和答案比對得到損失後，誤差由下往上傳回，算出梯度" set:html={T.slim(T.machine(u))} />
+        <b class="ti__sign" style="left:50%;top:4.3%">放大看 GPU 1</b>
+        <p class="ti__tag" style="left:65.7%;top:17%"><b>1</b><span>分到小批次</span></p>
+        <p class="ti__tag" style="left:11%;top:50%"><b>2</b><span>前向傳播</span></p>
+        <p class="ti__tag" style="left:89%;top:50%"><b>4</b><span>反向傳播</span></p>
+        <p class="ti__tag ti__quiz" style="left:50%;top:90%"><b>3</b><span>台積電為輝達生產 AI <i>？</i></span><span>猜 <s>軟體</s></span><span>答案 <em>晶片</em></span></p>
+      </div>
+      <div class="ti__cell ti__loss" data-on="1">
+        <svg class="art" viewBox={`0 0 210 ${T.TH}`} preserveAspectRatio="xMidYMin slice" role="img" aria-label="損失曲線（示意）：隨著訓練步數增加，損失先快後慢地下降">
+          <Fragment set:html={T.slim(T.lossBoard(u))} />
+          <text x="42" y="72" class="ti-s">損失</text>
+          <text x="184" y="217" class="ti-s ti-e">訓練步數</text>
+        </svg>
+        <b class="ti__sign" style="left:50%;top:4.3%">損失曲線（示意）</b>
+      </div>
+    </div>
+    <ol class="ti__loop" role="list" data-show="0 1">
+      {LOOP.map((s, i) => <li><b>{i + 1}</b><p><strong>{s.name}</strong><span>{s.note}</span></p></li>)}
+    </ol>
+    <div class="ti__note" data-show="2">
+      <ol class="ti__sync" role="list">
+        {SYNC.map((s, i) => <li><svg class="art" viewBox="0 0 100 76" aria-hidden="true" set:html={T.slim(T.matrix(i as 0 | 1 | 2))} /><p><strong>{s.name}</strong><span>{s.note}</span></p></li>)}
+      </ol>
+    </div>
+  </div>
+
+  <div class="ti__v ti__serve" data-variant="inference">
+    <div class="ti__hall">
+      <div class="ti__cell ti__queue" data-show="0 3">
+        <svg class="art" viewBox={`0 0 250 ${T.TH}`} role="img" aria-label="使用者排隊送出請求，排程器把 4 個請求排進同一批，放上托盤送進 GPU">
+          <Fragment set:html={T.slim(T.queue(u))} />
+          <text x="38" y="60" class="ti-s ti-b">排程器：這一批</text>
+          <Fragment set:html={T.slim(T.tray(u))} />
+        </svg>
+        <b class="ti__sign" data-show="0" style="left:26%;top:51%">請求排隊</b>
+        <b class="ti__sign ti__sign--hot" data-show="3" style="left:26%;top:51%">補進空位</b>
+      </div>
+      <div class="ti__cell ti__gpu" data-show="0 3">
+        <svg class="art" viewBox={`0 0 500 ${T.TH}`} role="img" aria-label="打開的 GPU：左邊 HBM 放模型權重，中間是運算核心，右邊 HBM 放 4 個人的 KV Cache">
+          <Fragment set:html={T.slim(T.plinth())} />
+          <use href={`#${u}-big`} />
+          <Fragment set:html={T.slim(T.glow() + T.cache('both'))} />
+          <g data-show="0" set:html={T.slim(T.cache('busy'))} />
+          <g data-show="3" set:html={T.slim(T.read() + T.cache('swap'))} />
+          <text x="109" y="97" class="ti-n">模型權重</text>
+          <text x="250" y="97" class="ti-n">運算核心</text>
+          <text x="391" y="97" class="ti-n">KV Cache</text>
+        </svg>
+        <b class="ti__sign" style="left:50%;top:6.4%"><span data-show="0">一張推論 GPU</span><span data-show="3">權重讀一次，4 個人一起用</span></b>
+      </div>
+      <div class="ti__cell ti__answer" data-show="0 3">
+        <svg class="art" viewBox={`0 0 250 ${T.TH}`} role="img" aria-label="回答逐一產生，串流回 4 位使用者的手機" set:html={T.slim(T.answers(u))} />
+        <b class="ti__sign" style="left:50%;top:6.4%">回答逐字送出</b>
+        <b class="ti__sign ti__sign--ok" data-show="3" style="left:57.6%;top:51.5%">完成</b>
+      </div>
+
+      <section class="ti__bay" data-show="4">
+        <h4>Prefill（預填）<span>整段提示詞一次算完，再給出第一個字</span></h4>
+        <svg class="art" viewBox="0 0 500 322" role="img" aria-label="Prefill：六個提示詞 Token 同時進入 GPU，運算核心全部亮起" set:html={T.slim(T.prefill(u))} />
+        <dl aria-label="使用率（示意）"><dt>運算（瓶頸）</dt><dd class="full"><i style="inline-size:97%" /></dd><dt>記憶體頻寬</dt><dd><i style="inline-size:30%" /></dd></dl>
+      </section>
+      <section class="ti__bay" data-show="4">
+        <h4>Decode（解碼）<span>一次只多 1 個 Token，再繞回來</span></h4>
+        <svg class="art" viewBox="0 0 500 322" role="img" aria-label="Decode：只有一個 Token 進入 GPU，運算核心多半閒著，但每一步都要讀遍權重與 KV Cache" set:html={T.slim(T.decode(u))} />
+        <dl aria-label="使用率（示意）"><dt>運算</dt><dd><i style="inline-size:18%" /></dd><dt>記憶體頻寬（瓶頸）</dt><dd class="full"><i style="inline-size:97%" /></dd></dl>
+      </section>
+
+      <div class="ti__cell ti__wall" data-show="5">
+        <p><b>模型權重</b><span>大小固定</span></p>
+        <svg class="art" viewBox="0 0 226 344" preserveAspectRatio="xMidYMin slice" aria-hidden="true" set:html={T.slim(T.wall())} />
+      </div>
+      <div class="ti__cell ti__shelf" data-show="5">
+        <p><b>KV Cache</b><span>一人一列，每格 1 個 Token</span><span><i class="c" />提示詞<i class="a" />回答</span></p>
+        <svg class="art" viewBox="0 0 734 344" role="img" aria-label="KV Cache：每人一列，每格是一個 Token；淡色是提示詞，鮮明色是已產生的回答，第三列的人已離開，空間釋放" set:html={T.slim(T.shelves(u))} />
+        <b class="ti__sign">請求結束，空間釋放</b>
+      </div>
+    </div>
+    <ol class="ti__loop" role="list" data-show="0">
+      {SERVE.map((s, i) => <li><b>{i + 1}</b><p><strong>{s.name}</strong><span>{s.note}</span></p></li>)}
+    </ol>
+    <div class="ti__note" data-show="3 4 5">
+      <ul class="ti__trip" role="list" data-show="3">
+        <li><p><strong>一個一個來</strong><span>讀 4 次權重，產生 4 個 Token</span></p><div aria-hidden="true">{T.PEOPLE.map((h) => <p><i class="w" /><i class={`t ti-h${h}`} /></p>)}</div></li>
+        <li><p><strong>四個一批</strong><span>讀 1 次權重，產生 4 個 Token</span></p><div aria-hidden="true"><p><i class="w" />{T.PEOPLE.map((h) => <i class={`t ti-h${h}`} />)}</p></div></li>
+      </ul>
+      <div class="ti__time" data-show="4">
+        <p><b>Prefill</b><b>Decode：一步一個 Token</b></p>
+        <div aria-hidden="true"><i class="pre" />{n(14).map(() => <i />)}</div>
+        <p><span>送出問題</span><span>第一個字出現</span><span>時間 →</span></p>
+      </div>
+      <ul class="ti__fill" role="list" data-show="5">
+        {HBM.map((s) => <li><p><strong>{s.name}</strong><span>{s.note}</span></p><div aria-hidden="true"><i class="ti-hw" style="inline-size:44%" />{s.kv.map((v, i) => <i class={`ti-h${T.PEOPLE[i]}`} style={`inline-size:${v}%`} />)}</div></li>)}
+      </ul>
+    </div>
+  </div>
+
+  <div class="ti__v ti__line" data-variant="pipeline">
+    <div class="ti__hall">
+      <p class="ti__shaft ti__shaft--up" data-on="7"><b>使用回饋</b></p>
+      <div class="ti__floors">
+        {
+          floors.map((f, k) => (
+            <ol class:list={['ti__floor', { 'ti__floor--back': k === 1 }]} role="list" data-on={f.on} style={`--cols:${f.rooms.map((x) => `${x.w}fr`).join(' ')}`}>
+              {f.rooms.map((x, i) => (
+                <li style={`--k:var(--hue-${x.hue})`}>
+                  <p><strong><b>{f.from + i}</b>{x.name}</strong><span>{x.note}</span></p>
+                  <svg class="art" viewBox={`0 0 ${x.w} ${T.RH}`} style={`--k:var(--hue-${x.hue})`} aria-hidden="true" set:html={T.slim(x.draw(u))} />
+                </li>
+              ))}
+            </ol>
+          ))
+        }
+      </div>
+      <p class="ti__shaft" data-on="6 7"><b>Token</b></p>
+    </div>
+    <div class="ti__note">
+      <ol class="ti__goods" role="list" aria-label="輸送帶上的東西怎麼變" data-show="0">
+        {GOODS.map((x, i) => <li><svg class="art" viewBox="0 0 96 48" aria-hidden="true" set:html={T.slim(goods[i]!)} /><p><strong>{x.name}</strong><span>{x.note}</span></p></li>)}
+      </ol>
+      <ol class="ti__goods ti__goods--batch" role="list" aria-label="同一批資料走過四站（示意）" data-show="6">
+        {STAGES.map((x, i) => (
+          <li>
+            {i < 3 ? <svg class="art" viewBox={`0 0 ${T.BATCH[i]!.length * 40 - 4} 40`} style={`--n:${T.BATCH[i]!.length}`} aria-hidden="true" set:html={T.slim(T.pages(u, T.BATCH[i]!))} /> : <p class="ti__chips" aria-hidden="true">{WORDS.map((w) => <i>{w}</i>)}</p>}
+            <p><strong>{x.name}</strong><span>{x.note}</span></p>
+          </li>
+        ))}
+      </ol>
+      <div class="ti__talk" data-show="7">
+        <p><b>請幫我寫請假信</b></p>
+        <ul role="list">
+          {TALK.map((x) => <li><svg class="art" viewBox="0 0 96 48" aria-hidden="true" set:html={T.slim(goods[x.icon]!)} /><p><strong>{x.name}</strong><span>{x.say}</span></p></li>)}
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style is:inline set:html={T.tight(`
+  @layer components {
+  .ti { --hbm: color-mix(in oklab, var(--hue-memory-storage) 62%, var(--art-ink)); --wall: color-mix(in oklab, var(--art-ink) 86%, var(--art-paper)); --soft: color-mix(in oklab, var(--room-base) 62%, var(--plate-bg)); padding: clamp(0.6rem, 2cqi, 1.4rem); font-size: var(--fs-s); line-height: 1.4; color: var(--c-fg); }
+  .ti .ti__defs { position: absolute; inline-size: 0; block-size: 0; }
+  .ti-h0 { --k: var(--hue-foundry-packaging); }
+  .ti-h1 { --k: var(--hue-semi-equipment-materials); }
+  .ti-h2 { --k: var(--hue-devtools-data-mlops); }
+  .ti-h3 { --k: var(--hue-cloud-neocloud); }
+  .ti-h4 { --k: var(--hue-datacenter-infra); }
+  .ti-h5 { --k: var(--hue-servers-systems); }
+  .ti-h6 { --k: var(--hue-networking-optics); }
+  .ti-h7 { --k: var(--hue-eda-ip-design); }
+  .ti-hw { --k: var(--hue-foundation-models); }
+  .ti-hg { --k: var(--hue-ai-accelerators); }
+  .ti-hm { --k: var(--hue-memory-storage); }
+  .ti-hp { --k: var(--art-paper); }
+  [class*='ti-h'] { --ka: var(--k); --kb: color-mix(in oklab, var(--k) 58%, var(--art-paper)); --kc: color-mix(in oklab, var(--k) 26%, var(--art-paper)); --kd: color-mix(in oklab, var(--k) 62%, var(--art-ink)); }
+  .ti :is(p, ul, ol, li) { max-inline-size: none; margin: 0; padding: 0; line-height: inherit; list-style: none; }
+  :where(.ti) :is(b, strong, i, em, s, small, span) { color: inherit; font-style: normal; text-emphasis: none; -webkit-text-emphasis: none; }
+  .ti :where(svg) { display: block; inline-size: 100%; block-size: auto; }
+  .ti__v { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
+  .ti__hall { position: relative; display: grid; overflow: hidden; border: 0.5rem solid var(--wall); border-block-end-width: 0.7rem; background: color-mix(in oklab, var(--hall) var(--room-tint), var(--room-base)); }
+  .ti__cell { position: relative; min-inline-size: 0; }
+  .ti__sign { position: absolute; translate: -50% -50%; padding: 0.12rem 0.55rem; border-radius: 4px; background: var(--art-paper); color: var(--art-night); font-size: 0.875rem; white-space: nowrap; }
+  .ti__sign--dark { background: none; color: var(--art-paper); }
+  .ti__note { display: grid; align-items: center; min-block-size: 6.4rem; padding: 0.7rem 1rem; border-radius: var(--radius-m); background: var(--soft); }
+  .ti :is(.ti__note, .ti__loop) :is(strong, span) { display: block; }
+  .ti :is(.ti__note, .ti__loop) strong { font-size: 1rem; }
+  .ti :is(.ti__note, .ti__loop) span { color: var(--c-fg-muted); }
+
+  [class^='ti-']:is(path, rect) { fill: none; stroke-linejoin: round; }
+  :is(.ti-g, .ti-loss, .ti-dash, .ti-in, .ti-new, .ti-way, .ti-up, .ti-code, .ti-eq) { stroke: var(--art-glow); }
+  :is(.ti-tube, .ti-tread, .ti-grid, .ti-axis, .ti-free, .ti-grip) { stroke: var(--art-metal); }
+  :is(.ti-belt, .ti-cut, .ti-spoke, .ti-move, .ti-x, .ti-frame) { stroke: var(--art-ink); }
+  :is(.ti-axis, .ti-loss, .ti-tick, .ti-back, .ti-way, .ti-up, .ti-x, .ti-limb, .ti-code, .ti-hop, .ti-eq, .ti-ok, .ti-dot, .ti-back2) { stroke-linecap: round; }
+  .ti-ra { stroke: var(--ka); }
+  .ti-rb { stroke: var(--kb); }
+  .ti-rc { stroke: var(--kc); }
+  .ti-rd { stroke: var(--kd); }
+  .ti-rg { stroke: var(--art-glow); }
+  .ti .ti-frame { fill: var(--art-ink); stroke-width: 6; }
+  .ti-link { stroke: var(--kb); stroke-width: 1; }
+  .ti .ti-n { fill: var(--art-paper); font-size: 15px; font-weight: 700; text-anchor: middle; }
+  .ti .ti-s { fill: var(--art-paper); font-size: 16px; }
+  .ti .ti-e { text-anchor: end; }
+  .ti-tube { stroke-width: 14; }
+  .ti-belt { stroke-width: 9; }
+  .ti-tread { stroke-dasharray: 9 6; }
+  .ti-grid { stroke-width: 1; opacity: 0.35; }
+  .ti-axis { stroke-width: 2.5; }
+  .ti-loss { stroke-width: 5; }
+  .ti-cut { stroke-width: 1.4; }
+  .ti-seam { stroke: var(--hbm); stroke-width: 4; }
+  .ti-seam--l { stroke-width: 5; }
+  .ti-p { stroke: var(--art-paper); }
+  .ti-ride { offset-path: path('M46 336H594a30 30 0 0 1 0 60H46a30 30 0 0 1 0 -60z'); offset-distance: calc(var(--i) * 12.5% + 2%); }
+  .ti-rest { opacity: 0; }
+
+  .ti__train { --hall: var(--hue-ai-accelerators); }
+  .ti__train .ti__hall { grid-template-columns: 150fr 640fr 210fr; }
+  .ti__tag { position: absolute; translate: -50% -50%; display: flex; align-items: center; gap: 0.4rem; font-weight: var(--fw-bold); font-size: 1rem; white-space: nowrap; }
+  .ti__tag > b, .ti__loop li > b { display: grid; place-items: center; flex: none; inline-size: 1.6rem; block-size: 1.6rem; border-radius: 50%; background: var(--wall); color: var(--art-paper); font-size: 0.9rem; }
+  .ti .ti__quiz { gap: 0.9rem; padding: 0.4rem 0.9rem; border-radius: 6px; background: var(--art-paper); color: var(--art-night); }
+  .ti__quiz i { padding-inline: 0.5rem; background: var(--art-glow); }
+  .ti__quiz s { color: var(--hue-foundry-packaging); }
+  .ti__quiz em { color: color-mix(in oklab, var(--art-leaf) 80%, #000); }
+  .ti__loop { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); min-block-size: 6.4rem; padding-block: 1.05rem; }
+  .ti__loop li { display: flex; align-items: center; gap: 0.6rem; margin-inline-end: -0.55rem; padding: 0.4rem 1rem 0.4rem 1.7rem; background: color-mix(in oklab, var(--hall) 24%, var(--room-base)); clip-path: polygon(0 0, calc(100% - 1.1rem) 0, 100% 50%, calc(100% - 1.1rem) 100%, 0 100%, 1.1rem 50%); }
+  .ti__loop li:first-child { padding-inline-start: 1rem; clip-path: polygon(0 0, calc(100% - 1.1rem) 0, 100% 50%, calc(100% - 1.1rem) 100%, 0 100%); }
+  .ti__loop li:last-child { margin: 0; }
+  .ti__sync { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+  .ti__sync li { display: grid; grid-template-columns: 7rem minmax(0, 1fr); align-items: center; gap: 0.8rem; }
+
+  .ti .ti-b { font-weight: 700; }
+  .ti-w { fill: var(--art-night); font-size: 18px; font-weight: 700; text-anchor: middle; }
+  .ti-tick { stroke: #fff; stroke-width: 6; }
+  .ti-mesh { stroke: var(--ka); stroke-width: 4; }
+  .ti-spoke { stroke-width: 5; }
+  .ti-dash { stroke-width: 2.5; stroke-dasharray: 6 4; }
+  .ti-in { stroke-width: 5; stroke-dasharray: 8 4; }
+  .ti-back, .ti-back2 { stroke: var(--c-fg); stroke-width: 3.5; }
+  .ti-back { stroke-dasharray: 2 7; }
+  .ti-free { stroke-width: 1.5; stroke-dasharray: 4 4; opacity: 0.6; }
+  .ti-new { stroke-width: 3.5; }
+  :is(.ti-way, .ti-code, .ti-eq, .ti-tread) { stroke-width: 3; }
+  .ti .ti__bay .ti-n { font-size: 23px; }
+  .ti-up { stroke-width: 6; }
+  .ti-up, .ti-tall { display: none; }
+
+  .ti__serve { --hall: var(--hue-cloud-neocloud); }
+  .ti__serve .ti__hall { grid-template: minmax(0, 1fr) / repeat(4, minmax(0, 1fr)); aspect-ratio: 1000 / 420; }
+  .ti__gpu { grid-column: span 2; }
+  .ti__shelf { grid-column: span 3; }
+  .ti__sign--ok { background: var(--art-leaf); color: #fff; }
+  .ti__sign--hot { background: var(--hue-foundry-packaging); color: #fff; }
+  .ti__bay { grid-column: span 2; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; padding: 0.7rem 1.1rem 0.8rem; }
+  .ti__bay + .ti__bay { border-inline-start: 0.4rem solid var(--wall); }
+  .ti__bay h4 { margin: 0; font-size: 1.1rem; line-height: 1.4; }
+  .ti__bay h4 span { font-size: var(--fs-s); font-weight: var(--fw-medium); color: var(--c-fg-muted); }
+  .ti__bay svg { block-size: 100%; }
+  .ti__bay dl { display: grid; grid-template-columns: auto 1fr auto 1fr; align-items: center; font-size: 0.875rem; gap: 0.5rem; margin: 0; }
+  .ti__bay dt { font-weight: var(--fw-bold); }
+  .ti__bay dd { margin: 0 0.6rem 0 0; block-size: 0.9rem; border-radius: 3px; background: var(--wall); padding: 3px; }
+  .ti__bay dd i { display: block; block-size: 100%; border-radius: 1px; background: var(--art-glow); }
+  .ti__bay .full i { background: var(--art-hot); }
+  .ti__wall, .ti__shelf { align-self: stretch; display: grid; grid-template-rows: auto minmax(0, 1fr); margin: 0.7rem; padding: 0.35rem 0.6rem 0.6rem; border-radius: 8px; background: var(--hbm); color: #fff; }
+  .ti__shelf { margin-inline-start: 0; }
+  :is(.ti__wall, .ti__shelf) svg { block-size: 100%; }
+  :is(.ti__wall, .ti__shelf) p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.8rem; padding-block-end: 0.35rem; font-size: 0.875rem; }
+  :is(.ti__wall, .ti__shelf) p b { font-size: 1.05rem; }
+  .ti__shelf p span:last-child { margin-inline-start: auto; }
+  .ti__shelf i { display: inline-block; inline-size: 0.8rem; block-size: 0.8rem; margin-inline: 0.8rem 0.35rem; border-radius: 2px; background: var(--hue-servers-systems); vertical-align: -0.08rem; }
+  .ti__shelf i.c { background: color-mix(in oklab, var(--hue-servers-systems) 26%, var(--art-paper)); }
+  .ti__shelf .ti__sign { inset: 71% auto auto 56%; }
+  .ti__trip { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+  .ti__trip li { display: grid; gap: 0.5rem; }
+  .ti__trip div, .ti__trip div p { display: flex; gap: 3px; }
+  .ti__trip div { gap: clamp(0.4rem, 1.4cqi, 0.7rem); }
+  .ti__trip i { block-size: 1.5rem; border-radius: 3px; }
+  .ti__trip .w { inline-size: 4.2rem; background: var(--hue-foundation-models); }
+  .ti__trip .t { inline-size: 1.1rem; background: var(--k); }
+  .ti__time { display: grid; gap: 0.3rem; }
+  .ti__time p { display: grid; grid-template-columns: 7fr 14.6fr auto; }
+  .ti__time > div { display: flex; gap: 6px; }
+  .ti__time i { flex: 1; block-size: 1.6rem; border-radius: 3px; background: var(--hue-servers-systems); }
+  .ti__time .pre { flex: 7; background: var(--art-glow); }
+  .ti__fill { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.2rem; }
+  .ti__fill p { display: flex; align-items: baseline; gap: 0.6rem; }
+  .ti__fill div { display: flex; gap: 2px; margin-block-start: 0.4rem; padding: 4px; border-radius: 5px; background: var(--hbm); }
+  .ti__fill i { block-size: 1.6rem; background: var(--k); }
+
+  .ti-move { stroke-width: 2; stroke-dasharray: 6 5; opacity: 0.55; }
+  .ti-x { stroke-width: 3.5; }
+  .ti-x--hot { stroke: var(--art-hot); stroke-width: 6; }
+  .ti-net { stroke: var(--ka); stroke-width: 1.8; }
+  .ti-limb { stroke: var(--kd); stroke-width: 4; }
+  .ti-rib { stroke: var(--kb); stroke-width: 2; }
+  .ti .ti-thin { stroke-width: 1.4; }
+  .ti-hop { stroke: var(--c-fg); stroke-width: 2; stroke-dasharray: 3 4; }
+  .ti-grip { stroke-width: 4; }
+  .ti-ghost { stroke: var(--ka); stroke-width: 2; stroke-dasharray: 4 4; }
+  .ti-ok { stroke: #fff; stroke-width: 2.4; }
+
+  .ti__line .ti__hall { grid-template-columns: 3.1rem minmax(0, 1fr) 3.1rem; background: none; }
+  .ti__floor { display: grid; grid-template-columns: var(--cols); }
+  .ti__floor + .ti__floor { border-block-start: 0.55rem solid var(--wall); }
+  .ti__floor--back { direction: rtl; }
+  .ti__floor li { position: relative; direction: ltr; display: grid; align-content: space-between; min-inline-size: 0; padding-block-start: 0.55rem; background: color-mix(in oklab, var(--k) var(--room-tint), var(--room-base)); }
+  .ti__floor li + li { border-inline-start: 0.22rem solid var(--wall); }
+  .ti__floor--back li + li { border-inline: 0 0.22rem solid var(--wall); border-inline-end: 0.22rem solid var(--wall); border-inline-start: 0; }
+  .ti__floor p { padding-inline: 0.7rem; }
+  .ti__floor strong { display: flex; align-items: center; gap: 0.45rem; font-size: 1rem; }
+  .ti__floor strong b { display: grid; place-items: center; inline-size: 1.4rem; block-size: 1.4rem; border-radius: 50%; background: var(--wall); color: var(--art-paper); font-size: 0.8125rem; }
+  .ti__floor span { font-size: 0.8125rem; color: var(--c-fg-muted); }
+  .ti__shaft { position: relative; display: grid; place-items: center; background: repeating-linear-gradient(0deg, var(--art-glow) 0 9px, transparent 9px 16px) center / 6px 100% no-repeat, var(--art-night); border-inline: 0 solid var(--wall); }
+  .ti__shaft:first-child { border-inline-end-width: 0.4rem; }
+  .ti__shaft:last-child { border-inline-start-width: 0.4rem; }
+  .ti__shaft b::after { content: '▼'; font-size: 0.7em; }
+  .ti__shaft--up b::after { content: none; }
+  .ti__shaft--up b::before { content: '▲'; font-size: 0.7em; }
+  .ti__shaft b { display: grid; justify-items: center; padding: 0.45rem 0.15rem; border-radius: 0.6rem; background: var(--art-glow); color: var(--art-night); font-size: 0.75rem; line-height: 1.3; }
+  .ti__shaft--up b { display: block; writing-mode: vertical-rl; padding: 0.5rem 0.25rem; font-size: 0.875rem; }
+  .ti__line .ti__note { min-block-size: 7.4rem; }
+  .ti__goods { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.8rem; }
+  .ti__goods li + li::before { content: ''; position: absolute; inset: 0.95rem auto auto -0.8rem; inline-size: 0.8rem; block-size: 0.8rem; border: solid var(--c-fg-muted); border-width: 2.5px 2.5px 0 0; rotate: 45deg; }
+  .ti__goods li { position: relative; display: grid; justify-items: center; text-align: center; gap: 0.2rem; }
+  .ti__goods svg { inline-size: 6rem; }
+  .ti__goods--batch { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .ti__goods--batch svg { inline-size: calc(var(--n) * 2.1rem); }
+  .ti__chips { display: flex; gap: 3px; block-size: 2.4rem; align-items: center; }
+  .ti__chips i { padding: 0.25rem 0.4rem; border-radius: 4px; background: var(--art-glow); color: var(--art-night); font-weight: var(--fw-bold); line-height: 1.3; white-space: nowrap; }
+  .ti__talk { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 1.6rem; }
+  .ti__talk > p { position: relative; padding: 0.7rem 1.1rem; border-radius: 0.9rem; background: var(--hue-servers-systems); color: var(--art-night); font-size: 1rem; }
+  .ti__talk > p::after { content: ''; position: absolute; inset: calc(50% - 0.5rem) -0.8rem auto auto; border: 0.5rem solid transparent; border-inline-start: 0.85rem solid var(--hue-servers-systems); border-inline-end-width: 0; }
+  .ti__talk ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+  .ti__talk li { display: grid; grid-template-columns: 4.4rem minmax(0, 1fr); align-items: center; gap: 0.4rem; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .ti-ride { animation: ti-ride 16s linear infinite; }
+    .ti-move { animation: ti-move 1s linear infinite; }
+    .ti-own { animation: ti-own 9s linear infinite; }
+    .ti-rest { animation: ti-rest 9s linear infinite; }
+    .ti-press { animation: ti-press 1.6s ease-in-out infinite alternate; }
+    .ti-drop > :is(path, [data-show='0']) { animation: ti-drop 1.8s linear infinite; }
+    .ti-tread { animation: plate-flow 1.6s linear infinite; }
+  }
+  @keyframes ti-move { to { stroke-dashoffset: -11; } }
+  @keyframes ti-own { 0%, 12% { opacity: 0; } 24%, 94% { opacity: 1; } 100% { opacity: 0; } }
+  @keyframes ti-rest { 0%, 48% { opacity: 0; } 62%, 94% { opacity: 1; } 100% { opacity: 0; } }
+  @keyframes ti-press { from { transform: translateY(-14px); } }
+  @keyframes ti-drop { to { transform: translateY(28px); } }
+  @keyframes ti-ride { to { offset-distance: calc(var(--i) * 12.5% + 102%); } }
+
+  @container plate (max-width: 58rem) {
+    .ti__bay h4 span { display: block; }
+    .ti .ti-n { font-size: 18px; }
+    .ti .ti-s { font-size: 18px; }
+    .ti .ti__bay .ti-n { font-size: 27px; }
+  }
+  @container plate (max-width: 50rem) {
+    .ti-w { font-size: 20px; }
+    ai-plate[data-step='4'] .ti__serve .ti__hall { aspect-ratio: 1000 / 450; }
+  }
+  @container plate (max-width: 44rem) {
+    .ti__sign { padding: 0.05rem 0.35rem; font-size: 0.75rem; }
+    .ti__loop { grid-template-columns: 1fr; gap: 0.25rem; min-block-size: 0; padding: 0; }
+    .ti .ti__loop li { margin: 0; padding: 0.35rem 0.7rem; border-radius: 6px; clip-path: none; }
+    .ti__loop p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.7rem; }
+    .ti__note { padding: 0.8rem; }
+    .ti :is(.ti__note, .ti__loop) strong { font-size: 0.95rem; }
+
+    .ti__train .ti__hall { grid-template-columns: 150fr 210fr; }
+    :is(.ti__row, .ti__zoom) { grid-column: 1 / -1; grid-row: 2; }
+    .ti__silo svg { aspect-ratio: 150 / 334; }
+    .ti__loss svg { aspect-ratio: 210 / 334; }
+    .ti__silo .ti__sign { inset-block-start: 4.3% !important; }
+    :is(.ti__row, .ti__zoom) .ti__sign:not(.ti__sign--dark) { inset-inline-start: 58% !important; }
+    .ti-w0, .ti-way { display: none; }
+    .ti .ti-n { font-size: 24px; }
+    .ti__trip .w { inline-size: 2.4rem; }
+    .ti__tag { font-size: 0.875rem; }
+    .ti__tag > b { inline-size: 1.4rem; block-size: 1.4rem; font-size: 0.8rem; }
+    .ti__tag:not(.ti__quiz) > span { display: none; }
+    .ti .ti__quiz { flex-wrap: wrap; justify-content: center; gap: 0 0.6rem; inline-size: 14rem; padding: 0.1rem 0.3rem; font-size: 0.8125rem; }
+    .ti__sync { gap: 0.6rem; }
+    .ti__sync li { grid-template-columns: 1fr; align-content: start; gap: 0.4rem; }
+
+    ai-plate[data-step] .ti__serve .ti__hall { grid-template-rows: none; aspect-ratio: auto; }
+    .ti__gpu { grid-column: 1 / -1; grid-row: 1; }
+    .ti__queue, .ti__answer { grid-column: span 2; border-block-start: 0.4rem solid var(--wall); }
+    .ti__answer { border-inline-start: 0.22rem solid var(--wall); }
+    .ti-wide { display: none; }
+    .ti-up, .ti-tall { display: inline; }
+    .ti__gpu .ti-n { font-size: 19px; }
+    .ti__bay, .ti__wall, .ti__shelf { grid-column: 1 / -1; }
+    .ti__bay { padding: 0.6rem 0.8rem; }
+    .ti__bay + .ti__bay { border-block-start: 0.4rem solid var(--wall); border-inline-start: 0; }
+    .ti__bay dl { font-size: 0.8125rem; }
+    .ti__bay dl dd { margin-inline-end: 0; }
+    .ti__wall { margin-block-end: 0; }
+    .ti__wall svg { aspect-ratio: 226 / 74; }
+    .ti__shelf { margin-inline-start: 0.7rem; }
+    .ti__trip, .ti__fill { grid-template-columns: 1fr; gap: 0.7rem; }
+
+    .ti__line .ti__hall { grid-template-columns: 1fr; }
+    .ti__floors { display: contents; }
+    .ti__floor { order: 1; grid-template-columns: 1fr 1fr; direction: ltr; }
+    .ti__floor--back { order: 3; border: 0 !important; }
+    .ti__floor li, .ti__floor--back li + li { border: 0; }
+    .ti__floor li:nth-child(even) { border-inline-start: 0.22rem solid var(--wall); }
+    .ti__floor li:nth-child(n + 3) { border-block-start: 0.4rem solid var(--wall); }
+    .ti__floor--back .ti-move { animation-direction: reverse; }
+    .ti__floor p { padding-inline: 0.5rem; }
+    .ti__shaft { order: 2; min-block-size: 2rem; border: 0 !important; background: repeating-linear-gradient(90deg, var(--art-glow) 0 9px, transparent 9px 16px) center / 100% 6px no-repeat, var(--art-night); }
+    .ti__shaft--up { order: 4; }
+    .ti .ti__shaft b { display: flex; align-items: center; gap: 0.4rem; writing-mode: horizontal-tb; padding: 0.05rem 0.7rem; }
+    .ti .ti__goods { grid-template-columns: 1fr; gap: 0.6rem; }
+    .ti__goods li { grid-template-columns: 6rem 1fr; justify-items: start; align-items: center; gap: 0.8rem; text-align: start; }
+    .ti__goods li + li::before { content: none; }
+    .ti__goods--batch li { grid-template-columns: 9.5rem 1fr; }
+    .ti__goods--batch svg { inline-size: calc(var(--n) * 1.9rem); }
+    .ti__chips { flex-wrap: wrap; block-size: auto; }
+    .ti__chips i { padding: 0.1rem 0.35rem; }
+    .ti__talk, .ti__talk ul { grid-template-columns: 1fr; gap: 0.8rem; }
+    .ti__talk > p { justify-self: start; }
+    .ti__talk > p::after { inset: auto auto -0.8rem 1.2rem; border: 0.5rem solid transparent; border-block-start: 0.85rem solid var(--hue-servers-systems); border-block-end-width: 0; }
+  }
+  @container plate (max-width: 21.5rem) {
+    .ti .ti-s { font-size: 19px; }
+    .ti-w { font-size: 21px; }
+    .ti .ti__bay .ti-n { font-size: 29px; }
+  }
+  }
+`)} />

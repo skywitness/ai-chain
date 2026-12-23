@@ -1,0 +1,118 @@
+---
+/**
+ * Page title band: text on the left, a drawing standing on the band's floor line on the right.
+ * Full bleed: put it directly inside BaseLayout, NOT inside a .container.
+ *
+ *   <PageHero title="學習路徑：由淺入深看懂 AI" lede="…" accent="var(--hue-foundation-models)">
+ *     <svg slot="art" class="art" viewBox="0 0 480 122" …>…</svg>        (or <RoomArt slot="art" id="…" />)
+ *     <DataAsOf … />                                                     (default slot: facts, buttons, chips)
+ *   </PageHero>
+ *
+ * Drawings stand on y = 120 of a viewBox that is 122 high (docs/ILLUSTRATIONS.md); the band hides the last 2 units.
+ */
+interface Props {
+  title: string;
+  /** Short line above the title. Leave it out when it would only repeat the breadcrumb. */
+  kicker?: string | undefined;
+  lede?: string | undefined;
+  /** Hue of the band tint and the kicker (default: page blue) */
+  accent?: string | undefined;
+  /** id for the h1 */
+  id?: string | undefined;
+  class?: string | undefined;
+}
+const { title, kicker, lede, accent, id, class: className } = Astro.props;
+const hasArt = Astro.slots.has('art');
+---
+
+<header class:list={['page-hero', { 'page-hero--art': hasArt }, className]} style={accent ? `--ph: ${accent}` : undefined}>
+  <div class="container page-hero__inner">
+    <div class="page-hero__text">
+      {kicker && <p class="page-hero__kicker">{kicker}</p>}
+      <h1 id={id}><slot name="title">{title}</slot></h1>
+      {lede && <p class="page-hero__lede">{lede}</p>}
+      <slot />
+    </div>
+    {
+      hasArt && (
+        <div class="page-hero__art" aria-hidden="true">
+          <slot name="art" />
+        </div>
+      )
+    }
+  </div>
+</header>
+
+<style>
+  @layer components {
+    .page-hero {
+      --tint: color-mix(in oklab, var(--ph, var(--c-accent)) var(--room-tint), var(--room-base));
+      margin-block-start: calc(-1 * var(--crumbs-h));
+      margin-block-end: var(--space-6);
+      padding-block-start: var(--crumbs-h);
+      background: var(--tint);
+      border-block-end: 0.5rem solid color-mix(in oklab, var(--art-ink) 86%, var(--art-paper));
+    }
+    /* A page without breadcrumbs (404) has nothing to slide under. */
+    :global(.site-main:not(:has(> .site-crumbs))) > .page-hero {
+      margin-block-start: 0;
+    }
+    .page-hero__inner {
+      display: grid;
+      gap: var(--space-5);
+    }
+    .page-hero__text {
+      display: grid;
+      align-content: center;
+      justify-items: start;
+      gap: var(--space-3);
+      min-width: 0;
+      padding-block: var(--space-5) var(--space-6);
+    }
+    .page-hero__kicker {
+      font-size: var(--fs-s);
+      font-weight: var(--fw-bold);
+      color: var(--c-fg-muted);
+    }
+    .page-hero h1 {
+      max-width: 20em;
+      word-break: keep-all;
+      overflow-wrap: anywhere;
+      text-wrap: balance;
+    }
+    .page-hero__lede {
+      max-width: 34em;
+      font-size: var(--fs-l);
+      line-height: 1.75;
+      color: var(--c-fg-muted);
+    }
+    .page-hero__art {
+      align-self: end;
+      min-width: 0;
+    }
+    .page-hero__art > :global(svg) {
+      display: block;
+      inline-size: 100%;
+      block-size: auto;
+      margin-block-end: -1px;
+      overflow: visible;
+    }
+    @media (min-width: 900px) {
+      .page-hero--art .page-hero__inner {
+        grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+        gap: var(--space-7);
+      }
+    }
+    @media (max-width: 899px) {
+      .page-hero__text {
+        padding-block-end: 0;
+      }
+      .page-hero:not(.page-hero--art) .page-hero__text {
+        padding-block-end: var(--space-5);
+      }
+      .page-hero__art {
+        max-inline-size: 26rem;
+      }
+    }
+  }
+</style>

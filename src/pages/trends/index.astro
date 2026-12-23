@@ -1,26 +1,31 @@
 ---
 /**
  * /trends/ 「未來趨勢：硬體、軟體、市場與政策」
- * Roadmap-tunnel scene (autoload visible) → category overview → filterable trend cards → 「關鍵時間軸」
- * (the HTML equivalent of the tunnel) → how to read the badges.
+ * Title band → roadmap plate → the four kinds as rooms → filterable trend lists on a shared time axis →
+ * 「關鍵時間軸」 (every milestone as text) → how to read the marks.
  * Driven by src/data/trends-index.yaml; content entries add horizon, confidence, impact and milestones.
  */
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import Scene3D from '../../components/scene/Scene3D.astro';
+import PageHero from '../../components/ui/PageHero.astro';
 import DataAsOf from '../../components/ui/DataAsOf.astro';
-import Icon from '../../components/ui/Icon.astro';
-import TrendCard from '../../components/trend/TrendCard.astro';
+import TrendArt from '../../components/trend/TrendArt.astro';
+import TrendRow from '../../components/trend/TrendRow.astro';
+import Meter from '../../components/trend/Meter.astro';
 import TrendSoonList from '../../components/trend/TrendSoonList.astro';
 import TrendFilters from '../../components/trend/TrendFilters.astro';
 import TrendTimeline from '../../components/trend/TrendTimeline.astro';
 import HorizonBar from '../../components/trend/HorizonBar.astro';
+import { TREND_HERO, TREND_HERO_BOX } from '../../components/trend/trend-art';
 import {
   CATEGORY_META,
   CONFIDENCE_META,
   HORIZON_META,
   IMPACT_META,
   MILESTONE_STATUS_META,
+  TODAY,
   TREND_CATEGORIES,
+  axisPos,
   getTrendViews,
   horizonAxis,
 } from '../../components/trend/trend-meta';
@@ -30,6 +35,8 @@ import { DATA_DATE, DISCLAIMER } from '../../lib/seo';
 
 const views = await getTrendViews();
 const axis = horizonAxis(views);
+const axisYears = Array.from({ length: Math.floor((axis[1] - axis[0]) / 2) + 1 }, (_, i) => axis[0] + i * 2);
+const axisStyle = `--step: ${axisPos(axis[0] + 2, axis).toFixed(3)}%; --now: ${axisPos(TODAY, axis).toFixed(2)}%`;
 const sceneData = buildTrendsSceneData(views);
 const written = views.filter((v) => v.hasEntry).length;
 const milestoneCount = views.reduce((n, v) => n + v.milestones.length, 0);
@@ -55,7 +62,7 @@ const cmp = (a: (typeof views)[number], b: (typeof views)[number]) => {
 };
 const groups = TREND_CATEGORIES.map((c) => {
   const trends = views.filter((v) => v.category === c).sort(cmp);
-  // written articles get full cards; registered trends still being written collapse into a compact list
+  // written articles get rows; registered trends still being written collapse into a compact list
   return { meta: CATEGORY_META[c], trends, ready: trends.filter((v) => v.hasEntry), soon: trends.filter((v) => !v.hasEntry) };
 });
 
@@ -71,35 +78,44 @@ const description =
   pagefind={false}
   section="trends"
 >
-  <div class="container">
-    <header class="page-head trends-head" data-pagefind-body>
-      <span hidden data-pagefind-filter="類型:趨勢"></span>
-      <p class="page-head__kicker">未來趨勢 · 2024 → 2031</p>
-      <h1 data-pagefind-weight="10">{title}</h1>
-      <p class="page-head__lede">
-        AI 產業鏈的下一步，取決於製程與封裝能不能跟上、模型與應用怎麼演進、資金與電力撐不撐得住，以及各國政策怎麼畫線。這裡把 {views.length} 個趨勢分成四類，每一篇都標出時間範圍、信心程度與影響大小，並列出可以追蹤的觀察指標與反方觀點。
-      </p>
-      <div class="trends-head__meta">
-        <span class="trends-head__fact"><Icon name="layers" /> {views.length} 個趨勢</span>
-        <span class="trends-head__fact"><Icon name="calendar" /> {milestoneCount > 0 ? `${milestoneCount} 個里程碑` : '里程碑整理中'}</span>
-        {written < views.length && <span class="trends-head__fact trends-head__fact--muted">已上線 {written}／{views.length} 篇</span>}
+  <div data-pagefind-body>
+    <span hidden data-pagefind-filter="類型:趨勢"></span>
+    <PageHero
+      title={title}
+      accent="var(--hue-ai-accelerators)"
+      lede={`AI 產業鏈的下一步，取決於製程與封裝能不能跟上、模型與應用怎麼演進、資金與電力撐不撐得住，以及各國政策怎麼畫線。這裡把 ${views.length} 個趨勢分成四類，每一篇都標出時間範圍、信心程度與影響大小，並列出觀察指標與反方觀點。`}
+    >
+      <span slot="title" data-pagefind-weight="10">{title}</span>
+      <svg
+        slot="art"
+        class="art"
+        viewBox={TREND_HERO_BOX}
+        style="--k: var(--hue-ai-accelerators)"
+        aria-hidden="true"
+        focusable="false"
+        set:html={TREND_HERO}
+      />
+
+      <div class="trends-facts">
+        <span><b>{views.length}</b> 個趨勢</span>
+        <span>{milestoneCount > 0 ? <><b>{milestoneCount}</b> 個里程碑</> : '里程碑整理中'}</span>
+        {written < views.length && <span>已上線 {written}／{views.length} 篇</span>}
         <DataAsOf date={lastVerified ?? DATA_DATE} />
       </div>
-    </header>
+    </PageHero>
   </div>
 
   <div class="container trends-scene">
     <Scene3D
       id="roadmap-tunnel"
       variant="tunnel"
-      height="hero"
+      height="tall"
       autoload="visible"
       data={sceneData}
-      caption="技術時光隧道：四條軌道是硬體、軟體、市場與政策，沿著時間排列各趨勢的里程碑。實心是已發生，空心是預期，虛線是推測。"
+      caption="四層樓是硬體、軟體、市場與政策四條軌道，一塊磚是一個里程碑。實心是已發生，空心是預期，虛線是推測；插旗的可以點進趨勢文章。"
     />
     <p class="trends-scene__alt">
-      <Icon name="info" class="trends-scene__alt-icon" />
-      不方便操作 3D 嗎？下方的<a href="#timeline">「關鍵時間軸」</a>以文字列出同樣的里程碑。
+      想逐條讀？下方的<a href="#timeline">「關鍵時間軸」</a>以文字列出同樣的里程碑。
     </p>
   </div>
 
@@ -108,19 +124,18 @@ const description =
     <ul class="cats" role="list">
       {
         groups.map(({ meta, trends, ready }) => (
-          <li class="cat" style={`--cc: ${meta.color}`}>
-            <a class="cat__link" href={`#cat-${meta.id}`}>
+          <li>
+            <a class="cat" href={`#cat-${meta.id}`} style={`--k: ${meta.color}`}>
               <span class="cat__top">
-                <span class="cat__dot" aria-hidden="true" />
                 <span class="cat__name">{meta.label}</span>
-                <span class="cat__en" lang="en">{meta.en}</span>
                 <span class="cat__n">
                   {trends.length}
                   <span class="sr-only"> 則趨勢</span>
                 </span>
               </span>
               <span class="cat__blurb">{meta.blurb}</span>
-              <span class="cat__ready">{ready.length > 0 ? `已上線 ${ready.length} 篇` : '文章整理中'}</span>
+              {ready.length < trends.length && <span class="cat__blurb">{ready.length > 0 ? `已上線 ${ready.length} 篇` : '文章整理中'}</span>}
+              <TrendArt id={meta.id} />
             </a>
           </li>
         ))
@@ -132,28 +147,38 @@ const description =
     <div class="sec-head">
       <h2 id="list-h">趨勢一覽</h2>
       <p class="sec-head__lede">
-        用類別、時間範圍與信心程度篩選，條件會同時套用到下方的關鍵時間軸。各個標示的意思，請見<a href="#howto">如何閱讀這些標示</a>。
+        每一條橫條是趨勢主要發生的年份：越粗影響越大，顏色越實信心越高。用類別、時間範圍與信心程度篩選，條件會同時套用到下方的關鍵時間軸。各個標示的意思，請見<a href="#howto">如何閱讀這些標示</a>。
       </p>
     </div>
     <TrendFilters trends={views} />
 
     {
       groups.map(({ meta, trends, ready, soon }) => (
-        <section class="tgroup" id={`cat-${meta.id}`} data-trend-group style={`--cc: ${meta.color}`} aria-labelledby={`cat-${meta.id}-h`}>
+        <section class="tgroup" id={`cat-${meta.id}`} data-trend-group style={`--k: ${meta.color}; ${axisStyle}`} aria-labelledby={`cat-${meta.id}-h`}>
           <header class="tgroup__head">
-            <h3 id={`cat-${meta.id}-h`} class="tgroup__title">
-              <span class="tgroup__dot" aria-hidden="true" />
-              {meta.label}
-              <span class="tgroup__n">{trends.length} 則</span>
-            </h3>
-            <p class="tgroup__blurb">{meta.blurb}</p>
+            <div>
+              <h3 id={`cat-${meta.id}-h`} class="tgroup__title">
+                {meta.label}
+                <span class="tgroup__n">{trends.length} 則</span>
+              </h3>
+              <p class="tgroup__blurb">{meta.blurb}</p>
+            </div>
+            <TrendArt id={meta.id} />
           </header>
           {ready.length > 0 && (
-            <ul class="tgroup__grid" role="list">
-              {ready.map((t) => (
-                <TrendCard trend={t} axis={axis} headingLevel={4} showCategory={false} />
-              ))}
-            </ul>
+            <>
+              <div class="tgroup__axis" aria-hidden="true">
+                <div>
+                  <b>現在</b>
+                  {axisYears.map((y) => <span style={`--x: ${axisPos(y, axis).toFixed(2)}%`}>{y}</span>)}
+                </div>
+              </div>
+              <ul class="tgroup__rows" role="list">
+                {ready.map((t, i) => (
+                  <TrendRow trend={t} axis={axis} headingLevel={4} lead={i === 0} />
+                ))}
+              </ul>
+            </>
           )}
           <TrendSoonList
             trends={soon}
@@ -172,7 +197,7 @@ const description =
     <div class="sec-head">
       <h2 id="timeline-h">關鍵時間軸</h2>
       <p class="sec-head__lede">
-        把所有趨勢的里程碑依年份排成四條軌道，和上方 3D 時光隧道的內容相同。已發生的事件以實心圓標示，公司或機構公布的時程以空心圓標示，業界推測以虛線圓標示。
+        把所有趨勢的里程碑依年份排成四條軌道，和上方時間圖的內容相同。已發生的事件以實心圓標示，公司或機構公布的時程以空心圓標示，業界推測以虛線圓標示。
       </p>
     </div>
     <TrendTimeline trends={views} perLane={3} />
@@ -191,7 +216,7 @@ const description =
               ))}
             </ul>
             <HorizonBar years={[2026, 2027]} axis={axis} class="howto__bar" />
-            <p class="howto__note">色條是趨勢主要發生的年份，細直線是資料基準日。</p>
+            <p>橫條是趨勢主要發生的年份，細直線是資料基準日（現在）。</p>
           </dd>
         </div>
         <div class="howto__item">
@@ -199,15 +224,18 @@ const description =
           <dd>
             <ul class="howto__list" role="list">
               {(['high', 'medium', 'low'] as const).map((c) => (
-                <li><strong>{CONFIDENCE_META[c].label}</strong>：{CONFIDENCE_META[c].hint}</li>
+                <li><Meter kind="confidence" level={c} />：{CONFIDENCE_META[c].hint}</li>
               ))}
             </ul>
-            <p class="howto__note">每篇文章都會寫出判斷信心的理由。</p>
+            <p>每篇文章都會寫出判斷信心的理由。</p>
           </dd>
         </div>
         <div class="howto__item">
           <dt>影響程度</dt>
           <dd>
+            <p class="howto__meters">
+              {(['high', 'medium', 'low'] as const).map((c) => <Meter kind="impact" level={c} />)}
+            </p>
             <p>這個趨勢一旦成真，對產業鏈上下游的營收結構、技術路線或競爭格局會造成多大的改變。</p>
           </dd>
         </div>
@@ -216,7 +244,7 @@ const description =
           <dd>
             <ul class="howto__list" role="list">
               {(['done', 'expected', 'speculative'] as const).map((s) => (
-                <li><strong>{MILESTONE_STATUS_META[s].label}</strong>：{MILESTONE_STATUS_META[s].hint}</li>
+                <li><span class={`tl__mark tl__mark--${s}`} aria-hidden="true" /> <strong>{MILESTONE_STATUS_META[s].label}</strong>：{MILESTONE_STATUS_META[s].hint}</li>
               ))}
             </ul>
           </dd>
@@ -241,31 +269,23 @@ const description =
 </script>
 
 <style>
-  .trends-head {
-    padding-block-end: var(--space-5);
-  }
-  .trends-head__meta {
+
+  .trends-facts {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2) var(--space-5);
-    margin-block-start: var(--space-2);
+    align-items: baseline;
+    gap: var(--space-1) var(--space-5);
     font-size: var(--fs-s);
     color: var(--c-fg-muted);
   }
-  .trends-head__fact {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4em;
+  .trends-facts b {
+    font-size: var(--fs-xl);
+    color: var(--c-fg);
     font-variant-numeric: tabular-nums;
   }
-  .trends-head__fact--muted {
-    color: var(--c-fg-subtle);
-  }
-
-  .trends-scene {
-    display: grid;
-    gap: var(--space-3);
+  .trends-facts :global(.as-of) {
+    font-size: var(--fs-s);
+    color: inherit;
   }
   .trends-scene__alt {
     margin: 0;
@@ -273,96 +293,75 @@ const description =
     color: var(--c-fg-muted);
   }
 
-  .trends-scene__alt :global(.trends-scene__alt-icon) {
-    vertical-align: -0.15em;
-    margin-inline-end: 0.3em;
-  }
+  /* the four kinds: four rooms on one floor */
   .cats {
+    --wall: color-mix(in oklab, var(--art-ink) 86%, var(--art-paper));
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-3);
+    gap: 0.22rem;
     margin: 0;
-    padding: 0;
+    padding: 0 0 0.5rem;
     list-style: none;
+    border-radius: var(--radius-l) var(--radius-l) 0 0;
+    background: var(--wall);
+    overflow: hidden;
   }
   @media (min-width: 900px) {
     .cats {
       grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: var(--space-4);
     }
   }
-  .cat__link {
+  .cats > li {
     display: grid;
-    align-content: start;
-    grid-template-rows: auto 1fr auto;
-    gap: var(--space-2);
-    block-size: 100%;
-    padding: var(--space-4) var(--space-5);
-    border: 1px solid var(--c-border);
-    border-block-start: 3px solid var(--cc);
-    border-radius: var(--radius-l);
-    background: color-mix(in srgb, var(--cc) 5%, var(--c-bg-elev));
+    min-width: 0;
+  }
+  .cat {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-4) var(--space-4) 0;
+    background: color-mix(in oklab, var(--k) var(--room-tint), var(--room-base));
     color: var(--c-fg);
     text-decoration: none;
-    transition:
-      border-color var(--dur-2) ease,
-      box-shadow var(--dur-2) ease;
+    transition: background-color var(--dur-2) ease;
   }
-  .cat__link:hover {
-    border-color: color-mix(in srgb, var(--cc) 50%, var(--c-border));
-    border-block-start-color: var(--cc);
-    box-shadow: var(--shadow-2);
+  .cat:hover {
+    background: color-mix(in oklab, var(--k) calc(var(--room-tint) + 14%), var(--room-base));
     color: var(--c-fg);
+  }
+  .cat:hover .cat__name {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.22em;
+  }
+  .cat:focus-visible {
+    outline: 3px solid var(--c-focus);
+    outline-offset: -3px;
   }
   .cat__top {
     display: flex;
-    align-items: center;
-    gap: 0.5em;
-  }
-  .cat__dot {
-    align-self: center;
-    inline-size: 0.7rem;
-    block-size: 0.7rem;
-    border-radius: 50%;
-    background: var(--cc);
-  }
-  .cat__name {
-    font-size: var(--fs-l);
-    font-weight: var(--fw-bold);
-  }
-  .cat__en {
-    font-size: var(--fs-xs);
-    color: var(--c-fg-subtle);
-    letter-spacing: var(--tracking-wide);
-    text-transform: uppercase;
-  }
-  .cat__n {
-    margin-inline-start: auto;
+    align-items: baseline;
+    justify-content: space-between;
     font-size: var(--fs-xl);
     font-weight: var(--fw-bold);
+    line-height: 1.3;
     font-variant-numeric: tabular-nums;
-    line-height: 1;
   }
   .cat__blurb {
     font-size: var(--fs-s);
-    line-height: 1.7;
+    line-height: 1.65;
     color: var(--c-fg-muted);
   }
-  .cat__ready {
-    font-size: var(--fs-xs);
-    color: var(--c-fg-subtle);
-    font-variant-numeric: tabular-nums;
+  .cat > :global(svg) {
+    margin-block-start: auto;
+    padding-block-start: var(--space-4);
   }
   @media (max-width: 599px) {
-    .cat__blurb,
-    .cat__en {
+    .cat__blurb {
       display: none;
     }
-    .cat__link {
-      grid-template-rows: auto auto;
-    }
-    .cat__link {
-      padding: var(--space-3) var(--space-4);
+    .cat {
+      padding-inline: var(--space-3);
     }
   }
 
@@ -375,8 +374,7 @@ const description =
     font-size: var(--fs-2xl);
   }
   .sec-head__lede {
-    margin: 0;
-    max-width: var(--measure);
+    max-width: 46em;
     color: var(--c-fg-muted);
   }
 
@@ -384,46 +382,93 @@ const description =
     scroll-margin-block-start: calc(var(--header-h) + var(--space-4));
   }
   .tgroup {
+    --tr-cols: minmax(0, 1fr) minmax(18rem, 25rem) 8rem;
     margin-block-start: var(--space-7);
     scroll-margin-block-start: calc(var(--header-h) + var(--space-4));
   }
   .tgroup__head {
     display: grid;
-    gap: var(--space-1);
-    margin-block-end: var(--space-4);
-    padding-block-end: var(--space-3);
-    border-block-end: 1px solid var(--c-border);
+    grid-template-columns: minmax(0, 1fr) 40%;
+    align-items: center;
+    gap: var(--space-4);
+    padding-inline: var(--space-5);
+    border-block-end: 0.5rem solid color-mix(in oklab, var(--art-ink) 86%, var(--art-paper));
+    border-radius: var(--radius-l) var(--radius-l) 0 0;
+    background: color-mix(in oklab, var(--k) var(--room-tint), var(--room-base));
+  }
+  .tgroup__head > :global(svg) {
+    align-self: end;
+    max-inline-size: 17rem;
+    justify-self: end;
+    margin-block-start: var(--space-4);
   }
   .tgroup__title {
     display: flex;
-    align-items: center;
+    align-items: baseline;
     gap: 0.5em;
-    font-size: var(--fs-xl);
-  }
-  .tgroup__dot {
-    inline-size: 0.8rem;
-    block-size: 0.8rem;
-    border-radius: 50%;
-    background: var(--cc);
+    font-size: var(--fs-2xl);
   }
   .tgroup__n {
-    font-size: var(--fs-s);
+    font-size: var(--fs-m);
     font-weight: var(--fw-regular);
-    color: var(--c-fg-subtle);
+    color: var(--c-fg-muted);
     font-variant-numeric: tabular-nums;
   }
   .tgroup__blurb {
-    margin: 0;
-    font-size: var(--fs-s);
+    margin-block-start: var(--space-1);
     color: var(--c-fg-muted);
   }
-  .tgroup__grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
-    gap: var(--space-4);
+  .tgroup__axis {
+    display: none;
+  }
+  .tgroup__rows {
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+  @media (min-width: 900px) {
+    .tgroup__axis {
+      display: grid;
+      grid-template-columns: var(--tr-cols);
+      gap: var(--space-6);
+      position: sticky;
+      inset-block-start: var(--header-h);
+      z-index: 2;
+      background: var(--c-bg);
+      font-size: var(--fs-s);
+      font-variant-numeric: tabular-nums;
+      color: var(--c-fg-muted);
+    }
+    .tgroup__axis > div {
+      grid-column: 2;
+      position: relative;
+      block-size: 3.1rem;
+    }
+    .tgroup__axis span {
+      position: absolute;
+      inset-block-end: 0.15rem;
+      inset-inline-start: var(--x);
+    }
+    .tgroup__axis b {
+      position: absolute;
+      inset-block-start: 0.35rem;
+      inset-inline-start: var(--now);
+      translate: -50% 0;
+      color: var(--c-fg);
+    }
+  }
+  @media (max-width: 599px) {
+    .tgroup__head {
+      padding-inline: var(--space-4) var(--space-3);
+      gap: var(--space-3);
+    }
+    .tgroup__blurb {
+      font-size: var(--fs-s);
+      padding-block-end: var(--space-3);
+    }
+    .tgroup__title {
+      margin-block-start: var(--space-3);
+    }
   }
   .tgroup :global(.tgroup__soon--after) {
     margin-block-start: var(--space-5);
@@ -431,27 +476,27 @@ const description =
   .trends-empty {
     margin-block-start: var(--space-6);
     padding: var(--space-5);
-    border: 1px dashed var(--c-border-strong);
     border-radius: var(--radius-l);
+    background: var(--c-bg-elev);
     color: var(--c-fg-muted);
     text-align: center;
   }
   .trends-empty__btn {
     min-block-size: var(--tap);
     margin-inline-start: var(--space-2);
-    padding: 0 1em;
-    border: 1px solid var(--c-border);
-    border-radius: var(--radius-m);
-    background: var(--c-bg-elev);
+    border: 0;
+    background: none;
     color: var(--c-link);
     font: inherit;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
     cursor: pointer;
   }
 
   .howto {
-    padding: var(--space-6) var(--space-5);
+    padding: var(--space-6);
     border-radius: var(--radius-l);
-    background: var(--c-bg-sunken);
+    background: var(--c-bg-elev);
   }
   .howto__title {
     font-size: var(--fs-xl);
@@ -459,8 +504,8 @@ const description =
   }
   .howto__grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
-    gap: var(--space-5) var(--space-6);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+    gap: var(--space-6) var(--space-7);
     margin: 0;
   }
   .howto__item dt {
@@ -485,23 +530,33 @@ const description =
     padding: 0;
     list-style: none;
   }
-  .howto__list strong {
+  .howto__list :global(:is(strong, b)) {
     color: var(--c-fg);
   }
-  .howto__item :global(.howto__bar) {
-    max-width: 16rem;
-    margin-block-start: var(--space-2);
+  .howto__list :global(.tl__mark) {
+    vertical-align: -0.12em;
+    margin-inline-end: 0.35em;
   }
-  .howto__note {
-    font-size: var(--fs-xs);
-    color: var(--c-fg-subtle);
+  .howto__meters :global(b) {
+    color: var(--c-fg);
+  }
+  .howto__meters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-5);
+  }
+  .howto__item :global(.howto__bar) {
+    max-width: 22rem;
   }
   .howto__disclaimer {
     margin: var(--space-6) 0 0;
-    padding-block-start: var(--space-4);
-    border-block-start: 1px solid var(--c-border);
     font-size: var(--fs-s);
     color: var(--c-fg-muted);
     max-width: 52rem;
+  }
+  @media (max-width: 599px) {
+    .howto {
+      padding: var(--space-5) var(--space-4);
+    }
   }
 </style>

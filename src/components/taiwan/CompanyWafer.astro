@@ -1,0 +1,112 @@
+---
+/**
+ * The Taiwan companies of the roster as the dies of one wafer: every die is a company, coloured by layer and stacked in
+ * chain order (energy at the bottom, applications on top); a yellow core marks tier 1. Layer names and counts stand
+ * beside their band.
+ *   <CompanyWafer companies={companies} />
+ */
+import { LAYERS, type RosterCompany } from '../../lib/collections';
+import { companyWafer } from './taiwan-data';
+import '../plates/plates.css';
+
+interface Props {
+  companies: readonly RosterCompany[];
+  class?: string | undefined;
+}
+const { companies, class: className } = Astro.props;
+const { radius, layers } = companyWafer(companies);
+const S = 88 / radius; // die pitch: the dies fill 88 of the wafer's 97 units
+const d = S * 0.84;
+const f = (v: number) => v.toFixed(1);
+const svg = layers
+  .map(
+    (l) =>
+      `<g style="--k: var(--hue-${l.layer.id})">${l.dies
+        .map(({ x, y, company }) => {
+          const px = x * S;
+          const py = y * S;
+          return `<rect x="${f(px - d / 2)}" y="${f(py - d / 2)}" width="${f(d)}" height="${f(d)}" rx="1.4" class="a"/>${company.tier === 1 ? `<rect x="${f(px - d / 4)}" y="${f(py - d / 4)}" width="${f(d / 2)}" height="${f(d / 2)}" rx="0.8" class="g"/>` : ''}`;
+        })
+        .join('')}</g>`,
+  )
+  .join('');
+const label = `${companies.length} 家台灣公司畫成一片晶圓，每顆晶粒是一家公司：${layers.map((l) => `${l.layer.title} ${l.dies.length} 家`).join('、')}`;
+---
+
+<figure class:list={['cw', className]}>
+  <svg class="art" viewBox="-100 -100 200 200" style={`--k: var(--hue-${LAYERS[1]!.id})`} role="img" aria-label={label}>
+    <circle r="99" class="m"></circle>
+    <circle r="96" class="night"></circle>
+    <path d="M-5 99L0 92L5 99z" class="cw__notch"></path>
+    <Fragment set:html={svg} />
+  </svg>
+  <ol class="cw__layers" role="list" aria-hidden="true">
+    {
+      layers.map((l) => (
+        <li style={`--k: var(--hue-${l.layer.id}); --at: ${(l.at * 100).toFixed(1)}%`}>
+          <b>{l.dies.length}</b> {l.layer.title}
+        </li>
+      ))
+    }
+  </ol>
+  <figcaption>每顆晶粒是一家公司，由下往上依產業鏈的層次排列；中央黃色的是一線公司。</figcaption>
+</figure>
+
+<style>
+  .cw {
+    display: grid;
+    gap: var(--space-3) var(--space-5);
+  }
+  .cw svg {
+    inline-size: 100%;
+    max-inline-size: 24rem;
+  }
+  .cw__notch {
+    fill: var(--c-bg);
+  }
+  .cw__layers {
+    display: grid;
+    gap: 0.2rem;
+    font-size: var(--fs-s);
+    line-height: 1.4;
+  }
+  .cw__layers li::before {
+    content: '';
+    display: inline-block;
+    inline-size: 0.8rem;
+    block-size: 0.8rem;
+    margin-inline-end: 0.5em;
+    border-radius: 2px;
+    background: var(--k);
+    vertical-align: -0.08em;
+  }
+  .cw__layers b {
+    font-size: var(--fs-l);
+    font-variant-numeric: tabular-nums;
+  }
+  .cw figcaption {
+    font-size: var(--fs-s);
+    line-height: 1.6;
+    color: var(--c-fg-muted);
+  }
+  /* wide: each layer name stands level with its band */
+  @media (min-width: 560px) {
+    .cw {
+      grid-template-columns: minmax(0, 24rem) 11.5rem;
+      justify-content: center;
+    }
+    .cw__layers {
+      position: relative;
+      display: block;
+    }
+    .cw__layers li {
+      position: absolute;
+      inset-block-start: var(--at);
+      translate: 0 -50%;
+      white-space: nowrap;
+    }
+    .cw figcaption {
+      grid-column: 1 / -1;
+    }
+  }
+</style>

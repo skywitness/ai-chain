@@ -120,6 +120,8 @@ export interface SceneMeta {
   loop?: 'continuous' | 'demand';
   /** Allow panning (default false). */
   pan?: boolean;
+  /** Studio look (core/studio.ts): softbox reflections, real shadows, shadow-catching floor. */
+  studio?: { floorY?: number; extent?: number };
   /** High-tier ceilings checked by tests. */
   budget: { calls: number; tris: number };
   /** Per-variant overrides of the fields above. */

@@ -1,0 +1,466 @@
+---
+/**
+ * AI 網路與光通訊: three pictures of how signals travel, from inside a rack to the far end of a data centre.
+ * variant scale-up (steps 0 總覽, 1 NVLink 網域, 2 全互連): a cut-away rack; every wire has the colour of its switch chip.
+ * variant scale-out (steps 0, 3 葉脊架構, 4 軌道最佳化, 5 壅塞熱點): leaf and spine switches above eight servers.
+ * variant cpo (steps 0, 6 銅纜與光模組, 7 CPO 光引擎): three switch boxes in section, orange = electricity, blue = light.
+ * Drawings and geometry: ../network.ts. The rack and the fabric come in a wide and a narrow drawing where needed.
+ */
+import type { PlateArtProps } from '../registry';
+import { person } from '../draw';
+import * as N from '../network';
+
+type Props = PlateArtProps;
+const { variant } = Astro.props;
+const hues = N.HUES.map((h, i) => `.art .nk${i}{--k:var(--hue-${h})}`).join('');
+const u = `nw-${variant}`;
+const wide = N.fabric(u, N.WIDE);
+const slim = N.fabric(u, N.NARROW);
+const worker = person(0, 0, { top: 'a', skin: 2, hair: 0, arm: 'up' });
+const worker2 = person(0, 0, { top: 'a', skin: 1, hair: 1, arm: 'up', flip: true });
+const KEY = [
+  { svg: N.icon.tray(u), name: '運算托盤', note: '每盤裝 4 顆 GPU' },
+  { svg: N.icon.chip(), name: '交換托盤', note: '裝 NVLink 交換晶片' },
+  { svg: N.icon.cable(), name: '銅纜背板', note: '同色接到同一顆晶片' },
+  { svg: N.icon.fibre(), name: '網卡與光纖', note: '通往機櫃外' },
+];
+// 輝達 Vera Rubin NVL72 產品頁，每顆 GPU（與 networking-for-ai、interconnect-deep 兩篇文章同一來源）
+const ROADS = [
+  { name: '機櫃內 NVLink', value: '3 TB/s', w: 100, c: 'in' },
+  { name: '機櫃外網路', value: '0.45 TB/s', w: 15, c: 'out' },
+];
+const TIERS = [
+  { name: '脊交換器', en: 'Spine', note: '把所有葉交換器接在一起' },
+  { name: '葉交換器', en: 'Leaf', note: '直接接伺服器的網卡' },
+  { name: 'GPU 伺服器', en: '', note: '圖中每台 4 顆，各配一張網卡' },
+];
+const BAYS = [
+  { id: 'dac', name: '銅纜 DAC', note: '一路都是電訊號', power: 19, dsp: 0, powerText: '最省電', reach: 19, reachText: '數公尺', on: '6', show: '0 6' },
+  { id: 'pluggable', name: '可插拔光模組', note: '走到面板才變成光', power: 58, dsp: 42, powerText: '最耗電', reach: 100, reachText: '數百公尺以上', on: '6', show: '0 6' },
+  { id: 'cpo', name: '共同封裝光學 CPO', note: '在晶片旁邊就變成光', power: 39, dsp: 0, powerText: '省電', reach: 100, reachText: '數百公尺以上', on: '7', show: '0 7' },
+] as const;
+const drawings = [
+  { cls: 'nw__wide', f: wide, s: N.WIDE },
+  { cls: 'nw__slim', f: slim, s: N.NARROW },
+];
+---
+
+<div class="nw">
+  <svg class="art nw__defs" aria-hidden="true"><defs set:html={N.rackSprites(u) + wide.defs + slim.defs + N.bayDefs(u)} /></svg>
+
+  <div class="nw__v" data-variant="scale-up">
+    <div class="nw__hall nw__up">
+      <section class="nw__room" style="--k: var(--hue-servers-systems)">
+        <h4>一個機櫃，就是一個 NVLink 網域</h4>
+        <div class="nw__rack">
+          <ul class="nw__rows" role="list">
+            {N.rowMarks.map((m) => <li style={m.style}><span><b>{m.name}</b>{m.note}</span></li>)}
+          </ul>
+          <div class="nw__pic">
+            <svg class="art" viewBox={`0 0 ${N.RACK.w} ${N.RACK.h}`} role="img" aria-label="剖開的機櫃：上下各兩層運算托盤，中間三層 NVLink 交換托盤；六種顏色的銅纜從每顆 GPU 接到中央背板，再各自接到同色的交換晶片">
+              <rect class="nw-domain" data-show="1" x="2" y="13" width="576" height="441" rx="14" />
+              <use href={`#${u}-cab`} />
+              <use href={`#${u}-boards`} data-hotspot="gpu" />
+              <use href={`#${u}-ribs`} data-on="1" data-hotspot="copper-spine" />
+              <use href={`#${u}-chips`} data-hotspot="nvlink-switch" />
+              <g class="nw__ct">{N.chipText.map((t) => <text x={t.x} y={t.y}>交換晶片</text>)}</g>
+              <g data-on="1" data-hotspot="nic">
+                <g class="nw-fibre nw__wide" set:html={N.nicFibre('up')} />
+                <g class="nw-fibre nw__slim" set:html={N.nicFibre('down')} />
+                <g set:html={N.nics()} />
+                <text class="nw__nic" x="607" y="78">網卡</text>
+              </g>
+              <g data-show="2" set:html={N.fan() + N.hop()} />
+            </svg>
+            <ol class="nw__marks" data-show="2" aria-hidden="true">{N.hopMarks.map((m, i) => <li style={m}>{i + 1}</li>)}</ol>
+          </div>
+        </div>
+      </section>
+      <section class="nw__room" data-show="0 1">
+        <h4>機櫃外：Scale-out 網路</h4>
+        <svg class="art nw__wide" viewBox={`0 0 320 ${N.RACK.h}`} role="img" aria-label="網卡的光纖沿天花板線槽接到 Scale-out 交換器，再接到另一個機櫃">
+          <g class="nk4" set:html={N.outside(u, worker)} />
+          <text class="nw__lab" x="16" y="170">Scale-out 交換器</text>
+          <text class="nw__lab" x="62" y="242">另一個 NVLink 網域</text>
+          <rect class="nw-domain" data-show="1" x="55" y="252" width="263" height="202" rx="10" />
+        </svg>
+        <svg class="art nw__slim" viewBox="0 0 440 276" role="img" aria-label="網卡的光纖接到 Scale-out 交換器，再接到另一個機櫃">
+          <g class="nk4" set:html={N.outsideLow(u, worker2)} />
+          <text class="nw__lab" x="294" y="110">Scale-out 交換器</text>
+          <text class="nw__lab" x="14" y="50">另一個 NVLink 網域</text>
+        </svg>
+      </section>
+      <section class="nw__room nw__hop" data-show="2">
+        <h4>任兩顆 GPU 只隔一跳</h4>
+        <ol role="list">
+          <li><svg class="art" viewBox="-6 -6 112 48" aria-hidden="true"><g class="nk6"><use href={`#${u}-gpu`} /></g></svg><p><b>1</b>這顆 GPU</p></li>
+          <li><svg class="art" viewBox="38 -2 122 48" aria-hidden="true"><g class="nk3"><use href={`#${u}-chip`} /></g></svg><p><b>2</b>一顆交換晶片</p></li>
+          <li><svg class="art" viewBox="-6 -6 112 48" aria-hidden="true"><g class="nk6"><use href={`#${u}-gpu`} /></g></svg><p><b>3</b>任何一顆 GPU</p></li>
+        </ol>
+      </section>
+    </div>
+    <ul class="nw__strip nw__key" role="list" data-show="0">
+      {KEY.map((k) => <li><svg class="art" viewBox="0 0 120 58" aria-hidden="true" set:html={k.svg} /><p><b>{k.name}</b>{k.note}</p></li>)}
+    </ul>
+    <div class="nw__strip nw__roads" data-show="1">
+      <p>每顆 GPU 的路有多寬<span>輝達 Rubin，產品頁規格</span></p>
+      <ul role="list">
+        {ROADS.map((k) => (
+          <li><p>{k.name}<b>{k.value}</b></p><i class={k.c} style={`--w:${k.w}`} /></li>
+        ))}
+      </ul>
+    </div>
+    <div class="nw__strip nw__real" data-show="2">
+      <p>接法相同，數量簡化</p>
+      <dl>
+        <div><dt>圖中</dt><dd><b>16</b> 顆 GPU</dd><dd><span>每顆</span> <b>6</b> <span>條線</span></dd><dd><b>6</b> 顆交換晶片</dd></div>
+        <div><dt>GB200 NVL72</dt><dd><b>72</b> 顆 GPU</dd><dd><span>每顆</span> <b>18</b> <span>條線</span></dd><dd><b>18</b> 顆交換晶片</dd></div>
+      </dl>
+    </div>
+  </div>
+
+  <div class="nw__v" data-variant="scale-out">
+    <div class="nw__hall nw__out">
+      <ul class="nw__tiers" role="list">
+        {TIERS.map((t) => <li><b>{t.name}</b>{t.en}</li>)}
+        {wide.railTop.map((top, i) => <li class="nw__rail" data-show="4 5" style={`top:${top};--k:var(--hue-${N.RAILS[i]})`}>軌道 {i + 1}</li>)}
+      </ul>
+      {
+        drawings.map(({ cls, f, s }) => (
+          <svg class:list={['art', cls]} viewBox={`0 0 ${s.w} ${s.h}`} role="img" aria-label="葉脊網路：上排 4 台脊交換器，中排 4 台葉交換器，下排 8 台 GPU 伺服器；每台葉交換器都接到每一台脊交換器">
+            <g set:html={f.mesh} />
+            <g data-show="0 3"><g data-on="" set:html={f.comb} /></g>
+            <g data-show="4 5"><g data-on="4" data-hotspot="rail" set:html={f.rails} /></g>
+            <g data-show="3" set:html={f.three} />
+            <g data-show="5" data-hotspot="congestion" set:html={f.detour + f.jam} />
+            <g data-on="3 5" data-hotspot="spine-switch" set:html={f.spines} />
+            <g data-hotspot="leaf-switch" set:html={f.leaves} />
+            <g set:html={f.body} />
+            <g data-show="0 3" set:html={f.tor} />
+            <g data-show="4 5" set:html={f.byRail} />
+            <g data-show="3" set:html={f.picks + f.badges} />
+            <g data-show="5" set:html={f.ends + f.tags} />
+          </svg>
+        ))
+      }
+    </div>
+    <ul class="nw__strip nw__key nw__key--3" role="list" data-show="0">
+      {TIERS.map((t, i) => <li><svg class="art" viewBox="0 0 120 58" aria-hidden="true" set:html={N.tierIcon[i]} /><p><b>{t.name}</b>{t.note}</p></li>)}
+    </ul>
+    <div class="nw__strip nw__three" data-show="3">
+      <ol role="list"><li>伺服器 2</li><li><b>1</b>葉 1</li><li><b>2</b>脊 2</li><li><b>3</b>葉 4</li><li>伺服器 7</li></ol>
+      <p>最多經過三台交換器。改走脊 1、脊 3 或脊 4 也一樣遠，流量可以分散。</p>
+    </div>
+    <div class="nw__strip nw__ring" data-show="4" data-hotspot="all-reduce">
+      <svg class="art" viewBox="0 -2 400 84" role="img" aria-label="軌道 1 上 8 台伺服器的第 1 號 GPU 排成一圈，梯度依序傳給下一站" set:html={N.ring()} />
+      <div>
+        <p><b>軌道 1 的 8 顆 GPU 排成一圈</b>每一站只經過葉 1，不必上到脊交換器。</p>
+        <ol role="list"><li><b>前 7 步</b>分段加總（Reduce-Scatter）</li><li><b>後 7 步</b>發回結果（All-Gather）</li></ol>
+      </div>
+    </div>
+    <ul class="nw__strip nw__lanes" role="list" data-show="5">
+      <li><svg class="art" viewBox="0 0 300 82" aria-hidden="true" set:html={N.lanes(false)} /><p><b>雜湊碰撞</b>四條上行鏈路，兩條大流量卻擠進同一條，封包開始排隊</p></li>
+      <li><svg class="art" viewBox="0 0 300 82" aria-hidden="true" set:html={N.lanes(true)} /><p><b>適應性路由、封包噴灑</b>把封包分到空閒的鏈路，隊伍就消了</p></li>
+    </ul>
+  </div>
+
+  <div class="nw__v" data-variant="cpo">
+    <div class="nw__hall nw__bays">
+      <section class="nw__room nw__zoom" data-show="7">
+        <svg class="art" viewBox={`0 0 ${N.PKG.w} ${N.PKG.h}`} role="img" aria-label="從上方看 CPO 封裝：交換晶片在正中央，四周圍著 8 具光引擎，短短的橘色銅線接到光引擎，藍色光纖再接到面板；面板上有可抽換的外部雷射光源" set:html={N.pack()} />
+        <div>
+          <h4>從上方看 CPO 封裝</h4>
+          <ul class="nw__points" role="list">
+            <li class="e"><b>電訊號只走幾毫米</b>從中央的交換晶片到四周的光引擎</li>
+            <li class="o"><b>光引擎就在封裝裡</b>把電轉成光，直接送進光纖</li>
+            <li class="l" data-hotspot="laser-source"><b>雷射留在面板上</b>最容易故障的零件，壞了可以抽換</li>
+          </ul>
+          <dl class="nw__watt">
+            <dt>功耗 ＝ 每位元能耗 × 頻寬，以 100 Tb/s 試算（示意）</dt>
+            <dd><span>10 pJ/bit</span><i style="--w:100" /><b>1,000 W</b></dd>
+            <dd><span>4 pJ/bit</span><i style="--w:40" /><b>400 W</b></dd>
+          </dl>
+        </div>
+      </section>
+      {
+        BAYS.map((b, i) => (
+          <section class="nw__room nw__bay" data-show={b.show} data-hotspot={b.id === 'cpo' ? 'cpo-engine' : b.id}>
+            <h4><b>{i + 1}</b>{b.name}<span>{b.note}</span></h4>
+            <div class:list={['nw__run', `nw__run--${b.id}`]}>
+              <svg class="art" viewBox={`0 0 ${N.BAY.w} ${N.BAY.h}`} aria-hidden="true" set:html={N.bay(u, b.id)} />
+              {b.id === 'dac' ? (
+                <Fragment>
+                  <svg class="art" viewBox={`0 0 192 ${N.BAY.h}`} aria-hidden="true" set:html={N.near()} />
+                  <p>只夠連到同一<br />或隔壁機櫃</p>
+                </Fragment>
+              ) : (
+                <Fragment>
+                  <i class="nw__line"><span>數百公尺以上</span></i>
+                  <svg class="art" viewBox={`0 0 142 ${N.BAY.h}`} aria-hidden="true"><use href={`#${u}-far`} /></svg>
+                </Fragment>
+              )}
+            </div>
+            <dl class="nw__meter" data-hotspot="power-per-bit">
+              <div><dt>每位元能耗</dt><dd><b>{b.powerText}</b><i class="w" style={`--w:${b.power}`}>{b.dsp > 0 && <em style={`--w:${b.dsp}`}>DSP</em>}</i></dd></div>
+              <div><dt>傳輸距離</dt><dd><b>{b.reachText}</b><i class="r" style={`--w:${b.reach}`} /></dd></div>
+            </dl>
+          </section>
+        ))
+      }
+      <section class="nw__room nw__parts" data-show="6">
+        <h4>打開光模組</h4>
+        <ol role="list">
+          {N.parts.map((p) => <li><svg class="art" viewBox="-50 0 200 64" aria-hidden="true" set:html={p.svg} /><p><b>{p.name}</b>{p.note}</p></li>)}
+        </ol>
+      </section>
+    </div>
+    <ul class="nw__legend" role="list">
+      <li class="e">電訊號（銅線）</li>
+      <li class="o">光訊號（光纖）</li>
+      <li class="l">雷射光源（還沒載資料）</li>
+      <li>柱長為示意，只比高低</li>
+    </ul>
+  </div>
+</div>
+
+<style is:inline set:html={`@layer components{${hues}}`} />
+<style is:inline>
+@layer components {
+  .nw { --nw-elec: var(--hue-semi-equipment-materials); --nw-opt: var(--art-cold); --wall: color-mix(in oklab, var(--art-ink) 86%, var(--art-paper)); padding: clamp(0.5rem, 2cqi, 1.25rem); font-size: 0.85rem; line-height: 1.45; color: var(--c-fg); }
+  .nw :where(svg) { display: block; inline-size: 100%; block-size: auto; }
+  .nw :is(i, em) { text-emphasis: none; font-style: normal; }
+  .nw .nw__defs { position: absolute; inline-size: 0; block-size: 0; }
+  /* also undoes what .prose sets on lists and paragraphs (text measure, bold dt) */
+  .nw :where(ul, ol, dl, dt, dd, p, h4) { margin: 0; padding: 0; max-inline-size: none; list-style: none; }
+  .nw :where(dt) { font-weight: 400; }
+  .nw svg.art { --k: var(--hue-networking-optics); }
+  .art [class^='nk'] { --ka: var(--k); --kb: color-mix(in oklab, var(--k) 58%, var(--art-paper)); --kc: color-mix(in oklab, var(--k) 26%, var(--art-paper)); --kd: color-mix(in oklab, var(--k) 62%, var(--art-ink)); }
+  :is(.nw-l, .nw-y, .nw-hot, .nw-ok, .nw-elec, .nw-opt, .nw-pp, .nw-case, .nw-pick, .nw-domain, .nw-chev, .nw-wave) { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .nw-l { stroke: var(--ka); }
+  .nw-fibre .nw-l { stroke: var(--nw-opt); }
+  .nw-light, .nw-optfill { fill: var(--nw-opt); }
+  .nw-elecfill { fill: var(--nw-elec); }
+  .nw-hotfill { fill: var(--art-hot); }
+  .nw-okfill { fill: color-mix(in oklab, var(--art-leaf) 62%, #fff); }
+  .nw-y { stroke: var(--art-glow); }
+  ai-plate[data-step='3'] .nw-eq { stroke-width: 4; }
+  .nw-case { stroke: var(--art-ink); }
+  .nw-hot { stroke: var(--art-hot); }
+  .nw-halo { opacity: 0.25; }
+  .nw-ok { stroke: var(--art-leaf); }
+  .nw-elec { stroke: var(--nw-elec); }
+  .nw-opt { stroke: var(--nw-opt); }
+  .nw-pp { stroke: var(--art-paper); }
+  .nw-pp.nw-lit { stroke-dasharray: 5 9; }
+  .nw-q { stroke-linecap: butt; }
+  .nw-slow { stroke-dasharray: 3 11; }
+  .nw-pick { stroke: var(--art-glow); stroke-width: 3.6; }
+  .nw-domain { stroke: var(--art-glow); stroke-width: 5; stroke-dasharray: 13 9; }
+  .nw-chev { stroke: var(--art-paper); stroke-width: 3; }
+  .nw-wave { stroke: var(--art-paper); stroke-width: 2.4; }
+  .nw-t { fill: #dfe8f7; text-anchor: middle; font-weight: 600; }
+  .nw-dark { fill: #10172b; text-anchor: middle; font-weight: 700; }
+  .nw-sm { fill: #dfe8f7; font-size: 13px; font-weight: 600; }
+  .nw-end { text-anchor: end; }
+  .nw-mid { text-anchor: middle; }
+  .nw .nw__slim { display: none; }
+
+  .nw__hall { display: grid; border: 0.5rem solid var(--wall); background: var(--wall); gap: 0.25rem; }
+  .nw__room { min-width: 0; padding: 0.6rem 0.8rem 0; background: color-mix(in oklab, var(--k, var(--hue-networking-optics)) var(--room-tint), var(--room-base)); }
+  .nw h4 { font-size: 1rem; font-weight: 700; line-height: 1.4; color: var(--c-fg); }
+  .nw__strip { min-block-size: 6.4rem; margin-block-start: 0.7rem; padding: 0.8rem 1.1rem; border-radius: var(--radius-m); background: color-mix(in oklab, var(--room-base) 72%, transparent); }
+  .nw__strip b, .nw__rows b, .nw__tiers b { display: block; font-weight: 700; }
+  .nw li, .nw__strip p { color: var(--c-fg-muted); }
+  .nw :is(li, p) > b { color: var(--c-fg); }
+  .nw :is(.nw__marks li, .nw__hop b, .nw__three b, .nw__bay h4 > b) { display: grid; place-items: center; flex: none; inline-size: 1.6rem; block-size: 1.6rem; border-radius: 50%; background: var(--art-glow); color: #10172b; font-size: 0.9rem; font-weight: 700; line-height: 1; }
+
+  /* scale-up */
+  .nw__up { grid-template-columns: minmax(0, 6.8rem) minmax(0, 650fr) minmax(0, 320fr); }
+  .nw__up > section { display: flex; flex-direction: column; justify-content: space-between; gap: 0.4rem; padding-inline: 0; }
+  .nw__up > section:first-child { grid-column: span 2; }
+  .nw__up h4 { padding-inline: 0.8rem; }
+  .nw__rack { display: grid; grid-template-columns: 6.8rem minmax(0, 1fr); }
+  .nw__pic { position: relative; }
+  .nw__rows { position: relative; }
+  .nw__rows li { position: absolute; inset-inline: 0.4rem 0.3rem; display: grid; align-items: center; padding-inline-end: 0.5rem; border-inline-end: 2px solid var(--c-fg-muted); text-align: end; }
+  .nw__marks li { position: absolute; translate: -50% -50%; box-shadow: 0 0 0 3px var(--art-ink); }
+  .nw__ct text { fill: #10172b; font-size: 14px; font-weight: 700; text-anchor: middle; }
+  .nw :is(.nw__lab, .nw__nic) { fill: var(--c-fg); font-size: 14px; font-weight: 600; }
+  .nw__hop ol { flex: 1; display: grid; align-content: center; justify-items: center; gap: 1.75rem; padding: 0.2rem 1rem 0.8rem; }
+  .nw__hop li { position: relative; display: grid; gap: 0.4rem; justify-items: center; inline-size: min(100%, 11.5rem); }
+  .nw__hop p { display: flex; align-items: center; gap: 0.5rem; font-size: 1rem; font-weight: 700; color: var(--c-fg); }
+  .nw__hop li + li::before { content: ''; position: absolute; inset-block-end: calc(100% + 0.35rem); inline-size: 0.4rem; block-size: 1.05rem; border-radius: 2px; background: var(--art-glow); }
+  .nw__real { display: grid; grid-template-columns: minmax(0, 13rem) minmax(0, 1fr); gap: 0.6rem 2rem; align-items: center; }
+  .nw__real > p { font-size: 1rem; font-weight: 700; color: var(--c-fg); }
+  .nw__real dl { display: grid; gap: 0.35rem; }
+  .nw__real div { display: grid; grid-template-columns: 8rem repeat(3, minmax(0, 1fr)); align-items: baseline; color: var(--c-fg-muted); }
+  .nw__real dt { font-weight: 700; color: var(--c-fg); }
+  .nw__real b { display: inline; margin-inline-end: 0.1rem; font-size: 1.25rem; line-height: 1.2; color: var(--c-fg); font-variant-numeric: tabular-nums; }
+  .nw__key { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem 1.2rem; align-items: center; }
+  .nw__key li { display: grid; grid-template-columns: 5.4rem minmax(0, 1fr); gap: 0.7rem; align-items: center; }
+  .nw__roads { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: 1rem; align-items: center; }
+  .nw__roads > p { font-size: 1rem; font-weight: 700; color: var(--c-fg); }
+  .nw__roads > p span { display: block; font-size: 0.85rem; font-weight: 400; color: var(--c-fg-muted); }
+  .nw__roads ul { display: grid; gap: 0.5rem; }
+  .nw__roads li { display: grid; grid-template-columns: 12.5rem minmax(0, 1fr); align-items: center; }
+  .nw__roads li p { display: flex; justify-content: space-between; gap: 0.5rem; padding-inline-end: 1rem; color: var(--c-fg); }
+  .nw__roads i { block-size: calc(var(--w) * 0.021rem); min-block-size: 0.3rem; border-radius: 3px; background: var(--nw-opt); }
+  .nw__roads i.in { background: linear-gradient(var(--hue-memory-storage) 0 15%, var(--art-night) 0 17%, var(--hue-semi-equipment-materials) 0 32%, var(--art-night) 0 34%, var(--hue-devtools-data-mlops) 0 49%, var(--art-night) 0 51%, var(--hue-cloud-neocloud) 0 66%, var(--art-night) 0 68%, var(--hue-servers-systems) 0 83%, var(--art-night) 0 85%, var(--hue-eda-ip-design) 0); }
+
+  /* scale-out */
+  .nw__out { grid-template-columns: 6.6rem minmax(0, 1fr); gap: 0; background: color-mix(in oklab, var(--hue-networking-optics) var(--room-tint), var(--room-base)); padding: 0.5rem 0.6rem 0 0; }
+  .nw__tiers { position: relative; }
+  .nw__tiers li { position: absolute; inset-inline: 0.3rem 0.7rem; translate: 0 -50%; text-align: end; }
+  .nw__tiers li:nth-child(1) { inset-block-start: 6.6%; }
+  .nw__tiers li:nth-child(2) { inset-block-start: 44.8%; }
+  .nw__tiers li:nth-child(3) { inset-block-start: 88%; }
+  .nw__tiers .nw__rail { inset-inline: auto 0; padding: 0 0.5rem; border-radius: 3px; background: color-mix(in oklab, var(--k) 58%, #fff); color: #10172b; font-size: 0.78rem; font-weight: 700; line-height: 1.35; }
+  .nw__key--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .nw__three { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.6rem 1.8rem; align-items: center; }
+  .nw__three ol { display: flex; align-items: center; gap: 0.5rem; }
+  .nw__three li { display: flex; align-items: center; gap: 0.35rem; padding: 0.35rem 0.6rem; border-radius: 0.4rem; background: var(--art-night); color: #dfe8f7; font-weight: 700; white-space: nowrap; }
+  .nw__three li + li { position: relative; margin-inline-start: 0.7rem; }
+  .nw__three li + li::before { content: ''; position: absolute; inset-inline-end: calc(100% + 0.1rem); inset-block-start: 50%; inline-size: 1rem; block-size: 0.3rem; translate: 0 -50%; background: var(--art-glow); }
+  .nw__three li b { inline-size: 1.3rem; block-size: 1.3rem; font-size: 0.8rem; }
+  .nw__ring { display: grid; grid-template-columns: 25rem minmax(0, 1fr); gap: 0.6rem 1.8rem; align-items: center; }
+  .nw__ring ol { display: flex; gap: 0.3rem 1.6rem; margin-block-start: 0.4rem; }
+  .nw__ring li b { display: inline; margin-inline-end: 0.5rem; }
+  .nw__lanes { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem 1.8rem; align-items: center; }
+  .nw__lanes li { display: grid; grid-template-columns: 13.5rem minmax(0, 1fr); gap: 1rem; align-items: center; }
+
+  /* cpo */
+  .nw__bay { display: grid; grid-template-columns: minmax(0, 1fr) 11.5rem; grid-template-rows: auto auto; column-gap: 1.4rem; padding-block: 0.55rem 0.6rem; }
+  .nw__bay h4 { grid-column: 1; display: flex; align-items: center; gap: 0.55rem; }
+  .nw__bay h4 span { font-size: 0.85rem; font-weight: 400; color: var(--c-fg-muted); }
+  .nw__run { display: flex; align-items: stretch; margin-block-start: 0.35rem; }
+  .nw__run > svg { flex: 440 0 0; min-inline-size: 0; }
+  .nw__run > svg:nth-child(n + 2) { flex-grow: 142; }
+  .nw__run--dac > svg:nth-child(2) { flex-grow: 192; }
+  .nw__run > p { flex: 158 0 0; position: relative; inset-inline-start: 1rem; align-self: center; color: var(--c-fg-muted); }
+  .nw__line { flex: 208 0 0; position: relative; }
+  .nw__line::before { content: ''; position: absolute; inset-inline: -1px; inset-block-start: calc(64.84% - 2.5px); block-size: 5px; background: linear-gradient(90deg, var(--art-paper) 5px, transparent 0) 0 50% / 14px 1.5px repeat-x var(--nw-opt); }
+  .nw__line span { position: absolute; inset-inline: 0; inset-block-end: 40%; text-align: center; font-style: normal; font-weight: 700; color: var(--c-fg); }
+  .nw__meter { grid-area: 1 / 2 / span 2; display: grid; align-content: center; gap: 0.8rem; }
+  .nw__meter div { display: grid; grid-template-columns: auto 1fr; gap: 0.1rem 0.5rem; }
+  .nw__meter dt { color: var(--c-fg-muted); }
+  .nw__meter dd { display: contents; }
+  .nw__meter dd b { font-weight: 700; text-align: end; }
+  .nw__meter i { grid-column: 1 / -1; display: flex; block-size: 1.1rem; border-radius: 3px; background: var(--art-night); font-style: normal; }
+  .nw__meter i::before { content: ''; inline-size: calc(var(--w) * 1%); border-radius: 3px 0 0 3px; background: var(--art-glow); }
+  .nw__meter .r::before { border-radius: 3px; background: var(--nw-opt); }
+  .nw__meter em { inline-size: calc(var(--w) * 1%); border-radius: 0 3px 3px 0; background: color-mix(in oklab, var(--hue-memory-storage) 86%, #000); color: #fff; font-size: 0.78rem; font-style: normal; font-weight: 700; line-height: 1.1rem; text-align: center; }
+  .nw__zoom { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 1.6rem; align-items: center; padding: 0.8rem 1.2rem; }
+  .nw__zoom > div { display: grid; gap: 0.8rem; }
+  .nw__points { display: grid; gap: 0.5rem; }
+  .nw__points li, .nw__legend li { --c: var(--nw-elec); position: relative; padding-inline-start: 1.5rem; }
+  .nw :is(.nw__points, .nw__legend) .o { --c: var(--nw-opt); }
+  .nw :is(.nw__points, .nw__legend) .l { --c: var(--art-beam); }
+  .nw :is(.nw__points li, .nw__legend li[class])::before { content: ''; position: absolute; inset-inline-start: 0; inset-block-start: 0.35em; inline-size: 1rem; block-size: 0.55em; border-radius: 2px; background: var(--c); }
+  .nw__points b { display: block; }
+  .nw__watt { display: grid; gap: 0.35rem; }
+  .nw__watt dd { display: grid; grid-template-columns: 4.6rem minmax(0, 1fr) 4rem; gap: 0.6rem; align-items: center; }
+  .nw__watt i { block-size: 1rem; inline-size: calc(var(--w) * 1%); border-radius: 3px; background: var(--art-glow); }
+  .nw__watt b { text-align: end; }
+  .nw__parts ol { padding-block: 0.2rem 0.7rem; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .nw__parts li { min-inline-size: 0; }
+  .nw__parts p { padding-inline: 0.4rem; text-align: center; }
+  .nw__parts b { display: block; }
+  .nw__legend { display: flex; flex-wrap: wrap; gap: 0.3rem 1.6rem; padding: 0.7rem 0.2rem 0; }
+  .nw__legend li:last-child { padding: 0; margin-inline-start: auto; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .nw-pp.nw-lit { animation: nw-go 2.6s linear infinite; }
+    .nw-slow { animation: nw-go 5s linear infinite; }
+    .nw-domain { animation: nw-go 3.4s linear infinite; }
+    .nw-halo { animation: plate-pulse 1.6s ease-in-out infinite; }
+    .nw__line::before { animation: nw-line 0.26s linear infinite; }
+  }
+
+  /* Text inside the drawings shrinks with them: larger user units on narrower stages (the learn pages are 54rem wide). */
+  @container plate (max-width: 62rem) {
+    .nw :is(.nw__ct text, .nw__lab, .nw__nic) { font-size: 17.5px; }
+    .nw-sm { font-size: 17px; }
+    .nw__tiers .nw__rail { font-size: 0.75rem; line-height: 1.15; }
+    .nw__hop ol { gap: 1.5rem; }
+    .nw__hop li { inline-size: min(100%, 8.6rem); }
+    .nw__hop li + li::before { block-size: 0.8rem; }
+    .nw__ring { grid-template-columns: 21rem minmax(0, 1fr); }
+    .nw__ring ol { flex-direction: column; gap: 0; margin-block-start: 0.2rem; }
+  }
+  @container plate (max-width: 53rem) {
+    .nw :is(.nw__ct text, .nw__lab, .nw__nic) { font-size: 21.5px; }
+    .nw-sm { font-size: 22px; }
+    .nw-mid { display: none; }
+    .nw__out .nw__wide text { font-size: 18.5px; }
+    .nw__tiers .nw__rail { font-size: 0.72rem; line-height: 1.02; }
+    .nw__real { grid-template-columns: 5.4rem minmax(0, 1fr); column-gap: 1.2rem; }
+    .nw__real div { grid-template-columns: 7rem 1fr 1.15fr 1.25fr; }
+    .nw__key:not(.nw__key--3) { grid-template-columns: 1fr 1fr; }
+    .nw__lanes li { grid-template-columns: 9rem minmax(0, 1fr); }
+    .nw__hop li { inline-size: min(100%, 7rem); }
+  }
+  @container plate (max-width: 44rem) {
+    .nw { font-size: 0.8rem; }
+    .nw .nw__wide { display: none; }
+    .nw .nw__slim { display: block; }
+    .nw__hall { border-width: 0.35rem; }
+    .nw__strip { margin-block-start: 0.5rem; padding: 0.7rem 0.8rem; }
+    .nw__room { padding: 0.45rem 0.6rem 0; }
+    .nw h4 { font-size: 0.95rem; }
+
+    .nw__up { grid-template-columns: minmax(0, 1fr); }
+    .nw__up > section { padding-inline: 0.3rem 0; }
+    .nw__up > section:first-child { grid-column: auto; }
+    .nw__up h4 { padding-inline: 0.4rem; }
+    .nw__rack { grid-template-columns: minmax(0, 1fr); }
+    .nw :is(.nw__rows, .nw__nic, .nw__ct, .nw-sm) { display: none; }
+    .nw svg .nw__lab { font-size: 17px; }
+    .nw .nw__marks li { inline-size: 1.35rem; block-size: 1.35rem; font-size: 0.8rem; box-shadow: 0 0 0 2px var(--art-ink); }
+    .nw__hop li { inline-size: 100%; }
+    .nw__hop ol { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; padding: 0.8rem 0.6rem 0.8rem 0.3rem; }
+    .nw__hop p { flex-direction: column; gap: 0.2rem; font-size: 0.8rem; }
+    .nw__hop p b { inline-size: 1.3rem; block-size: 1.3rem; font-size: 0.8rem; }
+    .nw__hop li + li::before { inset-block: auto; inset-block-start: 1.1rem; inset-inline-end: calc(100% - 0.05rem); inline-size: 0.7rem; block-size: 0.3rem; }
+    .nw__real { grid-template-columns: minmax(0, 1fr); }
+    .nw__real div { grid-template-columns: 1fr 1.1fr 1.35fr; }
+    .nw__real dt { grid-column: 1 / -1; }
+    .nw__key:not(.nw__key--3) { grid-template-columns: 1fr 1fr; gap: 0.7rem; }
+    .nw__key li { grid-template-columns: 3.4rem minmax(0, 1fr); gap: 0.5rem; }
+    .nw__roads { grid-template-columns: minmax(0, 1fr); gap: 0.6rem; }
+    .nw__roads li { grid-template-columns: minmax(0, 1fr); gap: 0.2rem; }
+    .nw__roads li p { padding: 0; }
+
+    .nw__out { grid-template-columns: minmax(0, 1fr); padding: 0.5rem 0.3rem 0; }
+    .nw__tiers { display: none; }
+    .nw__key--3 { grid-template-columns: minmax(0, 1fr); }
+    .nw__key--3 li { grid-template-columns: 4.6rem minmax(0, 1fr); }
+    .nw__three, .nw__ring, .nw__lanes { grid-template-columns: minmax(0, 1fr); }
+    .nw__three ol { gap: 0.3rem; }
+    .nw__three li { padding: 0.25rem 0.45rem; font-size: 0.78rem; }
+    .nw .nw__three li b { display: none; }
+    .nw__three li + li { margin-inline-start: 0.4rem; }
+    .nw__three li + li::before { inline-size: 0.7rem; inset-inline-end: 100%; }
+    .nw__ring ol { flex-direction: column; }
+    .nw__lanes li { grid-template-columns: 7rem minmax(0, 1fr); gap: 0.7rem; }
+
+    .nw__bay { grid-template-columns: minmax(0, 1fr); padding-block-end: 0.7rem; }
+    .nw__run > svg { overflow: hidden; }
+    .nw__run > p { display: none; }
+    .nw__line { flex-grow: 60; }
+    .nw__line span { display: none; }
+    .nw__meter { grid-area: auto; grid-template-columns: 1fr 1fr; gap: 1rem; margin-block-start: 0.5rem; }
+    .nw__meter div { gap: 0.1rem 0.3rem; }
+    .nw__meter i { block-size: 0.95rem; }
+    .nw__meter em { font-size: 0.7rem; line-height: 0.95rem; }
+    .nw__zoom { grid-template-columns: minmax(0, 1fr); gap: 0.8rem; padding: 0.7rem 0.6rem; }
+    .nw__parts ol { grid-template-columns: 1fr 1fr; row-gap: 0.6rem; padding-block: 0.3rem 0.6rem; }
+    .nw__legend { gap: 0.2rem 1rem; }
+    .nw__legend li:last-child { margin: 0; }
+  }
+  @container plate (max-width: 21.5rem) {
+    .nw__out .nw__slim text { font-size: 17.3px; }
+  }
+}
+@keyframes nw-go { to { stroke-dashoffset: -154; } }
+@keyframes nw-line { to { background-position-x: 14px; } }
+</style>

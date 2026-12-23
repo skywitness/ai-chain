@@ -1,7 +1,8 @@
 ---
 /**
  * <ChartFrame> — the shared shell of every chart: title, 資料截至, unit/currency line, legend,
- * the plot (default slot), notes, source links and a <details>「顯示資料表」 with a real <table>.
+ * the plot (default slot), notes, source links (folded away when there are many) and a <details>「顯示資料表」
+ * with a real <table>.
  *
  *   <ChartFrame title="台積電季營收" asOf="2026-10-06" unit="單位：新台幣億元"
  *               sources={[{ title: '月營收報告', url: '…', publisher: '公開資訊觀測站' }]}
@@ -67,6 +68,8 @@ const noteList = empty ? [] : notes.filter((n): n is string => !!n);
 const srcList = sources.filter((s) => s && s.title);
 const hasHead = !!(title || subtitle || unitText || asOf || badge);
 const showTable = !empty && table && table.rows.length > 0;
+/** a quarterly series easily cites a dozen reports: past three links the list folds */
+const foldSrc = srcList.length > 3;
 ---
 
 <figure
@@ -119,7 +122,7 @@ const showTable = !empty && table && table.rows.length > 0;
         {noteList.map((n) => (
           <p>{n}</p>
         ))}
-        {srcList.length > 0 && (
+        {srcList.length > 0 && !foldSrc && (
           <p class="ch__src">
             資料來源：
             {srcList.map((s, i) => (
@@ -131,13 +134,30 @@ const showTable = !empty && table && table.rows.length > 0;
             ))}
           </p>
         )}
-        {showTable && (
-          <details class="ch__table">
-            <summary>{tableLabel}</summary>
-            <div class="ch__tablewrap" tabindex="0" role="region" aria-label={`${title ?? '圖表'}資料表`}>
-              <DataTable {...table!} caption={table!.caption ?? `${title ?? '圖表'}資料表`} />
-            </div>
-          </details>
+        {(showTable || foldSrc) && (
+          <div class="ch__more">
+            {showTable && (
+              <details class="ch__table">
+                <summary>{tableLabel}</summary>
+                <div class="ch__tablewrap" tabindex="0" role="region" aria-label={`${title ?? '圖表'}資料表`}>
+                  <DataTable {...table!} caption={table!.caption ?? `${title ?? '圖表'}資料表`} />
+                </div>
+              </details>
+            )}
+            {foldSrc && (
+              <details class="ch__srcs">
+                <summary>資料來源（{srcList.length} 筆）</summary>
+                <ul>
+                  {srcList.map((s) => (
+                    <li>
+                      {s.url ? <a href={s.url}>{s.title}</a> : s.title}
+                      {s.publisher && s.publisher !== s.title && <span>（{s.publisher}）</span>}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </div>
         )}
       </div>
     )

@@ -19,7 +19,7 @@
 import json from './meta.json';
 import { defineScene } from '../../core/types';
 import { buildChip, CHIP_CAMERA } from './chip';
-import { buildDie, DIE_CAMERA } from './die';
+import { buildDie, DIE_CAMERA, DIE_FLOOR } from './die';
 import { buildRack, RACK_CAMERA } from './rack';
 
 export default defineScene({
@@ -27,10 +27,11 @@ export default defineScene({
   meta: {
     camera: CHIP_CAMERA,
     controls: 'orbit',
+    studio: { floorY: 0 },
     loop: 'continuous',
-    budget: { calls: 70, tris: 120_000 },
+    budget: { calls: 80, tris: 190_000 },
     variants: {
-      die: { camera: DIE_CAMERA },
+      die: { camera: DIE_CAMERA, studio: { floorY: DIE_FLOOR } },
       rack: { camera: RACK_CAMERA },
     },
   },

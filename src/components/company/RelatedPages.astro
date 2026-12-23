@@ -8,6 +8,7 @@
  */
 import Icon from '../ui/Icon.astro';
 import CompanyChip from '../content/CompanyChip.astro';
+import HeroArt from './HeroArt.astro';
 import { getRoster, segmentMeta, type SegmentId } from '../../lib/collections';
 import { sectionHref, segmentHref } from '../../lib/paths';
 import { zhConcat } from '../../lib/format';
@@ -28,6 +29,7 @@ const seg = segmentMeta(segment);
 const sameSeg = getRoster().filter((r) => r.segment === segment && r.id !== id);
 const peers = [...sameSeg].sort((a, b) => a.tier - b.tier).slice(0, peerCount);
 const MAX = 6;
+const MAX_CHIPS = 24;
 const dirHref = `${sectionHref('companies')}?seg=${segment}`;
 // same rule as the directory's 環節 filter (primary or secondary segment), so the link count matches what it lists
 const dirCount = (await getCompanyRows()).filter((r) => r.segments.includes(segment)).length;
@@ -47,10 +49,20 @@ const dirCount = (await getCompanyRows()).filter((r) => r.segments.includes(segm
                   <span class="rp__count">{g.items.length}</span>
                 </p>
                 <p class="rp__chips">
-                  {g.items.map((l) => (
+                  {g.items.slice(0, MAX_CHIPS).map((l) => (
                     <CompanyChip id={l.id} />
                   ))}
                 </p>
+                {g.items.length > MAX_CHIPS && (
+                  <details class="rp__more-links">
+                    <summary>再顯示 {g.items.length - MAX_CHIPS} 家</summary>
+                    <p class="rp__chips">
+                      {g.items.slice(MAX_CHIPS).map((l) => (
+                        <CompanyChip id={l.id} />
+                      ))}
+                    </p>
+                  </details>
+                )}
               </div>
             ) : (
               <div class="rp__group">
@@ -98,10 +110,12 @@ const dirCount = (await getCompanyRows()).filter((r) => r.segments.includes(segm
     <h3 class="rp__title">同環節公司</h3>
     {
       seg && (
-        <a class="rp__seg" href={segmentHref(segment)} style={`--sc:${seg.color}`}>
-          <span class="rp__seg-kicker">產業鏈環節</span>
-          <span class="rp__seg-title">{seg.title}</span>
-          <Icon name="arrow-right" class="rp__arrow" />
+        <a class="rp__seg" href={segmentHref(segment)} style={`--sc:var(--hue-${segment})`}>
+          <span class="rp__seg-title">
+            認識「{seg.title}」環節
+            <Icon name="arrow-right" class="rp__arrow" />
+          </span>
+          <HeroArt segment={segment} />
         </a>
       )
     }
@@ -130,45 +144,44 @@ const dirCount = (await getCompanyRows()).filter((r) => r.segments.includes(segm
   .rp {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-5);
+    gap: var(--space-6);
   }
   @media (min-width: 760px) {
     .rp {
-      grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-      gap: var(--space-6);
+      grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+      gap: var(--space-7);
     }
   }
-  .rp__col {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    align-content: start;
-    gap: var(--space-3);
-    min-width: 0;
-  }
-  .rp__title {
-    font-size: var(--fs-m);
-  }
+  .rp__col,
   .rp__groups {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
+    align-content: start;
     gap: var(--space-4);
+    min-width: 0;
+  }
+  .rp__groups {
+    gap: var(--space-5);
+  }
+  .rp__title {
+    font-size: var(--fs-l);
   }
   .rp__group-label {
-    margin-block-end: var(--space-1);
-    font-size: var(--fs-xs);
+    margin-block-end: var(--space-2);
+    font-size: var(--fs-s);
     font-weight: var(--fw-semibold);
-    letter-spacing: 0.04em;
-    color: var(--c-fg-subtle);
+    color: var(--c-fg-muted);
   }
   .rp__count {
     margin-inline-start: 0.5em;
     font-weight: var(--fw-regular);
     font-variant-numeric: tabular-nums;
   }
-  .rp__chips {
+  .rp__chips,
+  .rp__peers {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.45rem 0.25rem;
+    gap: 0.5rem 0.4rem;
   }
   .rp__more-links summary {
     padding-block: 0.5rem;
@@ -176,15 +189,11 @@ const dirCount = (await getCompanyRows()).filter((r) => r.segments.includes(segm
     color: var(--c-link);
     cursor: pointer;
   }
-  .rp__more-links .rp__links {
-    border-block-start: 0;
-  }
   .rp__links {
     display: grid;
     margin: 0;
     padding: 0;
     list-style: none;
-    border-block-start: 1px solid var(--c-border);
   }
   .rp__links li {
     display: flex;
@@ -192,16 +201,14 @@ const dirCount = (await getCompanyRows()).filter((r) => r.segments.includes(segm
     align-items: baseline;
     justify-content: space-between;
     gap: 0 var(--space-3);
-    padding-block: 0.55rem;
+    padding-block: 0.5rem;
     border-block-end: 1px solid var(--c-border);
-    font-size: var(--fs-s);
   }
   .rp__links a {
     display: inline-flex;
     align-items: center;
     gap: 0.35em;
     min-block-size: 1.75rem;
-    font-weight: var(--fw-semibold);
     text-decoration: none;
   }
   .rp__links a:hover {
@@ -213,50 +220,42 @@ const dirCount = (await getCompanyRows()).filter((r) => r.segments.includes(segm
     opacity: 0.6;
   }
   .rp__note {
-    font-size: var(--fs-xs);
-    color: var(--c-fg-subtle);
+    font-size: var(--fs-s);
+    color: var(--c-fg-muted);
   }
   .rp__empty {
-    padding: var(--space-4);
-    border: 1px dashed var(--c-border-strong);
-    border-radius: var(--radius-l);
-    font-size: var(--fs-s);
     line-height: 1.75;
     color: var(--c-fg-muted);
   }
   .rp__seg {
-    position: relative;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 0 var(--space-2);
-    padding: var(--space-3) var(--space-4);
-    border: 1px solid color-mix(in srgb, var(--sc) 40%, var(--c-border));
+    gap: 0.2rem;
+    overflow: hidden;
     border-radius: var(--radius-l);
-    background: color-mix(in srgb, var(--sc) 8%, var(--c-bg-elev));
+    background: color-mix(in oklab, var(--sc) var(--room-tint), var(--room-base));
     color: var(--c-fg);
     text-decoration: none;
+    transition: background-color var(--dur-2) ease;
   }
   .rp__seg:hover {
-    background: color-mix(in srgb, var(--sc) 14%, var(--c-bg-elev));
-  }
-  .rp__seg-kicker {
-    grid-column: 1;
-    font-size: var(--fs-xs);
-    color: var(--c-fg-muted);
+    background: color-mix(in oklab, var(--sc) calc(var(--room-tint) + 12%), var(--room-base));
+    color: var(--c-fg);
   }
   .rp__seg-title {
-    grid-column: 1;
-    font-weight: var(--fw-bold);
-  }
-  .rp__seg :global(.rp__arrow) {
-    grid-column: 2;
-    grid-row: 1 / 3;
-  }
-  .rp__peers {
     display: flex;
-    flex-wrap: wrap;
-    gap: 0.45rem 0.25rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: var(--space-4) var(--space-4) 0;
+    font-weight: var(--fw-bold);
+    line-height: 1.5;
+  }
+  .rp__seg > :global(.art) {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+    padding-inline: var(--space-4);
+    border-block-end: 0.4rem solid color-mix(in oklab, var(--art-ink) 86%, var(--art-paper));
   }
   .rp__more {
     justify-self: start;

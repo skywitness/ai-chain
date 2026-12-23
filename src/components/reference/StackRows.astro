@@ -1,0 +1,165 @@
+---
+/**
+ * One stacked bar per collection with a legend: the length of a bar is its number of entries (longest = full
+ * width), its colours are the parts. Used by the editorial status and freshness panels, which put the exact
+ * numbers in a <details class="srows-data"> table right after it (styled here too).
+ *   <StackRows legendLabel="圖例" legend={[{ label: '已查核', color: 'var(--c-pos)' }]} rows={[…]} />
+ */
+import StackBar, { type StackPart } from './StackBar.astro';
+
+export interface StackRow {
+  label: string;
+  /** what the bar describes for screen readers (default: label) */
+  barLabel?: string | undefined;
+  total: number;
+  parts: readonly StackPart[];
+  note: string;
+}
+interface Props {
+  rows: readonly StackRow[];
+  legend: ReadonlyArray<{ label: string; color: string; hatched?: boolean | undefined }>;
+  legendLabel: string;
+}
+const { rows, legend, legendLabel } = Astro.props;
+const max = Math.max(1, ...rows.map((r) => r.total));
+---
+
+<div class="srows">
+  <ul class="srows__legend" role="list" aria-label={legendLabel}>
+    {
+      legend.map((l) => (
+        <li>
+          <span class:list={{ 'is-hatched': l.hatched }} style={`--c: ${l.color}`} aria-hidden="true" />
+          {l.label}
+        </li>
+      ))
+    }
+    <li class="srows__hint">長度代表筆數</li>
+  </ul>
+  <ul class="srows__list" role="list">
+    {
+      rows.map((r) => (
+        <li>
+          <span class="srows__label">{r.label}</span>
+          <span class="srows__bar" style={`--len: ${((r.total / max) * 100).toFixed(1)}%`}>
+            <StackBar label={r.barLabel ?? r.label} parts={r.parts} />
+            <b>{r.total ? `${r.total.toLocaleString('zh-TW')} 筆` : '尚無條目'}</b>
+          </span>
+          <span class="srows__note">{r.note}</span>
+        </li>
+      ))
+    }
+  </ul>
+</div>
+
+<style is:global>
+  @layer components {
+    .srows {
+      display: grid;
+      gap: var(--space-4);
+      font-size: var(--fs-s);
+    }
+    .srows ul {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .srows__legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-1) var(--space-5);
+      color: var(--c-fg-muted);
+    }
+    .srows__legend li {
+      display: flex;
+      align-items: center;
+      gap: 0.5em;
+    }
+    .srows__legend li > span {
+      inline-size: 1em;
+      block-size: 1em;
+      border-radius: 3px;
+      background: var(--c);
+    }
+    .srows__legend li > .is-hatched {
+      background: repeating-linear-gradient(135deg, var(--c) 0 2px, color-mix(in srgb, var(--c) 35%, transparent) 2px 5px);
+    }
+    .srows__hint {
+      margin-inline-start: auto;
+      color: var(--c-fg-subtle);
+    }
+    .srows__list {
+      display: grid;
+      gap: var(--space-2);
+    }
+    .srows__list > li {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 0 var(--space-4);
+    }
+    .srows__label {
+      font-weight: var(--fw-semibold);
+    }
+    .srows__bar {
+      grid-area: 2 / 1 / auto / -1;
+      display: flex;
+      align-items: center;
+      gap: 0.6em;
+      min-width: 0;
+      padding-inline-end: 4.5rem;
+    }
+    .srows__bar > .sbar {
+      flex: none;
+      inline-size: max(0.6rem, var(--len));
+      block-size: 1.1rem;
+    }
+    .srows__bar > b {
+      font-weight: var(--fw-regular);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .srows__note {
+      font-variant-numeric: tabular-nums;
+      color: var(--c-fg-muted);
+      text-align: end;
+    }
+    @media (min-width: 640px) {
+      .srows__list > li {
+        grid-template-columns: 6.5rem minmax(0, 1fr) auto;
+      }
+      .srows__bar {
+        grid-area: auto;
+      }
+    }
+
+    .srows-data > summary {
+      display: inline-flex;
+      align-items: center;
+      min-height: var(--tap);
+      cursor: pointer;
+      font-size: var(--fs-s);
+      color: var(--c-link);
+    }
+    .srows-data > summary:hover {
+      color: var(--c-link-hover);
+    }
+    .srows-data table {
+      inline-size: 100%;
+      font-size: var(--fs-s);
+    }
+    .srows-data :is(th, td) {
+      padding: 0.5em 1em 0.5em 0;
+      border-block-end: 1px solid var(--c-border);
+      text-align: end;
+      white-space: nowrap;
+    }
+    .srows-data :is(th, td):is(:first-child, .is-text) {
+      text-align: start;
+    }
+    .srows-data thead th {
+      border-color: var(--c-border-strong);
+      color: var(--c-fg-muted);
+    }
+  }
+</style>

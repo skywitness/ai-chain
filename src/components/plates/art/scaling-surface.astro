@@ -1,0 +1,375 @@
+---
+/**
+ * 縮放定律地圖: every point is one way to train a model (parameters × tokens), colour and contour lines are the loss.
+ * Left: the map, seen from above. Right: a section through it, whose floor is the irreducible loss E.
+ * Steps: 0 總覽 (four configurations, the hill), 1 越大越好 (scale both or one side), 2 固定預算 (the budget line; radio buttons
+ * change the budget), 3 最適脊線 (five budgets, every minimum at 20 tokens per parameter), 4 推論時縮放 (small over-trained B, thinking longer).
+ * Formula, geometry and drawings: ../scaling-surface.ts. All loss values are illustrative (示意).
+ */
+import {
+  at, bands, budgets, type Cast, cast, casts, contourTags, DATA_ONLY, describe, dTicks, fmt, grow, gx, H, hikers, hill, inferRatio, LARGE, lossTicks, MID, nTicks, n1, PARAMS_ONLY, pct, pile, place,
+  PT_A, PT_B, PT_SAME, ratioTicks, ridge, S, sameLoss, sitters, SK, SMALL, spot, sprites, strata, think, trainRatio, uHeight, uid, uSprites, ux, W, walk, walkEnd, zh,
+} from '../scaling-surface';
+
+const u = uid();
+const pick = budgets.slice(1, 4);
+const mapCast = (id: Cast, x: number, y: number) => `<g transform="translate(${n1(x)} ${n1(y)})">${cast(u, id)}</g>`;
+const s = at(SMALL), m = at(MID), l = at(LARGE), dOnly = at(DATA_ONLY), pOnly = at(PARAMS_ONLY), a = at(PT_A), b = at(PT_B);
+const chips = [
+  { p: SMALL, name: '小模型、讀得少', show: '0' },
+  { p: DATA_ONLY, name: '小模型、讀得多', show: '0' },
+  { p: PARAMS_ONLY, name: '大模型、讀得少', show: '0' },
+  { p: LARGE, name: '大模型、讀得多', show: '0' },
+  { p: SMALL, name: '起點', show: '1', cls: 'sl__chip--br' },
+  { p: DATA_ONLY, name: '只加資料', show: '1' },
+  { p: PARAMS_ONLY, name: '只加參數', show: '1' },
+  { p: LARGE, name: '一起加', show: '1' },
+];
+const riders: { id: Cast; k: number; name: string }[] = [
+  { id: 'crammed', k: -1, name: '模型太小' },
+  { id: 'medium', k: 0, name: '剛剛好' },
+  { id: 'hungry', k: 1, name: '模型太大' },
+];
+---
+
+<div class="sl">
+  <svg class="art sl__defs" aria-hidden="true"><defs set:html={sprites(u) + uSprites(u)} /></svg>
+
+  <div class="sl__map">
+    <p class="sl__ytitle" data-hotspot="token-axis">訓練 Token 數 D</p>
+    <p class="sl__key" data-hotspot="loss-surface"><span>損失（示意）</span><span>低</span><i></i><span>高</span></p>
+    <div class="sl__yaxis" aria-hidden="true">
+      {dTicks.map((t, i) => (
+        <span style={`top:${100 - i * 25}%`}>
+          <svg class="art" viewBox={`-24 ${[-8, -16, -24, -40, -56][i]} 48 ${[8, 16, 24, 40, 56][i]}`} set:html={pile(u, [1, 2, 3, 5, 7][i]!)} />
+          {t}
+        </span>
+      ))}
+    </div>
+    <div class="sl__plot">
+      <svg class="art sl__base" viewBox={`0 0 ${S} ${S}`} role="img" aria-label="損失地圖：橫軸是參數量，縱軸是訓練 Token 數，都是對數刻度。左下角紫色最濃、損失最高，往右上角逐漸變淡，等高線也越來越疏。">
+        <rect class="sl__bd" style="--t:100" width={S} height={S} />
+        {bands.map((x) => <path class:list={['sl__bd', { 'sl__bd--main': x.main }]} style={`--t:${x.t}`} d={x.d} />)}
+        <g data-show="1">
+          <path class="sl__path" d={`M${s.x} ${s.y}H${pOnly.x - 9}M${s.x} ${s.y}V${dOnly.y + 9}`} />
+          <path class="sl__path" d={`M${pOnly.x - 22} ${pOnly.y - 9}l13 9l-13 9M${dOnly.x - 9} ${dOnly.y + 22}l9 -13l9 13`} />
+          <path class="sl__road" d={`M${s.x} ${s.y}L${l.x - 7} ${l.y + 7}`} />
+          <path class="sl__lane" d={`M${s.x} ${s.y}L${l.x - 7} ${l.y + 7}`} />
+        </g>
+        <g data-show="3">
+          {budgets.map((x) => <path class="sl__cut sl__cut--thin" d={x.line} />)}
+          <path class="sl__road" d={ridge} />
+          <path class="sl__lane" d={ridge} />
+          {budgets.map((x) => <circle class="sl__dot sl__dot--best" cx={at(x.best).x} cy={at(x.best).y} r="7"><title set:text={`預算 ${x.text} FLOP：${describe(x.best)}`} /></circle>)}
+        </g>
+        <g data-show="4">
+          <g class="sl__far"><path class="sl__road" d={ridge} /><path class="sl__lane" d={ridge} /></g>
+          <path class="sl__same" d={sameLoss} />
+          <path class="sl__path" d={walk} />
+          <path class="sl__path" d="M-13 -9L0 0l-13 9" transform={walkEnd} />
+          <g set:html={mapCast('medium', a.x + 8, a.y + 132) + mapCast('crammed', b.x - 96, b.y + 96)} />
+          <circle class="sl__dot sl__dot--best" cx={a.x} cy={a.y} r="8" />
+          <circle class="sl__dot" cx={b.x} cy={b.y} r="8" />
+        </g>
+        <g data-show="0 1">
+          <g set:html={mapCast('small', s.x - 78, s.y + 66) + mapCast('crammed', dOnly.x - 94, dOnly.y + 112) + mapCast('hungry', pOnly.x + 8, pOnly.y + 116) + mapCast('scholar', l.x - 24, l.y + 124)} />
+          {[SMALL, DATA_ONLY, PARAMS_ONLY, LARGE].map((p) => <circle class="sl__dot" cx={at(p).x} cy={at(p).y} r="7"><title set:text={describe(p)} /></circle>)}
+          <circle class="sl__dot sl__dot--best" data-show="1" cx={m.x} cy={m.y} r="7" />
+        </g>
+      </svg>
+      {contourTags.map((c) => <span class:list={['sl__level', { 'sl__level--minor': c.minor }]} data-show={c.show} style={`--t:${c.t};${c.style}`} aria-hidden="true">{c.L}</span>)}
+      <div class="sl__move" data-show="2" data-hotspot="iso-compute">
+        <svg class="art" viewBox={`0 0 ${S} ${S}`} aria-hidden="true">
+          <path class="sl__beyond" d="M-600 -633.1L1000 966.900V-633.100Z" />
+          <path class="sl__cut" d="M-600 -633.100L1000 966.900" />
+          {budgets[2]!.picks.map((p, i) => <circle class:list={['sl__dot', { 'sl__dot--best': i === 1 }]} cx={at(p).x} cy={at(p).y} r="8" />)}
+        </svg>
+        {budgets[2]!.picks.map((p, i) => <span class:list={['sl__chip sl__chip--bot', i === 2 ? 'sl__chip--bl' : 'sl__chip--r']} style={spot(p)}><svg class="art" viewBox={`0 ${-casts[riders[i]!.id].h} ${casts[riders[i]!.id].w} ${casts[riders[i]!.id].h}`} style={`inline-size:${n1(casts[riders[i]!.id].w / 38)}em`} aria-hidden="true" set:html={cast(u, riders[i]!.id)} /><b>{riders[i]!.name}</b></span>)}
+      </div>
+      {chips.map((c) => <span class={`sl__chip ${c.cls ?? 'sl__chip--t'}`} data-show={c.show} style={spot(c.p)}><span>{c.name}</span><span>損失 <b>{fmt(c.p)}</b></span></span>)}
+      <div data-show="2"><p class="sl__formula"><b>C ≈ 6ND</b><span>同一條線上，<br />運算量都一樣</span></p></div>
+      {[0, 2, 4].map((i) => (
+        <span class:list={['sl__chip', i ? 'sl__chip--l' : 'sl__chip--br']} data-show="3" style={spot(budgets[i]!.best)}><span><b>{zh(budgets[i]!.best[0])}</b> 參數</span><span><b>{zh(budgets[i]!.best[1])}</b> Token</span></span>
+      ))}
+      {budgets.map((x) => <span class:list={['sl__end', { 'sl__end--low': x.end.y === S }]} data-show="3" style={`left:${pct(x.end.x, S)};top:${pct(x.end.y, S)}`}>{x.text}</span>)}
+      <span class="sl__chip sl__chip--r sl__chip--a" data-show="4" style={spot(PT_A)}><b>A</b> 訓練最適</span>
+      <span class="sl__chip sl__chip--r" data-show="4" style={spot(PT_B)}><b>B</b> 小模型、多訓練</span>
+      <span class="sl__chip sl__chip--t" data-show="4" style={spot(PT_SAME)}>損失都一樣</span>
+    </div>
+    <div class="sl__xaxis" aria-hidden="true">
+      {nTicks.map((t, i) => (
+        <span style={`left:${i * 25}%`}>
+          <svg class="art" viewBox="-28 -78 56 78" style={`--z:${[1.4, 1.75, 2.2, 2.7, 3.2][i]}em`}><use href={`#${u}-bot`} /></svg>
+          {t}
+        </span>
+      ))}
+    </div>
+    <p class="sl__xtitle" data-hotspot="param-axis">參數量 N（每一格放大 10 倍）</p>
+  </div>
+
+  <div class="sl__side">
+    <div class="sl__head">
+      <p data-show="0"><b>從側面看，是一路往下的坡</b>模型越大、讀得越多，損失越低；坡也越來越平。</p>
+      <p data-show="1"><b>兩邊一起放大，才降得下去</b>只把一邊放大 100 倍，還輸給兩邊各放大 10 倍。</p>
+      <div data-show="2">
+        <p><b>同一筆預算，配出三種模型</b></p>
+        <fieldset class="sl__budget">
+          <legend>訓練預算 C（FLOP）</legend>
+          {pick.map((x, i) => (
+            <label><input type="radio" name={`${u}-c`} class={`sl__r${i}`} checked={i === 1} aria-label={`${x.spoken} FLOP`} /><span>{x.text}</span></label>
+          ))}
+        </fieldset>
+      </div>
+      <p data-show="3"><b>不管預算多少，谷底都在 20</b>預算每多 10 倍，曲線更低，谷底也更平。</p>
+    </div>
+
+    <div class="sl__wrap" data-show="0 1 2 3"><div class="sl__sec">
+      <div class="sl__loss" aria-hidden="true">
+        <b>損失</b>
+        {lossTicks('far').map((t) => <span data-show="0" style={t.style}>{t.L}</span>)}
+        {lossTicks('near').map((t) => <span data-show="1 2 3" style={t.style}>{t.L}</span>)}
+      </div>
+      <div class="sl__box">
+        <svg class="art" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="地圖的剖面，高度是損失（示意），底線是不可約損失 E">
+          <g data-show="0">{strata('far').map((x) => <rect class="sl__st" style={`--t:${x.t}`} y={x.y} width={W} height={x.h} />)}</g>
+          <g data-show="1 2 3">{strata('near').map((x) => <rect class="sl__st" style={`--t:${x.t}`} y={x.y} width={W} height={x.h} />)}</g>
+          <g data-show="0">
+            <path class="sl__sky" d={hill.sky} />
+            <path class="sl__line" d={hill.line} />
+            <g set:html={hikers.map((q) => place(u, q, hill.y(q.x))).join('')} />
+          </g>
+          <g data-show="1">
+            <path class="sl__sky sl__sky--half" d={grow.skyBoth} />
+            <path class="sl__sky" d={grow.skySingle} />
+            <path class="sl__line" d={grow.single} />
+            <path class="sl__road" d={grow.both} />
+            <path class="sl__lane" d={grow.both} />
+            {[0, 1, 2].map((i) => (
+              <Fragment>
+                {i > 0 && <circle class="sl__dot" cx={gx(i)} cy={n1(grow.singleY(i))} r="6" />}
+                <circle class="sl__dot sl__dot--best" cx={gx(i)} cy={n1(grow.bothY(i))} r="6" />
+              </Fragment>
+            ))}
+          </g>
+          <g data-show="2">
+            <g class="sl__scale"><use href={`#${u}-sky`} /><use href={`#${u}-u`} /></g>
+          </g>
+          <g data-show="3">
+            {budgets.map((x, i) => (
+              <g style={`transform:scaleY(${x.scale});transform-origin:0 ${H}px`}>
+                {i === 0 && <use href={`#${u}-sky`} />}
+                <use href={`#${u}-u`} />
+              </g>
+            ))}
+            <path class="sl__road" d={`M${W / 2} 0V${H}`} />
+            <path class="sl__lane" d={`M${W / 2} ${H}V0`} />
+            {budgets.map((x) => <circle class="sl__dot sl__dot--best" cx={W / 2} cy={n1(H - uHeight(0) * x.scale)} r="7" />)}
+          </g>
+        </svg>
+        <div data-show="2">
+          <svg class="art sl__free" viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
+            {sitters.map((q) => <g class="sl__ride" style={`--h:${q.h}`} set:html={place(u, q, H)} />)}
+            {riders.map((x) => <circle class:list={['sl__dot sl__ride', { 'sl__dot--best': x.k === 0 }]} style={`--h:${n1(uHeight(x.k))}`} cx={ux(x.k)} cy={H} r="7" />)}
+          </svg>
+        </div>
+        <span class="sl__tag" data-show="1" style={`left:${pct(gx(2), W)};top:${pct(grow.singleY(2), H)}`}>只放大一邊 <b>{fmt(PARAMS_ONLY)}</b></span>
+        {[SMALL, MID, LARGE].map((p, i) => <span class:list={['sl__tag', ['sl__tag--tr', 'sl__tag--bl', 'sl__tag--b'][i]]} data-show="1" style={`left:${pct(gx(i), W)};top:${pct(grow.bothY(i), H)}`}>{i === 2 && '一起放大 '}<b>{fmt(p)}</b></span>)}
+        <div data-show="2">{riders.map((x, i) => (
+          <span class="sl__val" style={`left:${pct(ux(x.k), W)};--k0:${x.k};--h:${n1(uHeight(x.k))}`}>
+            {pick.map((q, j) => <b class={`sl__v${j}`}>{fmt(q.picks[i]!)}</b>)}
+            <span>{x.name}</span>
+          </span>
+        ))}</div>
+        {budgets.map((x, i) => <span class="sl__tag sl__tag--c" data-show="3" style={`left:${pct(ux(i ? 0.95 : 0.6), W)};top:${pct(H - uHeight(i ? 0.95 : 0.6) * x.scale, H)}`}>{x.text}</span>)}
+      </div>
+      <p class="sl__floor" data-hotspot="irreducible-loss"><b>不可約損失 E</b><span>再大的模型也降不下去</span></p>
+      <div class="sl__xs" data-show="0" aria-hidden="true">{[0, 1, 2, 3].map((i) => <span style={`left:${pct(hill.at(8 + i), W)}`}>{nTicks[i]}</span>)}</div>
+      <div class="sl__xs" data-show="1" aria-hidden="true">{['×1', '×10', '×100'].map((t, i) => <span style={`left:${pct(gx(i), W)}`}>{t}</span>)}</div>
+      <div class="sl__xs" data-show="2 3" aria-hidden="true">{ratioTicks.map((t) => <span class:list={{ 'sl__twenty': t.text === '20' }} style={t.style}>{t.text}</span>)}</div>
+      <p class="sl__xt"><span data-show="0">參數量 N（資料量跟著放大）</span><span data-show="1">放大倍數</span><span data-show="2 3">每個參數配幾個訓練 Token</span></p>
+    </div></div>
+
+    <div class="sl__late" data-show="4">
+     <div class="sl__stack">
+      <p class="sl__h">損失一樣，帳單不一樣</p>
+      <dl class="sl__bill">
+        <div>
+          <dt>訓練運算<span>只付一次</span></dt>
+          <dd><b>A</b><i style={`inline-size:${pct(0.7, trainRatio)}`}></i>1 倍</dd>
+          <dd class="is-b"><b>B</b><i style="inline-size:70%"></i>約 {trainRatio.toFixed(1)} 倍</dd>
+        </div>
+        <div>
+          <dt>推論運算<span>每次回答都要付</span></dt>
+          <dd><b>A</b><i style="inline-size:70%"></i>1 倍</dd>
+          <dd class="is-b"><b>B</b><i style={`inline-size:${pct(0.7 * inferRatio, 1)}`}></i>約 {Math.round(1 / inferRatio)} 分之 1</dd>
+        </div>
+      </dl>
+      <p class="sl__h" data-hotspot="test-time">回答前多想一下，也會更準</p>
+      <div class="sl__think">
+        <span class="sl__acc">答對率（示意）</span>
+        <svg class="art" viewBox={`0 0 ${SK.w} ${SK.h}`} role="img" aria-label="示意曲線：推論運算越多，答對率越高，但會趨緩">
+          <path class="sl__line" d={think.line} />
+          <g set:html={think.art(u)} />
+          {think.stops.map((d) => <circle class="sl__dot sl__dot--best" cx={d.x} cy={d.y} r="7" />)}
+        </svg>
+        <div class="sl__xs" aria-hidden="true">{['直接回答', '多想幾步', '長時間推理'].map((x, i) => <span style={`left:${pct(think.stops[i]!.x, SK.w)}`}>{x}</span>)}</div>
+        <p class="sl__xt">推論運算越多 →</p>
+      </div>
+     </div>
+    </div>
+  </div>
+</div>
+
+<style is:inline>
+  .sl { --k: var(--hue-ai-accelerators); --b: 0; --s: 1; --card: color-mix(in oklab, var(--room-base) 62%, var(--plate-bg)); display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 1.25rem; padding: 1.1rem 1.25rem 1.1rem 1rem; font-size: 0.8125rem; line-height: 1.4; }
+  .sl p, .sl dl, .sl dd { margin: 0; }
+  .sl b { color: inherit; }
+  .sl__defs { position: absolute; inline-size: 0; block-size: 0; }
+  .sl svg.art { --k: var(--hue-foundation-models); display: block; overflow: visible; }
+
+  /* map */
+  .sl__map { display: grid; grid-template-columns: 6.4rem minmax(0, 1fr); grid-template-rows: auto auto auto auto; align-content: start; }
+  .sl__ytitle, .sl__xtitle, .sl__key { font-weight: var(--fw-semibold); }
+  .sl__ytitle { grid-column: 1 / 3; grid-row: 1; padding-block-end: 1.5rem; }
+  .sl__key { grid-column: 2; grid-row: 1; justify-self: end; display: flex; align-items: center; gap: 0.4rem; }
+  .sl__key span:not(:first-child) { font-weight: var(--fw-regular); color: var(--c-fg-muted); }
+  .sl__key i { inline-size: 7rem; block-size: 0.7rem; border-radius: 2px; background: linear-gradient(90deg in oklab, color-mix(in oklab, var(--k) 6%, var(--room-base)), var(--k)); }
+  .sl__yaxis { grid-column: 1; position: relative; }
+  .sl__yaxis span { position: absolute; inset-inline: 0 0.6rem; display: flex; align-items: center; justify-content: flex-end; gap: 0.4rem; translate: 0 -50%; white-space: nowrap; }
+  .sl__yaxis svg { flex: none; inline-size: 2.4rem; }
+  .sl__plot { position: relative; aspect-ratio: 1; overflow: hidden; border-radius: 4px; outline: 3px solid var(--art-ink); }
+  .sl__base { position: absolute; inset: 0; }
+  .sl__bd { fill: color-mix(in oklab, var(--hue-ai-accelerators) calc(var(--t) * 1%), var(--room-base)); stroke: color-mix(in oklab, var(--hue-ai-accelerators) 72%, var(--c-fg)); stroke-width: 0.8; stroke-opacity: 0.6; }
+  .sl__bd--main { stroke-width: 1.8; }
+  .sl__level { position: absolute; translate: -50% -50%; padding: 0 0.25em; background: color-mix(in oklab, var(--k) calc(var(--t) * 1%), var(--room-base)); font-variant-numeric: tabular-nums; line-height: 1.2; }
+  .sl__xaxis { grid-column: 2; position: relative; block-size: 5.2rem; }
+  .sl__xaxis span { position: absolute; inset-block-end: 0; display: grid; justify-items: center; gap: 0.15rem; inline-size: max-content; translate: -50% 0; }
+  .sl__xaxis svg { inline-size: var(--z); max-inline-size: none; }
+  .sl__xtitle { grid-column: 2; padding-block-start: 0.35rem; text-align: center; }
+
+  .sl .sl__path { fill: none; stroke: var(--c-fg); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+  .sl .sl__road { fill: none; stroke: var(--art-night); stroke-width: 11; stroke-linecap: round; }
+  .sl .sl__lane { fill: none; stroke: var(--art-glow); stroke-width: 4.5; stroke-dasharray: 10 7; }
+  .sl .sl__dot { fill: var(--art-paper); stroke: var(--art-night); stroke-width: 3; }
+  .sl .sl__dot--best { fill: var(--art-glow); }
+  .sl .sl__cut { fill: none; stroke: var(--c-fg); stroke-width: 3.5; }
+  .sl .sl__cut--thin { stroke-width: 1.8; }
+  .sl .sl__beyond { fill: var(--plate-bg); opacity: 0.72; }
+  .sl .sl__same { fill: none; stroke: var(--hue-foundation-models); stroke-width: 7; }
+  .sl__print { fill: none; stroke: var(--art-metal); stroke-width: 1.4; }
+  .sl__far { opacity: 0.4; }
+  .sl__move { position: absolute; inset: 0; translate: calc(var(--b) * 12.5%) calc(var(--b) * -12.5%); }
+
+  .sl__chip { position: absolute; padding: 0.1rem 0.5rem; border-radius: 0.4rem; background: var(--art-paper); color: #10172b; white-space: nowrap; }
+  .sl__chip b { font-weight: var(--fw-bold); }
+  .sl__chip > span { display: block; }
+  .sl__chip--bot { display: flex; align-items: center; gap: 0.35rem; padding-block: 0.25rem; }
+  .sl__chip--bot svg { flex: none; }
+  .sl__chip--t { translate: -50% calc(-100% - 0.75rem); text-align: center; }
+  .sl__chip--br { translate: 0.8rem 0.6rem; }
+  .sl__chip--r { translate: 0.9rem -50%; }
+  .sl__chip--l { translate: calc(-100% - 0.9rem) -60%; }
+  .sl__chip--bl { translate: calc(-100% - 0.2rem) 0.8rem; }
+  .sl__formula { position: absolute; inset-block-start: 5%; inset-inline-end: 4%; display: grid; justify-items: end; text-align: end; }
+  .sl__formula b { font-size: 1.3rem; line-height: 1.3; }
+  .sl__end { position: absolute; translate: -100% 0.15rem; padding-inline: 0.4rem; font-weight: var(--fw-semibold); }
+  .sl__end--low { translate: calc(-100% - 0.9rem) -110%; }
+
+  /* section */
+  .sl__side { display: flex; flex-direction: column; padding: 1rem 1.1rem; border-radius: var(--radius-m); background: var(--card); }
+  .sl__head { font-size: 0.875rem; }
+  .sl__head > * { min-block-size: 4.6rem; }
+  .sl__late { flex: 1; }
+  .sl__stack { display: flex; flex-direction: column; justify-content: space-between; block-size: 100%; }
+  .sl__head p b, .sl__h { display: block; font-size: 1.25rem; line-height: 1.45; font-weight: var(--fw-bold); }
+  .sl__sec { display: grid; grid-template-columns: 2.2rem minmax(0, 1fr); }
+  .sl__wrap { margin-block-start: auto; }
+  .sl__loss { position: relative; font-variant-numeric: tabular-nums; }
+  .sl__loss b { position: absolute; inset-block-start: -0.4rem; }
+  .sl__loss span { position: absolute; inset-inline-end: 0.45rem; translate: 0 -50%; }
+  .sl__box { position: relative; aspect-ratio: 360 / 400; }
+  .sl__box > svg { position: absolute; inset: 0; clip-path: inset(0); }
+  .sl__free { position: absolute; inset: 0; }
+  .sl__st { fill: color-mix(in oklab, var(--hue-ai-accelerators) calc(var(--t) * 1%), var(--room-base)); stroke: color-mix(in oklab, var(--hue-ai-accelerators) 72%, var(--c-fg)); stroke-width: 0.6; stroke-opacity: 0.4; }
+  .sl__sky { fill: var(--card); }
+  .sl .sl__sky--half { opacity: 0.6; }
+  .sl__line { fill: none; stroke: var(--c-fg); stroke-width: 3; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+  .sl__scale { transform: scaleY(var(--s)); transform-origin: 0 400px; }
+  .sl__ride { transform: translateY(calc(var(--s) * var(--h) * -1px)); }
+  .sl__val { position: absolute; inset-block-end: calc(var(--s) * var(--h) / 4 * 1%); display: grid; justify-items: center; translate: calc(-50% + var(--k0) * 0.6rem) calc(100% + 0.65rem); white-space: nowrap; }
+  .sl__val b { font-size: 1rem; line-height: 1.3; }
+  .sl__v0, .sl__v2 { display: none; }
+  .sl__tag { position: absolute; translate: -50% -190%; padding-inline: 0.35rem; font-weight: var(--fw-semibold); white-space: nowrap; }
+  .sl__tag--b { translate: -76% 55%; }
+  .sl__tag--bl { translate: -115% 10%; }
+  .sl__tag--tr { translate: 15% -105%; }
+  .sl__tag--c { translate: -50% -50%; border-radius: 0.3rem; background: var(--card); font-weight: var(--fw-regular); }
+  .sl__floor { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 0.75rem; padding: 0.3rem 0.7rem; background: var(--art-night); color: var(--art-paper); }
+  .sl__xs { grid-column: 2; position: relative; block-size: 1.5rem; }
+  .sl__xs span { position: absolute; inset-block-start: 0.25rem; translate: -50% 0; white-space: nowrap; }
+  .sl__xs .sl__twenty { padding-inline: 0.5rem; border-radius: var(--radius-pill); background: var(--art-glow); color: #201600; font-weight: var(--fw-bold); }
+  .sl__xt { grid-column: 2; padding-block-start: 0.2rem; text-align: center; font-weight: var(--fw-semibold); }
+
+  .sl__bill { display: grid; gap: 0.7rem; margin-block: 0.4rem 1rem !important; }
+  .sl__bill dt { display: flex; justify-content: space-between; font-weight: var(--fw-semibold); }
+  .sl__bill dt span { font-weight: var(--fw-regular); color: var(--c-fg-muted); }
+  .sl__bill dd { display: flex; align-items: center; gap: 0.5rem; padding-block: 0.12rem; }
+  .sl__bill i { flex: none; block-size: 1.1rem; border-radius: 0 4px 4px 0; background: var(--art-glow); }
+  .sl__bill .is-b i { background: var(--hue-foundation-models); }
+  .sl__think { position: relative; }
+  .sl__acc { font-weight: var(--fw-semibold); }
+
+  .sl__budget { display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 0.2rem 0 0; padding: 0; border: 0; }
+  .sl__budget legend { float: left; margin-inline-end: 0.6rem; padding: 0.25rem 0; }
+  .sl__budget label { position: relative; cursor: pointer; }
+  .sl__budget input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+  .sl__budget span { display: block; padding: 0.25rem 0.65rem; border-radius: var(--radius-pill); background: var(--c-bg-sunken); }
+  .sl__budget input:checked + span { background: var(--c-fg); color: var(--plate-bg); font-weight: var(--fw-semibold); }
+  .sl__budget input:focus-visible + span { outline: 3px solid var(--c-focus); outline-offset: 1px; }
+  ai-plate[data-step='2'] .sl:has(.sl__r0:checked) { --b: -1; --s: 1.479; }
+  ai-plate[data-step='2'] .sl:has(.sl__r2:checked) { --b: 1; --s: 0.676; }
+  .sl:has(.sl__r0:checked) .sl__v0, .sl:has(.sl__r2:checked) .sl__v2 { display: inline; }
+  .sl:has(.sl__r0:checked) .sl__v1, .sl:has(.sl__r2:checked) .sl__v1 { display: none; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .sl__lane { animation: plate-flow 1.6s linear infinite; }
+    .sl__move { transition: translate var(--dur-3) ease; }
+    .sl__scale, .sl__ride { transition: transform var(--dur-3) ease; }
+    .sl__val { transition: inset-block-end var(--dur-3) ease; }
+  }
+
+  @container plate (max-width: 62rem) {
+    .sl__budget { gap: 0.2rem; }
+    .sl__budget legend { float: none; padding: 0; }
+    .sl__budget span { padding-block: 0.15rem; }
+    .sl__head > * { min-block-size: 5.5rem; }
+    .sl__formula { inset-block-start: 12%; inset-inline-end: 2%; }
+    .sl__formula b { font-size: 1.1rem; }
+    .sl__formula span { display: none; }
+  }
+  @container plate (max-width: 53rem) {
+    .sl__chip { padding-inline: 0.35rem; line-height: 1.25; }
+    .sl__chip--t { translate: -50% calc(-100% - 0.3rem); }
+    .sl__level--minor { display: none; }
+  }
+  @container plate (max-width: 44rem) {
+    .sl { grid-template-columns: minmax(0, 1fr); padding: 0.75rem; font-size: 0.72rem; }
+    .sl__map { grid-template-columns: 5rem minmax(0, 1fr); padding-inline-end: 1.1rem; }
+    .sl__ytitle { padding-block-end: 1.1rem; }
+    .sl__key i { inline-size: 5rem; }
+    .sl__yaxis svg { inline-size: 1.7rem; }
+    .sl__xaxis { block-size: 3.9rem; font-size: 0.72rem; }
+    .sl .sl__chip--bot svg.art { display: none; }
+    .sl__formula b { font-size: 1rem; }
+    .sl__end { padding-inline: 0.2rem; border-radius: 0.25rem; background: color-mix(in oklab, var(--hue-ai-accelerators) 14%, var(--room-base)); line-height: 1.2; }
+    .sl__end--low { translate: calc(-100% - 0.7rem) -105%; }
+    .sl__chip--a { translate: calc(-100% - 0.2rem) 0.4rem; }
+    .sl__xaxis svg { inline-size: calc(var(--z) * 0.85); }
+    .sl__side { padding: 0.75rem; }
+    .sl__head { font-size: 0.8rem; }
+    .sl__head > * { min-block-size: 5.2rem; }
+    .sl__head p b, .sl__h { font-size: 1.1rem; }
+    .sl__box { font-size: 0.72rem; }
+    .sl__stack { gap: 0.3rem; }
+  }
+</style>

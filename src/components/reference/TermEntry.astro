@@ -5,18 +5,17 @@
  *
  *   <TermEntry term={t} />
  *
- * The card shows the title, names and one-line `short`; definition, example, aliases, links and sources
- * sit in a 「完整解釋」 <details data-term-more> (GlossaryFilter opens it for #id deep links and searches;
- * Chrome's find-in-page opens it too). Index-only terms (no src/content/glossary/<id>.yaml yet) render
+ * One dictionary row: title and names on the left, the one-line `short` in the middle, level and toggle on the
+ * right; definition, example, aliases, links and sources sit in a 「完整解釋」 <details data-term-more>
+ * (GlossaryFilter opens it for #id deep links and searches; Chrome's find-in-page opens it too). Index-only terms (no src/content/glossary/<id>.yaml yet) render
  * their short info and a calm 「完整解釋整理中」 note. The client filter reads [data-s] elements and data-id to build its search text.
  *
  * Size matters here: /glossary/ lists every term (~300) with its full definition, so the markup is
- * kept lean. No inline SVG, backlinks grouped by page kind (one label per kind, not per link), and the
- * styles below are `is:global` but namespaced under .gl-term: a scoped <style> would stamp a
+ * kept lean. No inline SVG, no per-row style attributes (the level colour comes from data-level),
+ * backlinks grouped by page kind (one label per kind, not per link), and the styles below are `is:global` but namespaced under .gl-term: a scoped <style> would stamp a
  * data-astro-cid attribute on every element of every block (~16 KB gz on this page). The CSS is only
  * bundled with pages that render this component.
  */
-import Badge from '../ui/Badge.astro';
 import { segmentHref } from '../../lib/paths';
 import { levelMeta } from '../../lib/collections';
 import { PAGE_KIND_LABELS, type GlossaryTermView, type PageKind, type PageLink } from './reference-data';
@@ -69,28 +68,27 @@ const hasMore = !!t.definition || !!t.example || aliases.length > 0 || hasLinks 
 const showEn = !!t.en && t.en !== t.term && t.en !== t.zh;
 ---
 
-<article class="gl-term" data-term-block data-id={t.id} data-cat={t.category} data-level={t.level} data-pagefind-body style={`--lv:${lv.color}`}>
+<article class="gl-term" data-term-block data-id={t.id} data-cat={t.category} data-level={t.level} data-pagefind-body>
   {pagefindPage && <span data-pagefind-filter={pagefindPage.filter} data-pagefind-meta={`title:${pagefindPage.title}`} />}
   <header class="gl-term__head">
     <h3 class="gl-term__title" id={t.id} data-pagefind-weight="10" data-s>{t.term}</h3>
     <a class="gl-term__permalink" href={`#${t.id}`} aria-label={`「${t.term}」的連結`} data-pagefind-ignore>#</a>
-    <Badge level={t.level} srPrefix="難度：" class="gl-term__level" />
+    {
+      (showZh || showEn) && (
+        <p class="gl-term__names" data-s>
+          {showZh && <span class="gl-term__zh">{t.zh}</span>}
+          {showEn && <span lang="en">{t.en}</span>}
+        </p>
+      )
+    }
   </header>
-  {
-    (showZh || showEn) && (
-      <p class="gl-term__names" data-s>
-        {showZh && <span class="gl-term__zh">{t.zh}</span>}
-        {showEn && <span class="gl-term__en" lang="en">{t.en}</span>}
-      </p>
-    )
-  }
-
+  <p class="gl-lv"><span class="sr-only">難度：</span>{lv.label}</p>
   {t.short && <p class="gl-term__short" data-s>{t.short}</p>}
 
   {
     hasMore ? (
       <details class="gl-term__more" data-term-more>
-        <summary class="gl-term__toggle" data-pagefind-ignore>{t.example ? '完整解釋與例子' : '完整解釋'}</summary>
+        <summary class="gl-term__toggle" data-pagefind-ignore>完整解釋</summary>
         <div class="gl-term__body">
           {
             t.definition ? (
@@ -142,7 +140,7 @@ const showEn = !!t.en && t.en !== t.term && t.en !== t.zh;
                     <dt>相關環節</dt>
                     <dd class="gl-term__chips">
                       {t.segments.map((s) => (
-                        <a class="gl-chip gl-chip--seg" href={segmentHref(s.id)} style={`--seg:${s.color}`}>{s.short}</a>
+                        <a class="gl-chip gl-chip--seg" href={segmentHref(s.id)} style={`--seg:var(--hue-${s.id})`}>{s.short}</a>
                       ))}
                     </dd>
                   </div>
@@ -189,109 +187,97 @@ const showEn = !!t.en && t.en !== t.term && t.en !== t.zh;
 <style is:global>
   /* Namespaced under .gl-term (see the note at the top of this file). */
   @layer components {
+    /* Level mark: three bars, as many filled as the level. Also used in the page's title band. */
+    [data-level='1'] {
+      --lv: var(--level-1);
+      --lv2: color-mix(in srgb, var(--lv) 28%, transparent);
+      --lv3: var(--lv2);
+    }
+    [data-level='2'] {
+      --lv: var(--level-2);
+      --lv2: var(--lv);
+      --lv3: color-mix(in srgb, var(--lv) 28%, transparent);
+    }
+    [data-level='3'] {
+      --lv: var(--level-3);
+      --lv2: var(--lv);
+      --lv3: var(--lv);
+    }
+    .gl-lv {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5em;
+      font-size: var(--fs-s);
+      line-height: 1.75rem;
+      white-space: nowrap;
+      color: var(--c-fg-muted);
+    }
+    .gl-lv::before {
+      content: '';
+      inline-size: 16px;
+      block-size: 13px;
+      background:
+        linear-gradient(var(--lv) 0 0) 0 100% / 4px 40% no-repeat,
+        linear-gradient(var(--lv2) 0 0) 6px 100% / 4px 70% no-repeat,
+        linear-gradient(var(--lv3) 0 0) 12px 100% / 4px 100% no-repeat;
+    }
+
     .gl-term {
       position: relative;
       display: grid;
-      gap: var(--space-3);
-      padding: var(--space-5) var(--space-5) var(--space-5) calc(var(--space-5) + 2px);
-      border: 1px solid var(--c-border);
-      border-radius: var(--radius-l);
-      background: var(--c-bg-elev);
-      box-shadow: var(--shadow-1);
-      min-width: 0;
-      transition:
-        border-color var(--dur-2) ease,
-        box-shadow var(--dur-2) ease;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: start;
+      gap: var(--space-1) var(--space-5);
+      padding-block: var(--space-4) var(--space-2);
+      border-block-end: 1px solid var(--c-border);
     }
-    .gl-term::before {
-      content: '';
+    .gl-term > :is(.gl-term__short, .gl-term__more, .gl-term__pending) {
+      grid-column: 1 / -1;
+    }
+    .gl-term > [data-pagefind-filter] {
       position: absolute;
-      inset-block: var(--space-5);
-      inset-inline-start: -1px;
-      inline-size: 3px;
-      border-radius: 0 3px 3px 0;
-      background: var(--lv);
     }
     .gl-term:has(.gl-term__title:target) {
-      border-color: var(--c-accent);
-      box-shadow:
-        0 0 0 3px color-mix(in srgb, var(--c-accent) 22%, transparent),
-        var(--shadow-2);
-    }
-
-    .gl-term__head {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--space-2);
+      margin-inline: calc(-1 * var(--space-4));
+      padding-inline: var(--space-4);
+      border-radius: var(--radius-l);
+      border-color: transparent;
+      background: color-mix(in oklab, var(--gh, var(--c-accent)) 8%, var(--c-bg));
     }
     .gl-term__title {
-      font-size: var(--fs-xl);
-      line-height: 1.3;
-      letter-spacing: 0.005em;
-      margin: 0;
-      overflow-wrap: anywhere;
-      scroll-margin-top: var(--space-6); /* on top of html scroll-padding-top (header) */
-    }
-    .gl-term__permalink {
-      display: inline-grid;
-      place-items: center;
-      inline-size: 2rem;
-      block-size: 2rem;
-      border-radius: var(--radius-m);
-      color: var(--c-fg-subtle);
+      display: inline;
       font-size: var(--fs-l);
+      line-height: 1.75rem;
+      overflow-wrap: anywhere;
+      scroll-margin-top: var(--space-4); /* on top of html scroll-padding-top (header) */
+    }
+    .gl-term .gl-term__permalink {
+      padding-inline: 0.4em;
+      color: var(--c-fg-subtle);
       font-weight: var(--fw-semibold);
       text-decoration: none;
       opacity: 0;
-      transition:
-        opacity var(--dur-1) ease,
-        background-color var(--dur-1) ease;
     }
     .gl-term:hover .gl-term__permalink,
-    .gl-term:has(.gl-term__title:target) .gl-term__permalink,
     .gl-term .gl-term__permalink:focus-visible {
       opacity: 1;
     }
-    @media (hover: none) {
-      .gl-term .gl-term__permalink {
-        opacity: 0.6;
-      }
-    }
     .gl-term .gl-term__permalink:hover {
-      background: var(--c-hover);
       color: var(--c-link);
-    }
-    .gl-term__head .gl-term__level {
-      margin-inline-start: auto;
     }
     .gl-term .gl-term__names {
       display: flex;
       flex-wrap: wrap;
-      gap: 0.15em 0.9em;
-      margin-block-start: calc(-1 * var(--space-2));
+      gap: 0 0.8em;
       font-size: var(--fs-s);
-      line-height: 1.6;
-      color: var(--c-fg-muted);
-    }
-    .gl-term__zh {
-      font-weight: var(--fw-semibold);
-      color: var(--c-fg);
-    }
-    .gl-term__en {
+      line-height: 1.55;
       color: var(--c-fg-subtle);
     }
-    .gl-term__short {
-      font-size: var(--fs-m);
-      font-weight: var(--fw-medium);
-      line-height: 1.75;
+    .gl-term .gl-term__zh {
       color: var(--c-fg);
-      max-width: var(--measure);
     }
-    .gl-term__def {
-      font-size: var(--fs-m);
-      line-height: var(--lh-body);
-      color: var(--c-fg-muted);
+    .gl-term__short {
+      line-height: 1.75rem;
       max-width: var(--measure);
     }
     .gl-term__pending {
@@ -299,25 +285,17 @@ const showEn = !!t.en && t.en !== t.term && t.en !== t.zh;
       color: var(--c-fg-subtle);
     }
 
-    /* 「完整解釋」 disclosure: closed, the card is title + names + one-line summary */
-    .gl-term__more {
-      min-width: 0;
-    }
     .gl-term .gl-term__toggle {
       display: inline-flex;
       align-items: center;
-      gap: 0.55em;
-      min-height: var(--tap);
-      margin-block: calc(-1 * var(--space-2)) calc(-1 * var(--space-3));
-      padding-inline-end: 0.25em;
-      border-radius: var(--radius-s);
+      gap: 0.6em;
+      min-block-size: 2.75rem;
+      margin-block-start: -0.35rem;
       color: var(--c-link);
       font-size: var(--fs-s);
       font-weight: var(--fw-semibold);
       cursor: pointer;
       list-style: none;
-      inline-size: fit-content;
-      user-select: none;
     }
     .gl-term__toggle::-webkit-details-marker {
       display: none;
@@ -327,10 +305,9 @@ const showEn = !!t.en && t.en !== t.term && t.en !== t.zh;
       inline-size: 0.45em;
       block-size: 0.45em;
       margin-block-start: -0.2em;
-      border-inline-end: 2px solid currentColor;
-      border-block-end: 2px solid currentColor;
+      border: solid currentColor;
+      border-width: 0 2px 2px 0;
       transform: rotate(45deg);
-      transition: transform var(--dur-2) var(--ease-out);
     }
     .gl-term__more[open] > .gl-term__toggle::after {
       margin-block-start: 0.25em;
@@ -338,81 +315,51 @@ const showEn = !!t.en && t.en !== t.term && t.en !== t.zh;
     }
     .gl-term .gl-term__toggle:hover {
       color: var(--c-link-hover);
-    }
-    .gl-term__more[open] > .gl-term__toggle {
-      margin-block-end: var(--space-1);
+      text-decoration: underline;
+      text-underline-offset: 0.25em;
     }
     .gl-term__body {
       display: grid;
-      gap: var(--space-3);
+      gap: var(--space-4);
       min-width: 0;
-      padding-block-start: var(--space-3);
-      border-block-start: 1px solid var(--c-border);
+      padding-block: var(--space-2) var(--space-5);
     }
-    .gl-term__pending::before {
-      content: '';
-      display: inline-block;
-      inline-size: 0.55em;
-      block-size: 0.55em;
-      margin-inline-end: 0.5em;
-      border-radius: 50%;
-      border: 1.5px dashed currentColor;
-      vertical-align: 0.05em;
-    }
-    .gl-term__example {
-      display: grid;
-      gap: var(--space-1);
-      padding: var(--space-3) var(--space-4);
-      border-radius: var(--radius-m);
-      background: var(--c-bg-sunken);
-      font-size: var(--fs-s);
-      line-height: 1.8;
+    .gl-term__def {
       color: var(--c-fg-muted);
       max-width: var(--measure);
     }
+    .gl-term__example {
+      padding: var(--space-3) var(--space-4);
+      border-radius: var(--radius-m);
+      background: color-mix(in oklab, var(--gh, var(--c-accent)) var(--room-tint), var(--room-base));
+      line-height: 1.75;
+      max-width: var(--measure);
+    }
+    .gl-term .gl-term__k,
+    .gl-term__links dt {
+      margin-inline-end: 0.6em;
+      font-size: var(--fs-s);
+      font-weight: var(--fw-semibold);
+      color: var(--c-fg-muted);
+    }
     .gl-term__aliases {
       font-size: var(--fs-s);
-      color: var(--c-fg-muted);
       line-height: 1.7;
-    }
-    .gl-term .gl-term__k {
-      display: inline-block;
-      margin-inline-end: 0.6em;
-      font-size: var(--fs-xs);
-      font-weight: var(--fw-semibold);
-      letter-spacing: var(--tracking-wide);
-      color: var(--c-fg-subtle);
     }
 
     .gl-term__links {
       display: grid;
       gap: var(--space-3);
-      margin: var(--space-1) 0 0;
-      padding-block-start: var(--space-4);
-      border-block-start: 1px dashed var(--c-border);
-    }
-    .gl-term__links > div {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      gap: var(--space-1);
-    }
-    @media (min-width: 640px) {
-      .gl-term__links > div {
-        grid-template-columns: 5.5em minmax(0, 1fr);
-        gap: var(--space-3);
-        align-items: baseline;
-      }
+      margin: 0;
     }
     .gl-term__links dt {
-      font-size: var(--fs-xs);
-      font-weight: var(--fw-semibold);
-      letter-spacing: var(--tracking-wide);
-      color: var(--c-fg-subtle);
-      line-height: 2.2;
+      line-height: 2rem;
     }
     .gl-term__links dd {
       margin: 0;
       min-width: 0;
+      font-size: var(--fs-s);
+      line-height: 2rem;
     }
     .gl-term__chips {
       display: flex;
@@ -420,67 +367,34 @@ const showEn = !!t.en && t.en !== t.term && t.en !== t.zh;
       gap: var(--space-2);
     }
     .gl-term .gl-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.45em;
-      min-height: 2rem;
-      padding: 0.1em 0.8em;
+      padding-inline: 0.85em;
       border-radius: var(--radius-pill);
-      border: 1px solid var(--c-border);
-      background: var(--c-bg);
+      background: var(--c-chip);
       color: var(--c-fg);
-      font-size: var(--fs-s);
-      line-height: 1.4;
       text-decoration: none;
-      transition:
-        border-color var(--dur-1) ease,
-        background-color var(--dur-1) ease;
     }
     .gl-term .gl-chip:hover {
-      border-color: var(--c-accent);
-      background: var(--c-accent-soft);
-      color: var(--c-fg);
+      background: var(--c-chip-hover);
     }
-    .gl-term .gl-chip--seg::before {
-      content: '';
-      inline-size: 0.6em;
-      block-size: 0.6em;
-      border-radius: 50%;
-      background: var(--seg);
-      flex: none;
+    .gl-term .gl-chip--seg {
+      background: color-mix(in oklab, var(--seg) var(--room-tint), var(--room-base));
     }
     .gl-term__learn {
       display: grid;
       justify-items: start;
-      gap: var(--space-1);
-      font-size: var(--fs-s);
-      line-height: 1.8;
     }
     .gl-term__learn a::after {
       content: ' →';
     }
 
     /* 出現在…: one line per page kind, links separated by 「、」 */
-    .gl-term .gl-back {
-      display: grid;
-      gap: 0.15em;
-      font-size: var(--fs-s);
-      line-height: 1.9;
-    }
     .gl-back p {
       max-width: none;
     }
     .gl-back b {
-      display: inline-block;
-      margin-inline-end: 0.5em;
-      padding: 0 0.45em;
-      border-radius: var(--radius-s);
-      background: var(--c-bg-sunken);
-      font-size: var(--fs-xs);
+      margin-inline-end: 0.8em;
       font-weight: var(--fw-semibold);
-      line-height: 1.7;
       color: var(--c-fg-subtle);
-      vertical-align: 0.08em;
     }
     .gl-back a + a::before {
       content: '、';
@@ -488,30 +402,20 @@ const showEn = !!t.en && t.en !== t.term && t.en !== t.zh;
       color: var(--c-fg-subtle);
       text-decoration: none;
     }
-    .gl-back details {
-      display: grid;
-      gap: 0.15em;
-    }
     .gl-back summary {
-      display: inline-flex;
-      align-items: center;
-      min-height: var(--tap);
+      inline-size: fit-content;
+      min-block-size: var(--tap);
+      line-height: var(--tap);
       cursor: pointer;
       color: var(--c-link);
-      inline-size: fit-content;
-    }
-    .gl-back summary:hover {
-      color: var(--c-link-hover);
     }
     .gl-back .gl-back__note {
-      font-size: var(--fs-xs);
       color: var(--c-fg-subtle);
     }
 
     .gl-term__sources {
       font-size: var(--fs-xs);
       line-height: 1.8;
-      color: var(--c-fg-subtle);
     }
     .gl-term__sources a {
       color: var(--c-fg-muted);
@@ -522,16 +426,49 @@ const showEn = !!t.en && t.en !== t.term && t.en !== t.zh;
       display: inline-block;
       text-decoration: none;
     }
-    .gl-term__sources a:hover {
-      color: var(--c-link-hover);
-    }
 
-    @media (max-width: 479px) {
-      .gl-term {
-        padding: var(--space-4) var(--space-4) var(--space-4) calc(var(--space-4) + 2px);
+    @media (hover: none) {
+      .gl-term .gl-term__permalink {
+        opacity: 0.6;
       }
-      .gl-term::before {
-        inset-block: var(--space-4);
+    }
+    @media (min-width: 640px) {
+      .gl-term__links > div {
+        display: grid;
+        grid-template-columns: 5.5em minmax(0, 1fr);
+        gap: var(--space-3);
+      }
+    }
+    /* wide: term | short | level | toggle, the explanation opens under the short text */
+    @media (min-width: 860px) {
+      .gl-term {
+        grid-template-columns: 14rem minmax(0, 1fr) 3.75rem 6rem;
+        padding-block: var(--space-4);
+      }
+      .gl-term > .gl-term__short {
+        grid-area: 1 / 2;
+      }
+      .gl-term > .gl-lv {
+        grid-area: 1 / 3;
+      }
+      .gl-term > .gl-term__pending {
+        grid-column: 2 / -1;
+      }
+      .gl-term > .gl-term__more {
+        grid-area: 2 / 2 / auto / -1;
+      }
+      .gl-term .gl-term__toggle {
+        position: absolute;
+        inset-block-start: calc(var(--space-4) - 0.5rem);
+        inset-inline-end: 0;
+        margin: 0;
+        padding-inline-end: 4px;
+      }
+      .gl-term:has(.gl-term__title:target) .gl-term__toggle {
+        inset-inline-end: var(--space-4);
+      }
+      .gl-term__title {
+        scroll-margin-top: var(--gl-stick, var(--space-4));
       }
     }
   }

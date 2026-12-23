@@ -348,7 +348,7 @@ function main(): number {
   });
   const sharedRuntimeFiles = [...sharedRuntime].filter((f) => !threeSet.has(f) && !initialJs.has(f));
   const sharedRuntimeSize = sharedRuntimeFiles.reduce((a, f) => a + gz(f), 0);
-  const scenesOnDisk = existsSync('src/three/scenes') ? readdirSync('src/three/scenes').filter((d) => !d.startsWith('_') && !d.startsWith('.')) : [];
+  const scenesOnDisk = existsSync('src/three/scenes') ? readdirSync('src/three/scenes').filter((d) => existsSync(`src/three/scenes/${d}/index.ts`)) : []; // folders with only a meta.json are 2D plates
   const unmappedScenes = scenesOnDisk.filter((id) => !sceneChunk.has(id));
 
   const cssTotal = allCss.reduce((a, f) => a + gz(f), 0);

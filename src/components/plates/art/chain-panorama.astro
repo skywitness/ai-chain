@@ -1,0 +1,48 @@
+---
+/**
+ * AI 產業鏈大樓: the five layers as the floors of a cut-away building, the 14 segments as its rooms.
+ * Read bottom-up: each floor hands its product to the next through the riser on the right.
+ * Rooms link to their segment pages. variant `hero` (home) hides the floor names; `explore` (/chain/) shows them.
+ */
+import RoomArt from '../RoomArt.astro';
+import { LAYERS, segmentMeta } from '../../../lib/collections';
+import { segmentHref } from '../../../lib/paths';
+import type { PlateArtProps } from '../registry';
+
+type Props = PlateArtProps;
+// guided step → floors (meta.json: 總覽, 能源與晶片, 系統與機房, 雲端與模型, 應用與實體 AI)
+const STEP: Record<string, string> = { foundation: '1', silicon: '1', systems: '2', 'cloud-models': '3', applications: '4' };
+const CARRY: Record<string, string> = { applications: 'Token', 'cloud-models': '算力', systems: '晶片', silicon: '電力' };
+const floors = [...LAYERS].reverse();
+---
+
+<div class="bld">
+  <ol class="bld__floors" reversed>
+    {
+      floors.map((l) => (
+        <li class="bld__floor" style={`--lc: ${l.color}`} data-on={STEP[l.id]}>
+          <p class="bld__name">
+            <b>{l.order}</b>
+            <span>{l.title}</span>
+          </p>
+          <ul class="bld__rooms" style={`--n: ${l.segments.length}`} role="list">
+            {l.segments.map((id) => {
+              const s = segmentMeta(id)!;
+              return (
+                <li>
+                  <a class="bld__room" href={segmentHref(id)} style={`--k: var(--hue-${id})`} data-hotspot={id} title={s.title}>
+                    <span class="bld__label">{s.short}</span>
+                    <RoomArt id={id} />
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+          <div class="bld__riser" aria-hidden="true">
+            {CARRY[l.id] && <span class="bld__carry">{CARRY[l.id]}</span>}
+          </div>
+        </li>
+      ))
+    }
+  </ol>
+</div>

@@ -1,126 +1,208 @@
 ---
 /**
- * Upstream / downstream navigation for a segment page: arrow cards in the segment colours.
- *   <SegmentNav upstream={['semi-equipment-materials']} downstream={['ai-accelerators']} taglines={…} />
+ * Upstream → this segment → downstream, as neighbouring rooms joined by the yellow energy line.
+ *   <SegmentNav current="foundry-packaging" upstream={['semi-equipment-materials']} downstream={['ai-accelerators']} taglines={…} />
+ * Needs <SegmentArtDefs> with the ids on the same page.
  */
-import Icon from '../ui/Icon.astro';
-import { layerMeta, type SegmentId } from '../../lib/collections';
+import SegmentArt from './SegmentArt.astro';
+import { layerMeta, segmentMeta, type SegmentId } from '../../lib/collections';
 import { segmentHref } from '../../lib/paths';
 import { segmentMetas } from './chain-data';
 
 interface Props {
+  current: SegmentId;
   upstream: readonly SegmentId[];
   downstream: readonly SegmentId[];
   taglines?: Record<string, string> | undefined;
-  headingLevel?: 3 | 4 | undefined;
 }
-const { upstream, downstream, taglines = {}, headingLevel = 3 } = Astro.props;
-const H = `h${headingLevel}` as 'h3' | 'h4';
+const { current, upstream, downstream, taglines = {} } = Astro.props;
+const me = segmentMeta(current)!;
 const groups = [
-  { key: 'up', title: '上游：供應這一環', hint: '這一環需要的設備、材料、晶片或服務', icon: 'arrow-left' as const, items: segmentMetas(upstream) },
-  { key: 'down', title: '下游：這一環供應給誰', hint: '這一環的產品與服務流向', icon: 'arrow-right' as const, items: segmentMetas(downstream) },
+  { key: 'up', title: '上游：供應這一環', hint: '這一環需要的設備、材料、晶片或服務', items: segmentMetas(upstream) },
+  { key: 'down', title: '下游：這一環供應給誰', hint: '這一環的產品與服務流向', items: segmentMetas(downstream) },
 ].filter((g) => g.items.length > 0);
+const side = (key: string) => groups.find((g) => g.key === key);
 ---
 
-{
-  groups.length > 0 && (
-    <div class="snav" data-pagefind-ignore>
-      {groups.map((g) => (
-        <div class:list={['snav__group', `snav__group--${g.key}`]}>
-          <H class="snav__title">
-            <Icon name={g.icon} />
-            {g.title}
-          </H>
+<div class:list={['snav', { 'snav--one': groups.length === 1 }]} data-pagefind-ignore>
+  {
+    [side('up'), null, side('down')].map((g) =>
+      g === undefined ? null : g === null ? (
+        <div class="snav__me" style={`--k: var(--hue-${current})`}>
+          <p>
+            <span>這一環</span>
+            <strong>{me.title}</strong>
+          </p>
+          <SegmentArt id={current} shared />
+        </div>
+      ) : (
+        <div class={`snav__group snav__group--${g.key}`}>
+          <h3 class="snav__title">{g.title}</h3>
           <p class="snav__hint">{g.hint}</p>
           <ul class="snav__list" role="list">
             {g.items.map((s) => (
               <li>
-                <a class="snav__card" href={segmentHref(s.id)} style={`--sn-c: ${s.color}`}>
-                  <span class="snav__layer">
-                    第 {s.order} 環 · {layerMeta(s.layer)?.title}
+                <a class="snav__card" href={segmentHref(s.id)} style={`--k: var(--hue-${s.id})`}>
+                  <span class="snav__art">
+                    <SegmentArt id={s.id} shared />
                   </span>
-                  <span class="snav__name">{s.title}</span>
-                  {taglines[s.id] && <span class="snav__tag">{taglines[s.id]}</span>}
-                  <Icon name="arrow-right" class="snav__arrow" />
+                  <span class="snav__text">
+                    <span class="snav__name">{s.title}</span>
+                    <span class="snav__layer">
+                      第 {s.order} 環 · {layerMeta(s.layer)?.title}
+                    </span>
+                    {taglines[s.id] && <span class="snav__tag">{taglines[s.id]}</span>}
+                  </span>
                 </a>
               </li>
             ))}
           </ul>
         </div>
-      ))}
-    </div>
-  )
-}
+      ),
+    )
+  }
+</div>
 
 <style>
   .snav {
+    --gap: var(--space-7);
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
-    gap: var(--space-5) var(--space-6);
+    gap: var(--gap);
   }
-  .snav__group {
-    display: grid;
-    align-content: start;
-    gap: var(--space-2);
-  }
-  .snav__title {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4em;
-    font-size: var(--fs-m);
-  }
-  .snav__hint {
-    font-size: var(--fs-s);
-    color: var(--c-fg-subtle);
-    margin-block-end: var(--space-2);
-  }
-  .snav__list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    gap: var(--space-2);
-  }
-  .snav__card {
+  .snav__me {
     position: relative;
     display: grid;
-    gap: 2px;
-    padding: var(--space-3) calc(var(--space-6) + var(--space-2)) var(--space-3) var(--space-4);
-    border: 1px solid var(--c-border);
-    border-inline-start: 4px solid var(--sn-c);
+    align-content: end;
+    gap: var(--space-4);
+    padding: var(--space-4) var(--space-4) 0;
+    border-radius: var(--radius-l) var(--radius-l) 0 0;
+    border-block-end: 0.4rem solid color-mix(in oklab, var(--art-ink) 86%, var(--art-paper));
+    background: color-mix(in oklab, var(--k) calc(var(--room-tint) + 6%), var(--room-base));
+  }
+  .snav__me p {
+    display: grid;
+    line-height: 1.45;
+  }
+  .snav__me span {
+    font-size: var(--fs-s);
+    color: var(--c-fg-muted);
+  }
+  .snav__me strong {
+    font-size: var(--fs-l);
+  }
+  .snav__me :global(.room-art) {
+    max-inline-size: 20rem;
+    margin-inline: auto;
+  }
+  .snav__title {
+    font-size: var(--fs-l);
+    line-height: 1.4;
+  }
+  .snav__hint {
+    margin-block-end: var(--space-3);
+    font-size: var(--fs-s);
+    color: var(--c-fg-muted);
+  }
+  .snav__list {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .snav__card {
+    display: grid;
+    grid-template-columns: 7.5rem minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-4);
+    padding: var(--space-2);
     border-radius: var(--radius-m);
-    background: var(--c-bg-elev);
     color: var(--c-fg);
     text-decoration: none;
-    transition:
-      background var(--dur-2) ease,
-      border-color var(--dur-2) ease;
+    transition: background-color var(--dur-2) ease;
   }
   .snav__card:hover {
-    background: color-mix(in srgb, var(--sn-c) 8%, var(--c-bg-elev));
-    border-color: color-mix(in srgb, var(--sn-c) 40%, var(--c-border));
+    background: color-mix(in oklab, var(--k) calc(var(--room-tint) * 0.6), var(--room-base));
     color: var(--c-fg);
   }
-  .snav__layer {
-    font-size: var(--fs-xs);
-    color: var(--c-fg-subtle);
-    letter-spacing: 0.02em;
+  .snav__card:hover .snav__name {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .snav__art {
+    display: grid;
+    align-items: end;
+    overflow: hidden;
+    block-size: 4.6rem;
+    padding-inline: 0.35rem;
+    border-radius: var(--radius-s) var(--radius-s) 0 0;
+    border-block-end: 0.2rem solid color-mix(in oklab, var(--art-ink) 86%, var(--art-paper));
+    background: color-mix(in oklab, var(--k) var(--room-tint), var(--room-base));
+  }
+  .snav__art :global(.room-art) {
+    max-block-size: 4rem;
+  }
+  .snav__text {
+    display: grid;
+    gap: 1px;
   }
   .snav__name {
     font-weight: var(--fw-semibold);
-    line-height: 1.4;
+    line-height: 1.45;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
   }
+  .snav__layer,
   .snav__tag {
     font-size: var(--fs-s);
-    color: var(--c-fg-muted);
     line-height: 1.6;
+    color: var(--c-fg-muted);
   }
-  .snav__card :global(.snav__arrow) {
+  /* the energy line into and out of the room: downwards on phones, left to right on wide screens */
+  .snav__group--up + .snav__me::before,
+  .snav__me:has(+ .snav__group--down)::after {
+    content: '';
     position: absolute;
-    inset-inline-end: var(--space-4);
-    inset-block-start: 50%;
-    translate: 0 -50%;
-    color: var(--sn-c);
-    font-size: 1.15em;
+    background: repeating-linear-gradient(var(--dir), var(--art-glow) 0 9px, transparent 9px 16px);
+  }
+  @media (max-width: 999px) {
+    .snav__me::before,
+    .snav__me::after {
+      --dir: 0deg;
+      inset-inline-start: calc(50% - 0.15rem);
+      inline-size: 0.3rem;
+      block-size: var(--gap);
+    }
+    .snav__me::before {
+      inset-block-end: 100%;
+    }
+    .snav__me::after {
+      inset-block-start: calc(100% + 0.4rem);
+    }
+  }
+  @media (min-width: 1000px) {
+    .snav {
+      grid-template-columns: minmax(0, 1fr) minmax(15rem, 0.8fr) minmax(0, 1fr);
+      align-items: start;
+    }
+    .snav--one {
+      grid-template-columns: minmax(16rem, 0.6fr) minmax(0, 1fr);
+    }
+    .snav--one:has(.snav__group--up) {
+      grid-template-columns: minmax(0, 1fr) minmax(16rem, 0.6fr);
+    }
+    .snav__me::before,
+    .snav__me::after {
+      --dir: 90deg;
+      inset-block-start: 60%;
+      inline-size: var(--gap);
+      block-size: 0.3rem;
+    }
+    .snav__me::before {
+      inset-inline-end: 100%;
+    }
+    .snav__me::after {
+      inset-inline-start: 100%;
+    }
   }
 </style>

@@ -1,11 +1,12 @@
 ---
 /**
  * Segment × Taiwan-company matrix: one row per segment (chain order), columns 一線／二線／三線與新創,
- * cells hold company chips (largest first). Companies that list the segment as a secondary role
- * appear as dashed chips under 「兼營」. A real <table> on wide screens; stacked cards below 900px.
+ * cells hold company links (largest first). Companies that list the segment as a secondary role
+ * appear under 「兼營」. A real <table> on wide screens; stacked blocks below 900px.
  *   <TaiwanMatrix rows={taiwanMatrix(companies, sizes)} />
  */
 import TwChip from './TwChip.astro';
+import SegArt from '../trend/SegArt.astro';
 import { LAYERS, TIER_LABELS } from '../../lib/collections';
 import { segmentHref } from '../../lib/paths';
 import type { MatrixRow, Tier } from './taiwan-data';
@@ -34,14 +35,18 @@ const total = rows.reduce((n, r) => n + r.total, 0);
     <tbody>
       {
         rows.map((r) => (
-          <tr style={`--sc: ${r.seg.color}`} class:list={{ 'twm__row--empty': r.total === 0 }}>
+          <tr style={`--k: var(--hue-${r.seg.id})`} class:list={{ 'twm__row--empty': r.total === 0 }}>
             <th scope="row" class="twm__seg">
-              <a href={segmentHref(r.seg.id)} class="twm__seg-link">
-                <span class="twm__seg-no">{String(r.seg.order).padStart(2, '0')}</span>
-                <span class="twm__seg-name">{r.seg.title}</span>
-              </a>
-              <span class="twm__seg-meta">
-                {layerTitle(r.seg.layer)} · {r.total > 0 ? `${r.total} 家` : '尚無主要廠商'}
+              <span class="twm__seg-in">
+                <span class="twm__art">
+                  <SegArt id={r.seg.id} />
+                </span>
+                <span>
+                  <a href={segmentHref(r.seg.id)}>{r.seg.title}</a>
+                  <span class="twm__seg-meta">
+                    {layerTitle(r.seg.layer)} · {r.total > 0 ? `${r.total} 家` : '尚無主要廠商'}
+                  </span>
+                </span>
               </span>
             </th>
             {tiers.map((t) => (
@@ -76,96 +81,74 @@ const total = rows.reduce((n, r) => n + r.total, 0);
 </div>
 
 <style>
-  .twm {
-    min-width: 0;
-  }
   .twm__table {
     inline-size: 100%;
-    border-collapse: separate;
-    border-spacing: 0;
     font-size: var(--fs-s);
   }
-  .twm__table th,
-  .twm__table td {
+  .twm__table :is(th, td) {
+    padding: var(--space-3) var(--space-3) var(--space-3) 0;
+    border-block-end: 1px solid var(--c-border);
     text-align: start;
-    vertical-align: top;
+    vertical-align: middle;
   }
-  thead th {
-    padding: var(--space-2) var(--space-3);
-    font-size: var(--fs-xs);
-    font-weight: var(--fw-semibold);
-    letter-spacing: var(--tracking-wide);
-    color: var(--c-fg-muted);
-    border-block-end: 2px solid var(--c-border-strong);
+  .twm__table thead th {
+    padding-block: var(--space-2);
+    border-block-end: 2px solid var(--c-fg);
+    font-weight: var(--fw-bold);
     white-space: nowrap;
   }
-  tbody tr > * {
-    padding: var(--space-3);
-    border-block-end: 1px solid var(--c-border);
-  }
   .twm__seg {
-    position: relative;
-    inline-size: 15rem;
-    padding-inline-start: calc(var(--space-3) + 4px);
+    inline-size: 21rem;
     font-weight: var(--fw-regular);
   }
-  .twm__seg::before {
-    content: '';
-    position: absolute;
-    inset-block: var(--space-3);
-    inset-inline-start: 0;
-    inline-size: 4px;
-    border-radius: 2px;
-    background: var(--sc);
+  .twm__seg-in {
+    display: grid;
+    grid-template-columns: 6.6rem minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-4);
+    line-height: 1.5;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
   }
-  .twm__seg-link {
-    display: inline-flex;
-    gap: 0.5em;
-    align-items: baseline;
+  .twm__art {
+    padding: 0.35rem 0.4rem 0;
+    border-block-end: 0.25rem solid color-mix(in oklab, var(--art-ink) 86%, var(--art-paper));
+    border-radius: 6px 6px 0 0;
+    background: color-mix(in oklab, var(--k) var(--room-tint), var(--room-base));
+  }
+  .twm__seg a {
     color: var(--c-fg);
-    font-weight: var(--fw-semibold);
+    font-size: var(--fs-m);
+    font-weight: var(--fw-bold);
     text-decoration: none;
-    line-height: 1.45;
   }
-  .twm__seg-link:hover .twm__seg-name {
+  .twm__seg a:hover {
     color: var(--c-link);
     text-decoration: underline;
-  }
-  .twm__seg-no {
-    font-size: var(--fs-xs);
-    color: var(--c-fg-subtle);
-    font-variant-numeric: tabular-nums;
+    text-underline-offset: 0.2em;
   }
   .twm__seg-meta {
     display: block;
-    margin-block-start: 2px;
-    padding-inline-start: 1.6em;
-    font-size: var(--fs-xs);
-    color: var(--c-fg-subtle);
+    color: var(--c-fg-muted);
   }
   .twm__chips {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 0.3rem;
   }
   .twm__none {
     color: var(--c-fg-subtle);
   }
   .twm__sec {
-    background: color-mix(in srgb, var(--c-bg-sunken) 45%, transparent);
-  }
-  .twm__row--empty .twm__seg-link {
-    color: var(--c-fg-muted);
+    inline-size: 13rem;
   }
 
-  /* Stacked cards on narrow screens */
+  /* Stacked on narrow screens */
   @media (max-width: 899px) {
     .twm__table,
-    .twm__table tbody,
-    .twm__table tr,
-    .twm__table th,
-    .twm__table td {
+    .twm__table :is(tbody, tr, th, td) {
       display: block;
+      inline-size: auto;
     }
     .twm__table thead {
       position: absolute;
@@ -174,49 +157,31 @@ const total = rows.reduce((n, r) => n + r.total, 0);
       overflow: hidden;
       clip-path: inset(50%);
     }
+    .twm__table :is(tbody, tr, th, td) {
+      border: 0;
+      padding: 0;
+    }
     .twm__table tbody {
       display: grid;
-      gap: var(--space-3);
+      gap: var(--space-6);
     }
     .twm__table tr {
-      border: 1px solid var(--c-border);
-      border-inline-start: 4px solid var(--sc);
-      border-radius: var(--radius-m);
-      background: var(--c-bg-elev);
-      overflow: hidden;
-    }
-    tbody tr > * {
-      border-block-end: 0;
-      padding: var(--space-2) var(--space-4);
-    }
-    .twm__seg {
-      inline-size: auto;
-      padding: var(--space-3) var(--space-4) var(--space-2);
-    }
-    .twm__seg::before {
-      display: none;
+      display: grid;
+      gap: var(--space-2);
     }
     .twm__table td {
       display: grid;
-      grid-template-columns: 5.5em minmax(0, 1fr);
+      grid-template-columns: 5.2em minmax(0, 1fr);
       gap: var(--space-2);
-      align-items: start;
     }
     .twm__table td::before {
       content: attr(data-label);
-      padding-block-start: 0.35em;
-      font-size: var(--fs-xs);
+      padding-block-start: 0.25em;
       font-weight: var(--fw-semibold);
       color: var(--c-fg-muted);
     }
-    .twm__table td:last-child {
-      padding-block-end: var(--space-3);
-    }
-    .twm__cell--empty {
-      display: none !important;
-    }
-    .twm__sec {
-      background: none;
+    .twm__table .twm__cell--empty {
+      display: none;
     }
   }
 </style>

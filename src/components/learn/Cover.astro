@@ -1,0 +1,46 @@
+---
+/**
+ * Picture part of a card: the drawing of a learning article (or the room of a segment) standing on a floor line in a
+ * tinted room. Decorative; the card supplies the text. Still by default, because several stand side by side.
+ *   <Cover slug="what-is-llm" />      <Cover segment="memory-storage" />
+ */
+import type { SegmentId } from '../../lib/collections';
+import LearnArt from './LearnArt.astro';
+import { LEARN_ART } from './learn-art';
+
+interface Props {
+  slug?: string | undefined;
+  segment?: SegmentId | undefined;
+  class?: string | undefined;
+}
+const { slug, segment, class: className } = Astro.props;
+const hue = (slug && LEARN_ART[slug]?.hue) || segment;
+---
+
+<div class:list={['cover', className]} style={hue ? `--room: var(--hue-${hue})` : undefined} aria-hidden="true">
+  <LearnArt slug={slug} segment={segment} still />
+</div>
+
+<style>
+  @layer components {
+    .cover {
+      display: grid;
+      align-items: end;
+      aspect-ratio: 16 / 10;
+      padding: 7% 7% 0;
+      background: color-mix(in oklab, var(--room, var(--c-accent)) var(--room-tint), var(--room-base));
+      border-block-end: 0.375rem solid color-mix(in oklab, var(--art-ink) 86%, var(--art-paper));
+      overflow: hidden;
+    }
+    .cover > :global(svg) {
+      display: block;
+      inline-size: 100%;
+      block-size: 100%;
+      min-block-size: 0;
+      margin-block-end: -1px;
+    }
+    .cover > :global(.learn-art--still *) {
+      animation: none;
+    }
+  }
+</style>

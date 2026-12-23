@@ -1,0 +1,398 @@
+---
+/**
+ * 晶片平面圖: one AI accelerator die seen from above, followed from plan to photomasks.
+ * Steps follow meta.json: 0 總覽 (finished die), 1 規格與 IP (parts list: in-house or licensed), 2 RTL 設計 (code → one SM →
+ * many copies), 3 邏輯合成 (cell library → unplaced netlist), 4 佈局繞線 (plan, place, clock, route), 5 簽核驗證 (power
+ * grid, IR drop, checks), 6 設計定案 (one mask per layer). Drawings: ../chip-floorplan.ts. Quantities are illustrative.
+ */
+import { glossaryHref } from '../../../lib/paths';
+import type { PlateArtProps } from '../registry';
+import * as C from '../chip-floorplan';
+
+type Props = PlateArtProps;
+const IP = '多為授權 IP';
+const pct = (y: number) => `${Math.round(((y + C.DIE.edge) / (C.DIE.h + 2 * C.DIE.edge)) * 1000) / 10}%`;
+const KEYS = [
+  { id: 'hbm-phy', side: 'l', y: 42, hue: C.HUE.hbm, name: 'HBM PHY 與控制器', note: '和旁邊的 HBM 對接', by: IP, term: 'hbm' },
+  { id: 'serdes', side: 'l', y: 250, hue: C.HUE.serdes, name: 'SerDes', note: '晶片對晶片的高速出口', by: IP, term: 'serdes' },
+  { id: 'pcie-cxl', side: 'r', y: 288, hue: C.HUE.pcie, name: 'PCIe／CXL', note: '連主機 CPU 與網路卡', by: IP, term: 'pcie' },
+  { id: 'cpu-complex', side: 'r', y: 348, hue: C.HUE.cpu, name: 'CPU 管理子系統', note: '開機、安全、電源', by: IP, term: 'risc-v' },
+  { id: 'clock-sensors', side: 'r', y: 405, hue: C.HUE.clock, name: '時脈與感測器', note: '打拍子、量溫度', by: IP, term: 'silicon-ip' },
+];
+const PILLS = [
+  { id: 'compute-cores', x: 198, y: 124, name: '運算核心', by: '多為自研', kind: 'own', term: 'tensor-core' },
+  { id: 'l2-cache', x: 380, y: 160, name: 'L2 快取', by: '自研或授權', kind: 'mix', term: 'sram' },
+  { id: 'noc', x: 562, y: 250, name: 'NoC 網路', by: '自研或授權', kind: 'mix', term: undefined },
+];
+const SPEC = ['算力', '記憶體頻寬', '對外介面', 'PPA：功耗、效能、面積'];
+const PARTS = [
+  { c: 'a', hue: C.HUE.compute, name: 'Tensor Core', note: '矩陣乘法' },
+  { c: 'b', hue: C.HUE.compute, name: '暫存器檔', note: '手邊的資料' },
+  { c: 'g', hue: C.HUE.compute, name: '排程器', note: '分派工作' },
+  { c: 'a', hue: C.HUE.l2, name: 'L1／共享記憶體', note: '整個 SM 共用' },
+];
+const STAGES = [
+  { n: 1, name: '平面規劃', note: '先定區塊的位置' },
+  { n: 2, name: '擺放標準單元', note: '排進等高的 row' },
+  { n: 3, name: '時脈樹', note: '時脈同時送到每個正反器' },
+];
+const INKS = [
+  { v: `--hue-${C.HUE.compute}`, name: '邏輯閘' },
+  { v: `--hue-${C.HUE.ff}`, name: '正反器' },
+  { v: '--art-glow', name: '時脈樹' },
+  { v: `--hue-${C.HUE.m2}`, name: '橫走金屬' },
+  { v: `--hue-${C.HUE.m3}`, name: '直走金屬' },
+  { v: '--art-paper', name: '通孔' },
+  { v: '--hue-foundry-packaging', name: 'VDD 軌' },
+  { v: '--art-metal', name: 'VSS 軌' },
+];
+---
+
+<div class="cf">
+  <svg class="cf__defs art" aria-hidden="true"><defs set:html={C.defs()} /></svg>
+
+  <div class="cf__scene cf__top" data-show="0 1">
+    <div class="cf__map">
+      <svg class="art" data-show="0" viewBox="0 -62 760 624" role="img" aria-label="AI 加速器晶粒的俯視圖：左右兩大片運算核心，中央是 L2 快取，上下兩條長邊是 HBM PHY，左右短邊是 SerDes、PCIe、CPU 管理子系統與時脈" set:html={C.stacks() + '<use href="#cf-die"/>'} />
+      <svg class="art" data-show="1" viewBox="0 -62 760 624" role="img" aria-label="同一張平面圖畫成零件清單：運算核心是自己畫的藍圖，HBM PHY、SerDes、PCIe、CPU 與時脈像買來的包裹，L2 快取與 NoC 兩種都有" set:html={C.ghosts() + C.plan()} />
+      {PILLS.map((p) => {
+        const at = `left:${Math.round(p.x / 7.6 * 10) / 10}%;top:${pct(p.y)}`;
+        return (
+          <a class:list={['cf__pill', `cf__pill--${p.kind}`]} style={at} href={p.term ? glossaryHref(p.term) : undefined} data-hotspot={p.id}>
+            <b>{p.name}</b><span data-show="1">{p.by}</span>
+          </a>
+        );
+      })}
+    </div>
+    <ul class="cf__keys" role="list">
+      <li class="cf__key cf__key--l" data-show="0" style={`--k:var(--hue-${C.HUE.hbm});--y:${pct(-30)}`}><a href={glossaryHref('hbm')}><b>HBM 堆疊</b><span>放在晶粒旁邊</span></a></li>
+      {KEYS.map((k) => (
+        <li class:list={['cf__key', `cf__key--${k.side}`]} style={`--k:var(--hue-${k.hue});--y:${pct(k.y)}`}>
+          <a href={glossaryHref(k.term)} data-hotspot={k.id}><b>{k.name}</b><span data-show="0">{k.note}</span><span class="cf__by" data-show="1">{k.by}</span></a>
+        </li>
+      ))}
+    </ul>
+    <div class="cf__spec" data-show="1">
+      <b>規格書</b>
+      <ul role="list">{SPEC.map((s) => <li>{s}</li>)}</ul>
+    </div>
+  </div>
+
+  <div class="cf__scene cf__rtl" data-show="2">
+    <section class="cf__panel" style={`--k:var(--hue-${C.HUE.tool})`}>
+      <p class="cf__h"><i>1</i>用程式寫出行為<span>每個時脈做一次乘加</span></p>
+      <div class="cf__screen">
+        <p class="cf__win">程式碼</p>
+        <pre class="cf__code"><code><em>// 一個乘加單元</em>{'\n'}<b>always_ff</b><i> @(</i><b>posedge</b><i> clk)</i>{'\n'}<i>  acc &lt;= acc + a * b;</i></code></pre>
+        <p class="cf__win">模擬波形</p>
+        <svg class="art" viewBox="0 0 430 152" role="img" aria-label="模擬波形：a、b 依序是 2 和 3、4 和 5、5 和 6，累加結果 acc 從 0 變成 6、26、56" set:html={C.wave()} />
+      </div>
+      <svg class="art cf__desk" viewBox="0 0 460 120" aria-hidden="true" set:html={C.desk()} />
+    </section>
+    <section class="cf__panel" style={`--k:var(--hue-${C.HUE.compute})`}>
+      <p class="cf__h"><i>2</i>做好一個 SM，複製很多份<span>黃框是這段程式描述的單元</span></p>
+      <div class="cf__sm">
+        <svg class="art" viewBox="0 0 260 250" role="img" aria-label="放大的一個 SM：四個處理區塊各有 Tensor Core、暫存器檔與排程器，下方是共用的 L1">
+          <Fragment set:html={C.bigSm()} />
+          <rect x="16.500" y="16.500" width="11.400" height="12" rx="1.500" class="cf-mark" />
+        </svg>
+        <ul class="cf__parts" role="list">{PARTS.map((p) => <li style={`--k:var(--hue-${p.hue})`}><svg class="art" viewBox="0 0 14 14" aria-hidden="true"><rect width="14" height="14" rx="2" class={p.c} /></svg><b>{p.name}</b><span>{p.note}</span></li>)}</ul>
+      </div>
+      <div class="cf__copies">
+        <span class="cf__carry">複製<i aria-hidden="true">▾</i></span>
+        <svg class="art" viewBox="0 0 760 500" role="img" aria-label="整顆晶粒：同一個 SM 重複排滿左右兩大片"><use href="#cf-die" /><rect x="446" y="256" width="37" height="36" rx="2" class="cf-mark" /></svg>
+      </div>
+    </section>
+  </div>
+
+  <div class="cf__scene cf__syn" data-show="3">
+    <section class="cf__panel" style={`--k:var(--hue-${C.HUE.tool})`}>
+      <p class="cf__h"><i>1</i>給工具的材料</p>
+      <pre class="cf__code"><code>acc &lt;= acc + a * b;</code></pre>
+      <p class="cf__limits"><span>時序限制</span><span>面積限制</span></p>
+      <p class="cf__sub">標準元件庫</p>
+      <ul class="cf__shelf" role="list">
+        {C.LIBRARY.map((c) => <li><svg class="art" viewBox="0 0 112 40" aria-hidden="true"><g transform={`translate(${(112 - C.cellWidth(c.k)) / 2} 0)`} set:html={C.cellTile(c.k)} /></svg><p><b>{c.name}</b><span>{c.note}</span></p></li>)}
+      </ul>
+    </section>
+    <section class="cf__panel cf__panel--wide" style={`--k:var(--hue-${C.HUE.compute})`}>
+      <span class="cf__carry cf__carry--side">合成<i aria-hidden="true">▸</i></span>
+      <p class="cf__h"><i>2</i>閘級網表<span>知道誰連到誰，還沒有位置</span></p>
+      <svg class="art" viewBox="8 20 636 486" role="img" aria-label="標準單元散在空中，用細線連成電路，還沒有排整齊" set:html={C.netlist()} />
+    </section>
+  </div>
+
+  <div class="cf__scene cf__pnr" data-show="4">
+    <ol class="cf__stages" role="list">
+      {STAGES.map((s) => (
+        <li class="cf__panel" style={`--k:var(--hue-${C.HUE.tool})`}>
+          <p class="cf__h"><i>{s.n}</i>{s.name}<span>{s.note}</span></p>
+          {s.n === 1 ? <svg class="art" viewBox="0 0 76 50" role="img" aria-label="平面規劃：各區塊的位置，黃框是接下來放大的地方" set:html={C.mini([54, 24, 9, 6.2])} /> : <svg class="art" viewBox="0 58 636 324" role="img" aria-label={s.n === 2 ? '標準單元排進一列列等高的 row' : '黃色的時脈樹從中央分岔，連到 16 個正反器'} set:html={s.n === 2 ? C.placed() : C.clocked()} />}
+        </li>
+      ))}
+    </ol>
+    <section class="cf__panel cf__panel--wide" style={`--k:var(--hue-${C.HUE.compute})`}>
+      <p class="cf__h"><i>4</i>繞線與填充<span>一層橫走、一層直走，換層的地方打通孔</span></p>
+      <svg class="art" viewBox="0 0 636 440" role="img" aria-label="完成繞線的一小塊邏輯：標準單元上方有橫向與直向的金屬線、通孔與時脈樹" set:html={C.routed()} />
+      <ul class="cf__inks" role="list">{INKS.map((k) => <li><i style={`background:var(${k.v})`} />{k.name}</li>)}</ul>
+    </section>
+  </div>
+
+  <div class="cf__scene cf__sign" data-show="5">
+    <div class="cf__die">
+      <p class="cf__h">送廠前的最後檢查<span>蓋上頂層供電網，看每一處的電壓夠不夠穩</span></p>
+      <div class="cf__map">
+      <svg class="art" viewBox="0 0 760 500" role="img" aria-label="晶粒蓋上頂層供電網與凸塊，左半部運算核心的壓降最大，以暖色表示" set:html={C.signoff()} />
+      <b class="cf__pill" style="left:50.5%;top:81%">這裡壓降最大（示意）</b>
+      </div>
+      <ul class="cf__inks" role="list"><li><i class="dot" style="background:var(--art-glow)" />VDD 凸塊與金屬條</li><li><i class="dot" style="background:var(--art-metal)" />VSS 凸塊與金屬條</li></ul>
+    </div>
+    <ul class="cf__checks" role="list">
+      {C.CHECKS.map((c) => (
+        <li>
+          <p class="cf__cn"><svg class="art" viewBox="0 0 24 24" role="img" aria-label={c.ok ? '通過' : '要修'}><circle cx="12" cy="12" r="12" class={c.ok ? 'leaf' : 'g'} /><path d={c.ok ? 'M6.5 12.5l4 4l7.5 -8.5' : 'M12 5.5v8M12 18v.1'} class={c.ok ? 'cf-tick2' : 'cf-tick2 cf-tick2--w'} /></svg>{c.name}</p>
+          <svg class="art" viewBox="0 0 300 66" aria-hidden="true" set:html={c.svg()} />
+          <p>{c.note}</p>
+        </li>
+      ))}
+    </ul>
+  </div>
+
+  <div class="cf__scene cf__tape" data-show="6">
+    <section class="cf__panel" style={`--k:var(--hue-${C.HUE.compute})`}>
+      <p class="cf__h"><i>1</i>拆成一層一層<span>每一層圖形各做成光罩（只畫出五層）</span></p>
+      <div class="cf__stack">
+        <svg class="art" viewBox={`0 0 ${C.SHEETS.w} ${C.SHEETS.h}`} role="img" aria-label="最上面是完整佈局，往下拆成五片光罩：供電網、直走金屬層、橫走金屬層、通孔層與電晶體層" set:html={C.masks()} />
+        <ol role="list">{C.LAYERS.map((l, i) => <li style={`top:${Math.round(((C.SHEETS.top + i * C.SHEETS.gap + 12) / C.SHEETS.h) * 1000) / 10}%`}><b>{l.name}</b><span>{l.note}</span></li>)}</ol>
+      </div>
+    </section>
+    <section class="cf__panel cf__fab" style="--k:var(--hue-foundry-packaging)">
+      <span class="cf__carry cf__carry--side">光罩<i aria-hidden="true">▸</i></span>
+      <p class="cf__h"><i>2</i>晶圓廠開始製造<span>要改設計，就得重做光罩</span></p>
+      <svg class="art" viewBox="0 0 300 504" role="img" aria-label="晶圓廠用光把光罩上的圖形，一格一格印到晶圓上" set:html={C.expose()} />
+    </section>
+  </div>
+</div>
+
+<style is:inline>
+@layer components {
+  .cf { position: relative; padding: clamp(.6rem, 1.6cqi, 1.1rem); line-height: 1.4; }
+  .cf p, .cf ul, .cf ol, .cf pre { margin: 0; padding: 0; }
+  .cf ul, .cf ol { list-style: none; }
+  .cf svg { display: block; inline-size: 100%; block-size: auto; }
+  .cf .cf__defs { position: absolute; inline-size: 0; block-size: 0; }
+  .cf a { color: inherit; text-decoration: none; }
+  .cf a[href]:is(:hover, :focus-visible) b { text-decoration: underline; text-underline-offset: .2em; }
+  .cf a:focus-visible { outline: 3px solid var(--c-focus); outline-offset: 2px; border-radius: 4px; }
+  .cf-lane { opacity: .35; }
+  /* the pause button cannot reach into <use>, a custom property can */
+  .art .cf-fl { animation-play-state: var(--cf-play, running); }
+  :where(.cf) :is(i, em) { text-emphasis: none; -webkit-text-emphasis: none; } /* articles put emphasis dots under <i> */
+  [data-paused] .cf { --cf-play: paused; }
+  .art .cf-edge { fill: none; stroke: var(--kd); stroke-width: 2.5; opacity: .55; }
+  .art .cf-draft { stroke-dasharray: 5 4; stroke-width: 1.4; }
+  .art .cf-grid { fill: url(#cf-gr); }
+  .cf-hair { fill: none; stroke: color-mix(in oklab, var(--art-ink) 16%, var(--art-paper)); stroke-width: .8; }
+  .cf-street { fill: none; stroke: var(--hue-ai-accelerators); stroke-width: 5; }
+  .cf-street--b { stroke: var(--hue-semi-equipment-materials); stroke-dasharray: 11 11; }
+  .art .cf-tick { stroke-width: 1.3; }
+  .cf-mark { fill: none; stroke: var(--art-glow); stroke-width: 3; }
+  .cf-w { fill: #fff; font: 600 15px/1 var(--font-mono); text-anchor: middle; }
+  .cf-w--l { fill: #c9d4ee; text-anchor: end; }
+  .cf-dash { fill: none; stroke: #6d7d9c; stroke-width: 1; stroke-dasharray: 3 4; }
+  .art .cf-clk { stroke-width: 2.4; stroke-linejoin: miter; }
+  .art .cf-net { stroke-width: 1.8; opacity: .55; }
+  .cf-m { fill: none; stroke-width: 5; }
+  .cf-m2 { stroke: var(--hue-memory-storage); }
+  .cf-m3 { stroke: var(--hue-datacenter-infra); }
+  .cf-tree { fill: none; stroke: var(--art-glow); stroke-width: 5; stroke-linejoin: round; }
+  .cf-pdn { fill: none; stroke: var(--ka); stroke-width: 18; }
+  .cf-gate { fill: none; stroke: var(--hue-ai-accelerators); stroke-width: 3.5; }
+  .cf-fin { fill: color-mix(in oklab, var(--hue-ai-accelerators) 58%, var(--art-paper)); }
+  .cf-glass { fill: color-mix(in oklab, var(--k) 14%, var(--art-paper)); }
+  .cf-solo { fill: none; stroke: var(--ka); stroke-width: 11; }
+  .cf-solo.a { stroke-width: 9; }
+  .cf-solo--b { stroke-width: 16; }
+  .cf-ghost { fill: none; stroke: var(--hue-memory-storage); stroke-width: 2.5; stroke-dasharray: 9 7; }
+  .cf-ray { fill: var(--art-glow); opacity: .4; }
+  .cf-ray--b { opacity: .75; }
+  .cf-lens { fill: none; stroke: var(--art-ink); stroke-width: 13; stroke-linecap: round; }
+  .cf-lens--h { stroke-width: 22; }
+  .cf .cf-lens--o { stroke: var(--art-paper); stroke-width: 28; }
+  .cf circle.cf-lens--o { stroke-width: 18; }
+  .cf-lens--in { stroke: var(--art-paper); stroke-width: 5; }
+  .art .cf-strap { stroke-width: 4; opacity: .9; }
+  .cf-heat { opacity: .82; }
+  .cf-heat0 { fill: #ffd98a; }
+  .cf-heat1 { fill: #f79a4b; }
+  .cf-heat2 { fill: #e8483f; }
+  .cf .cf-tick2--w { stroke: #201600; }
+  .cf-tick2 { fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+
+  .cf__scene { display: grid; gap: .75rem; }
+  .cf__panel { position: relative; display: flex; flex-direction: column; gap: .65rem; min-inline-size: 0; padding: .8rem .9rem .9rem; border-radius: var(--radius-m); background: color-mix(in oklab, var(--k) var(--room-tint), var(--room-base)); }
+  .cf__h { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .5rem; font-size: 1rem; font-weight: 700; color: var(--c-fg); }
+  .cf__h i { display: grid; place-items: center; inline-size: 1.45rem; block-size: 1.45rem; border-radius: 50%; background: color-mix(in oklab, var(--art-ink) 86%, var(--art-paper)); color: #fff; font-size: .82rem; font-style: normal; }
+  .cf__h span { font-size: .84rem; font-weight: 400; color: var(--c-fg-muted); }
+
+  .cf__carry { position: absolute; z-index: 1; padding: .12rem .75rem; border-radius: var(--radius-pill); background: var(--art-glow); color: #201600; font-size: .86rem; font-weight: 700; }
+  .cf__carry i { margin-inline-start: .3rem; font-style: normal; }
+  .cf__carry--side { inset-inline-start: -.4rem; inset-block-start: 50%; translate: -50% -50%; }
+
+  /* 0 finished die, 1 parts list */
+  .cf__top { position: relative; gap: 0; margin-block: calc(clamp(.6rem, 1.6cqi, 1.1rem) * -1); padding-inline: 9.6rem; }
+  .cf__map { position: relative; }
+  .cf__pill { position: absolute; translate: -50% -50%; display: grid; justify-items: center; padding: .2rem .65rem; border-radius: var(--radius-m); background: var(--art-paper); font-size: .92rem; line-height: 1.35; white-space: nowrap; }
+  .cf .cf__pill { color: #131a30; }
+  .cf__pill span { font-size: .8rem; }
+  .cf__key { position: absolute; inset-block-start: var(--y); translate: 0 -50%; inline-size: 8.9rem; }
+  .cf__key--l { inset-inline-start: 0; text-align: end; }
+  .cf__key--r { inset-inline-end: 0; }
+  .cf__key a { display: grid; gap: .05rem; }
+  .cf__key b { font-size: .95rem; line-height: 1.35; }
+  .cf__key span { font-size: .82rem; line-height: 1.35; color: var(--c-fg-muted); }
+  .cf__key .cf__by::before, .cf__pill span::before { content: ''; display: inline-block; inline-size: .7rem; block-size: .7rem; margin-inline-end: .35rem; border-radius: 2px; vertical-align: -.06rem; background: var(--hue-semi-equipment-materials); }
+  .cf .cf__pill--own span::before { background: var(--hue-ai-accelerators); }
+  .cf .cf__pill--mix span::before { background: linear-gradient(135deg, var(--hue-ai-accelerators) 50%, var(--hue-semi-equipment-materials) 50%); }
+  /* pointing at a name lights up its block; custom properties reach into <use>, selectors do not */
+  .cf__top:has([data-hotspot]:is(:hover, :focus-visible, .is-focus)) { --o: .22; }
+  .cf__top:has([data-hotspot='compute-cores']:is(:hover, :focus-visible, .is-focus)) { --o-compute: 1; }
+  .cf__top:has([data-hotspot='l2-cache']:is(:hover, :focus-visible, .is-focus)) { --o-l2: 1; }
+  .cf__top:has([data-hotspot='noc']:is(:hover, :focus-visible, .is-focus)) { --o-noc: 1; }
+  .cf__top:has([data-hotspot='hbm-phy']:is(:hover, :focus-visible, .is-focus)) { --o-hbm: 1; }
+  .cf__top:has([data-hotspot='serdes']:is(:hover, :focus-visible, .is-focus)) { --o-serdes: 1; }
+  .cf__top:has([data-hotspot='pcie-cxl']:is(:hover, :focus-visible, .is-focus)) { --o-pcie: 1; }
+  .cf__top:has([data-hotspot='cpu-complex']:is(:hover, :focus-visible, .is-focus)) { --o-cpu: 1; }
+  .cf__top:has([data-hotspot='clock-sensors']:is(:hover, :focus-visible, .is-focus)) { --o-clock: 1; }
+  .cf-compute { opacity: var(--o-compute, var(--o, 1)); }
+  .cf-l2 { opacity: var(--o-l2, var(--o, 1)); }
+  .cf-noc { opacity: var(--o-noc, var(--o, 1)); }
+  .cf-hbm { opacity: var(--o-hbm, var(--o, 1)); }
+  .cf-serdes { opacity: var(--o-serdes, var(--o, 1)); }
+  .cf-pcie { opacity: var(--o-pcie, var(--o, 1)); }
+  .cf-cpu { opacity: var(--o-cpu, var(--o, 1)); }
+  .cf-clock { opacity: var(--o-clock, var(--o, 1)); }
+  .cf__spec { position: absolute; inset-inline-start: 0; inset-block-end: 6%; inline-size: 8.9rem; padding: .7rem .8rem; border-radius: var(--radius-m); background: var(--room-base); }
+  .cf__spec b { font-size: .95rem; }
+  .cf__spec li { font-size: .82rem; line-height: 1.4; padding-block: .3rem; border-block-start: 1px solid var(--c-border); }
+
+  /* 2 RTL */
+  .cf__rtl { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); }
+  .cf__code { overflow: hidden; border-radius: var(--radius-m); background: var(--art-night); color: #e7ebf3; font: 500 1.3rem/1.75 var(--font-mono); }
+  .cf__syn .cf__code { font-size: .95rem; }
+  .cf .cf__code { padding: .6rem .9rem; }
+  .cf__code i { font-style: normal; }
+  .cf__code em { font-style: normal; color: #9fb0d0; }
+  .cf__code b { font-weight: 600; color: #c9a6ff; }
+  .cf__win { font-size: .8rem; font-weight: 600; color: #c9d4ee; background: color-mix(in oklab, var(--art-metal) 24%, var(--art-night)); }
+  .cf .cf__win { padding: .25rem .8rem; }
+  .cf__screen { flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: .5rem; padding: 0 0 .5rem; border: .5rem solid color-mix(in oklab, var(--art-ink) 86%, var(--art-paper)); border-radius: 10px; background: var(--art-night); }
+  .cf__desk { margin-block: 0 -.9rem; }
+  .cf__sm { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .9fr); gap: 1.1rem; align-items: center; }
+  .cf__copies { position: relative; }
+  .cf__copies .cf__carry { inset-inline-start: 25%; inset-block-start: -.2rem; translate: -50% -50%; }
+  .cf__parts { display: grid; gap: .7rem; }
+  .cf__parts li { display: grid; grid-template-columns: 1rem 1fr; gap: 0 .5rem; align-items: center; }
+  .cf__parts svg { inline-size: 1rem; }
+  .cf__parts b { font-size: .92rem; }
+  .cf__parts span { grid-column: 2; font-size: .82rem; color: var(--c-fg-muted); }
+
+  /* 3 synthesis */
+  .cf__syn { grid-template-columns: minmax(0, 1fr) minmax(0, 2.35fr); }
+  .cf__limits { display: flex; gap: .5rem; }
+  .cf__limits span { flex: 1; padding: .3rem .5rem; border-radius: var(--radius-m); background: var(--room-base); font-size: .85rem; text-align: center; }
+  .cf__sub { font-size: .95rem; font-weight: 700; }
+  .cf__shelf { display: grid; gap: .1rem; flex: 1; align-content: space-between; }
+  .cf__shelf li { display: grid; grid-template-columns: 5.6rem 1fr; gap: .7rem; align-items: end; padding-block-end: .3rem; border-block-end: .35rem solid color-mix(in oklab, var(--k) 55%, var(--room-base)); }
+  .cf__shelf p { display: grid; font-size: .82rem; line-height: 1.35; color: var(--c-fg-muted); }
+  .cf__shelf b { font-size: .92rem; color: var(--c-fg); }
+
+  /* 4 place and route */
+  .cf__pnr { grid-template-columns: minmax(0, 1fr) minmax(0, 2.42fr); }
+  .cf__stages { display: grid; gap: .75rem; }
+  .cf__stages .cf__panel { gap: .45rem; padding: .6rem .7rem .7rem; }
+  .cf__stages .cf-mark { stroke-width: 1.3; }
+  .cf__stages .cf__panel > svg { block-size: 7.9rem; margin-block: auto; }
+  .cf__inks { display: flex; flex-wrap: wrap; gap: .3rem 1.1rem; font-size: .85rem; }
+  .cf__inks li { display: inline-flex; align-items: center; gap: .4rem; }
+  .cf__inks i { inline-size: .8rem; block-size: .8rem; border-radius: 2px; }
+  .cf__inks .dot { border-radius: 50%; }
+
+  /* 5 signoff */
+  .cf__sign { grid-template-columns: minmax(0, 2.55fr) minmax(0, 1fr); }
+  .cf__die { position: relative; display: grid; gap: .7rem; align-content: center; }
+  .cf__checks { display: grid; gap: .75rem; }
+  .cf__checks li { display: grid; align-content: space-between; gap: .5rem; padding: .8rem .9rem; border-radius: var(--radius-m); background: var(--room-base); }
+  .cf .cf__cn svg { inline-size: 1.4rem; }
+  .cf__checks .art .sn { stroke: var(--c-fg); }
+  .cf__checks .art .n { fill: var(--c-fg); }
+  .cf-rest { fill: color-mix(in oklab, var(--c-fg) 22%, transparent); }
+  .cf__checks p { font-size: .85rem; color: var(--c-fg-muted); }
+  .cf__checks .cf__cn { display: flex; align-items: center; gap: .5rem; font-size: 1rem; font-weight: 700; color: var(--c-fg); }
+
+  /* 6 tape-out */
+  .cf__tape { grid-template-columns: minmax(0, 2.35fr) minmax(0, 1fr); }
+  .cf__stack { position: relative; padding-inline-end: 7.6rem; }
+  .cf__stack li { position: absolute; inset-inline-end: 0; inline-size: 7.2rem; translate: 0 -50%; display: grid; }
+  .cf__stack b { font-size: .95rem; }
+  .cf__stack span { font-size: .82rem; color: var(--c-fg-muted); }
+  .cf__stack, .cf__fab > svg, .cf__syn .cf__panel--wide > svg { margin-block: auto; }
+
+  @container plate (min-width: 58rem) {
+    .cf__scene:not(.cf__top) { min-block-size: 35.5rem; }
+  }
+  @container plate (max-width: 57.99rem) {
+    .cf__top { gap: .75rem; padding-inline: 0; margin-block-end: 0; }
+    .cf__keys { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .55rem .8rem; }
+    .cf__key { position: static; translate: none; inline-size: auto; text-align: start; }
+    .cf__key a { grid-template-columns: .8rem 1fr; column-gap: .45rem; align-items: center; }
+    .cf__key a::before { content: ''; block-size: .8rem; border-radius: 2px; background: var(--k); }
+    .cf__key span { grid-column: 2; font-size: .78rem; }
+    ai-plate[data-step='1'] .cf__key a::before { background: var(--hue-semi-equipment-materials); }
+    .cf__key .cf__by::before { display: none; }
+    .cf__spec { position: static; inline-size: auto; display: flex; flex-wrap: wrap; gap: .1rem .9rem; padding: .5rem .7rem; }
+    .cf__spec ul { display: contents; }
+    .cf__spec li { border: 0; padding: 0; }
+    .cf__stages .cf__panel > svg { block-size: 5.4rem; }
+    .cf-w { font-size: 16.5px; }
+  }
+  @container plate (max-width: 44rem) {
+    .cf-w { font-size: 17.8px; }
+    .cf__rtl, .cf__syn, .cf__pnr, .cf__sign, .cf__tape { grid-template-columns: minmax(0, 1fr); }
+    .cf__panel { padding: .7rem; }
+    .cf__carry--side { inset-inline-start: 50%; inset-block-start: -.35rem; }
+    .cf__carry--side i { display: inline-block; rotate: 90deg; }
+    .cf__map { margin-inline: -.3rem; }
+    .cf__pill { padding: .1rem .4rem; border-radius: 6px; font-size: .78rem; }
+    .cf__pill span { font-size: .7rem; }
+    .cf__pill span::before { display: none; }
+    .cf__keys { grid-template-columns: 1fr 1fr; }
+    .cf__key b { font-size: .84rem; }
+    .cf .cf__desk { display: none; }
+    .cf__code { font-size: 1.05rem; }
+    .cf__sm { gap: .7rem; }
+    .cf__parts { gap: .45rem; }
+    .cf__shelf { grid-template-columns: 1fr 1fr; gap: .5rem .7rem; }
+    .cf__shelf li { grid-template-columns: 1fr; gap: .2rem; }
+    .cf__shelf svg { block-size: 1.9rem; }
+    .cf__stages { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+    .cf__stages .cf__panel { padding: .45rem; }
+    .cf__stages .cf__h { flex-direction: column; align-items: start; gap: .25rem; font-size: .8rem; }
+    .cf__stages .cf__h span { display: none; }
+    .cf__stages .cf__panel > svg { block-size: 4.2rem; margin-block-start: auto; }
+    .cf__inks { gap: .25rem .8rem; font-size: .8rem; }
+    .cf__sign .cf__pill { font-size: .75rem; }
+    .cf__sign .cf__map { margin: 0; }
+    .cf__checks { gap: .5rem; }
+    .cf__checks li { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: .3rem .8rem; align-items: center; padding: .6rem .7rem; }
+    .cf__checks li > svg { grid-column: 1; grid-row: 1 / span 2; }
+    .cf__checks p { font-size: .78rem; }
+    .cf__checks .cf__cn { font-size: .88rem; }
+    .cf__stack { padding-inline-end: 5.3rem; }
+    .cf__stack li { inline-size: 5rem; }
+    .cf__stack b { font-size: .82rem; }
+    .cf__stack span { display: none; }
+    .cf__fab > svg { inline-size: 58%; margin-inline: auto; }
+  }
+}
+</style>

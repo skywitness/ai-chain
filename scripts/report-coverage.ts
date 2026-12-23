@@ -197,7 +197,8 @@ const scenes = {
   rows: SCENE_IDS.map((id) => ({
     id,
     folder: folders.includes(id),
-    index: existsSync(`${scenesDir}/${id}/index.ts`),
+    // drawn either by three.js (index.ts + posters) or as a 2D plate
+    index: existsSync(`${scenesDir}/${id}/index.ts`) || existsSync(`src/components/plates/art/${id}.astro`),
     meta: existsSync(`${scenesDir}/${id}/meta.json`),
     posters: (['light', 'dark'] as const).filter((t) => existsSync(resolve(posterDir, `${id}-${t}.webp`))),
   })),

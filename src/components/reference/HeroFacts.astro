@@ -1,0 +1,72 @@
+---
+/**
+ * Key figures under a PageHero title, read as one phrase each (「299 個名詞」); with `href` the figure is a link.
+ *   <HeroFacts items={[{ label: '名詞', value: 299, unit: '個' }]} />
+ * Default slot: one more <div><dt>…</dt><dd>…</dd></div>.
+ */
+export interface HeroFact {
+  label: string;
+  value: string | number;
+  unit?: string | undefined;
+  href?: string | undefined;
+}
+interface Props {
+  items: readonly HeroFact[];
+}
+const { items } = Astro.props;
+const fmt = (v: string | number) => (typeof v === 'number' ? v.toLocaleString('zh-TW') : v);
+---
+
+<dl class="hf" data-pagefind-ignore>
+  {
+    items.map((f) => (
+      <div>
+        <dt>{f.href ? <a href={f.href}>{f.label}</a> : f.label}</dt>
+        <dd>
+          <b>{fmt(f.value)}</b>
+          {f.unit && ` ${f.unit}`}
+        </dd>
+      </div>
+    ))
+  }
+  <slot />
+</dl>
+
+<style is:global>
+  @layer components {
+    .hf {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-1) var(--space-5);
+      margin: 0;
+    }
+    /* the term comes first in the list and last on screen */
+    .hf > div {
+      display: flex;
+      flex-direction: row-reverse;
+      align-items: baseline;
+      justify-content: flex-end;
+      position: relative;
+    }
+    .hf :is(dt, dd) {
+      margin: 0;
+      font-size: var(--fs-s);
+      line-height: 1.5;
+      color: var(--c-fg-muted);
+    }
+    .hf b {
+      margin-inline-end: 0.15em;
+      font-size: var(--fs-xl);
+      line-height: 1.2;
+      font-variant-numeric: tabular-nums;
+      color: var(--c-fg);
+    }
+    /* a linked figure is one target */
+    .hf a::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+    }
+
+  }
+</style>

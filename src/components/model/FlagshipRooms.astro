@@ -1,0 +1,151 @@
+---
+/**
+ * The strongest flagships as four rooms on one floor (same look as the cut-away building): drawing, name, score,
+ * price. Order and choice follow `positioning.capability`, like the table below it.
+ *
+ *   <FlagshipRooms families={llmFamilies} count={4} />
+ */
+import FamilyArt from './FamilyArt.astro';
+import { CAPABILITY_BENCHMARK } from '../../lib/scene-data/models';
+import { ORIGIN_LABELS, WEIGHTS_LABELS, benchmarkInfo, formatPricePair, formatScore, formatTokens, pickBenchmark, type FamilyView } from './model-data';
+
+interface Props {
+  families: FamilyView[];
+  count?: number | undefined;
+}
+const { families, count = 4 } = Astro.props;
+const info = benchmarkInfo(CAPABILITY_BENCHMARK);
+const rooms = families
+  .filter((f) => f.data && f.flagship)
+  .sort((a, b) => b.data!.positioning.capability - a.data!.positioning.capability)
+  .slice(0, count)
+  .map((f) => ({ f, v: f.flagship!, score: pickBenchmark(f.flagship, CAPABILITY_BENCHMARK) }));
+const shortLab = (name: string) => name.replace(/\s*[（(][^）)]*[）)]/g, '').trim() || name;
+---
+
+<ul class="rooms" role="list">
+  {
+    rooms.map(({ f, v, score }) => (
+      <li>
+        <a class="room" href={f.href} style={`--k: ${f.hue}`}>
+          <span class="room__head">
+            <span>
+              <strong class="room__name">{v.name}</strong>
+              <span class="room__lab">
+                {shortLab(f.labName)}・{ORIGIN_LABELS[f.origin] ?? f.origin}
+              </span>
+            </span>
+            {score && (
+              <span class="room__score">
+                <strong>{formatScore(score.score, info)}</strong>
+                <span>AA 指數 v5</span>
+              </span>
+            )}
+          </span>
+          <FamilyArt family={f} plain />
+        </a>
+        <p class="room__facts">
+          {f.price && <span>{formatPricePair(f.price)}</span>}
+          <span>{formatTokens(v.contextTokens)} tokens</span>
+          <span>{WEIGHTS_LABELS[v.weights] ?? v.weights}</span>
+        </p>
+      </li>
+    ))
+  }
+</ul>
+
+<style>
+  @layer components {
+    .rooms {
+      --wall: color-mix(in oklab, var(--art-ink) 86%, var(--art-paper));
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      margin: 0 0 var(--space-7);
+      padding: 0;
+      list-style: none;
+    }
+    .rooms > li {
+      display: grid;
+      grid-template-rows: 1fr auto;
+      min-width: 0;
+    }
+    .room {
+      display: grid;
+      align-content: space-between;
+      gap: var(--space-3);
+      padding: var(--space-4) var(--space-4) 0;
+      border-block: 0.5rem solid var(--wall);
+      border-inline-start: 0.3rem solid var(--wall);
+      background: color-mix(in oklab, var(--k) var(--room-tint), var(--room-base));
+      color: var(--c-fg);
+      text-decoration: none;
+      transition: background-color var(--dur-2) ease;
+    }
+    .rooms > li:last-child .room {
+      border-inline-end: 0.3rem solid var(--wall);
+    }
+    .room:is(:hover, :focus-visible) {
+      background: color-mix(in oklab, var(--k) calc(var(--room-tint) + 14%), var(--room-base));
+      color: var(--c-fg);
+    }
+    .room:focus-visible {
+      outline: 3px solid var(--c-focus);
+      outline-offset: -3px;
+    }
+    .room__head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: var(--space-1) var(--space-3);
+      font-size: var(--fs-s);
+      line-height: 1.4;
+    }
+    .room__name,
+    .room__lab,
+    .room__score > * {
+      display: block;
+    }
+    .room__name {
+      font-size: var(--fs-l);
+      line-height: 1.3;
+    }
+    .room:is(:hover, :focus-visible) .room__name {
+      text-decoration: underline;
+      text-decoration-thickness: 2px;
+      text-underline-offset: 0.2em;
+    }
+    .room__score strong {
+      font-size: var(--fs-2xl);
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+    }
+    .room__facts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 var(--space-3);
+      padding: var(--space-3) var(--space-3) 0 var(--space-4);
+      font-size: var(--fs-s);
+      color: var(--c-fg-muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .room__facts > :first-child {
+      font-weight: var(--fw-bold);
+      color: var(--c-fg);
+    }
+    @media (max-width: 899px) {
+      .rooms {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: var(--space-4) 0;
+      }
+      .rooms > li:nth-child(2n) .room {
+        border-inline-end: 0.3rem solid var(--wall);
+      }
+      .room {
+        padding: var(--space-3) var(--space-3) 0;
+      }
+      .room__facts {
+        padding-inline: var(--space-3) 0;
+      }
+    }
+  }
+</style>

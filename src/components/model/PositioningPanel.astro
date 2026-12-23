@@ -1,165 +1,353 @@
 ---
 /**
- * The family's coordinates in the model galaxy (capability, cost index, openness) as three meters,
- * with the method (computed / editorial), the date and the editors' note in a disclosure.
+ * Where a family stands among the families of its kind: a small map (cost index → right, capability → up) with this
+ * family in its own hue, next to the three coordinates in words, the method, the date and the editors' note.
  *
- *   <PositioningPanel positioning={data.positioning} kind={data.kind} />
- *   <PositioningPanel … layout="row" galaxyHref="/models/#galaxy" />   three meters side by side (main column)
+ *   <PositioningPanel family={family} families={families} mapHref="/models/#galaxy" />
  */
+import Icon from '../ui/Icon.astro';
 import { formatNumber } from '../../lib/format';
-import { OPENNESS_LABELS, opennessClass, type ModelData } from './model-data';
+import { KIND_LABELS, OPENNESS_LABELS, opennessClass, type FamilyView } from './model-data';
 
 interface Props {
-  positioning: ModelData['positioning'];
-  kind?: string | undefined;
-  /** stack: sidebar panel · row: three meters across (from 40rem) */
-  layout?: 'stack' | 'row' | undefined;
-  /** link to the galaxy scene, shown next to the method line */
-  galaxyHref?: string | undefined;
+  family: FamilyView;
+  families: FamilyView[];
+  /** link to the map of all families */
+  mapHref?: string | undefined;
 }
-const { positioning: p, kind = 'llm', layout = 'stack', galaxyHref } = Astro.props;
-const meters = [
-  { label: '綜合能力', value: p.capability, max: 100, text: formatNumber(p.capability), hint: '0–100，越高越強' },
-  { label: '成本指數', value: p.costIndex, max: 100, text: formatNumber(p.costIndex), hint: '0–100，越高越貴' },
-  { label: '開放程度', value: p.openness * 100, max: 100, text: OPENNESS_LABELS[opennessClass(p.openness)], hint: `${formatNumber(p.openness, { digits: 1 })}（0 封閉、1 完全開源）` },
+const { family, families, mapHref } = Astro.props;
+const p = family.data!.positioning;
+const llm = family.kind === 'llm';
+const kindLabel = KIND_LABELS[family.kind] ?? family.kind;
+
+const readings = [
+  { label: '綜合能力', text: formatNumber(p.capability), hint: '0–100，越高越強' },
+  { label: '成本指數', text: formatNumber(p.costIndex), hint: '0–100，越高越貴' },
+  { label: '開放程度', text: OPENNESS_LABELS[opennessClass(p.openness)], hint: `${formatNumber(p.openness, { digits: 1 })}（0 封閉、1 完全開源）` },
 ];
+
+// ── map: percent coordinates inside the plot ──
+const peers = families.filter((f) => f.kind === family.kind && f.data);
+const top = llm ? Math.ceil((Math.max(...peers.map((f) => f.data!.positioning.capability)) + 6) / 10) * 10 : 105;
+const shortName = (f: FamilyView) =>
+  f.data!.family
+    .split(/\s*[（(／]|\s+\/\s+/)[0]!
+    .trim()
+    .replace(/^Apple Foundation Models$/, 'Apple AFM');
+const spot = (f: FamilyView) => ({ x: 4 + f.data!.positioning.costIndex * 0.92, y: (f.data!.positioning.capability / top) * 100 });
+const widthOf = (s: string, size: number) => [...s].reduce((a, c) => a + (/[⺀-鿿]/.test(c) ? 1 : 0.58), 0) * size;
+const me = { ...spot(family), name: shortName(family) };
+const dots = peers.filter((f) => f.id !== family.id).map((f) => ({ ...spot(f), name: shortName(f), open: f.data!.positioning.openness >= 0.3 }));
+
+// Peer names only where they collide with nothing (percent of a plot about 600 × 340 px); strongest families first.
+interface Box { l: number; r: number; b: number; t: number }
+const [charW, lineH, dotW, dotH] = [2.35, 5.6, 2.6, 4.4];
+const around = (d: { x: number; y: number }, w: number, h: number): Box => ({ l: d.x - w / 2, r: d.x + w / 2, b: d.y - h / 2, t: d.y + h / 2 });
+const taken: Box[] = [...dots.map((d) => around(d, dotW, dotH)), around(me, 5.5, 9)];
+type Side = 'r' | 'l' | 't' | 'b';
+const sideBox = (d: { x: number; y: number }, w: number, side: Side, gap: number): Box => {
+  if (side === 'r') return { l: d.x + gap, r: d.x + gap + w, b: d.y - lineH / 2, t: d.y + lineH / 2 };
+  if (side === 'l') return { l: d.x - gap - w, r: d.x - gap, b: d.y - lineH / 2, t: d.y + lineH / 2 };
+  const dy = gap * 1.75;
+  return side === 't' ? { l: d.x - w / 2, r: d.x + w / 2, b: d.y + dy, t: d.y + dy + lineH } : { l: d.x - w / 2, r: d.x + w / 2, b: d.y - dy - lineH, t: d.y - dy };
+};
+const hits = (a: Box, b: Box) => a.l < b.r && a.r > b.l && a.b < b.t && a.t > b.b;
+const place = (d: { x: number; y: number }, w: number, gap: number, sides: Side[]): Side | undefined => {
+  for (const side of sides) {
+    const box = sideBox(d, w, side, gap);
+    if (box.l < 0.5 || box.r > 99.5 || box.b < 0.5 || box.t > 103 || taken.some((t) => hits(box, t))) continue;
+    taken.push(box);
+    return side;
+  }
+  return undefined;
+};
+const meSide = place(me, widthOf(me.name, 3.1), 3.4, ['r', 'l', 'b', 't']) ?? (me.x > 60 ? 'l' : 'r');
+// Phones name only this family. Its side is chosen for the narrowest plot (320 px screen → about 256 × 240 px, 17 px bold
+// text): the first side that fits and covers no dot, else the first that fits. What fits there fits every wider screen too.
+const phoneSide = (() => {
+  const [W, H, gap, h] = [256, 240, 20, 22];
+  const [x, y, w] = [(me.x / 100) * W, (me.y / 100) * H, widthOf(me.name, 18)];
+  const centred = x - w / 2 >= 0 && x + w / 2 <= W;
+  const left = centred ? x - w / 2 : x > W / 2 ? x + 15 - w : x - 15;
+  const align = centred ? '' : x > W / 2 ? ' p-end' : ' p-start';
+  const sides = [
+    { cls: 'p-r', ok: x + gap + w <= W, l: x + gap, b: y - h / 2 },
+    { cls: 'p-l', ok: x - gap - w >= 0, l: x - gap - w, b: y - h / 2 },
+    { cls: `p-t${align}`, ok: y + gap + h <= H, l: left, b: y + gap - 2 },
+    { cls: `p-b${align}`, ok: y - gap - h >= 0, l: left, b: y - gap - h + 2 },
+  ].filter((c) => c.ok);
+  const free = (c: { l: number; b: number }) =>
+    !dots.some((d) => {
+      const [dx, dy] = [(d.x / 100) * W, (d.y / 100) * H];
+      return dx + 7 > c.l && dx - 7 < c.l + w && dy + 6 > c.b && dy - 6 < c.b + h;
+    });
+  return (sides.find(free) ?? sides[0])?.cls ?? 'p-r';
+})();
+const named = [...dots].sort((a, b) => b.y - a.y).map((d) => ({ ...d, side: place(d, widthOf(d.name, charW), 1.7, ['r', 'l', 't', 'b']) }));
+const xTicks = llm ? [['$0.10', 9.1], ['$1', 39.4], ['$10', 69.7], ['$100', 100]].map(([t, v]) => ({ t, x: 4 + (v as number) * 0.92 })) : [];
+const yTicks = llm ? Array.from({ length: Math.floor(top / 20) + 1 }, (_, i) => i * 20) : [0, 50, 100];
+const label = `${kindLabel}的能力與成本定位：${family.title}的綜合能力 ${formatNumber(p.capability)}、成本指數 ${formatNumber(p.costIndex)}；${
+  dots.length ? `在 ${peers.length} 個同類系列中，能力排第 ${1 + dots.filter((d) => d.y > me.y).length}，成本由高到低排第 ${1 + dots.filter((d) => d.x > me.x).length}。` : '目前沒有其他同類系列。'
+}`;
 ---
 
-<section class:list={['pos', `pos--${layout}`]} aria-labelledby="pos-title">
-  <h2 class="pos__title" id="pos-title">在模型星系中的位置</h2>
-  <ul class="pos__list" role="list">
-    {
-      meters.map((m) => (
-        <li class="pos__row">
-          <span class="pos__label">{m.label}</span>
-          <span class="pos__val">{m.text}</span>
-          <span class="pos__track" aria-hidden="true">
-            <span class="pos__fill" style={`--w: ${Math.max(2, Math.min(100, (m.value / m.max) * 100))}%`} />
-          </span>
-          <span class="pos__hint">{m.hint}</span>
-        </li>
-      ))
-    }
-  </ul>
-  <div class="pos__foot">
-    <p class="pos__meta">
-      <span>{p.method === 'computed' ? '依公開資料計算' : '編輯判斷'}・{p.asOf}</span>
-      {kind !== 'llm' && <span class="pos__warn">非語言模型的能力分數不宜與語言模型直接比較</span>}
-    </p>
-    {galaxyHref && <a class="pos__galaxy" href={galaxyHref}>在模型星系中查看</a>}
+<section class="pmap" aria-labelledby="pos-title">
+  <h2 class="pmap__title" id="pos-title">在模型定位圖中的位置</h2>
+  <div class="pmap__grid">
+    <figure class="pmap__fig">
+      <div class="pmap__plot" role="img" aria-label={label}>
+        {yTicks.map((t) => <span class="pmap__y" style={`--y: ${(t / top) * 100}%`}>{t}</span>)}
+        {xTicks.map((t) => <span class="pmap__x" style={`--x: ${t.x}%`}>{t.t}</span>)}
+        {
+          named.map((d) => (
+            <span class:list={['pmap__dot', { 'is-open': d.open }]} style={`--x: ${d.x.toFixed(1)}%; --y: ${d.y.toFixed(1)}%`}>
+              {d.side && <span class:list={['pmap__name', `is-${d.side}`]}>{d.name}</span>}
+            </span>
+          ))
+        }
+        <span class="pmap__dot pmap__dot--me" style={`--x: ${me.x.toFixed(1)}%; --y: ${me.y.toFixed(1)}%`}>
+          <span class:list={['pmap__name', `is-${meSide}`, phoneSide]}>{me.name}</span>
+        </span>
+      </div>
+      <figcaption class="pmap__cap">
+        越高越強，越右越貴{llm ? '（刻度為每百萬 tokens 的混合價格）' : '（成本指數）'}。灰點是其他{kindLabel}系列，空心表示開放權重。
+      </figcaption>
+    </figure>
+    <div class="pmap__side">
+      <dl class="pmap__list">
+        {
+          readings.map((m) => (
+            <div>
+              <dt>{m.label}</dt>
+              <dd>
+                {m.text}
+                <small>{m.hint}</small>
+              </dd>
+            </div>
+          ))
+        }
+      </dl>
+      <p class="pmap__meta">
+        {p.method === 'computed' ? '依公開資料計算' : '編輯判斷'}・{p.asOf}{!llm && '。非語言模型的能力分數不宜與語言模型直接比較'}
+      </p>
+      {
+        mapHref && (
+          <a class="pmap__link" href={mapHref}>
+            在模型定位圖中查看 <Icon name="arrow-right" />
+          </a>
+        )
+      }
+    </div>
   </div>
-  <details class="pos__note">
-    <summary>計算方式</summary>
+  <details class="pmap__note">
+    <summary>三個座標的計算方式</summary>
     <p>{p.note}</p>
   </details>
 </section>
 
 <style>
   @layer components {
-    .pos {
-      border: 1px solid var(--c-border);
-      border-radius: var(--radius-l);
-      background: var(--c-bg-elev);
-      padding: var(--space-4) var(--space-5);
-    }
-    .pos__title {
-      font-size: var(--fs-xs);
-      font-weight: var(--fw-semibold);
-      letter-spacing: var(--tracking-wide);
-      color: var(--c-fg-subtle);
-      margin-block-end: var(--space-3);
-    }
-    .pos__list {
-      margin: 0;
-      padding: 0;
-      list-style: none;
+    .pmap {
       display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-4);
+    }
+    .pmap__title {
+      font-size: var(--fs-2xl);
+      line-height: 1.3;
+      scroll-margin-block-start: calc(var(--header-h) + var(--space-4));
+    }
+    .pmap__grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-5) var(--space-6);
+    }
+    .pmap__fig {
+      min-width: 0;
+      margin: 0;
+    }
+    .pmap__plot {
+      --wall: color-mix(in oklab, var(--k) var(--room-tint), var(--room-base));
+      --peer: color-mix(in oklab, var(--c-fg) 48%, var(--wall));
+      position: relative;
+      block-size: 21rem;
+      margin-inline-start: 1.9rem;
+      margin-block-end: 1.7rem;
+      border-block-end: 0.35rem solid color-mix(in oklab, var(--art-ink) 86%, var(--art-paper));
+      border-radius: var(--radius-m) var(--radius-m) 0 0;
+      background: var(--wall);
+      font-size: var(--fs-xs);
+      line-height: 1.2;
+    }
+    .pmap__y,
+    .pmap__x {
+      position: absolute;
+      color: var(--c-fg-muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .pmap__y {
+      inset-block-end: var(--y);
+      inset-inline-end: calc(100% + 0.5rem);
+      transform: translateY(50%);
+    }
+    .pmap__x {
+      inset-block-start: calc(100% + 0.75rem);
+      inset-inline-start: var(--x);
+      transform: translateX(-50%);
+    }
+    .pmap__dot {
+      position: absolute;
+      inset-inline-start: var(--x);
+      inset-block-end: var(--y);
+      inline-size: 0.8rem;
+      block-size: 0.8rem;
+      margin: 0 0 -0.4rem -0.4rem;
+      border: 0.18rem solid var(--peer);
+      border-radius: 50%;
+      background: var(--peer);
+    }
+    .pmap__dot.is-open {
+      background: var(--wall);
+    }
+    .pmap__dot--me {
+      inline-size: 1.9rem;
+      block-size: 1.9rem;
+      margin: 0 0 -0.95rem -0.95rem;
+      border: 0;
+      background: var(--k);
+      z-index: 1;
+    }
+    .pmap__name {
+      position: absolute;
+      inset-block-start: 50%;
+      transform: translateY(-50%);
+      white-space: nowrap;
+      color: var(--c-fg-muted);
+    }
+    .pmap__name.is-r {
+      inset-inline-start: calc(100% + 0.3rem);
+    }
+    .pmap__name.is-l {
+      inset-inline-end: calc(100% + 0.3rem);
+    }
+    .pmap__name:is(.is-t, .is-b) {
+      inset-inline-start: 50%;
+      transform: translateX(-50%);
+    }
+    .pmap__name.is-t {
+      inset-block: auto calc(100% + 0.2rem);
+    }
+    .pmap__name.is-b {
+      inset-block: calc(100% + 0.2rem) auto;
+    }
+    .pmap__dot--me .pmap__name {
+      font-size: var(--fs-m);
+      font-weight: var(--fw-bold);
+      color: var(--c-fg);
+    }
+    .pmap__cap {
+      font-size: var(--fs-s);
+      line-height: 1.7;
+      color: var(--c-fg-muted);
+    }
+    .pmap__side {
+      display: grid;
+      align-content: start;
       gap: var(--space-3);
     }
-    .pos__row {
+    .pmap__list {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      gap: 0.2rem var(--space-2);
-      align-items: baseline;
+      grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+      gap: var(--space-4);
+      margin: 0;
     }
-    .pos__label {
+    .pmap__list dt {
       font-size: var(--fs-s);
+      font-weight: var(--fw-semibold);
       color: var(--c-fg-muted);
     }
-    .pos__val {
-      font-weight: var(--fw-semibold);
+    .pmap__list dd {
+      margin: 0;
+      font-size: var(--fs-xl);
+      font-weight: var(--fw-bold);
       font-variant-numeric: tabular-nums;
-      font-size: var(--fs-s);
+      line-height: 1.35;
     }
-    .pos__track {
-      grid-column: 1 / -1;
-      block-size: 0.45rem;
-      border-radius: var(--radius-pill);
-      background: var(--c-bg-sunken);
-      overflow: hidden;
-    }
-    .pos__fill {
+    .pmap__list small {
       display: block;
-      inline-size: var(--w);
-      block-size: 100%;
-      border-radius: inherit;
-      background: var(--profile-accent, var(--c-accent));
+      font-size: var(--fs-s);
+      font-weight: var(--fw-regular);
+      line-height: 1.6;
+      color: var(--c-fg-muted);
     }
-    .pos__hint {
-      grid-column: 1 / -1;
-      font-size: var(--fs-xs);
-      color: var(--c-fg-subtle);
+    .pmap__meta {
+      font-size: var(--fs-s);
+      line-height: 1.7;
+      color: var(--c-fg-muted);
     }
-    .pos__meta {
-      margin-block-start: var(--space-3);
-      font-size: var(--fs-xs);
-      color: var(--c-fg-subtle);
-      display: grid;
-      gap: var(--space-1);
-    }
-    .pos__warn {
-      color: color-mix(in srgb, var(--c-warn) 60%, var(--c-fg));
-    }
-    .pos__foot {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--space-1) var(--space-4);
-    }
-    .pos__galaxy {
+    .pmap__link {
       display: inline-flex;
       align-items: center;
+      gap: 0.35em;
       min-block-size: 2.75rem;
-      font-size: var(--fs-xs);
-      margin-block-start: var(--space-1);
+      font-size: var(--fs-s);
+      font-weight: var(--fw-semibold);
     }
-    @media (min-width: 40rem) {
-      .pos--row .pos__list {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: var(--space-3) var(--space-6);
-      }
-    }
-    .pos--row {
-      padding: var(--space-4) var(--space-5) var(--space-2);
-    }
-    .pos--row .pos__note {
-      margin-block-start: 0;
-    }
-    .pos__note {
-      margin-block-start: var(--space-2);
-      font-size: var(--fs-xs);
+    .pmap__note {
+      font-size: var(--fs-s);
       color: var(--c-fg-muted);
     }
-    .pos__note > summary {
-      cursor: pointer;
-      color: var(--c-link);
-      min-block-size: 2.75rem;
+    .pmap__note > summary {
       display: flex;
       align-items: center;
+      min-block-size: 2.75rem;
+      color: var(--c-link);
+      cursor: pointer;
     }
-    .pos__note p {
-      line-height: 1.7;
+    .pmap__note p {
+      max-width: 60em;
+      line-height: 1.75;
+    }
+    @media (min-width: 720px) {
+      .pmap__grid {
+        grid-template-columns: minmax(0, 1fr) 12.5rem;
+      }
+      .pmap__list {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+    /* phones: only this family is named */
+    @media (max-width: 559px) {
+      .pmap__plot {
+        block-size: 15rem;
+      }
+      .pmap__dot:not(.pmap__dot--me) .pmap__name {
+        display: none;
+      }
+      .pmap__name.p-r {
+        inset: 50% auto auto calc(100% + 0.3rem);
+        transform: translateY(-50%);
+      }
+      .pmap__name.p-l {
+        inset: 50% calc(100% + 0.3rem) auto auto;
+        transform: translateY(-50%);
+      }
+      .pmap__name.p-t {
+        inset: auto auto calc(100% + 0.2rem) 50%;
+        transform: translateX(-50%);
+      }
+      .pmap__name.p-b {
+        inset: calc(100% + 0.2rem) auto auto 50%;
+        transform: translateX(-50%);
+      }
+      .pmap__name.p-end {
+        inset-inline: auto 0;
+        transform: none;
+      }
+      .pmap__name.p-start {
+        inset-inline: 0 auto;
+        transform: none;
+      }
     }
   }
 </style>

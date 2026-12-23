@@ -1,11 +1,12 @@
 ---
 /**
- * Version timeline of one model family (newest first). The flagship is highlighted; retired and
- * deprecated versions are muted. Each item shows the release date, tier, status and the key specs.
+ * Version timeline of one model family (newest first): date on the left, name and key specs on the right. The flagship
+ * stands on a tinted wall with the family's drawing; retired and deprecated versions are muted.
  *
- *   <VersionTimeline versions={family.versions} flagship={family.flagship?.id} />
+ *   <VersionTimeline family={family} />
  */
 import { formatDate } from '../../lib/format';
+import FamilyArt from './FamilyArt.astro';
 import {
   REASONING_LABELS,
   STATUS_LABELS,
@@ -14,16 +15,18 @@ import {
   formatPricePair,
   formatTokens,
   latestPrice,
+  type FamilyView,
   type ModelVersion,
 } from './model-data';
 
 interface Props {
-  versions: ModelVersion[];
-  flagship?: string | undefined;
+  family: FamilyView;
   /** show at most N items, the rest behind a disclosure */
   initial?: number | undefined;
 }
-const { versions, flagship, initial = 8 } = Astro.props;
+const { family, initial = 8 } = Astro.props;
+const versions = family.versions;
+const flagship = family.flagship?.id;
 const first = versions.slice(0, initial);
 const rest = versions.slice(initial);
 
@@ -46,20 +49,20 @@ const groups = rest.length ? [first, rest] : [first];
         <ol class="vt__list" role="list">
           {list.map((v) => (
             <li class:list={['vt__item', `is-${v.status}`, { 'is-flagship': v.id === flagship }]}>
-              <span class="vt__dot" aria-hidden="true" />
-              <div class="vt__date">
-                <time datetime={v.released}>{formatDate(v.released, 'short')}</time>
-              </div>
+              <time class="vt__date" datetime={v.released}>
+                {formatDate(v.released, 'short')}
+              </time>
               <div class="vt__body">
                 <p class="vt__name">
                   <strong>{v.name}</strong>
-                  {v.id === flagship && <span class="vt__tag vt__tag--flag">目前旗艦</span>}
-                  <span class="vt__tag">{TIER_LABELS[v.tier] ?? v.tier}</span>
-                  <span class:list={['vt__tag', `vt__status--${v.status}`]}>{STATUS_LABELS[v.status] ?? v.status}</span>
+                  <span class="vt__tag">
+                    {v.id === flagship ? '目前旗艦' : (TIER_LABELS[v.tier] ?? v.tier)}・{STATUS_LABELS[v.status] ?? v.status}
+                  </span>
                 </p>
                 <p class="vt__facts">{facts(v).join('・')}</p>
                 {v.notes && <p class="vt__note">{v.notes}</p>}
               </div>
+              {v.id === flagship && <FamilyArt family={family} plain class="vt__art" />}
             </li>
           ))}
         </ol>
@@ -79,146 +82,107 @@ const groups = rest.length ? [first, rest] : [first];
 <style>
   @layer components {
     .vt__list {
-      position: relative;
       margin: 0;
       padding: 0;
       list-style: none;
-      display: grid;
     }
     .vt__item {
-      position: relative;
       display: grid;
-      grid-template-columns: 6.5rem minmax(0, 1fr);
-      gap: var(--space-4);
-      padding-block: var(--space-3);
-      padding-inline-start: var(--space-5);
+      grid-template-columns: 7rem minmax(0, 1fr);
+      gap: var(--space-1) var(--space-4);
+      padding-block: var(--space-4);
+      border-block-start: 1px solid var(--c-border);
     }
-    .vt__item::before {
-      content: '';
-      position: absolute;
-      inset-block: 0;
-      inset-inline-start: 0.35rem;
-      inline-size: 2px;
-      background: var(--c-border);
+    .vt__list > .vt__item:first-child,
+    .vt__item.is-flagship,
+    .vt__item.is-flagship + .vt__item {
+      border-block-start: 0;
     }
-    .vt__list > .vt__item:first-child::before {
-      inset-block-start: 1.5rem;
+    .vt__item.is-flagship {
+      grid-template-columns: 7rem minmax(0, 1fr) 11rem;
+      margin-inline: calc(-1 * var(--space-4));
+      padding: var(--space-5) var(--space-4) 0;
+      border-radius: var(--radius-l) var(--radius-l) 0 0;
+      border-block-end: 0.35rem solid color-mix(in oklab, var(--art-ink) 86%, var(--art-paper));
+      background: color-mix(in oklab, var(--k) var(--room-tint), var(--room-base));
     }
-    .vt__list > .vt__item:last-child::before {
-      inset-block-end: calc(100% - 1.5rem);
+    .vt__item.is-flagship .vt__body {
+      padding-block-end: var(--space-5);
     }
-    .vt__dot {
-      position: absolute;
-      inset-inline-start: 0;
-      inset-block-start: 1.05rem;
-      inline-size: 0.8rem;
-      block-size: 0.8rem;
-      border-radius: 50%;
-      border: 2px solid var(--c-border-strong);
-      background: var(--c-bg-elev);
-      z-index: 1;
-    }
-    .vt__item.is-flagship .vt__dot {
-      border-color: var(--profile-accent, var(--c-accent));
-      background: var(--profile-accent, var(--c-accent));
-      box-shadow: 0 0 0 4px color-mix(in srgb, var(--profile-accent, var(--c-accent)) 20%, transparent);
+    .vt__art {
+      align-self: end;
     }
     .vt__date {
-      display: grid;
-      align-content: start;
-      font-variant-numeric: tabular-nums;
-      line-height: 1.4;
-      padding-block-start: 0.15rem;
-    }
-    .vt__date time {
       font-size: var(--fs-s);
       font-weight: var(--fw-semibold);
-      color: var(--c-fg);
-    }
-    .vt__day {
-      font-size: var(--fs-xs);
-      color: var(--c-fg-subtle);
+      font-variant-numeric: tabular-nums;
+      line-height: 1.7;
+      color: var(--c-fg-muted);
     }
     .vt__body {
       display: grid;
       gap: var(--space-1);
       min-width: 0;
+      font-size: var(--fs-s);
+      line-height: 1.75;
+      color: var(--c-fg-muted);
     }
     .vt__name {
       display: flex;
       flex-wrap: wrap;
-      align-items: center;
-      gap: var(--space-1) var(--space-2);
+      align-items: baseline;
+      gap: 0 0.75em;
+      line-height: 1.5;
     }
     .vt__name strong {
       font-size: var(--fs-m);
-    }
-    .vt__tag {
-      padding: 0 0.55em;
-      border-radius: var(--radius-s);
-      border: 1px solid var(--c-border);
-      background: var(--c-bg-sunken);
-      font-size: var(--fs-xs);
-      color: var(--c-fg-muted);
-      line-height: 1.7;
-      white-space: nowrap;
-    }
-    .vt__tag--flag {
-      border-color: color-mix(in srgb, var(--profile-accent, var(--c-accent)) 40%, transparent);
-      background: color-mix(in srgb, var(--profile-accent, var(--c-accent)) 12%, transparent);
       color: var(--c-fg);
-      font-weight: var(--fw-semibold);
     }
-    .vt__status--preview,
-    .vt__status--announced {
-      color: var(--c-accent);
-    }
-    .vt__status--deprecated,
-    .vt__status--retired {
-      color: var(--c-warn);
-    }
-    .vt__facts {
-      font-size: var(--fs-s);
-      color: var(--c-fg-muted);
-      font-variant-numeric: tabular-nums;
-    }
-    .vt__note {
-      font-size: var(--fs-s);
-      line-height: 1.7;
-      color: var(--c-fg-muted);
-      max-width: var(--measure);
+    .vt__item.is-flagship .vt__name strong {
+      font-size: var(--fs-xl);
     }
     .vt__item.is-retired .vt__name strong,
     .vt__item.is-deprecated .vt__name strong {
       color: var(--c-fg-muted);
     }
-    .vt__more {
-      margin-block-start: var(--space-2);
+    .vt__facts {
+      font-variant-numeric: tabular-nums;
+      color: var(--c-fg);
+    }
+    .vt__item:is(.is-retired, .is-deprecated) .vt__facts {
+      color: inherit;
+    }
+    .vt__note {
+      max-width: var(--measure);
     }
     .vt__more > summary {
       display: inline-flex;
       align-items: center;
       min-block-size: 2.75rem;
-      padding-inline: var(--space-4);
-      border: 1px solid var(--c-border);
+      margin-block-start: var(--space-2);
+      padding-inline: var(--space-5);
       border-radius: var(--radius-pill);
-      background: var(--c-bg-elev);
+      background: var(--c-chip);
       font-size: var(--fs-s);
+      font-weight: var(--fw-semibold);
       color: var(--c-link);
       cursor: pointer;
     }
-    .vt__more[open] > summary {
-      margin-block-end: var(--space-2);
+    .vt__more > summary:hover {
+      background: var(--c-chip-hover);
     }
-    @media (max-width: 479px) {
-      .vt__item {
+    @media (max-width: 639px) {
+      .vt__item,
+      .vt__item.is-flagship {
         grid-template-columns: minmax(0, 1fr);
-        gap: var(--space-1);
       }
-      .vt__date {
-        display: flex;
-        gap: var(--space-2);
-        align-items: baseline;
+      .vt__item.is-flagship .vt__body {
+        padding-block-end: 0;
+      }
+      .vt__art {
+        inline-size: 13rem;
+        max-inline-size: 100%;
+        justify-self: end;
       }
     }
   }

@@ -1,12 +1,13 @@
 ---
 /**
- * 「在產業鏈中的位置」 — a mini diagram of the 5 layers × 14 segments with the company's segments
- * highlighted (owner: pages-companies). Static SVG, two layouts (wide: one row per layer; narrow:
- * layer label above, at most 3 segments per line) switched by a container query, plus linked chips.
+ * 「在產業鏈中的位置」: the cut-away building of the site (5 layers × 14 segments) in miniature, with the light on in the
+ * rooms where the company works (owner: pages-companies). Floors with a lit room are tall and show the drawing of that
+ * segment, the others stay low and dim. The rooms are one picture for screen readers; the chips below are the links.
  *
  *   <MiniChain primary="foundry-packaging" secondary={['ai-accelerators']} name="台積電" />
  */
 import SegmentChip from '../content/SegmentChip.astro';
+import RoomArt from '../plates/RoomArt.astro';
 import { LAYERS, segmentMeta, type SegmentId } from '../../lib/collections';
 import { joinZh, zhConcat } from '../../lib/format';
 
@@ -20,124 +21,39 @@ interface Props {
 const { primary, secondary = [], name, class: className } = Astro.props;
 const sec = secondary.filter((s) => s !== primary);
 const role = (s: SegmentId) => (s === primary ? 'primary' : sec.includes(s) ? 'secondary' : 'other');
-const rows = [...LAYERS].reverse(); // applications on top, energy at the bottom
-
-interface Pill {
-  id: SegmentId;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  label: string;
-  role: string;
-}
-interface LayerBox {
-  id: string;
-  title: string;
-  color: string;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  lx: number;
-  ly: number;
-  hit: boolean;
-}
-
-function layout(mode: 'wide' | 'narrow') {
-  const W = mode === 'wide' ? 720 : 340;
-  const pillH = 32;
-  const gap = 6;
-  const pad = 8;
-  const labelW = mode === 'wide' ? 128 : 0;
-  const labelH = mode === 'wide' ? 0 : 20;
-  const perLine = mode === 'wide' ? 5 : 3;
-  const pills: Pill[] = [];
-  const layers: LayerBox[] = [];
-  let y = 0;
-  for (const l of rows) {
-    const segs = l.segments;
-    const lines: SegmentId[][] = [];
-    for (let i = 0; i < segs.length; i += perLine) lines.push(segs.slice(i, i + perLine));
-    const innerX = labelW + pad;
-    const innerW = W - innerX - pad;
-    const h = labelH + pad * 2 + lines.length * pillH + (lines.length - 1) * gap;
-    layers.push({
-      id: l.id,
-      title: l.title,
-      color: l.color,
-      x: 0,
-      y,
-      w: W,
-      h,
-      lx: mode === 'wide' ? 14 : pad + 4,
-      ly: mode === 'wide' ? y + h / 2 : y + pad + 11,
-      hit: segs.some((s) => role(s) !== 'other'),
-    });
-    lines.forEach((line, li) => {
-      const n = mode === 'wide' ? line.length : Math.max(line.length, Math.min(perLine, segs.length));
-      const w = (innerW - (n - 1) * gap) / n;
-      line.forEach((s, i) => {
-        pills.push({
-          id: s,
-          x: innerX + i * (w + gap),
-          y: y + labelH + pad + li * (pillH + gap),
-          w,
-          h: pillH,
-          label: segmentMeta(s)?.short ?? s,
-          role: role(s),
-        });
-      });
-    });
-    y += h + (mode === 'wide' ? 6 : 8);
-  }
-  return { W, H: y - (mode === 'wide' ? 6 : 8), pills, layers };
-}
-const wide = layout('wide');
-const narrow = layout('narrow');
+const floors = [...LAYERS].reverse().map((l) => ({ l, lit: l.segments.some((s) => role(s) !== 'other') })); // applications on top, energy at the bottom
 
 const pTitle = segmentMeta(primary)?.title ?? primary;
 const secTitles = sec.map((s) => segmentMeta(s)?.title ?? s);
 const aria = zhConcat(name, `在 AI 產業鏈五層十四環節中的位置：主要環節為${pTitle}${secTitles.length ? `，也涉及${joinZh(secTitles)}` : ''}。`);
-const r = (n: number) => Math.round(n * 10) / 10;
 ---
 
-<figure class:list={['mc', className]} style={`--mc-primary:var(--seg-${primary})`}>
-  {
-    [
-      { k: 'wide', L: wide },
-      { k: 'narrow', L: narrow },
-    ].map(({ k, L }) => (
-      <svg class={`mc__svg mc__svg--${k}`} viewBox={`0 0 ${L.W} ${L.H}`} role="img" aria-label={aria}>
-        {L.layers.map((b) => (
-          <g class:list={['mc__layer', { 'is-hit': b.hit }]} style={`--lc:${b.color}`}>
-            <rect x="0.5" y={r(b.y + 0.5)} width={b.w - 1} height={b.h - 1} rx="10" />
-            <text x={b.lx} y={r(b.ly)} dominant-baseline="central" class="mc__layer-label">
-              {b.title}
-            </text>
-          </g>
-        ))}
-        {L.pills.map((p) => (
-          <g class={`mc__pill is-${p.role}`} style={`--sc:var(--seg-${p.id})`}>
-            <rect x={r(p.x)} y={r(p.y)} width={r(p.w)} height={p.h} rx="7" />
-            <text x={r(p.x + p.w / 2)} y={r(p.y + p.h / 2)} text-anchor="middle" dominant-baseline="central">
-              {p.label}
-            </text>
-          </g>
-        ))}
-      </svg>
-    ))
-  }
+<figure class:list={['mc', className]}>
+  <div class="mc__bld" role="img" aria-label={aria}>
+    {
+      floors.map(({ l, lit }) => (
+        <div class:list={['mc__floor', lit && 'is-lit']}>
+          <span class="mc__name">{l.title}</span>
+          <div class="mc__rooms" style={`--n:${l.segments.length}`}>
+            {l.segments.map((s) => (
+              <div class={`mc__room is-${role(s)}`} style={role(s) === 'other' ? undefined : `--k:var(--hue-${s})`}>
+                <span class="mc__label">{segmentMeta(s)?.short ?? s}</span>
+                {role(s) !== 'other' && <RoomArt id={s} />}
+              </div>
+            ))}
+          </div>
+        </div>
+      ))
+    }
+  </div>
   <figcaption class="mc__legend">
     <span class="mc__key">
-      <span class="mc__sw is-primary" aria-hidden="true"></span>
       <span class="mc__key-label">主要環節</span>
       <SegmentChip id={primary} />
     </span>
     {
       sec.length > 0 && (
         <span class="mc__key">
-          <span class="mc__sw is-secondary" aria-hidden="true" />
           <span class="mc__key-label">相關環節</span>
           {sec.map((s) => (
             <SegmentChip id={s} short />
@@ -145,79 +61,80 @@ const r = (n: number) => Math.round(n * 10) / 10;
         </span>
       )
     }
-    <span class="mc__hint">由下而上：下層是上層的供應鏈基礎</span>
+    <span>由下而上：下層是上層的供應鏈基礎</span>
   </figcaption>
 </figure>
 
 <style>
   .mc {
+    --wall: color-mix(in oklab, var(--art-ink) 86%, var(--art-paper));
     container-type: inline-size;
-    margin: 0;
     display: grid;
-    gap: var(--space-3);
+    gap: var(--space-4);
+    margin: 0;
   }
-  .mc__svg {
-    display: block;
-    inline-size: 100%;
-    block-size: auto;
-    overflow: visible;
+  .mc__bld {
+    display: grid;
   }
-  @container (min-width: 520px) {
-    .mc__svg--narrow {
-      display: none;
-    }
+  .mc__floor {
+    display: grid;
+    grid-template-columns: 7.5rem minmax(0, 1fr);
   }
-  @container (max-width: 519.98px) {
-    .mc__svg--wide {
-      display: none;
-    }
+  .mc__name {
+    align-self: end;
+    padding: 0 0.8rem 0.45rem 0;
+    font-size: var(--fs-s);
+    line-height: 1.4;
+    text-align: end;
+    color: var(--c-fg-muted);
   }
-  .mc__layer rect {
-    fill: color-mix(in srgb, var(--lc) 5%, var(--c-bg-elev));
-    stroke: var(--c-border);
-    stroke-width: 1;
+  .is-lit > .mc__name {
+    font-weight: var(--fw-bold);
+    color: var(--c-fg);
   }
-  .mc__layer.is-hit rect {
-    fill: color-mix(in srgb, var(--lc) 10%, var(--c-bg-elev));
-    stroke: color-mix(in srgb, var(--lc) 35%, var(--c-border));
+  .mc__rooms {
+    display: grid;
+    grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+    border-inline: 0.3rem solid var(--wall);
+    border-block-end: 0.35rem solid var(--wall);
   }
-  .mc__layer-label {
-    font-size: 12.5px;
-    font-weight: 600;
-    fill: var(--c-fg-subtle);
-    letter-spacing: 0.04em;
+  .mc__floor:first-child .mc__rooms {
+    border-block-start: 0.35rem solid var(--wall);
   }
-  .mc__layer.is-hit .mc__layer-label {
-    fill: var(--c-fg);
+  .mc__room {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-width: 0;
+    min-block-size: 2.4rem;
+    overflow: hidden;
+    background: var(--c-bg-sunken);
   }
-  .mc__pill rect {
-    fill: var(--c-bg-elev);
-    stroke: var(--c-border);
-    stroke-width: 1;
+  .mc__room + .mc__room {
+    border-inline-start: 0.16rem solid var(--wall);
   }
-  .mc__pill text {
-    font-size: 12.5px;
-    fill: var(--c-fg-subtle);
+  .is-lit .mc__room {
+    min-block-size: 7rem;
   }
-  .mc__pill.is-primary rect {
-    fill: color-mix(in srgb, var(--sc) 24%, var(--c-bg-elev));
-    stroke: var(--sc);
-    stroke-width: 2;
+  .mc__label {
+    padding: 0.4rem 0.55rem;
+    font-size: var(--fs-s);
+    line-height: 1.4;
+    color: var(--c-fg-muted);
   }
-  .mc__pill.is-primary text {
-    fill: var(--c-fg);
-    font-weight: 700;
-    font-size: 13px;
+  .mc__room:is(.is-primary, .is-secondary) {
+    background: color-mix(in oklab, var(--k) var(--room-tint), var(--room-base));
   }
-  .mc__pill.is-secondary rect {
-    fill: color-mix(in srgb, var(--sc) 9%, var(--c-bg-elev));
-    stroke: color-mix(in srgb, var(--sc) 70%, var(--c-border));
-    stroke-width: 1.25;
-    stroke-dasharray: 4 3;
+  .mc__room:is(.is-primary, .is-secondary) .mc__label {
+    font-weight: var(--fw-bold);
+    color: var(--c-fg);
   }
-  .mc__pill.is-secondary text {
-    fill: var(--c-fg);
-    font-weight: 600;
+  .mc__room.is-primary {
+    background: color-mix(in oklab, var(--k) calc(var(--room-tint) + 16%), var(--room-base));
+    box-shadow: inset 0 0 0 0.22rem var(--art-glow);
+  }
+  .mc__room :global(.room-art) {
+    max-block-size: 5.4rem;
   }
 
   .mc__legend {
@@ -232,26 +149,57 @@ const r = (n: number) => Math.round(n * 10) / 10;
     display: inline-flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.35rem 0.45rem;
+    gap: 0.35rem 0.5rem;
+    min-width: 0;
   }
   .mc__key-label {
     font-weight: var(--fw-semibold);
-    color: var(--c-fg-muted);
   }
-  .mc__sw {
-    inline-size: 1.4em;
-    block-size: 0.8em;
-    border-radius: 3px;
-  }
-  .mc__sw.is-primary {
-    background: color-mix(in srgb, var(--mc-primary) 24%, transparent);
-    border: 2px solid var(--mc-primary);
-  }
-  .mc__sw.is-secondary {
-    border: 1.5px dashed var(--c-fg-muted);
-  }
-  .mc__hint {
-    font-size: var(--fs-xs);
-    color: var(--c-fg-subtle);
+
+  @container (max-width: 38rem) {
+    .mc__floor {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .mc__name {
+      align-self: auto;
+      padding: 0.35rem 0.7rem;
+      background: var(--wall);
+      font-size: var(--fs-xs);
+      text-align: start;
+      color: var(--art-paper);
+    }
+    .is-lit > .mc__name {
+      color: var(--art-glow);
+    }
+    .mc__rooms,
+    .mc__floor:first-child .mc__rooms {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      border-block: 0;
+    }
+    .mc__floor:last-child .mc__rooms {
+      border-block-end: 0.35rem solid var(--wall);
+    }
+    .mc__room {
+      grid-column: span 2;
+    }
+    .mc__rooms[style='--n:5'] .mc__room:nth-child(n + 4),
+    .mc__rooms[style='--n:2'] .mc__room {
+      grid-column: span 3;
+    }
+    .mc__rooms[style='--n:5'] .mc__room:nth-child(n + 4) {
+      border-block-start: 0.16rem solid var(--wall);
+    }
+    .mc__rooms[style='--n:5'] .mc__room:nth-child(4) {
+      border-inline-start: 0;
+    }
+    .mc__rooms[style='--n:1'] .mc__room {
+      grid-column: 1 / -1;
+    }
+    .is-lit .mc__room {
+      min-block-size: 2.4rem;
+    }
+    .mc__label {
+      padding-inline: 0.4rem;
+    }
   }
 </style>

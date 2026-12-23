@@ -1,0 +1,25 @@
+---
+/**
+ * Dev only: every variant of one 2D plate (src/components/plates/art/<id>.astro) on a normal page.
+ * Data-driven plates are better checked on the page that passes their data.
+ */
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import Scene3D from '../../../components/scene/Scene3D.astro';
+import type { SceneId } from '../../../schemas/common';
+import type { SceneJson } from '../../../three/core/types';
+
+const metas = import.meta.glob<{ default: SceneJson }>('/src/three/scenes/*/meta.json', { eager: true });
+export function getStaticPaths() {
+  if (import.meta.env.PROD) return [];
+  return Object.keys(import.meta.glob('/src/three/scenes/*/meta.json')).map((p) => ({ params: { id: p.split('/')[4] ?? '' } }));
+}
+const { id } = Astro.params as { id: SceneId };
+const meta = metas[`/src/three/scenes/${id}/meta.json`]!.default;
+---
+
+<BaseLayout title={`圖解：${meta.title}`} description={meta.title} noindex pagefind={false}>
+  <div class="container">
+    <h1>{meta.title}</h1>
+    {meta.variants.map((v) => <Scene3D id={id} variant={v} caption={v} />)}
+  </div>
+</BaseLayout>

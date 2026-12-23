@@ -1,0 +1,111 @@
+---
+/**
+ * The two rooms next door, at the end of a segment page. Without a neighbour the link leads back to /chain/.
+ *   <SegmentPager order={4} />        needs <SegmentArtDefs> with the neighbour ids
+ */
+import Icon from '../ui/Icon.astro';
+import SegmentArt from './SegmentArt.astro';
+import { CHAIN_LINE } from './vignettes';
+import { SEGMENTS } from '../../lib/collections';
+import { sectionHref, segmentHref } from '../../lib/paths';
+
+interface Props {
+  /** 1–14 */
+  order: number;
+}
+const { order } = Astro.props;
+const links = [
+  { seg: SEGMENTS[order - 2], rel: 'prev', dir: '上一環' },
+  { seg: SEGMENTS[order], rel: 'next', dir: '下一環' },
+];
+---
+
+<nav class="pgr" aria-label="依產業鏈順序瀏覽" data-pagefind-ignore>
+  {
+    links.map(({ seg, rel, dir }) => (
+      <a
+        class={`pgr__link pgr__link--${rel}`}
+        href={seg ? segmentHref(seg.id) : sectionHref('chain')}
+        rel={seg ? rel : undefined}
+        style={`--k: var(${seg ? `--hue-${seg.id}` : '--c-accent'})`}
+      >
+        <span class="pgr__text">
+          <span class="pgr__dir">
+            {rel === 'prev' && <Icon name="arrow-left" />}
+            {seg ? dir : '回到'}
+            {rel === 'next' && <Icon name="arrow-right" />}
+          </span>
+          <span class="pgr__name">{seg ? seg.title : '產業鏈總覽'}</span>
+        </span>
+        {seg ? (
+          <SegmentArt id={seg.id} shared />
+        ) : (
+          <svg class="art room-art" viewBox={`0 0 ${CHAIN_LINE.w} 122`} aria-hidden="true" focusable="false" set:html={CHAIN_LINE.svg} />
+        )}
+      </a>
+    ))
+  }
+</nav>
+
+<style>
+  .pgr {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .pgr__link {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 13rem);
+    align-items: end;
+    gap: var(--space-4);
+    min-block-size: 8rem;
+    padding: var(--space-4) var(--space-5) 0;
+    border-block-end: 0.5rem solid color-mix(in oklab, var(--art-ink) 86%, var(--art-paper));
+    background: color-mix(in oklab, var(--k) var(--room-tint), var(--room-base));
+    color: var(--c-fg);
+    text-decoration: none;
+    transition: background-color var(--dur-2) ease;
+  }
+  .pgr__link:hover {
+    background: color-mix(in oklab, var(--k) calc(var(--room-tint) + 12%), var(--room-base));
+    color: var(--c-fg);
+  }
+  .pgr__link:focus-visible {
+    outline-offset: 3px;
+  }
+  .pgr__text {
+    display: grid;
+    align-self: center;
+    gap: var(--space-1);
+    padding-block-end: var(--space-4);
+  }
+  .pgr__dir {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4em;
+    font-size: var(--fs-s);
+    color: var(--c-fg-muted);
+  }
+  .pgr__name {
+    font-size: var(--fs-l);
+    font-weight: var(--fw-bold);
+    line-height: 1.4;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+  .pgr__link :global(.room-art) {
+    margin-block-end: -1px;
+  }
+  @media (min-width: 800px) {
+    .pgr {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.4rem;
+    }
+  }
+  @media (max-width: 479px) {
+    .pgr__link {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 8.5rem);
+      padding-inline: var(--space-4);
+      min-block-size: 6.5rem;
+    }
+  }
+</style>

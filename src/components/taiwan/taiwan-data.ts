@@ -218,6 +218,8 @@ export interface TaiwanStats {
   refMedianYoy: number | null;
   /** companies whose reference-month revenue is the highest of the months on file */
   refRecord: number;
+  /** record companies whose revenue also grew year on year (part of refUp) */
+  refRecordUp: number;
 }
 
 export function taiwanStats(companies: readonly RosterCompany[], fins: readonly TwFinancials[]): TaiwanStats {
@@ -233,12 +235,16 @@ export function taiwanStats(companies: readonly RosterCompany[], fins: readonly 
   const refMonth = [...months].reverse().find((m) => (counts.get(m) ?? 0) >= monthly.length / 2) ?? months.at(-1) ?? null;
   const yoys: number[] = [];
   let record = 0;
+  let recordUp = 0;
   for (const x of monthly) {
     const p = x.pts.find((q) => q.period === refMonth);
     if (!p) continue;
     if (p.yoy != null) yoys.push(p.yoy);
     const upto = x.pts.filter((q) => q.period <= (refMonth ?? ''));
-    if (upto.length >= 12 && upto.every((q) => q.value <= p.value)) record++;
+    if (upto.length >= 12 && upto.every((q) => q.value <= p.value)) {
+      record++;
+      if ((p.yoy ?? 0) > 0) recordUp++;
+    }
   }
   return {
     companies: companies.length,
@@ -251,7 +257,44 @@ export function taiwanStats(companies: readonly RosterCompany[], fins: readonly 
     refUp: yoys.filter((v) => v > 0).length,
     refMedianYoy: median(yoys),
     refRecord: record,
+    refRecordUp: recordUp,
   };
+}
+
+// ───────────── company wafer ─────────────
+export interface Die {
+  /** centre, in units of one die */
+  x: number;
+  y: number;
+  company: RosterCompany;
+}
+export interface DieLayer {
+  layer: LayerMeta;
+  dies: Die[];
+  /** mean height of the layer on the wafer, 0 (top) – 1 (bottom) */
+  at: number;
+}
+/** One die per company on a round wafer, filled from the bottom up in chain order (energy at the bottom). */
+export function companyWafer(companies: readonly RosterCompany[]): { radius: number; layers: DieLayer[] } {
+  const order = (c: RosterCompany) => segmentMeta(c.segment)?.order ?? 99;
+  const sorted = [...companies].sort((a, b) => order(a) - order(b) || a.tier - b.tier);
+  const cells: { x: number; y: number }[] = [];
+  const n = Math.ceil(Math.sqrt(companies.length)) + 2;
+  for (let i = -n; i < n; i++) for (let j = -n; j < n; j++) cells.push({ x: i + 0.5, y: j + 0.5 });
+  const used = cells
+    .sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y) || a.y - b.y || a.x - b.x)
+    .slice(0, sorted.length)
+    .sort((a, b) => b.y - a.y || a.x - b.x);
+  const radius = Math.max(1, ...used.map((c) => Math.hypot(Math.abs(c.x) + 0.5, Math.abs(c.y) + 0.5)));
+  const dies = used.map((c, i): Die => ({ ...c, company: sorted[i]! }));
+  const layers = [...LAYERS]
+    .sort((a, b) => b.order - a.order)
+    .map((layer) => {
+      const own = dies.filter((d) => segmentMeta(d.company.segment)?.layer === layer.id);
+      const mean = own.reduce((t, d) => t + d.y, 0) / Math.max(1, own.length);
+      return { layer, dies: own, at: (mean / radius + 1) / 2 };
+    });
+  return { radius, layers };
 }
 
 // ───────────── map sites and HQ distribution ─────────────
@@ -275,13 +318,13 @@ export interface SiteKindMeta {
 }
 /** Labels and colours for the `kind` values used in src/data/taiwan/sites.yaml. */
 export const SITE_KIND_META: Record<string, SiteKindMeta> = {
-  'science-park': { label: '科學園區', color: 'var(--scene-tw-accent)' },
-  fab: { label: '晶圓廠', color: 'var(--seg-foundry-packaging)' },
-  packaging: { label: '封測廠', color: 'var(--seg-memory-storage)' },
-  'server-cluster': { label: '伺服器與算力聚落', color: 'var(--seg-servers-systems)' },
-  research: { label: '研究機構', color: 'var(--seg-eda-ip-design)' },
-  port: { label: '港口與機場', color: 'var(--seg-datacenter-infra)' },
-  datacenter: { label: '資料中心', color: 'var(--seg-datacenter-infra)' },
+  'science-park': { label: '科學園區', color: 'var(--hue-foundation-models)' },
+  fab: { label: '晶圓廠', color: 'var(--hue-foundry-packaging)' },
+  packaging: { label: '封測廠', color: 'var(--hue-memory-storage)' },
+  'server-cluster': { label: '伺服器與算力聚落', color: 'var(--hue-servers-systems)' },
+  research: { label: '研究機構', color: 'var(--hue-eda-ip-design)' },
+  port: { label: '港口與機場', color: 'var(--hue-datacenter-infra)' },
+  datacenter: { label: '資料中心', color: 'var(--hue-datacenter-infra)' },
   'hq-cluster': { label: '企業總部', color: 'var(--c-fg-muted)' },
 };
 export function siteKindMeta(kind: string): SiteKindMeta {

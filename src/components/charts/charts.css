@@ -18,9 +18,8 @@
     min-width: 0;
     max-width: 100%;
     margin-inline: 0;
-    padding: var(--space-4) var(--space-4) var(--space-3);
+    padding: var(--space-5);
     background: var(--ch-surface);
-    border: 1px solid var(--c-border);
     border-radius: var(--radius-l);
     color: var(--c-fg);
     font-size: var(--fs-s);
@@ -28,14 +27,12 @@
   }
   @media (max-width: 30rem) {
     .ch {
-      padding: var(--space-3) var(--space-3) var(--space-2);
-      border-radius: var(--radius-m);
+      padding: var(--space-4) var(--space-3);
     }
   }
   .ch--bare {
     padding: 0;
     background: transparent;
-    border: 0;
     border-radius: 0;
   }
   .ch :where(p) {
@@ -45,15 +42,17 @@
   .ch__head {
     display: grid;
     gap: var(--space-1);
-    margin: 0 0 var(--space-3);
+    margin: 0 0 var(--space-4);
   }
   .ch__title {
     margin: 0;
-    font-size: var(--fs-m);
-    font-weight: var(--fw-semibold, 600);
+    font-size: var(--fs-l);
+    font-weight: var(--fw-bold, 700);
     line-height: var(--lh-snug, 1.5);
     color: var(--c-fg);
-    text-wrap: balance;
+    /* break at the brackets and commas of a title rather than inside a word */
+    word-break: keep-all;
+    overflow-wrap: anywhere;
   }
   .ch__sub {
     color: var(--c-fg-muted);
@@ -62,16 +61,16 @@
   .ch__meta {
     display: flex;
     flex-wrap: wrap;
-    gap: 0 var(--space-3);
-    color: var(--c-fg-subtle);
-    font-size: var(--fs-xs);
+    gap: 0 var(--space-4);
+    color: var(--c-fg-muted);
+    font-size: var(--fs-s);
   }
   .ch__badge {
     display: inline-block;
     margin-inline-start: 0.4em;
     padding: 0 0.55em;
-    border: 1px solid var(--c-border-strong);
     border-radius: var(--radius-pill, 999px);
+    background: color-mix(in oklab, var(--c-fg) 9%, var(--ch-surface));
     color: var(--c-fg-muted);
     font-size: var(--fs-xs);
     font-weight: var(--fw-medium, 500);
@@ -85,10 +84,10 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-1) var(--space-4);
-    margin: 0 0 var(--space-3);
+    margin: 0 0 var(--space-4);
     padding: 0;
     list-style: none;
-    font-size: var(--fs-xs);
+    font-size: var(--fs-s);
     color: var(--c-fg-muted);
   }
   .ch__legend > li {
@@ -147,30 +146,31 @@
   .ch-stats {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-2) var(--space-5);
-    margin: 0 0 var(--space-4);
+    align-items: baseline;
+    gap: var(--space-4) var(--space-6);
+    margin: 0 0 var(--space-5);
     padding: 0;
   }
   .ch-stats > div {
     display: grid;
-    gap: 2px;
     min-width: 0;
   }
   .ch-stats dt {
-    color: var(--c-fg-subtle);
-    font-size: var(--fs-xs);
+    color: var(--c-fg-muted);
+    font-size: var(--fs-s);
   }
   .ch-stats dd {
     margin: 0;
     color: var(--c-fg);
-    font-size: var(--fs-m);
-    font-weight: var(--fw-semibold, 600);
-    line-height: 1.35;
+    font-size: var(--fs-l);
+    font-weight: var(--fw-bold, 700);
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
   }
   .ch-stats dd small {
     display: block;
     color: var(--c-fg-muted);
-    font-size: var(--fs-xs);
+    font-size: var(--fs-s);
     font-weight: var(--fw-regular, 400);
   }
 
@@ -193,7 +193,7 @@
   /* One to three periods (e.g. a private company with a single estimated year): stretched across the card,
      a lone bar reads as an empty chart, so the plot keeps a column-sized width instead. */
   .ch-plot--few {
-    max-width: calc(var(--ch-yw) + var(--space-2) + var(--n) * 7.5rem);
+    max-width: calc(var(--ch-yw) + var(--space-2) + var(--n) * 14rem);
   }
   .ch-y {
     position: relative;
@@ -266,6 +266,10 @@
     translate: -50% 0;
     background: var(--k, var(--chart-1));
     border-radius: 4px 4px 0 0;
+  }
+  /* two or three bars fill their panel with broad bars instead of thin sticks */
+  .ch-plot--few .ch-bar {
+    width: min(4.5rem, 44%);
   }
   .ch-bar--neg {
     border-radius: 0 0 4px 4px;
@@ -430,6 +434,7 @@
   }
   @container ch (width < 34rem) {
     .ch-xl[data-minor],
+    :is(.ch-xg, .ch-xt)[data-minor],
     .ch-vl--minor {
       display: none;
     }
@@ -487,6 +492,12 @@
   .ch-end b {
     color: var(--c-fg);
     font-weight: var(--fw-semibold, 600);
+  }
+  /* where the lines are named at their ends the legend would say it twice */
+  @container ch (width >= 30rem) {
+    .ch--ends > .ch__legend {
+      display: none;
+    }
   }
   @container ch (width < 30rem) {
     .ch-plot--end {
@@ -622,6 +633,28 @@
     .ch-hb--2 {
       grid-template-columns: minmax(0, 1fr);
     }
+  }
+
+  /* SegmentMix: short period labels stay beside the bars, and the latest period is the main row */
+  .ch-hb--mix {
+    grid-template-columns: max-content minmax(0, 1fr) max-content;
+    row-gap: 10px;
+    font-size: var(--fs-s);
+  }
+  .ch-hb--mix.ch-hb--2 {
+    grid-template-columns: max-content minmax(0, 1fr);
+  }
+  .ch-hb--mix .ch-hb__label {
+    grid-column: auto;
+    margin: 0;
+    color: var(--c-fg-muted);
+  }
+  .ch-hb--mix .ch-hb__row:first-child :is(.ch-hb__track, .ch-stk) {
+    height: 40px;
+  }
+  .ch-hb--mix .ch-hb__row:first-child .ch-hb__label {
+    color: var(--c-fg);
+    font-weight: var(--fw-bold, 700);
   }
 
   /* dot plot */
@@ -837,10 +870,13 @@
     /* One column capped at the frame width: the data table's min-content width must not stretch the track. */
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-2);
-    margin-top: var(--space-3);
+    margin-top: var(--space-4);
     font-size: var(--fs-xs);
     color: var(--c-fg-muted);
-    line-height: 1.6;
+    line-height: 1.7;
+  }
+  .ch__foot > p {
+    max-width: 60em;
   }
   .ch__src a,
   .ch__foot a {
@@ -861,20 +897,32 @@
     line-height: 1.5;
     white-space: nowrap;
   }
-  .ch__table > summary {
+  /* the two folds share a line; an opened one takes a line of its own */
+  .ch__more {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-5);
+  }
+  .ch__more > details {
+    min-width: 0;
+  }
+  .ch__more > details[open] {
+    flex: 1 0 100%;
+  }
+  .ch__more summary {
     display: inline-flex;
     align-items: center;
-    gap: 0.35em;
-    min-height: 28px;
+    gap: 0.45em;
+    min-height: 32px;
     cursor: pointer;
     color: var(--c-link);
-    font-size: var(--fs-xs);
+    font-size: var(--fs-s);
     list-style: none;
   }
-  .ch__table > summary::-webkit-details-marker {
+  .ch__more summary::-webkit-details-marker {
     display: none;
   }
-  .ch__table > summary::before {
+  .ch__more summary::before {
     content: '';
     width: 0.45em;
     height: 0.45em;
@@ -883,13 +931,19 @@
     rotate: -45deg;
     transition: rotate var(--dur-1, 120ms) ease;
   }
-  .ch__table[open] > summary::before {
+  .ch__more [open] > summary::before {
     rotate: 45deg;
   }
-  .ch__table > summary:focus-visible {
+  .ch__more summary:focus-visible {
     outline: 2px solid var(--c-focus);
     outline-offset: 2px;
     border-radius: 2px;
+  }
+  .ch__srcs ul {
+    display: grid;
+    gap: var(--space-1);
+    margin: var(--space-1) 0 var(--space-2);
+    padding-inline-start: 1.2em;
   }
   .ch__tablewrap {
     max-width: 100%;
@@ -943,8 +997,8 @@
     place-items: center;
     min-height: 7.5rem;
     padding: var(--space-4);
-    border: 1px dashed var(--c-border-strong);
     border-radius: var(--radius-m);
+    background: var(--c-bg-sunken);
     color: var(--c-fg-muted);
     font-size: var(--fs-s);
     text-align: center;
@@ -953,17 +1007,48 @@
   /* ───────────── Composite: CompanyFinancials ───────────── */
   .cf {
     display: grid;
-    gap: var(--space-5);
+    gap: var(--space-4);
     min-width: 0;
+  }
+  /* the latest period is the headline of the whole block, the other figures follow in one row */
+  .cf__switch > .ch-stats {
+    margin-block-end: var(--space-6);
+  }
+  .cf__switch > .ch-stats > :first-child {
+    flex: 1 0 100%;
+  }
+  .cf__switch > .ch-stats > :first-child dd {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 0.6em;
+    font-size: var(--fs-2xl);
+    line-height: 1.25;
+  }
+  .cf__switch > .ch-stats > :first-child small {
+    font-size: var(--fs-m);
+    font-weight: var(--fw-semibold, 600);
+  }
+  .cf__body {
+    position: relative;
   }
   .cf__tabs {
     display: inline-flex;
     gap: 2px;
-    margin: 0 0 var(--space-3);
-    padding: 2px;
-    border: 1px solid var(--c-border);
+    margin: 0 0 var(--space-4);
+    padding: 3px;
+    border: 0;
     border-radius: var(--radius-pill, 999px);
-    background: var(--c-bg-sunken);
+    background: var(--c-chip);
+  }
+  /* beside the panel title where there is room */
+  @container ch (width >= 34rem) {
+    .cf__tabs {
+      position: absolute;
+      z-index: 1;
+      inset-block-start: 0;
+      inset-inline-end: 0;
+    }
   }
   .cf__tabs legend {
     position: absolute;
@@ -1019,12 +1104,13 @@
   }
   .cf__grid {
     display: grid;
-    gap: var(--space-5);
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+    gap: var(--space-4);
+    /* one or two columns, never three */
+    grid-template-columns: repeat(auto-fit, minmax(max(min(100%, 20rem), 40%), 1fr));
   }
-  .cf__usd {
-    color: var(--c-fg-muted);
-    font-size: var(--fs-xs);
+  /* margins plus two mixes: the time series takes the full width, the mixes share the next row */
+  .cf__grid--3 > :first-child {
+    grid-column: 1 / -1;
   }
 
   @media print {
@@ -1053,7 +1139,7 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .ch__table > summary::before {
+    .ch__more summary::before {
       transition: none;
     }
   }

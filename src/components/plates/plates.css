@@ -1,0 +1,437 @@
+/*
+ * 2D plates: frame (Plate.astro), segment illustrations (room-art.ts) and the cut-away building.
+ * Drawing colours are derived from one hue per part (--k) mixed into the page surface, so light, dark and
+ * every segment stay in one family. docs/ILLUSTRATIONS.md
+ */
+@layer components {
+  .plate {
+    margin-block: var(--space-6);
+    margin-inline: 0;
+    min-width: 0;
+    container: plate / inline-size;
+  }
+  ai-plate {
+    display: block;
+  }
+  .plate__stage {
+    position: relative;
+    overflow: hidden;
+    border-radius: var(--radius-l);
+    background: var(--plate-bg);
+  }
+  .plate--hero .plate__stage {
+    overflow: visible;
+    background: none;
+  }
+  .plate__guide {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: var(--space-3) var(--space-4);
+    padding-block-start: var(--space-4);
+  }
+  .plate__steps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .plate__step,
+  .plate__motion {
+    min-block-size: 2.5rem;
+    padding: 0.35rem 1rem;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: var(--c-chip);
+    color: var(--c-fg);
+    font: inherit;
+    font-size: var(--fs-s);
+    font-weight: var(--fw-medium);
+    cursor: pointer;
+    transition: background var(--dur-1) ease;
+  }
+  .plate__step:hover,
+  .plate__motion:hover {
+    background: var(--c-chip-hover);
+  }
+  .plate__step[aria-current] {
+    background: var(--c-accent);
+    color: var(--c-accent-fg);
+  }
+  .plate__motion {
+    background: none;
+    color: var(--c-fg-muted);
+  }
+  .plate__caption {
+    grid-column: 1 / -1;
+    max-width: 44em;
+    min-block-size: 3.6em;
+    line-height: 1.8;
+    color: var(--c-fg);
+  }
+  /* without scripts the plate stays on its first step (the text description has all of them): no dead buttons */
+  html:not(.js) :is(.plate__steps, .plate__motion) {
+    display: none;
+  }
+  /* narrow plate: the steps wrap over the full width, the pause button follows the last one */
+  @container plate (max-width: 44rem) {
+    .plate__guide {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2);
+    }
+    .plate__steps {
+      display: contents;
+    }
+    .plate__caption {
+      flex-basis: 100%;
+      margin-block-start: var(--space-2);
+    }
+  }
+  .plate__figcaption {
+    margin-block-start: var(--space-3);
+    font-size: var(--fs-s);
+    color: var(--c-fg-muted);
+  }
+  .plate__desc {
+    margin-block-start: var(--space-2);
+    font-size: var(--fs-s);
+    color: var(--c-fg-muted);
+  }
+  .plate__desc summary {
+    inline-size: fit-content;
+    padding-block: var(--space-1);
+    cursor: pointer;
+  }
+  .plate__desc p,
+  .plate__desc dl {
+    max-width: 48em;
+    margin-block: var(--space-2);
+    line-height: 1.8;
+  }
+  .plate__desc dl > div {
+    display: grid;
+    grid-template-columns: 9em minmax(0, 1fr);
+    gap: var(--space-3);
+    padding-block: var(--space-1);
+  }
+  .plate__desc dd {
+    margin: 0;
+  }
+
+  /* Steps are pure CSS: ai-plate[data-step] decides what is dimmed (data-on) or shown (data-show). */
+  .plate [data-on] {
+    transition: opacity var(--dur-3) ease;
+  }
+  ai-plate[data-step='1'] [data-on]:not([data-on~='1']),
+  ai-plate[data-step='2'] [data-on]:not([data-on~='2']),
+  ai-plate[data-step='3'] [data-on]:not([data-on~='3']),
+  ai-plate[data-step='4'] [data-on]:not([data-on~='4']),
+  ai-plate[data-step='5'] [data-on]:not([data-on~='5']),
+  ai-plate[data-step='6'] [data-on]:not([data-on~='6']),
+  ai-plate[data-step='7'] [data-on]:not([data-on~='7']),
+  ai-plate[data-step='8'] [data-on]:not([data-on~='8']),
+  ai-plate[data-step='9'] [data-on]:not([data-on~='9']),
+  ai-plate[data-step='10'] [data-on]:not([data-on~='10']),
+  ai-plate[data-step='11'] [data-on]:not([data-on~='11']),
+  ai-plate[data-step='12'] [data-on]:not([data-on~='12']) {
+    opacity: var(--dim, 0.2);
+  }
+  ai-plate[data-step='0'] [data-show]:not([data-show~='0']),
+  ai-plate[data-step='1'] [data-show]:not([data-show~='1']),
+  ai-plate[data-step='2'] [data-show]:not([data-show~='2']),
+  ai-plate[data-step='3'] [data-show]:not([data-show~='3']),
+  ai-plate[data-step='4'] [data-show]:not([data-show~='4']),
+  ai-plate[data-step='5'] [data-show]:not([data-show~='5']),
+  ai-plate[data-step='6'] [data-show]:not([data-show~='6']),
+  ai-plate[data-step='7'] [data-show]:not([data-show~='7']),
+  ai-plate[data-step='8'] [data-show]:not([data-show~='8']),
+  ai-plate[data-step='9'] [data-show]:not([data-show~='9']),
+  ai-plate[data-step='10'] [data-show]:not([data-show~='10']),
+  ai-plate[data-step='11'] [data-show]:not([data-show~='11']),
+  ai-plate[data-step='12'] [data-show]:not([data-show~='12']) {
+    display: none;
+  }
+
+  /* ───────── segment illustrations ───────── */
+  .room-art {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+    overflow: visible;
+  }
+  .art,
+  .art [style*='--k'] {
+    --ka: var(--k);
+    --kb: color-mix(in oklab, var(--k) 58%, var(--art-paper));
+    --kc: color-mix(in oklab, var(--k) 26%, var(--art-paper));
+    --kd: color-mix(in oklab, var(--k) 62%, var(--art-ink));
+  }
+  .art .a { fill: var(--ka); }
+  .art .b { fill: var(--kb); }
+  .art .c { fill: var(--kc); }
+  .art .d { fill: var(--kd); }
+  .art .p { fill: var(--art-paper); }
+  .art .n { fill: var(--art-ink); }
+  .art .night { fill: var(--art-night); }
+  .art .m { fill: var(--art-metal); }
+  .art .g { fill: var(--art-glow); }
+  .art .leaf { fill: var(--art-leaf); }
+  .art .hill { fill: color-mix(in oklab, var(--k) 20%, var(--plate-bg)); }
+  .art .fog { fill: var(--art-paper); opacity: 0.75; }
+  .art .halo { fill: var(--art-glow); opacity: 0.14; }
+  .art .floorcold { fill: var(--art-cold); opacity: 0.55; }
+  .art .k1 { fill: #f2c7a2; }
+  .art .k2 { fill: #d79a6c; }
+  .art .k3 { fill: #a86d47; }
+  .art :is(.sk1, .sk2, .sk3, .sa, .sp, .sn, .sm, .sg, .wire, .flow, .fib, .cold, .hot, .beam, .arm, .limb, .scan) {
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .art .sk1 { stroke: #f2c7a2; stroke-width: 3; }
+  .art .sk2 { stroke: #d79a6c; stroke-width: 3; }
+  .art .sk3 { stroke: #a86d47; stroke-width: 3; }
+  .art .sa { stroke: var(--ka); stroke-width: 1.4; }
+  .art .sp { stroke: var(--art-paper); stroke-width: 1.2; }
+  .art .sn { stroke: var(--art-ink); stroke-width: 1.6; }
+  .art .sm { stroke: var(--art-metal); stroke-width: 2.4; }
+  .art .sg { stroke: var(--art-glow); stroke-width: 1.6; }
+  .art .wire { stroke: var(--art-glow); stroke-width: 1.5; stroke-dasharray: 5 4; }
+  .art .flow { stroke: var(--art-glow); stroke-width: 1.7; stroke-dasharray: 3 3.5; }
+  .art .beam { stroke: var(--art-beam); stroke-width: 3.2; }
+  .art .cold { stroke: var(--art-cold); stroke-width: 3.2; }
+  .art .hot { stroke: var(--art-hot); stroke-width: 3.2; }
+  .art .arm { stroke: var(--ka); stroke-width: 7; }
+  .art .limb { stroke: var(--art-metal); stroke-width: 5; }
+  .art .scan { stroke: var(--art-glow); stroke-width: 2; stroke-dasharray: 4 4; }
+  .art .fib { stroke-width: 1.8; stroke-dasharray: 7 4; }
+  .art .f0 { stroke: var(--art-glow); }
+  .art .f1 { stroke: var(--ka); }
+  .art .f2 { stroke: var(--art-cold); }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .art :is(.wire, .flow, .fib, .scan) { animation: plate-flow 1.6s linear infinite; }
+    .art .spin { animation: plate-spin 9s linear infinite; }
+    .art .spin.fast { animation-duration: 3s; }
+    .art .pulse { animation: plate-pulse 2.4s ease-in-out infinite; }
+    .art .puff { animation: plate-puff 6s ease-in-out infinite alternate; }
+    .art .reach { animation: plate-reach 5s ease-in-out infinite alternate; }
+    [data-paused] * { animation-play-state: paused !important; }
+  }
+  @keyframes plate-flow { to { stroke-dashoffset: -44; } }
+  @keyframes plate-spin { to { transform: rotate(360deg); } }
+  @keyframes plate-pulse { 50% { opacity: 0.35; } }
+  @keyframes plate-puff { to { transform: translate(7px, -4px); } }
+  @keyframes plate-reach { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
+
+  /* ───────── the cut-away building (chain-panorama) ───────── */
+  .bld {
+    --bld-shaft: 2.9rem;
+    --bld-wall: color-mix(in oklab, var(--art-ink) 86%, var(--art-paper));
+    display: grid;
+    padding: clamp(0.5rem, 2cqi, 1.75rem);
+  }
+  .plate--hero .bld {
+    padding: 0;
+  }
+  .bld__floors {
+    position: relative;
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .bld__floor {
+    position: relative;
+    display: grid;
+    grid-template-columns: 7.2rem minmax(0, 1fr) var(--bld-shaft);
+  }
+  .plate--hero .bld__floor {
+    grid-template-columns: minmax(0, 1fr) var(--bld-shaft);
+  }
+  .bld__name {
+    align-self: end;
+    display: grid;
+    gap: 0.1rem;
+    padding: 0 0.9rem 0.6rem 0;
+    text-align: end;
+    line-height: 1.35;
+  }
+  .bld__name b {
+    font-size: 1.6rem;
+    line-height: 1;
+    color: var(--lc);
+    font-variant-numeric: tabular-nums;
+  }
+  .bld__name span {
+    font-size: var(--fs-s);
+    font-weight: var(--fw-semibold);
+  }
+  .plate--hero .bld__name {
+    display: none;
+  }
+  .bld__rooms {
+    display: grid;
+    grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-block-end: 0.55rem solid var(--bld-wall);
+    border-inline-start: 0.4rem solid var(--bld-wall);
+  }
+  .bld__floor:first-child .bld__rooms {
+    border-block-start: 0.55rem solid var(--bld-wall);
+  }
+  .bld__rooms > li {
+    display: grid;
+    min-width: 0;
+  }
+  .bld__rooms > li + li {
+    border-inline-start: 0.22rem solid var(--bld-wall);
+  }
+  .bld__room {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    overflow: hidden;
+    padding-block-start: 0.45rem;
+    color: var(--c-fg);
+    text-decoration: none;
+    background:
+      radial-gradient(80% 90% at 50% 0%, color-mix(in oklab, var(--art-lamp) var(--lamp-on, 0%), transparent), transparent 75%),
+      color-mix(in oklab, var(--k) var(--room-tint), var(--room-base));
+    transition: background-color var(--dur-2) ease;
+  }
+  .bld__label {
+    position: relative;
+    z-index: 1;
+    padding-inline: 0.65rem;
+    font-size: clamp(0.78rem, 0.62rem + 0.42cqi, 0.95rem);
+    font-weight: var(--fw-bold);
+    line-height: 1.35;
+    white-space: nowrap;
+  }
+  .bld__room .room-art {
+    margin-block-start: 0.1rem;
+  }
+  .bld__room:is(:hover, :focus-visible, .is-focus) {
+    background-color: color-mix(in oklab, var(--k) calc(var(--room-tint) + 16%), var(--room-base));
+    color: var(--c-fg);
+  }
+  .bld__room:is(:hover, :focus-visible) .bld__label {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.25em;
+  }
+  .bld__room:focus-visible {
+    outline: 3px solid var(--c-focus);
+    outline-offset: -3px;
+  }
+  /* the riser: what each floor hands to the one above */
+  .bld__riser {
+    position: relative;
+    border-inline: 0.4rem solid var(--bld-wall);
+    background: var(--art-night);
+  }
+  .bld__floor:last-child .bld__riser {
+    border-block-end: 0.55rem solid var(--bld-wall);
+  }
+  .bld__floor:first-child .bld__riser {
+    border-block-start: 0.55rem solid var(--bld-wall);
+  }
+  .bld__riser::before {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: calc(50% - 0.2rem);
+    inline-size: 0.4rem;
+    background: repeating-linear-gradient(0deg, var(--art-glow) 0 9px, transparent 9px 16px);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .bld__riser::before {
+      animation: bld-rise 1.4s linear infinite;
+    }
+  }
+  @keyframes bld-rise {
+    from { background-position: 0 0; }
+    to { background-position: 0 -32px; }
+  }
+  .bld__carry {
+    position: absolute;
+    inset-block-end: -0.85rem;
+    inset-inline-start: 50%;
+    z-index: 2;
+    translate: -50% 0;
+    padding: 0.12rem 0.5rem;
+    border-radius: var(--radius-pill);
+    background: var(--art-glow);
+    color: #201600;
+    font-size: 0.75rem;
+    font-weight: var(--fw-bold);
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+
+  @container plate (max-width: 44rem) {
+    .bld__floor,
+    .plate--hero .bld__floor {
+      grid-template-columns: minmax(0, 1fr) 1.9rem;
+    }
+    .bld__name,
+    .plate--hero .bld__name {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: baseline;
+      gap: 0.5rem;
+      padding: 0.35rem 0.6rem;
+      background: var(--bld-wall);
+      color: var(--art-paper);
+      text-align: start;
+    }
+    .bld__name b {
+      font-size: 1rem;
+      color: var(--art-glow);
+    }
+    .bld__rooms,
+    .bld__floor:first-child .bld__rooms {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      border-block: 0;
+    }
+    .bld__rooms > li {
+      grid-column: span 2;
+    }
+    .bld__rooms[style*='--n: 5'] > li:nth-child(n + 4) {
+      grid-column: span 3;
+      border-block-start: 0.22rem solid var(--bld-wall);
+    }
+    .bld__rooms[style*='--n: 5'] > li:nth-child(4) {
+      border-inline-start: 0;
+    }
+    .bld__rooms[style*='--n: 2'] > li {
+      grid-column: span 3;
+    }
+    .bld__rooms[style*='--n: 1'] > li {
+      grid-column: 1 / -1;
+    }
+    .bld__label {
+      padding-inline: 0.45rem;
+      white-space: normal;
+    }
+    .bld__carry {
+      display: none;
+    }
+    .bld__floor .bld__riser,
+    .bld__floor:first-child .bld__riser {
+      border-block: 0;
+      border-inline-width: 0.22rem;
+    }
+    .bld__floor:last-child .bld__rooms,
+    .bld__floor:last-child .bld__riser {
+      border-block-end: 0.55rem solid var(--bld-wall);
+    }
+  }
+}

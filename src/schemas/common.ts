@@ -25,7 +25,7 @@ export type SegmentId = (typeof SEGMENT_IDS)[number];
 export const LAYER_IDS = ['foundation', 'silicon', 'systems', 'cloud-models', 'applications'] as const;
 export type LayerId = (typeof LAYER_IDS)[number];
 
-/** 23 個 3D 場景。每個場景一個資料夾：src/three/scenes/<id>/ */
+/** 圖解與 3D 場景（清單見 docs/SCENES.md）。每個都有 src/three/scenes/<id>/meta.json；2D 圖解畫在 src/components/plates/art/<id>.astro */
 export const SCENE_IDS = [
   'chain-panorama',
   'learn-mountain',

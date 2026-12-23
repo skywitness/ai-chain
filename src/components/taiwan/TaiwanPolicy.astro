@@ -1,13 +1,16 @@
 ---
 /**
- * 「政策與風險」 for /taiwan/: a lead card for the taiwan-ai-policy trend (its description, horizon and
- * milestones when the article exists) plus related policy trends, then four risk cards that link to the
+ * 「政策與風險」 for /taiwan/: a band for the taiwan-ai-policy trend (its description, horizon and, when the
+ * article exists, the next milestones) plus related policy trends, then four illustrated risks that link to the
  * trend articles discussing them. Qualitative only; numbers live on the linked pages.
  *   <TaiwanPolicy trends={await getTrendViews()} />
  */
-import Icon from '../ui/Icon.astro';
 import Badge from '../ui/Badge.astro';
-import { CONFIDENCE_META, HORIZON_META, MILESTONE_STATUS_META, isPast, milestoneDateLabel, yearsLabel, type TrendView } from '../trend/trend-meta';
+import Button from '../ui/Button.astro';
+import Meter from '../trend/Meter.astro';
+import TrendArt from '../trend/TrendArt.astro';
+import { RISK_ART } from './taiwan-art';
+import { CATEGORY_META, HORIZON_META, MILESTONE_STATUS_META, isPast, milestoneDateLabel, yearsLabel, type TrendView } from '../trend/trend-meta';
 import { trendHref } from '../../lib/paths';
 
 interface Props {
@@ -21,21 +24,25 @@ const policyRelated = ['ai-regulation-global', 'sovereign-ai'].map((id) => byId.
 
 const RISKS = [
   {
+    art: 'trade',
     title: '地緣政治與出口管制',
     text: '先進晶片、設備與 AI 伺服器的出口規定持續調整，直接影響台廠能出貨給哪些客戶、要在哪裡設廠，也牽動中國市場的營收比重。',
     trends: ['export-controls-us-china', 'china-self-sufficiency'],
   },
   {
+    art: 'utility',
     title: '電力與用水',
     text: '晶圓廠與 AI 資料中心都是用電、用水大戶。穩定供電、綠電取得與電價，是在台灣擴產與設置算力中心的前提條件。',
     trends: ['power-bottleneck-onsite-generation', 'datacenter-local-impact'],
   },
   {
+    art: 'concentration',
     title: '產能與客戶集中',
     text: '先進製程與先進封裝集中在少數廠區，伺服器代工也高度仰賴少數雲端大客戶；任何一端的變化，都會沿著供應鏈被放大。',
     trends: ['cowos-capacity-panel-level', 'hyperscaler-capex', 'custom-asic-rise'],
   },
   {
+    art: 'cycle',
     title: '投資循環與需求波動',
     text: 'AI 基礎設施投資擴張得很快，一旦需求、融資或庫存出現變化，記憶體、零組件等循環性較強的環節通常最先感受到。',
     trends: ['ai-infra-financing-bubble', 'memory-supercycle'],
@@ -52,61 +59,59 @@ const leadMilestones = allMs.slice(msStart, msStart + 4);
 <div class:list={['tp', className]}>
   {
     lead && (
-      <article class:list={['tp-lead', { 'tp-lead--pending': !lead.hasEntry }]}>
-        <div class="tp-lead__main">
-          <p class="tp-lead__kicker">
-            <Icon name="book" /> 政策 · 延伸閱讀
-          </p>
-          <h3 class="tp-lead__title">
-            <a href={lead.href}>{lead.title}</a>
-          </h3>
-          <p class="tp-lead__desc">
-            {lead.description ??
-              '這篇趨勢分析正在整理中，會說明台灣在 AI 算力、資料、人才與法規上的政策方向，並列出時間表與觀察指標。'}
-          </p>
-          <div class="tp-lead__badges">
-            {lead.horizon && (
-              <Badge tone="info">
-                {`${HORIZON_META[lead.horizon].label} ${yearsLabel(lead.horizonYears)}`}
-              </Badge>
+      <article class="tp-lead" style={`--k: ${CATEGORY_META.policy.color}`}>
+        <div class="tp-lead__band">
+          <div class="tp-lead__main">
+            <h3>
+              <a href={lead.href}>{lead.title}</a>
+            </h3>
+            <p class="tp-lead__desc">
+              {lead.description ??
+                '這篇趨勢分析正在整理中，會說明台灣在 AI 算力、資料、人才與法規上的政策方向，並列出時間表與觀察指標。'}
+            </p>
+            <p class="tp-lead__facts">
+              {lead.horizon && (
+                <span>
+                  {HORIZON_META[lead.horizon].label} <b>{yearsLabel(lead.horizonYears)}</b>
+                </span>
+              )}
+              {lead.confidence && <Meter kind="confidence" level={lead.confidence} />}
+              {!lead.hasEntry && <Badge tone="estimate">內容整理中</Badge>}
+            </p>
+            {lead.hasEntry && (
+              <Button href={lead.href} variant="primary" icon="arrow-right" iconPosition="end">
+                閱讀趨勢分析
+              </Button>
             )}
-            {lead.confidence && <Badge tone={CONFIDENCE_META[lead.confidence].tone}>信心 {CONFIDENCE_META[lead.confidence].label}</Badge>}
-            {!lead.hasEntry && <Badge tone="estimate">內容整理中</Badge>}
           </div>
-          {lead.hasEntry && (
-            <a class="tp-lead__cta" href={lead.href}>
-              閱讀趨勢分析
-              <Icon name="arrow-right" />
-            </a>
-          )}
+          <TrendArt id="policy" />
         </div>
         {leadMilestones.length > 0 && (
-          <div class="tp-lead__ms">
-            <p class="tp-lead__ms-h">近期里程碑</p>
-            <ol class="tp-lead__ms-list" role="list">
+          <>
+            <p class="tp-label">近期里程碑</p>
+            <ol class="tp-ms" role="list">
               {leadMilestones.map((m) => (
-                <li>
-                  <span class="tp-lead__ms-date">
-                    {milestoneDateLabel(m.date)} · {MILESTONE_STATUS_META[m.status].label}
-                  </span>
-                  <span>{m.label}</span>
+                <li data-status={m.status}>
+                  <p class="tp-ms__date">
+                    {milestoneDateLabel(m.date)}
+                    <span>{MILESTONE_STATUS_META[m.status].label}</span>
+                  </p>
+                  <p>{m.label}</p>
                 </li>
               ))}
             </ol>
-          </div>
+          </>
         )}
         {policyRelated.length > 0 && (
-          <div class:list={['tp-lead__more', { 'tp-lead__more--side': leadMilestones.length === 0 }]}>
-            <p class="tp-lead__ms-h">相關政策趨勢</p>
-            <ul class="tp-lead__more-list" role="list">
-              {policyRelated.map((t) => (
-                <li>
-                  <a href={t.href}>{t.title}</a>
-                  {!t.hasEntry && <span class="tp-soon">整理中</span>}
-                </li>
-              ))}
-            </ul>
-          </div>
+          <p class="tp-more">
+            <span class="tp-label">相關政策趨勢</span>
+            {policyRelated.map((t) => (
+              <span>
+                <a href={t.href}>{t.title}</a>
+                {!t.hasEntry && <span class="tp-soon">整理中</span>}
+              </span>
+            ))}
+          </p>
         )}
       </article>
     )
@@ -115,22 +120,24 @@ const leadMilestones = allMs.slice(msStart, msStart + 4);
   <ul class="tp-risks" role="list">
     {
       RISKS.map((r) => (
-        <li class="tp-risk">
-          <h3 class="tp-risk__title">
-            <Icon name="warn" />
-            {r.title}
-          </h3>
-          <p class="tp-risk__text">{r.text}</p>
-          {r.links.length > 0 && (
-            <ul class="tp-risk__links" role="list" aria-label={`延伸閱讀：${r.title}`}>
-              {r.links.map((t) => (
-                <li>
-                  <a href={trendHref(t.id)}>{t.title}</a>
-                  {!t.hasEntry && <span class="tp-soon">整理中</span>}
-                </li>
-              ))}
-            </ul>
-          )}
+        <li class="tp-risk" style={`--k: var(--hue-${RISK_ART[r.art]!.k})`}>
+          <div class="tp-risk__art">
+            <svg class="art" viewBox="0 0 200 122" aria-hidden="true" focusable="false" set:html={RISK_ART[r.art]!.svg} />
+          </div>
+          <div>
+            <h3>{r.title}</h3>
+            <p class="tp-risk__text">{r.text}</p>
+            {r.links.length > 0 && (
+              <ul class="tp-risk__links" role="list" aria-label={`延伸閱讀：${r.title}`}>
+                {r.links.map((t) => (
+                  <li>
+                    <a href={trendHref(t.id)}>{t.title}</a>
+                    {!t.hasEntry && <span class="tp-soon">整理中</span>}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </li>
       ))
     }
@@ -139,199 +146,163 @@ const leadMilestones = allMs.slice(msStart, msStart + 4);
 
 <style>
   .tp {
+    --wall: color-mix(in oklab, var(--art-ink) 86%, var(--art-paper));
     display: grid;
-    gap: var(--space-5);
+    gap: var(--space-7);
   }
-  .tp-lead {
+  .tp-lead__band {
     display: grid;
-    gap: var(--space-5);
-    padding: var(--space-5);
-    border: 1px solid color-mix(in srgb, var(--scene-tw-accent) 30%, var(--c-border));
-    border-radius: var(--radius-l);
-    background:
-      radial-gradient(circle at 100% 0%, color-mix(in srgb, var(--scene-tw-accent) 9%, transparent), transparent 55%),
-      var(--c-bg-elev);
+    gap: var(--space-4) var(--space-6);
+    padding: var(--space-5) var(--space-5) 0;
+    border-block-end: 0.5rem solid var(--wall);
+    border-radius: var(--radius-l) var(--radius-l) 0 0;
+    background: color-mix(in oklab, var(--k) var(--room-tint), var(--room-base));
   }
-  @media (min-width: 900px) {
-    .tp-lead {
-      grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-      padding: var(--space-6);
-    }
-    .tp-lead__more:not(.tp-lead__more--side) {
-      grid-column: 1 / -1;
-    }
-  }
-  /* without milestones the related trends take the side column, styled like the milestone box */
-  .tp-lead__more--side {
-    align-self: start;
-    align-content: start;
-    padding: var(--space-4);
-    border-radius: var(--radius-m);
-    background: var(--c-bg);
-  }
-  .tp-lead__more--side .tp-lead__more-list {
-    display: grid;
-    gap: var(--space-2);
-  }
-  .tp-lead p {
-    margin: 0;
+  .tp-lead__band > :global(svg) {
+    align-self: end;
+    justify-self: end;
+    max-inline-size: 26rem;
   }
   .tp-lead__main {
     display: grid;
+    justify-items: start;
     gap: var(--space-3);
-    align-content: start;
   }
-  .tp-lead__kicker {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4em;
-    font-size: var(--fs-xs);
-    font-weight: var(--fw-semibold);
-    letter-spacing: var(--tracking-wide);
-    color: var(--c-fg-muted);
+  .tp-lead h3 {
+    font-size: var(--fs-2xl);
+    line-height: 1.3;
   }
-  .tp-lead__title {
-    margin: 0;
-    font-size: var(--fs-xl);
-    line-height: 1.35;
-  }
-  .tp-lead__title a {
+  .tp-lead h3 a {
     color: var(--c-fg);
     text-decoration: none;
   }
-  .tp-lead__title a:hover {
-    color: var(--c-link);
+  .tp-lead h3 a:hover {
     text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.2em;
   }
   .tp-lead__desc {
-    color: var(--c-fg-muted);
-    line-height: 1.8;
-    max-width: var(--measure);
+    max-width: 38em;
   }
-  .tp-lead__badges {
+  .tp-lead__facts {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-2);
-  }
-  .tp-lead__badges:empty {
-    display: none;
-  }
-  .tp-lead__cta {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4em;
-    justify-self: start;
-    min-block-size: var(--tap);
-    padding: 0 1.1em;
-    border-radius: var(--radius-m);
-    background: var(--c-accent);
-    color: var(--c-accent-fg);
-    font-weight: var(--fw-semibold);
-    text-decoration: none;
-  }
-  .tp-lead__cta:hover {
-    background: color-mix(in srgb, var(--c-accent) 88%, var(--c-fg));
-    color: var(--c-accent-fg);
-  }
-  .tp-lead__ms {
-    display: grid;
-    gap: var(--space-2);
-    align-content: start;
-    padding: var(--space-4);
-    border-radius: var(--radius-m);
-    background: var(--c-bg);
-  }
-  .tp-lead__ms-h {
-    font-size: var(--fs-xs);
-    font-weight: var(--fw-semibold);
-    letter-spacing: var(--tracking-wide);
-    color: var(--c-fg-muted);
-  }
-  .tp-lead__ms-list {
-    display: grid;
-    gap: var(--space-3);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .tp-lead__ms-list li {
-    display: grid;
-    gap: 2px;
+    gap: var(--space-1) var(--space-5);
     font-size: var(--fs-s);
-    line-height: 1.6;
   }
-  .tp-lead__ms-date {
-    font-size: var(--fs-xs);
-    color: var(--c-fg-subtle);
+  @media (min-width: 800px) {
+    .tp-lead__band {
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    }
+    .tp-lead__main {
+      padding-block-end: var(--space-5);
+    }
+  }
+  .tp-label {
+    font-weight: var(--fw-bold);
+  }
+  .tp-lead > .tp-label {
+    margin-block: var(--space-4) var(--space-3);
+  }
+  .tp-ms {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    gap: var(--space-4) var(--space-5);
+    font-size: var(--fs-s);
+    line-height: 1.65;
+  }
+  .tp-ms > li {
+    position: relative;
+    padding-inline-start: 1.5rem;
+  }
+  .tp-ms > li::before {
+    content: '';
+    position: absolute;
+    inset-block-start: 0.25rem;
+    inset-inline-start: 0;
+    inline-size: 0.95rem;
+    block-size: 0.95rem;
+    border: 3px solid color-mix(in oklab, var(--k) 78%, var(--c-fg));
+    border-radius: 50%;
+  }
+  .tp-ms > [data-status='done']::before {
+    background: color-mix(in oklab, var(--k) 78%, var(--c-fg));
+  }
+  .tp-ms > [data-status='speculative']::before {
+    border-style: dotted;
+  }
+  .tp-ms__date {
+    font-weight: var(--fw-bold);
     font-variant-numeric: tabular-nums;
   }
-  .tp-lead__more {
-    display: grid;
-    gap: var(--space-2);
+  .tp-ms__date span {
+    margin-inline-start: 0.5em;
+    font-weight: var(--fw-regular);
+    color: var(--c-fg-muted);
   }
-  .tp-lead__more-list {
+  .tp-more {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-2) var(--space-5);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    font-size: var(--fs-s);
+    gap: var(--space-1) var(--space-5);
+    margin-block-start: var(--space-5);
   }
 
   .tp-risks {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
-    gap: var(--space-4);
-    margin: 0;
-    padding: 0;
-    list-style: none;
+    gap: var(--space-6) var(--space-7);
+  }
+  @media (min-width: 960px) {
+    .tp-risks {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
   }
   .tp-risk {
     display: grid;
-    align-content: start;
-    gap: var(--space-2);
-    padding: var(--space-4) var(--space-5) var(--space-5);
-    border: 1px solid var(--c-border);
-    border-block-start: 3px solid var(--c-warn);
-    border-radius: var(--radius-l);
-    background: var(--c-bg-elev);
+    gap: var(--space-3) var(--space-5);
+    align-items: start;
   }
-  .tp-risk__title {
-    display: flex;
-    align-items: center;
-    gap: 0.45em;
-    margin: 0;
-    font-size: var(--fs-m);
+  .tp-risk__art {
+    padding: var(--space-3) var(--space-3) 0;
+    border-block-end: 0.4rem solid var(--wall);
+    border-radius: var(--radius-m) var(--radius-m) 0 0;
+    background: color-mix(in oklab, var(--k) var(--room-tint), var(--room-base));
+    overflow: hidden;
   }
-  .tp-risk__title :global(svg) {
-    color: var(--c-warn);
-    flex: none;
+  .tp-risk__art svg {
+    display: block;
+    overflow: visible;
+  }
+  @media (max-width: 519px) {
+    .tp-risk__art {
+      padding-inline: 18%;
+    }
+  }
+  @media (min-width: 520px) {
+    .tp-risk {
+      grid-template-columns: 13rem minmax(0, 1fr);
+    }
+  }
+  .tp-risk h3 {
+    font-size: var(--fs-l);
+    line-height: 1.4;
   }
   .tp-risk__text {
-    margin: 0;
+    margin-block-start: var(--space-1);
     font-size: var(--fs-s);
     line-height: 1.75;
     color: var(--c-fg-muted);
   }
   .tp-risk__links {
     display: grid;
-    gap: var(--space-2);
-    margin: var(--space-2) 0 0;
-    padding: 0;
-    list-style: none;
+    gap: 0.2rem;
+    margin-block-start: var(--space-2);
     font-size: var(--fs-s);
     line-height: 1.6;
   }
-  .tp-risk__links a::before {
-    content: '→ ';
-    content: '→ ' / ''; /* decorative */
-    color: var(--c-fg-subtle);
-  }
   .tp-soon {
     margin-inline-start: 0.5em;
-    font-size: var(--fs-xs);
-    color: var(--c-fg-subtle);
+    font-size: var(--fs-s);
+    color: var(--c-fg-muted);
     white-space: nowrap;
   }
 </style>

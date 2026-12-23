@@ -1,7 +1,9 @@
 ---
 /**
- * Industry events grouped by day, newest first; each links to its company's 大事記 and to the source.
+ * Industry events as a timeline, newest day first: the day on the left, its events on a rail (one marker per
+ * event, coloured by the layer of the company). Each links to its company's 大事記 and to the source.
  *   <EventList events={await getRecentEvents(60)} />
+ *   <EventList events={…} anchors />     gives every day an id (EventDays links to them)
  */
 import { TIMELINE_KIND, partialDateZh } from '../company/labels';
 import { segmentMeta } from '../../lib/collections';
@@ -12,29 +14,41 @@ interface Props {
   events: readonly IndustryEvent[];
   /** heading level of the dates (default h3) */
   as?: 'h3' | 'h4' | undefined;
+  /** id="day-<date>" on every day */
+  anchors?: boolean | undefined;
 }
-const { events, as: H = 'h3' } = Astro.props;
+const { events, as: H = 'h3', anchors = false } = Astro.props;
 const days = new Map<string, IndustryEvent[]>();
 for (const e of events) days.set(e.date, [...(days.get(e.date) ?? []), e]);
+const weekday = (iso: string) => '日一二三四五六'[new Date(`${iso}T00:00:00Z`).getUTCDay()];
+const hue = (e: IndustryEvent) => (e.segment ? `var(--hue-${segmentMeta(e.segment)?.layer})` : 'var(--c-border-strong)');
 ---
 
 <div class="evl">
   {
     [...days].map(([date, list]) => (
-      <section class="evl__day">
+      <section class="evl__day" id={anchors ? `day-${date}` : undefined}>
         <H class="evl__date">
-          <time datetime={date}>{partialDateZh(date)}</time>
+          <time datetime={date}>
+            <span class="sr-only">{partialDateZh(date)}</span>
+            <span class="evl__d" aria-hidden="true">
+              {Number(date.slice(8))}
+            </span>
+            <span class="evl__m" aria-hidden="true">
+              {Number(date.slice(0, 4))} 年 {Number(date.slice(5, 7))} 月
+              <br />
+              星期{weekday(date)}
+            </span>
+          </time>
         </H>
         <ul class="evl__list" role="list">
           {list.map((e) => (
-            <li class="evl__item" data-kind={e.kind} style={`--ev-c: ${(e.segment && segmentMeta(e.segment)?.color) ?? 'var(--c-accent)'}`}>
-              <p class="evl__meta">
-                <a class="evl__company" href={`${companyHref(e.company)}#timeline`}>
-                  {e.nameZh}
-                </a>
-                <span class="evl__kind">{TIMELINE_KIND[e.kind] ?? e.kind}</span>
-              </p>
+            <li class="evl__item" data-kind={e.kind} style={`--ev-c: ${hue(e)}`}>
+              <a class="evl__company" href={`${companyHref(e.company)}#timeline`}>
+                {e.nameZh}
+              </a>
               <p class="evl__title">{e.title}</p>
+              <span class="evl__kind">{TIMELINE_KIND[e.kind] ?? e.kind}</span>
               <a class="evl__src" href={e.source.url} rel="noopener noreferrer" target="_blank">
                 {e.source.publisher}
                 <span class="sr-only">：{e.source.title}（另開新視窗）</span>
@@ -50,72 +64,109 @@ for (const e of events) days.set(e.date, [...(days.get(e.date) ?? []), e]);
 <style>
   .evl {
     display: grid;
-    gap: var(--space-5);
   }
   .evl__day {
     display: grid;
-    gap: var(--space-3);
-  }
-  @media (min-width: 800px) {
-    .evl__day {
-      grid-template-columns: 11rem minmax(0, 1fr);
-    }
+    gap: var(--space-2) var(--space-6);
+    padding-block: var(--space-5);
+    border-block-start: 1px solid var(--c-border);
   }
   .evl__date {
     margin: 0;
-    padding-block-start: var(--space-3);
-    font-size: var(--fs-m);
-    font-weight: var(--fw-semibold);
+    font-size: var(--fs-s);
+    font-weight: var(--fw-regular);
+    line-height: 1.5;
     color: var(--c-fg-muted);
   }
+  .evl__date time {
+    display: flex;
+    align-items: center;
+    gap: 0.75em;
+  }
+  .evl__d {
+    min-inline-size: 1.25em;
+    font-size: var(--fs-2xl);
+    font-weight: var(--fw-bold);
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+    color: var(--c-fg);
+  }
   .evl__list {
-    display: grid;
     margin: 0;
     padding: 0;
     list-style: none;
-    border-block-start: 1px solid var(--c-border);
+    border-inline-start: 3px solid color-mix(in oklab, var(--c-border-strong) 35%, var(--c-bg));
   }
   .evl__item {
+    position: relative;
     display: grid;
-    gap: 0.15rem;
-    padding-block: var(--space-3);
-    border-block-end: 1px solid var(--c-border);
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 var(--space-4);
+    padding: var(--space-2) 0 var(--space-2) var(--space-5);
+    line-height: 1.65;
   }
-  .evl__meta {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0 var(--space-3);
-    margin: 0;
-    font-size: var(--fs-s);
+  .evl__item::before {
+    content: '';
+    position: absolute;
+    inset-block-start: 1rem;
+    inset-inline-start: calc(-0.4375rem - 1.5px);
+    inline-size: 0.875rem;
+    block-size: 0.625rem;
+    border-radius: 2px;
+    background: var(--ev-c);
+    box-shadow: 0 0 0 3px var(--c-bg);
   }
   .evl__company {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.45em;
-    min-block-size: 1.75rem;
+    justify-self: start;
     font-weight: var(--fw-semibold);
-  }
-  .evl__company::before {
-    content: '';
-    inline-size: 0.6em;
-    block-size: 0.6em;
-    border-radius: 50%;
-    background: var(--ev-c);
-  }
-  .evl__kind {
-    color: var(--c-fg-muted);
+    text-decoration-color: transparent;
+    line-height: 1.75rem;
   }
   .evl__title {
+    grid-column: 1 / -1;
+    grid-row: 2;
     margin: 0;
-    line-height: 1.7;
+  }
+  .evl__kind,
+  .evl__src {
+    font-size: var(--fs-s);
+    line-height: 1.75rem;
+    color: var(--c-fg-muted);
   }
   .evl__src {
+    grid-column: 1 / -1;
     justify-self: start;
-    display: inline-flex;
-    align-items: center;
-    min-block-size: 1.75rem;
-    font-size: var(--fs-s);
-    color: var(--c-fg-muted);
+    text-decoration-color: var(--c-border-strong);
+  }
+  .evl__src:hover {
+    color: var(--c-link-hover);
+  }
+  @media (min-width: 800px) {
+    .evl__day {
+      grid-template-columns: 10rem minmax(0, 1fr);
+    }
+    .evl__date time {
+      position: sticky;
+      inset-block-start: calc(var(--header-h) + var(--space-4));
+    }
+    .evl__item {
+      grid-template-columns: 9.5rem minmax(0, 1fr) 3rem 11rem;
+      gap: 0 var(--space-4);
+      padding-block: 0.4rem;
+    }
+    .evl__title {
+      grid-column: 2;
+      grid-row: 1;
+    }
+    .evl__kind {
+      grid-column: 3;
+      grid-row: 1;
+    }
+    .evl__src {
+      grid-column: 4;
+      grid-row: 1;
+      line-height: 1.5;
+      padding-block-start: 0.15rem;
+    }
   }
 </style>

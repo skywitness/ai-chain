@@ -1,0 +1,171 @@
+---
+/**
+ * The cut-away building (chain-panorama plate) in small: five floors, 14 rooms, every room a link.
+ *   <MiniBuilding current="memory-storage" />               「你在這一間」: the light is on in the current room
+ *   <MiniBuilding levels={{ 'memory-storage': 5, … }} />    bottleneck map: the tighter a segment, the warmer its room
+ */
+import RoomArt from '../plates/RoomArt.astro';
+import { segmentHref } from '../../lib/paths';
+import type { SegmentId } from '../../lib/collections';
+import { BOTTLENECK_WORDS, layersWithSegments } from './chain-data';
+
+interface Props {
+  current?: SegmentId | undefined;
+  levels?: Record<string, number | undefined> | undefined;
+  /** accessible name of the navigation */
+  label: string;
+  class?: string | undefined;
+}
+const { current, levels, label, class: className } = Astro.props;
+const floors = [...layersWithSegments()].reverse();
+---
+
+<nav class:list={['mb', { 'mb--heat': !!levels }, className]} aria-label={label} data-pagefind-ignore>
+  <ol class="mb__floors" role="list">
+    {
+      floors.map((l) => (
+        <li class="mb__floor">
+          <ol class="mb__rooms" style={`--n: ${l.segs.length}`} aria-label={`${l.order} 樓：${l.title}`}>
+            {l.segs.map((s) => {
+              const lit = s.id === current;
+              const lv = levels?.[s.id];
+              return (
+                <li>
+                  <a
+                    class:list={['mb__room', { 'is-lit': lit }]}
+                    href={segmentHref(s.id)}
+                    style={`--k: var(--hue-${s.id})`}
+                    data-lv={lv}
+                    aria-current={lit ? 'page' : undefined}
+                    title={lv ? `${s.title}：${BOTTLENECK_WORDS[lv]}` : s.title}
+                  >
+                    <span class="mb__label">{s.short}</span>
+                    {levels ? <span class="mb__lv">{lv ?? '—'}</span> : <RoomArt id={s.id} />}
+                  </a>
+                </li>
+              );
+            })}
+          </ol>
+        </li>
+      ))
+    }
+  </ol>
+</nav>
+
+<style>
+  .mb {
+    --wall: color-mix(in oklab, var(--art-ink) 86%, var(--art-paper));
+    container-type: inline-size;
+  }
+  .mb__floors,
+  .mb__rooms {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .mb__floors {
+    gap: 0.35rem;
+    padding: 0.35rem 1.35rem 0.35rem 0.3rem;
+    /* the riser on the right: energy going up through the floors */
+    background:
+      repeating-linear-gradient(0deg, var(--art-glow) 0 6px, transparent 6px 11px) right 0.55rem center / 0.25rem 100% no-repeat,
+      var(--wall);
+  }
+  .mb__rooms {
+    grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+    gap: 0.16rem;
+  }
+  .mb__rooms > li {
+    display: grid;
+    min-width: 0;
+  }
+  .mb__room {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    overflow: hidden;
+    padding-block-start: 0.2rem;
+    background: color-mix(in oklab, var(--k) calc(var(--room-tint) * 0.55), var(--room-base));
+    color: var(--c-fg-muted);
+    text-decoration: none;
+    transition: background-color var(--dur-2) ease;
+  }
+  .mb__label {
+    padding-inline: 0.35rem;
+    font-size: 0.78rem;
+    font-weight: var(--fw-medium);
+    line-height: 1.4;
+  }
+  .mb__room :global(.room-art) {
+    opacity: 0.38;
+    transition: opacity var(--dur-2) ease;
+  }
+  .mb__room:is(:hover, :focus-visible) {
+    background: color-mix(in oklab, var(--k) calc(var(--room-tint) + 12%), var(--room-base));
+    color: var(--c-fg);
+  }
+  .mb__room:is(:hover, :focus-visible, .is-lit) :global(.room-art) {
+    opacity: 1;
+  }
+  .mb__room:focus-visible {
+    outline: 3px solid var(--c-focus);
+    outline-offset: -3px;
+  }
+  .mb__room.is-lit {
+    background: color-mix(in oklab, var(--art-glow) 66%, var(--art-paper));
+    color: #201600;
+  }
+  .is-lit :global(.hill) {
+    fill: color-mix(in oklab, var(--k) 45%, var(--art-paper));
+  }
+  .is-lit .mb__label {
+    font-weight: var(--fw-bold);
+  }
+
+  /* bottleneck map */
+  .mb--heat .mb__room {
+    min-block-size: 3.6rem;
+    padding: 0.3rem 0.15rem 0.35rem;
+    background: color-mix(in oklab, var(--art-hot) var(--heat, 0%), var(--room-base));
+    color: var(--c-fg);
+  }
+  .mb--heat .mb__lv {
+    padding-inline: 0.35rem;
+    font-size: var(--fs-l);
+    font-weight: var(--fw-bold);
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  [data-lv='2'] { --heat: 12%; }
+  [data-lv='3'] { --heat: 30%; }
+  [data-lv='4'] { --heat: 60%; }
+  [data-lv='5'] { --heat: 100%; }
+  .mb--heat [data-lv='5'] {
+    color: #201600;
+  }
+  .mb--heat .mb__room:is(:hover, :focus-visible) .mb__label {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  /* narrow: the five chip rooms take two rows, so every name stays readable */
+  @container (max-width: 25rem) {
+    .mb__rooms {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+    .mb__rooms > li {
+      grid-column: span 2;
+    }
+    .mb__rooms[style*=': 1'] > li {
+      grid-column: span 6;
+    }
+    .mb__rooms[style*=': 2'] > li,
+    .mb__rooms[style*=': 5'] > li:nth-child(n + 4) {
+      grid-column: span 3;
+    }
+    .mb__room :global(.room-art) {
+      block-size: 3.2rem;
+    }
+  }
+</style>

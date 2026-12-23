@@ -18,9 +18,9 @@ interface Props {
   kicker?: string | undefined;
   /** Plain-text description (alternative to the default slot) */
   description?: string | undefined;
-  /** Segment colour accent along the top edge */
+  /** Paints the card in the segment's colour */
   segment?: SegmentId | string | undefined;
-  /** Level colour accent along the top edge */
+  /** Paints the card in the level's colour */
   level?: 1 | 2 | 3 | undefined;
   /** Heading level of the title (default 3) */
   headingLevel?: 2 | 3 | 4 | 5 | undefined;
@@ -47,7 +47,7 @@ const {
 } = Astro.props;
 const Wrapper = as;
 const H = `h${headingLevel}` as 'h2' | 'h3' | 'h4' | 'h5';
-const accent = segment ? `var(--seg-${segment})` : level ? levelMeta(level).color : undefined;
+const accent = segment ? `var(--hue-${segment})` : level ? levelMeta(level).color : undefined;
 const style = accent ? `--card-accent: ${accent}` : undefined;
 const hasMedia = Astro.slots.has('media');
 const hasMeta = Astro.slots.has('meta');
@@ -101,47 +101,35 @@ const hasBody = Astro.slots.has('default') || !!description;
       display: flex;
       flex-direction: column;
       min-width: 0;
-      border: 1px solid var(--c-border);
       border-radius: var(--radius-l);
       background: var(--c-bg-elev);
-      box-shadow: var(--shadow-1);
       overflow: hidden;
-      transition:
-        border-color var(--dur-2) ease,
-        box-shadow var(--dur-2) ease,
-        transform var(--dur-2) var(--ease-out);
+      transition: background-color var(--dur-2) ease;
       list-style: none;
     }
     .card--flat {
-      box-shadow: none;
+      background: none;
+    }
+    .card--flat .card__body {
+      padding-inline: 0;
     }
     .card--sunken {
       background: var(--c-bg-sunken);
-      box-shadow: none;
     }
-    .card--accent::before {
-      content: '';
-      position: absolute;
-      inset-inline: 0;
-      inset-block-start: 0;
-      block-size: 3px;
-      background: var(--card-accent);
+    .card--accent {
+      background: color-mix(in oklab, var(--card-accent) 10%, var(--c-bg-elev));
     }
     .card--link:hover {
-      border-color: var(--c-border-strong);
-      box-shadow: var(--shadow-2);
+      background: color-mix(in oklab, var(--card-accent, var(--c-accent)) 18%, var(--c-bg-elev));
     }
-    @media (prefers-reduced-motion: no-preference) {
-      .card--link:hover {
-        transform: translateY(-2px);
-      }
+    .card--link:hover .card__title {
+      text-decoration: underline;
+      text-decoration-thickness: 2px;
+      text-underline-offset: 0.25em;
     }
     .card--link:has(.card__link:focus-visible) {
       outline: 2px solid var(--c-focus);
       outline-offset: 2px;
-    }
-    .card__media {
-      border-block-end: 1px solid var(--c-border);
     }
     .card__media :global(img) {
       width: 100%;
@@ -161,10 +149,9 @@ const hasBody = Astro.slots.has('default') || !!description;
       z-index: 1;
     }
     .card__kicker {
-      font-size: var(--fs-xs);
+      font-size: var(--fs-s);
       font-weight: var(--fw-semibold);
-      letter-spacing: var(--tracking-wide);
-      color: var(--c-fg-subtle);
+      color: var(--c-fg-muted);
       line-height: 1.4;
     }
     .card__title {
@@ -210,8 +197,8 @@ const hasBody = Astro.slots.has('default') || !!description;
       flex-wrap: wrap;
       gap: var(--space-2);
       align-items: center;
-      font-size: var(--fs-xs);
-      color: var(--c-fg-subtle);
+      font-size: var(--fs-s);
+      color: var(--c-fg-muted);
     }
     /* interactive elements in meta sit above the stretched link */
     .card__meta :global(a),

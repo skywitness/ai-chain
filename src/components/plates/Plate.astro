@@ -1,0 +1,108 @@
+---
+/**
+ * <Plate> — a 2D interactive illustration (the flat counterpart of Stage3D). Do not embed directly: use <Scene3D>.
+ *
+ * Everything is server-rendered: the drawing, the 導覽 steps, the hotspot list and the text description work without
+ * JavaScript. <ai-plate> (plate-element.ts, ~1 KB) adds step switching, hotspot focus and the pause button.
+ *
+ * Art components mark parts with (docs/ILLUSTRATIONS.md)
+ *   data-on="1 3"      highlighted in steps 1 and 3, dimmed in the other steps (step 0 shows everything)
+ *   data-show="0 2"    only visible in steps 0 and 2
+ *   data-variant="x"   only visible while variant x is active (several: "x y")
+ *   data-hotspot="id"  hovering or selecting it dispatches scene:hotspot
+ */
+import type { ComponentProps } from 'astro/types';
+import type { SceneJson } from '../../three/core/types';
+import type Stage3D from '../scene/Stage3D.astro';
+import { withBase } from '../../lib/paths';
+import { sceneUid } from '../scene/uid';
+import { plateArt } from './registry';
+import './plates.css';
+
+type Props = ComponentProps<typeof Stage3D>;
+const { id, variant, caption, data, height = 'normal', hotspots: extra = [], step = 0, class: className } = Astro.props;
+
+const metas = import.meta.glob<{ default: SceneJson }>('/src/three/scenes/*/meta.json', { eager: true });
+const meta = metas[`/src/three/scenes/${id}/meta.json`]?.default;
+const Art = (await plateArt(id))!;
+const variants = meta?.variants ?? [];
+const active = variant && variants.includes(variant) ? variant : (meta?.defaultVariant ?? '');
+const steps = meta?.steps ?? [];
+const start = Math.max(0, Math.min(step, Math.max(0, steps.length - 1)));
+
+const byId = new Map((meta?.hotspots ?? []).map((h) => [h.id, { ...h }]));
+for (const h of extra) {
+  const own = Object.fromEntries(Object.entries(h).filter(([, v]) => v !== undefined));
+  byId.set(h.id, { ...(byId.get(h.id) ?? {}), ...own } as { id: string; label: string });
+}
+const hotspots = [...byId.values()];
+const uid = sceneUid(id);
+const hero = height === 'hero';
+// Variant switching in CSS (names differ per scene, so the rules are generated here).
+const variantCss =
+  variants.length > 1
+    ? variants.map((v) => `ai-plate[data-id='${id}'][data-variant='${v}'] .plate__stage [data-variant]:not([data-variant~='${v}'])`).join(',') + '{display:none}'
+    : '';
+---
+
+<figure class:list={['plate', `plate--${height}`, `plate--${id}`, className]} data-scene={id}>
+  {variantCss && <style is:inline set:html={variantCss} />}
+  <ai-plate id={uid} data-id={id} data-variant={active} data-step={String(start)} data-state="ready" data-pagefind-ignore>
+    <div class="plate__stage">
+      <Art variant={active} step={start} data={data} height={height} />
+    </div>
+    {
+      !hero && steps.length > 1 && (
+        <div class="plate__guide">
+          <ol class="plate__steps" aria-label="導覽步驟">
+            {steps.map((s, i) => (
+              <li>
+                <button
+                  type="button"
+                  class="plate__step"
+                  data-index={String(i)}
+                  data-caption={s.caption}
+                  data-step-variant={s.variant}
+                  aria-current={i === start ? 'step' : undefined}
+                >
+                  {s.title}
+                </button>
+              </li>
+            ))}
+          </ol>
+          <button type="button" class="plate__motion" data-cmd="motion" aria-pressed="false">
+            暫停動畫
+          </button>
+          <p class="plate__caption" aria-live="polite">
+            {steps[start]?.caption}
+          </p>
+        </div>
+      )
+    }
+  </ai-plate>
+  {caption && <figcaption class="plate__figcaption">{caption}</figcaption>}
+  {
+    meta && (
+      <details class="plate__desc">
+        <summary>圖解文字說明</summary>
+        <p>{meta.description}</p>
+        {hotspots.some((h) => h.detail) && (
+          <dl>
+            {hotspots
+              .filter((h) => h.detail)
+              .map((h) => (
+                <div>
+                  <dt>{h.href ? <a href={withBase(h.href)}>{h.label}</a> : h.label}</dt>
+                  <dd>{h.detail}</dd>
+                </div>
+              ))}
+          </dl>
+        )}
+      </details>
+    )
+  }
+</figure>
+
+<script>
+  import './plate-element';
+</script>

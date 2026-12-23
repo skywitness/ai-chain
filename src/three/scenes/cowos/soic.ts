@@ -1,319 +1,328 @@
 /**
  * cowos — variant `soic`: micro-bump joint vs SoIC hybrid bonding, side by side.
  *
- * Left: a bottom die (face up) with copper pads, a top die (face down) carrying copper pillars with
- * solder caps; bonded, a gap remains and is filled with underfill. Right: both dies carry a thin
- * dielectric bonding layer with flush copper pads at a quarter of the pitch (16× the pads in the
- * same area, 示意); bonded, the faces touch — no bumps, no gap. The slider separates the top dies
- * (拆解 0 = bonded). Top dies are drawn as translucent silicon so their pad faces stay visible.
+ * Each demonstrator is a pair of stacked dies cut flat at the front, so the joint shows in section. The top
+ * die swings open like a book cover (slider 掀開, 0 = bonded), which puts both bonding faces in view.
+ * Left: copper pads below, copper pillars with solder caps above; bonded, a gap remains and is filled with
+ * underfill. Right: both faces are a dielectric layer with flush copper pads at a quarter of the pitch (16×
+ * the pads in the same area, 示意); bonded, the faces touch, with no bumps and no gap.
  * Portrait stages place the two demonstrators front/back instead of left/right.
  */
 import {
   BoxGeometry,
-  BufferGeometry,
+  CapsuleGeometry,
+  Color,
   CylinderGeometry,
   Group,
   InstancedMesh,
   Mesh,
   MeshBasicMaterial,
-  SphereGeometry,
-  Vector3,
-  type MeshStandardMaterial,
+  MeshStandardMaterial,
+  PlaneGeometry,
+  type BufferGeometry,
+  type Material,
+  type Texture,
 } from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { addStudioLights } from '../../core/lights';
-import type { CameraPose, CardContent, LabelHandle, Palette, SceneContext, SceneInstance, Vec3Like } from '../../core/types';
+import type { CameraPose, CardContent, Palette, SceneContext, SceneInstance } from '../../core/types';
 import { PathFlow } from '../../kit/PathFlow';
-import { Heat, buildFloor, dampRim, partColors, pickProxy, setMatrix, smooth } from './common';
+import { Callouts, Looks, buildFloor, dampRim, exact, isCompact, orbit, pan, partColors, pickProxy, plate, setMatrix, smooth, type CalloutSpec } from './common';
 import { CARDS, switchVariant, takePending } from './content';
+import { paintGpu, paintSection, skin } from './textures';
 import { createPanel } from './ui';
 
-const BOT = { w: 3.7, h: 0.34, d: 3.0 };
-const TOP = { w: 2.9, h: 0.3, d: 2.3 };
-const P = 0.34; // micro-bump pitch (示意)
+const BOT = { w: 3.5, h: 0.72, d: 2.6 };
+const TOP = { w: 3.04, h: 0.6, d: 2.3 };
+/** The common cut plane at the front. */
+const ZF = BOT.d / 2;
+const P = 0.36; // micro-bump pitch (示意)
 const NX = 8;
 const NZ = 6;
 const SUB = 4; // hybrid-bond pitch = P / SUB
-const PILLAR = { r: 0.075, h: 0.1 };
-const CAP = { r: 0.082, h: 0.072 };
-const PAD = { r: 0.088, h: 0.016 };
-const DIEL = 0.03;
-const LIFT = 1.55;
-const DEFAULT_E = 0.45;
-/** Step 接合之後: bonded, seen low from the front so the stand-off gap (or its absence) reads. */
-const POSE_BONDED: CameraPose = { position: [0, 2.7, 9.8], target: [0, 0.55, 0.2] };
-/** The same step on portrait stages, as it should end up (see `unfit`). */
-const POSE_BONDED_PORTRAIT: CameraPose = { position: [0, 4.3, 10.8], target: [0, 0.5, 0.5] };
-const SEP = 2.2; // demonstrator offset from the centre (x in landscape, z in portrait)
+const PAD = { r: 0.105, h: 0.035 };
+const PILLAR = { r: 0.092, h: 0.17 };
+const CAP = { r: 0.102, h: 0.13 };
+const DIEL = 0.08;
+const PADB = (P / SUB) * 0.58;
+const SEP = 2.0; // demonstrator offset from the centre (x in landscape)
+const SEP_Z = 3.05; // … and in portrait (z)
+const OPEN_DEG = 112;
+const DEFAULT_E = 0.92;
+/** Step 接合之後: seen low from the front, so the stand-off gap (or its absence) reads. */
+const POSE_BONDED = orbit([0, 0.78, 0.4], 0, 11, 8.2);
+const POSE_BONDED_PORTRAIT = orbit([0, 0.3, 0.5], 12, 32, 14.8, 38);
 
-const GAP_A = PAD.h + PILLAR.h + CAP.h; // bonded micro-bump stand-off
-const GAP_B = DIEL; // bottom bonding layer only (the top die's layer sits on it)
+const GAP_A = PAD.h + PILLAR.h + CAP.h - 0.03; // bonded micro-bump stand-off
+const GAP_B = DIEL * 2; // one bonding layer on each face
 
 export function buildSoic(ctx: SceneContext): SceneInstance {
-  const { scene, materials, labels, hotspots } = ctx;
+  const { scene, materials, hotspots } = ctx;
   const root = new Group();
   root.name = 'cowos-soic';
   scene.add(root);
   const lights = addStudioLights(scene, ctx.palette);
-  const heat = new Heat(ctx);
-  const C = (k: keyof ReturnType<typeof partColors>) => (p: Palette) => partColors(p)[k];
-  const track = <T extends { dispose(): void }>(m: T) => ctx.track(m);
-  const inst = (geo: BufferGeometry, mat: MeshStandardMaterial | MeshBasicMaterial, n: number) => {
-    const m = new InstancedMesh(geo, mat, n);
-    track({ dispose: () => m.dispose() });
-    return m;
-  };
-
-  const floor = buildFloor(ctx, 8, 0.5, 12, 7);
+  const looks = new Looks(ctx);
+  const floor = buildFloor(ctx, 8.5, 0.5);
   root.add(floor.group);
 
+  const track = <T extends { dispose(): void }>(m: T) => ctx.track(m);
+  const lit = (hot: string, color: (p: Palette) => Color, roughness: number, metalness: number, map?: Texture) => {
+    const m = new MeshStandardMaterial({ roughness, metalness });
+    if (map) m.map = map;
+    return looks.add(m, 'all', hot, color);
+  };
+  const inst = (geo: BufferGeometry, mat: Material, n: number, parent: Group) => {
+    const m = new InstancedMesh(geo, mat, n);
+    track({ dispose: () => m.dispose() });
+    parent.add(m);
+    return m;
+  };
+  const white = () => new Color(1, 1, 1);
   const unitBox = track(new BoxGeometry(1, 1, 1));
-  const botGeo = track(new RoundedBoxGeometry(BOT.w, BOT.h, BOT.d, 2, 0.04));
-  const topGeo = track(new RoundedBoxGeometry(TOP.w, TOP.h, TOP.d, 2, 0.035));
-  const botMat = materials.standard(C('silicon'), { roughness: 0.36, metalness: 0.3 });
-  const topMatA = materials.standard(C('logic'), { roughness: 0.3, metalness: 0.2, transparent: true, opacity: 0.5, depthWrite: false });
-  const topMatB = materials.standard(C('logic'), { roughness: 0.3, metalness: 0.2, transparent: true, opacity: 0.5, depthWrite: false });
-  const copperMat = materials.standard(C('copper'), { roughness: 0.28, metalness: 0.62 });
-  const copperMatB = materials.standard(C('copper'), { roughness: 0.28, metalness: 0.62 });
-  const solderMat = materials.standard(C('solder'), { roughness: 0.34, metalness: 0.3 });
-  const dielMat = materials.standard(C('dielectric'), { roughness: 0.2, metalness: 0.05, transparent: true, opacity: 0.45, depthWrite: false });
-  const fillMat = materials.glass('muted', 0, { roughness: 0.5 });
 
-  // Joint grid (cell centres, shared by both sides).
+  /* ───── dies (shared by both demonstrators) ───── */
+  const botBulk = (p: Palette) => partColors(p).silicon.lerp(p.seg['servers-systems'], 0.22);
+  const topBulk = (p: Palette) => partColors(p).silicon.lerp(p.seg['ai-accelerators'], 0.5);
+  const lidSkin = skin(ctx, 1024, 776, paintGpu);
+  const botSection = skin(ctx, 1400, 280, paintSection(botBulk, (p) => p.seg['servers-systems'], { count: NX, span: NX * P, width: BOT.w - 0.03, flip: false }));
+  const topSection = skin(ctx, 1216, 240, paintSection(topBulk, (p) => p.seg['ai-accelerators'].clone().lerp(white(), 0.3), { count: NX, span: NX * P, width: TOP.w - 0.03, flip: true }));
+  const botMat = lit('none', botBulk, 0.4, 0.2);
+  const botFrontMat = lit('none', white, 0.5, 0.1, botSection.tex);
+  const topFrontMat = lit('none', white, 0.5, 0.1, topSection.tex);
+  const lidMat = lit('none', white, 0.4, 0.2, lidSkin.tex);
+  const botGeo = track(plate(BOT.w, BOT.d, BOT.h, 0.04, 0.012));
+  const topGeo = track(plate(TOP.w, TOP.d, TOP.h, 0.04, 0.012));
+  const botFrontGeo = track(new PlaneGeometry(BOT.w - 0.03, BOT.h - 0.03));
+  const topFrontGeo = track(new PlaneGeometry(TOP.w - 0.03, TOP.h - 0.03));
+
+  // Joint grid: the front row sits at the cut plane on both sides.
   const cells: [number, number][] = [];
-  for (let i = 0; i < NX; i++) for (let j = 0; j < NZ; j++) cells.push([(i - (NX - 1) / 2) * P, (j - (NZ - 1) / 2) * P]);
+  for (let i = 0; i < NX; i++) for (let j = 0; j < NZ; j++) cells.push([(i - (NX - 1) / 2) * P, ZF - P / 2 - j * P]);
+  const shift = P / 2 - ((SUB - 1) / 2) * (P / SUB) - PADB / 2 + 0.004;
   const fine: [number, number][] = [];
   for (const [cx, cz] of cells)
-    for (let k = 0; k < SUB; k++) for (let l = 0; l < SUB; l++) fine.push([cx + (k - (SUB - 1) / 2) * (P / SUB), cz + (l - (SUB - 1) / 2) * (P / SUB)]);
+    for (let k = 0; k < SUB; k++) for (let l = 0; l < SUB; l++) fine.push([cx + (k - (SUB - 1) / 2) * (P / SUB), cz + (l - (SUB - 1) / 2) * (P / SUB) + shift]);
 
-  /* ───── demonstrator A: micro-bumps ───── */
-  const A = new Group();
-  A.name = 'micro-bump-joint';
-  const botA = new Mesh(botGeo, botMat);
-  botA.position.y = BOT.h / 2;
-  const padsA = inst(track(new CylinderGeometry(PAD.r, PAD.r, PAD.h, 12)), copperMat, cells.length);
-  cells.forEach(([x, z], i) => setMatrix(padsA, i, x, BOT.h + PAD.h / 2, z, 1, 1, 1));
-  const topA = new Group();
-  const topAMesh = new Mesh(topGeo, topMatA);
-  topAMesh.position.y = TOP.h / 2;
-  topAMesh.renderOrder = 4;
-  const pillars = inst(track(new CylinderGeometry(PILLAR.r, PILLAR.r, PILLAR.h, 12)), copperMat, cells.length);
-  const caps = inst(track(new SphereGeometry(CAP.r, 12, 8)), solderMat, cells.length);
-  cells.forEach(([x, z], i) => {
-    setMatrix(pillars, i, x, -PILLAR.h / 2, z, 1, 1, 1);
-    setMatrix(caps, i, x, -PILLAR.h - CAP.h / 2 + 0.004, z, 1, CAP.h / (2 * CAP.r), 1);
-  });
-  topA.add(topAMesh, pillars, caps);
-  const fill = new Mesh(unitBox, fillMat);
-  fill.scale.set(TOP.w - 0.02, GAP_A - 0.004, TOP.d - 0.02);
-  fill.position.y = BOT.h + GAP_A / 2;
-  fill.renderOrder = 3;
-  A.add(botA, padsA, topA, fill);
-
-  /* ───── demonstrator B: hybrid bonding ───── */
-  const B = new Group();
-  B.name = 'hybrid-bond';
-  const botB = new Mesh(botGeo, botMat);
-  botB.position.y = BOT.h / 2;
-  const dielBot = new Mesh(unitBox, dielMat);
-  dielBot.scale.set(TOP.w, DIEL, TOP.d);
-  dielBot.position.y = BOT.h + DIEL / 2;
-  dielBot.renderOrder = 3;
-  const padW = (P / SUB) * 0.56;
-  const padsB = inst(unitBox, copperMatB, fine.length * 2);
-  fine.forEach(([x, z], i) => setMatrix(padsB, i, x, BOT.h + DIEL / 2 + 0.001, z, padW, DIEL + 0.004, padW));
-  const topB = new Group();
-  const topBMesh = new Mesh(topGeo, topMatB);
-  topBMesh.position.y = TOP.h / 2;
-  topBMesh.renderOrder = 4;
-  const dielTop = new Mesh(unitBox, dielMat);
-  dielTop.scale.set(TOP.w, DIEL, TOP.d);
-  dielTop.position.y = -DIEL / 2;
-  dielTop.renderOrder = 3;
-  topB.add(topBMesh, dielTop);
-  B.add(botB, dielBot, padsB, topB);
-  // Top-face pads live in B's space (instances fine.length..), re-placed with the lift.
-
-  // Bonded seam for B: a thin frame around the interface (a filled plate would hide the Cu pads).
-  const seamMat = materials.basic('highlight', { transparent: true, opacity: 0, depthWrite: false });
-  const seam = inst(unitBox, seamMat, 4);
-  {
-    const t = 0.035;
-    const w = TOP.w + 0.03;
-    const d = TOP.d + 0.03;
-    setMatrix(seam, 0, 0, 0, -d / 2, w, 0.008, t);
-    setMatrix(seam, 1, 0, 0, d / 2, w, 0.008, t);
-    setMatrix(seam, 2, -w / 2, 0, 0, t, 0.008, d - t);
-    setMatrix(seam, 3, w / 2, 0, 0, t, 0.008, d - t);
-    seam.computeBoundingSphere();
+  interface Demo {
+    g: Group;
+    lid: Group;
+    /** Height of the lid's bonding face when closed. */
+    y: number;
+    gap: number;
   }
-  seam.renderOrder = 6;
-  B.add(seam);
-
-  root.add(A, B);
-
-  /* ───── dimension marks (pitch): a bar with end ticks per side, thin boxes so they read at 1× DPR ───── */
-  const dimMat = materials.basic('highlight', { depthTest: false, transparent: true });
-  const dims = inst(unitBox, dimMat, 6);
-  dims.renderOrder = 8;
-  dims.frustumCulled = false;
-  root.add(dims);
-  const zFront = cells[NZ - 1]![1];
-  const writeDim = (slot: number, g: Group, x0: number, x1: number, z: number, y: number) => {
-    const gx = g.position.x;
-    const gz = g.position.z;
-    const t = 0.018;
-    setMatrix(dims, slot * 3, gx + (x0 + x1) / 2, y, gz + z, x1 - x0, t, t);
-    setMatrix(dims, slot * 3 + 1, gx + x0, y, gz + z, t, 0.16, t);
-    setMatrix(dims, slot * 3 + 2, gx + x1, y, gz + z, t, 0.16, t);
+  /** Bottom die, and a top die hanging from a hinge along its back edge. */
+  const demo = (name: string, gap: number): Demo => {
+    const g = new Group();
+    g.name = name;
+    const front = new Mesh(botFrontGeo, botFrontMat);
+    front.position.set(0, BOT.h / 2, ZF + 0.003);
+    g.add(new Mesh(botGeo, botMat), front);
+    const lid = new Group();
+    lid.position.z = ZF - TOP.d;
+    const die = new Group();
+    die.position.z = TOP.d / 2; // lid space: the hinge is the origin, the die reaches toward the camera
+    const lidFront = new Mesh(topFrontGeo, topFrontMat);
+    lidFront.position.set(0, TOP.h / 2, TOP.d / 2 + 0.003);
+    die.add(new Mesh(topGeo, lidMat), lidFront);
+    lid.add(die);
+    g.add(lid);
+    root.add(g);
+    return { g, lid, y: BOT.h + gap, gap };
   };
+  /** z in lid space of a joint at world z. */
+  const lidZ = (z: number) => z - (ZF - TOP.d);
 
-  /* ───── flows: signals crossing the joint ───── */
-  const flowXZ = cells.filter(([, z]) => Math.abs(z - cells[2]![1]) < 1e-6 || Math.abs(z - cells[3]![1]) < 1e-6).filter((_, i) => i % 2 === 0);
-  const mkFlow = (seed: number) =>
-    track(
+  /* ───── A: micro-bumps ───── */
+  const A = demo('micro-bump-joint', GAP_A);
+  const faceA = (p: Palette) => partColors(p).silicon.lerp(p.seg['networking-optics'], 0.55);
+  const faceAMat = lit('micro-bumps', faceA, 0.45, 0.15);
+  const copperA = lit('micro-bumps', (p) => partColors(p).copper, 0.3, 0.4);
+  const solderA = lit('micro-bumps', (p) => partColors(p).solder, 0.26, 0.6);
+  const face = (mat: Material, h: number, y: number, parent: Group, z: number) => {
+    const m = new Mesh(unitBox, mat);
+    m.scale.set(TOP.w - 0.04, h, TOP.d - 0.02);
+    m.position.set(0, y, z);
+    parent.add(m);
+    return m;
+  };
+  const zMid = ZF - TOP.d / 2;
+  face(faceAMat, 0.02, BOT.h + 0.004, A.g, zMid);
+  face(faceAMat, 0.02, -0.004, A.lid, TOP.d / 2);
+  const padsA = inst(track(new CylinderGeometry(PAD.r, PAD.r, PAD.h, 20)), copperA, cells.length, A.g);
+  const pillars = inst(track(new CylinderGeometry(PILLAR.r, PILLAR.r, PILLAR.h, 20, 1, true)), copperA, cells.length, A.lid);
+  const caps = inst(track(new CapsuleGeometry(CAP.r, 0.02, 5, 18)), solderA, cells.length, A.lid);
+  cells.forEach(([x, z], i) => {
+    setMatrix(padsA, i, x, BOT.h + 0.012 + PAD.h / 2, z, 1, 1, 1);
+    setMatrix(pillars, i, x, -0.012 - PILLAR.h / 2, lidZ(z), 1, 1, 1);
+    setMatrix(caps, i, x, -0.012 - PILLAR.h - CAP.h / 2 + 0.012, lidZ(z), 1, (CAP.h + 0.02) / (2 * CAP.r + 0.02), 1);
+  });
+  // Underfill: cut through the middle of the first row, so those joints stand out in front of it.
+  const fillMat = lit('micro-bumps', (p) => partColors(p).underfill, 0.55, 0);
+  const fill = new Mesh(unitBox, fillMat);
+  const fillD = TOP.d - P / 2;
+  fill.scale.set(TOP.w - 0.02, GAP_A - 0.026, fillD);
+  fill.position.set(0, BOT.h + GAP_A / 2, ZF - TOP.d + fillD / 2);
+  A.g.add(fill);
+
+  /* ───── B: hybrid bonding ───── */
+  const B = demo('hybrid-bond', GAP_B);
+  const dielMat = lit('hybrid-bonding', (p) => partColors(p).dielectric, 0.4, 0);
+  const copperB = lit('hybrid-bonding', (p) => partColors(p).copper, 0.3, 0.35);
+  face(dielMat, DIEL, BOT.h + DIEL / 2, B.g, zMid);
+  face(dielMat, DIEL, -DIEL / 2, B.lid, TOP.d / 2);
+  const padsBot = inst(unitBox, copperB, fine.length, B.g);
+  const padsTop = inst(unitBox, copperB, fine.length, B.lid);
+  // Flush with the dielectric, a hair proud on the visible faces only.
+  fine.forEach(([x, z], i) => {
+    setMatrix(padsBot, i, x, BOT.h + DIEL / 2 + 0.003, z - 0.006, PADB, DIEL + 0.002, PADB);
+    setMatrix(padsTop, i, x, -DIEL / 2 - 0.003, lidZ(z) - 0.006, PADB, DIEL + 0.002, PADB);
+  });
+
+  /* ───── pitch marks: extension lines and a bar on the cut face, like an engineering drawing ───── */
+  const dimMat = materials.basic((p) => partColors(p).solder.lerp(white(), 0.6));
+  const dims = [A, B].map((d, n) => {
+    const m = inst(unitBox, dimMat, 3, d.g);
+    const half = n === 0 ? P / 2 : P / SUB / 2;
+    const t = 0.02;
+    const y0 = BOT.h * 0.38;
+    const y1 = BOT.h - 0.012;
+    setMatrix(m, 0, 0, y0, ZF + 0.016, half * 2, t, t);
+    setMatrix(m, 1, -half, (y0 + y1) / 2 - 0.02, ZF + 0.016, t, y1 - y0 + 0.04, t);
+    setMatrix(m, 2, half, (y0 + y1) / 2 - 0.02, ZF + 0.016, t, y1 - y0 + 0.04, t);
+    return m;
+  });
+  void dims;
+
+  /* ───── signals crossing the bonded joint, along the cut face ───── */
+  const mkFlow = (xs: number[], y0: number, y1: number, seed: number, g: Group) => {
+    const f = track(
       new PathFlow({
-        paths: flowXZ.map(([x, z]) => ({ points: [[x, 0, z], [x, 1, z]] })),
-        count: flowXZ.length * 4,
-        size: 0.07,
-        sizeVariance: 0.2,
-        speed: 0.42,
+        paths: xs.map((x, i) => {
+          const a = [x, y0, ZF + 0.04] as const;
+          const b = [x, y1, ZF + 0.04] as const;
+          return { points: i % 2 ? [a, b] : [b, a] };
+        }),
+        count: xs.length * 8,
+        size: 0.062,
+        sizeVariance: 0.1,
+        speed: 0.3,
         speedVariance: 0.12,
         smooth: false,
-        fadeEnds: 0.18,
+        fadeEnds: 0.2,
         theme: ctx.theme,
         seed,
       }),
     );
-  const flowA = mkFlow(21);
-  const flowB = mkFlow(22);
-  const flowAG = new Group();
-  const flowBG = new Group();
-  flowAG.add(flowA.object);
-  flowBG.add(flowB.object);
-  A.add(flowAG);
-  B.add(flowBG);
+    g.add(f.object);
+    return f;
+  };
+  const rowX = cells.filter((_, i) => i % (NZ * 2) === 0).map(([x]) => x);
+  const flowA = mkFlow(rowX, BOT.h - 0.3, BOT.h + GAP_A + 0.26, 21, A.g);
+  const flowB = mkFlow(rowX.map((x) => x + P / SUB / 2), BOT.h - 0.3, BOT.h + GAP_B + 0.26, 22, B.g);
 
   /* ───── pick proxies ───── */
   const proxyMat = track(new MeshBasicMaterial());
   const mkProxy = (g: Group) => {
     const m = pickProxy(new Mesh(unitBox, proxyMat));
-    m.scale.set(BOT.w, 1, BOT.d);
-    m.position.y = 0.5;
+    m.scale.set(BOT.w, 1.6, BOT.d);
+    m.position.y = 0.8;
     g.add(m);
     return m;
   };
-  const proxyA = mkProxy(A);
-  const proxyB = mkProxy(B);
+  const proxyA = mkProxy(A.g);
+  const proxyB = mkProxy(B.g);
 
-  /* ───── labels ───── */
-  const L: Record<string, LabelHandle> = {
-    titleA: labels.add({ text: '微凸塊接合', object: topA, position: [0, TOP.h, -TOP.d / 2], align: 'above', offset: [0, -6], priority: 30, kind: 'strong', hotspot: 'micro-bumps' }),
-    titleB: labels.add({ text: 'SoIC 混合鍵合', object: topB, position: [0, TOP.h, -TOP.d / 2], align: 'above', offset: [0, -6], priority: 30, kind: 'strong', hotspot: 'hybrid-bonding' }),
-    bump: labels.add({ text: '銅柱＋焊錫凸塊', object: A, position: [-TOP.w / 2, BOT.h + GAP_A, 0], align: 'left', offset: [-6, 0], priority: 22, hotspot: 'micro-bumps' }),
-    fill: labels.add({ text: '底部填充膠', object: A, position: [-TOP.w / 2, BOT.h + GAP_A, 0], align: 'left', offset: [-6, 36], priority: 21, hotspot: 'micro-bumps', visible: false }),
-    pads: labels.add({ text: '銅墊＋介電層，直接鍵合', object: B, position: [TOP.w / 2, BOT.h + DIEL, 0], align: 'right', offset: [6, 0], priority: 22, hotspot: 'hybrid-bonding' }),
-    pitchA: labels.add({ text: '間距 P（數十 µm）', object: A, position: [0, BOT.h, BOT.d / 2], align: 'below', offset: [0, 8], priority: 26, hotspot: 'micro-bumps' }),
-    pitchB: labels.add({ text: '間距 P/4 → 同面積接點 ×16（示意）', object: B, position: [0, BOT.h, BOT.d / 2], align: 'below', offset: [0, 8], priority: 26, hotspot: 'hybrid-bonding' }),
-    // Each demonstrator's labels sit on its outer side (A left, B right), so none reads as the other's.
-    gapB: labels.add({ text: '無凸塊、無間隙', object: B, position: [TOP.w / 2, BOT.h + DIEL, 0], align: 'right', offset: [6, 36], priority: 20, hotspot: 'hybrid-bonding', visible: false }),
-  };
-  labels.setMax(14);
-
-  /**
-   * ctx.setPose scales a pose's distance by |portrait home| / |home| on portrait stages; undo that so
-   * an explicit portrait pose ends up exactly where it is written.
-   */
-  const unfit = (p: CameraPose): CameraPose => {
-    const cam = ctx.meta.camera;
-    if (!cam.portrait?.position) return p;
-    const v = (a: Vec3Like) => (a instanceof Vector3 ? a.clone() : new Vector3(a[0], a[1], a[2]));
-    const k = v(cam.position).distanceTo(v(cam.target)) / v(cam.portrait.position).distanceTo(v(cam.portrait.target ?? cam.target));
-    const t = v(p.target);
-    return { ...p, position: v(p.position).sub(t).multiplyScalar(k).add(t) };
-  };
-  const bondedPose = () => (portrait ? unfit(POSE_BONDED_PORTRAIT) : POSE_BONDED);
+  /* ───── call-outs ───── */
+  const tags = new Callouts(ctx, 10);
+  root.add(tags.lines);
+  const add = (id: string, g: Group, text: string, hotspot: string, strong: boolean, priority: number) =>
+    tags.add(id, g, { text, hotspot, ...(strong ? { kind: 'strong' as const } : {}), from: [0, 0, 0], to: [0, 0, 0] }, priority);
+  add('titleA', A.g, '微凸塊接合', 'micro-bumps', true, 40);
+  add('titleB', B.g, 'SoIC 混合鍵合', 'hybrid-bonding', true, 40);
+  add('pitchA', A.g, '間距 P', 'micro-bumps', false, 32);
+  add('pitchB', B.g, '間距 P/4，接點 ×16（示意）', 'hybrid-bonding', false, 32);
+  add('bump', A.g, '銅柱＋焊錫', 'micro-bumps', false, 24);
+  add('pads', B.g, '銅接點＋介電層', 'hybrid-bonding', false, 24);
+  add('fill', A.g, '間隙灌底部填充膠', 'micro-bumps', false, 24);
+  add('flush', B.g, '直接貼合，沒有間隙', 'hybrid-bonding', false, 24);
+  ctx.labels.setMax(14);
 
   /* ───── state / layout ───── */
   let explode = DEFAULT_E;
   let portrait = ctx.size.portrait;
+  let compact = isCompact(ctx);
   let bondedStep = false;
-  let padsShown = '銅墊＋介電層，直接鍵合';
+  let shown = '';
 
+  const set = (id: string, from: CalloutSpec['from'], to: CalloutSpec['to'], align: NonNullable<CalloutSpec['align']>, offset: readonly [number, number]) =>
+    tags.set(id, { from, to, align, offset });
   const layout = () => {
     if (portrait) {
-      A.position.set(0, 0, -SEP - 0.05);
-      B.position.set(0, 0, SEP + 0.05);
+      A.g.position.set(-0.25, 0, -SEP_Z);
+      B.g.position.set(0.25, 0, SEP_Z);
     } else {
-      A.position.set(-SEP, 0, 0);
-      B.position.set(SEP, 0, 0);
+      A.g.position.set(-SEP, 0, 0);
+      B.g.position.set(SEP, 0, 0);
     }
-    // Portrait: the pitch labels would fall between the two demonstrators, so the titles carry them.
-    L.titleA!.set({ text: portrait ? '微凸塊接合・間距 P' : '微凸塊接合' });
-    // Portrait: B is the front demonstrator, so its title goes under its front edge (unambiguous).
-    L.titleB!.set(
-      portrait
-        ? { text: 'SoIC 混合鍵合・間距 P/4', object: B, position: [0, 0, BOT.d / 2], align: 'below', offset: [0, 6] }
-        : { text: 'SoIC 混合鍵合', object: topB, position: [0, TOP.h, -TOP.d / 2], align: 'above', offset: [0, -6] },
-    );
-    // Portrait: B is large in the front, so a label beside its right edge would leave the stage.
-    // The pads label moves under the bonded seam's front edge; 無凸塊、無間隙 takes the side slot.
-    L.pads!.set(
-      portrait
-        ? { position: [0, BOT.h + DIEL, TOP.d / 2], align: 'below', offset: [0, 2] }
-        : { position: [TOP.w / 2, BOT.h + DIEL, 0], align: 'right', offset: [6, 0] },
-    );
-    L.gapB!.set({ offset: portrait ? [6, 0] : [6, 36] });
-    L.pitchA!.set({ visible: !portrait });
-    L.pitchB!.set({ visible: !portrait });
-    A.updateMatrixWorld(true);
-    B.updateMatrixWorld(true);
+    root.updateMatrixWorld(true);
   };
 
   const apply = () => {
-    const lift = explode * LIFT;
-    const yA = BOT.h + GAP_A + lift;
-    const yB = BOT.h + GAP_B + DIEL + lift;
-    topA.position.y = yA;
-    topB.position.y = yB;
-    // Top-face pads of B follow the lifted top die.
-    fine.forEach(([x, z], i) => setMatrix(padsB, fine.length + i, x, yB - DIEL / 2 - 0.001, z, padW, DIEL + 0.004, padW));
-    padsB.instanceMatrix.needsUpdate = true;
-    padsB.computeBoundingSphere();
-    const bonded = 1 - smooth(0.02, 0.14, explode);
-    fillMat.opacity = bonded * (ctx.theme === 'dark' ? 0.32 : 0.4);
-    fill.visible = bonded > 0.01;
-    seamMat.opacity = bonded * 0.9;
-    seam.position.y = BOT.h + DIEL;
-    seam.visible = bonded > 0.01;
-    L.fill!.set({ visible: bonded > 0.5 });
-    // Portrait: no free slot beside the front demonstrator, so the pads label carries 無間隙 itself.
-    L.gapB!.set({ visible: bonded > 0.5 && !portrait });
-    const padsText = portrait && bonded > 0.5 ? '銅墊直接鍵合：無凸塊、無間隙' : '銅墊＋介電層，直接鍵合';
-    if (padsText !== padsShown) {
-      padsShown = padsText;
-      L.pads!.set({ text: padsText });
+    const a = (explode * OPEN_DEG * Math.PI) / 180;
+    for (const d of [A, B]) {
+      // Past 90° the lid's back edge would dip into the bottom die: rest it on that die instead.
+      const rest = Math.max(0, -Math.cos(a) * TOP.h - d.gap + 0.012);
+      d.lid.position.y = d.y + rest;
+      d.lid.rotation.x = -a;
     }
-    // Signal paths span from inside the bottom die to inside the top die.
-    flowAG.position.y = BOT.h - 0.14;
-    flowAG.scale.y = yA - BOT.h + 0.28;
-    flowBG.position.y = BOT.h - 0.14;
-    flowBG.scale.y = yB - DIEL - BOT.h + 0.28;
-    flowAG.updateMatrixWorld(true);
-    flowBG.updateMatrixWorld(true);
-    // Pitch dimension marks on the bottom faces (front row).
-    const x0 = cells[0]![0];
-    writeDim(0, A, x0, x0 + P, zFront + P * 0.62, BOT.h + 0.08);
-    const fx = fine[0]![0];
-    writeDim(1, B, fx, fx + P / SUB, zFront + P * 0.62, BOT.h + DIEL + 0.08);
-    dims.instanceMatrix.needsUpdate = true;
+    const bonded = 1 - smooth(0.01, 0.1, explode);
+    fill.visible = bonded > 0.5;
+    for (const f of [flowA, flowB]) {
+      f.setOpacity(bonded);
+      f.object.visible = bonded > 0.01;
+    }
+    // Labels stand clear of the lids: above them when open, above the closed stack when bonded.
+    const lidTop = (d: Demo): readonly [number, number, number] => {
+      const s = Math.sin(a) * TOP.d;
+      return [0, d.lid.position.y + Math.max(s, TOP.h) + 0.02, d.lid.position.z + Math.cos(a) * TOP.d];
+    };
+    for (const [id, d] of [['titleA', A], ['titleB', B]] as const) {
+      const t = explode > 0.3 ? lidTop(d) : ([0, d.y + TOP.h, ZF - TOP.d] as const);
+      set(id, t, t, 'above', [0, portrait ? -4 : 0]);
+    }
+    // Portrait: the front pair would put its title over the back one, so it goes under its own front edge.
+    if (portrait) set('titleB', [0, BOT.h * 0.38, ZF + 0.02], [0, -0.1, ZF + 0.35], 'below', [0, -7]);
+    const mode = `${bonded > 0.5 ? 'bonded' : 'open'}${portrait}`;
+    if (mode !== shown) {
+      shown = mode;
+      const yBar = BOT.h * 0.38;
+      for (const id of ['pitchA', 'pitchB']) set(id, [0, yBar, ZF + 0.02], [0, -0.12, ZF + 0.3], 'below', [0, -7]);
+      const yj = (d: Demo) => BOT.h + d.gap / 2;
+      if (bonded > 0.5) {
+        set('fill', [-TOP.w / 2, yj(A), ZF - 0.1], [-BOT.w / 2 - 0.05, BOT.h + 1.3, ZF - 0.6], 'above', [34, 7]);
+        set('flush', [TOP.w / 2, yj(B), ZF - 0.1], [BOT.w / 2 + 0.05, BOT.h + 1.3, ZF - 0.6], 'above', [-44, 7]);
+      } else {
+        // Beside the open lids, half-way up.
+        const y = BOT.h + 1.35;
+        const z = ZF - TOP.d - 0.2;
+        set('bump', [-TOP.w / 2, y, z], [-TOP.w / 2 - 0.3, y, z], 'left', [6, 0]);
+        set('pads', [TOP.w / 2, y, z], [TOP.w / 2 + 0.3, y, z], 'right', [-6, 0]);
+      }
+      tags.set('titleA', { text: portrait ? '微凸塊接合，間距 P' : '微凸塊接合' });
+      tags.set('titleB', { text: portrait ? 'SoIC 混合鍵合，間距 P/4' : 'SoIC 混合鍵合' });
+      const extra = bonded > 0.5 ? ['fill', 'flush'] : ['bump', 'pads'];
+      tags.show(['titleA', 'titleB', ...(portrait ? [] : ['pitchA', 'pitchB', ...extra])]);
+    }
     panel.setValue(explode);
+    root.updateMatrixWorld(true);
     ctx.invalidate();
   };
 
   // Camera tweens do not cancel each other: keep ours so a newer move (or a resize) replaces it.
   let camTween: { cancel(): void } | null = null;
-  const moveCamera = (pose: CameraPose, opts?: { duration: number }) => {
+  const moveCamera = (opts?: { duration: number }) => {
+    const base: CameraPose = !bondedStep ? ctx.homePose : portrait ? POSE_BONDED_PORTRAIT : POSE_BONDED;
+    const pose = compact ? pan(base, 0, bondedStep ? 0.05 : 0.04) : exact(ctx, base);
     camTween?.cancel();
     camTween = ctx.setPose(pose, opts);
   };
@@ -326,17 +335,17 @@ export function buildSoic(ctx: SceneContext): SceneInstance {
         explode = from + (to - from) * k;
         apply();
       },
-      { duration: 900, ease: 'cubicInOut' },
+      { duration: 1000, ease: 'cubicInOut' },
     );
   };
 
   const panel = createPanel({
     stage: ctx.stage,
     signal: ctx.signal,
-    label: '分開',
-    aria: '上層晶粒分開程度（0 為完成接合）',
+    label: '掀開',
+    aria: '上層晶粒掀開程度（0 為完成接合）',
     groupLabel: '晶粒接合控制',
-    valueText: (x) => (x < 0.03 ? '已接合' : `分開 ${Math.round(x * 100)}%`),
+    valueText: (x) => (x < 0.03 ? '已接合' : `掀開 ${Math.round(x * 100)}%`),
     value: explode,
     onInput: (x) => {
       tw?.cancel();
@@ -347,18 +356,16 @@ export function buildSoic(ctx: SceneContext): SceneInstance {
 
   /* ───── palette ───── */
   const applyPalette = (p: Palette) => {
-    const dark = p.theme === 'dark';
+    const c = partColors(p);
     lights.apply(p);
     dampRim(lights);
     floor.apply(p);
+    for (const s of [lidSkin, botSection, topSection]) s.paint(p);
     for (const f of [flowA, flowB]) {
-      f.recolor(() => p.flow);
-      f.setTheme(p.theme);
-      f.setSize(dark ? 0.08 : 0.075);
+      f.recolor(() => c.data);
+      f.setTheme('light'); // solid dots on both themes: they run over lit parts, where a glow bleaches to white
     }
-    topMatA.opacity = topMatB.opacity = dark ? 0.46 : 0.52;
-    dielMat.opacity = dark ? 0.4 : 0.5;
-    heat.apply();
+    looks.paint();
     apply();
   };
 
@@ -374,10 +381,8 @@ export function buildSoic(ctx: SceneContext): SceneInstance {
     if (c.swatch) out.swatch = ctx.palette.css[c.swatch] ?? '';
     return out;
   };
-  heat.add('micro-bumps', [copperMat, solderMat, topMatA]);
-  heat.add('hybrid-bonding', [copperMatB, dielMat, topMatB]);
-  hotspots.register('micro-bumps', { object: proxyA, anchor: A, card: () => cardFor('micro-bumps'), onHighlight: (on) => heat.set('micro-bumps', on) });
-  hotspots.register('hybrid-bonding', { object: proxyB, anchor: B, card: () => cardFor('hybrid-bonding'), onHighlight: (on) => heat.set('hybrid-bonding', on) });
+  for (const [id, object, anchor] of [['micro-bumps', proxyA, A.g], ['hybrid-bonding', proxyB, B.g]] as const)
+    hotspots.register(id, { object, anchor, card: () => cardFor(id), onHighlight: (on) => looks.heat(id, on) });
   // Package parts live in the `cowos` variant: picking them from the list switches over and focuses.
   for (const id of ['logic-die', 'hbm-stack', 'interposer', 'tsv', 'lsi-bridge', 'c4-bumps', 'substrate', 'reticle-limit'])
     hotspots.register(id, {
@@ -399,11 +404,12 @@ export function buildSoic(ctx: SceneContext): SceneInstance {
     update(_dt, t) {
       flowA.update(t);
       flowB.update(t);
+      return tags.update();
     },
     setStep(_i, step) {
       bondedStep = step?.id === 'bonded';
       animateTo(bondedStep ? 0 : DEFAULT_E);
-      moveCamera(bondedStep ? bondedPose() : ctx.homePose);
+      moveCamera();
       if (pending && !pendingTimer)
         pendingTimer = window.setTimeout(() => {
           hotspots.focus(pending, 'command');
@@ -418,19 +424,18 @@ export function buildSoic(ctx: SceneContext): SceneInstance {
       applyPalette(p);
     },
     onResize(size) {
-      const next = size.portrait;
-      if (next !== portrait) {
-        portrait = next;
-        layout();
-        apply();
-        moveCamera(bondedStep ? bondedPose() : ctx.homePose, { duration: 0 });
-      }
+      if (size.portrait === portrait && isCompact(ctx) === compact) return;
+      portrait = size.portrait;
+      compact = isCompact(ctx);
+      layout();
+      apply();
+      moveCamera({ duration: 0 });
     },
     dispose() {
       clearTimeout(pendingTimer);
       tw?.cancel();
       camTween?.cancel();
-      heat.dispose();
+      looks.dispose();
       panel.remove();
       root.removeFromParent();
     },

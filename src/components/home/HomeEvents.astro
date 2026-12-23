@@ -1,0 +1,144 @@
+---
+/**
+ * 「近期產業大事」 on the home page: the news stand on the left, the latest events of first-tier companies grouped by day on
+ * the right. The full list is on /updates/.
+ *   <HomeEvents events={recentEvents} href={sectionHref('updates')} />
+ */
+import SectionHead from '../chain/SectionHead.astro';
+import { TIMELINE_KIND } from '../company/labels';
+import HomeArt from './HomeArt.astro';
+import { segmentMeta } from '../../lib/collections';
+import { companyHref } from '../../lib/paths';
+import type { IndustryEvent } from '../../lib/updates';
+
+interface Props {
+  events: readonly IndustryEvent[];
+  href: string;
+}
+const { events, href } = Astro.props;
+const days = new Map<string, IndustryEvent[]>();
+for (const e of events) days.set(e.date, [...(days.get(e.date) ?? []), e]);
+const dayParts = (iso: string) => {
+  const [y, m, d] = iso.split('-').map(Number);
+  return { y, md: `${m} 月 ${d} 日` };
+};
+---
+
+<section class="container ev" aria-labelledby="home-updates">
+  <div class="ev__side">
+    <SectionHead id="home-updates" title="近期產業大事" lede="取自一線公司頁的大事記，每則都附來源。" href={href} linkLabel="看更多，或用 RSS 訂閱" />
+    <div class="ev__art">
+      <HomeArt id="newsstand" hue="servers-systems" />
+    </div>
+  </div>
+  <div class="ev__days">
+    {
+      [...days].map(([date, list]) => (
+        <section class="ev__day">
+          <h3>
+            <time datetime={date}>
+              <span>{dayParts(date).y} 年</span>
+              {dayParts(date).md}
+            </time>
+          </h3>
+          <ul role="list">
+            {list.map((e) => (
+              <li>
+                <p class="ev__title">{e.title}</p>
+                <p class="ev__meta">
+                  <a href={`${companyHref(e.company)}#timeline`} style={`color: ${(e.segment && segmentMeta(e.segment)?.color) ?? 'var(--c-link)'}`}>
+                    {e.nameZh}
+                  </a>
+                  <span>{TIMELINE_KIND[e.kind] ?? e.kind}</span>
+                  <a class="ev__src" href={e.source.url} rel="noopener noreferrer" target="_blank">
+                    來源：{e.source.publisher}
+                    <span class="sr-only">，{e.source.title}（另開新視窗）</span>
+                  </a>
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))
+    }
+  </div>
+</section>
+
+<style>
+  .ev {
+    display: grid;
+    gap: var(--space-6);
+  }
+  .ev__side {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-width: 0;
+  }
+  .ev__art {
+    /* on the bare page the ink needs to be lighter at night, or masts and frames disappear */
+    --art-ink: color-mix(in oklab, var(--art-metal) calc(var(--lamp-on) * 2), var(--art-night));
+    max-width: 26rem;
+    border-block-end: 0.4rem solid color-mix(in oklab, var(--art-ink) 86%, var(--art-paper));
+  }
+  .ev__day {
+    display: grid;
+    gap: 0 var(--space-5);
+  }
+  .ev__day h3 {
+    padding-block: var(--space-4) 0;
+    font-size: var(--fs-xl);
+    white-space: nowrap;
+  }
+  .ev__day h3 span {
+    display: block;
+    font-size: var(--fs-s);
+    font-weight: var(--fw-regular);
+    color: var(--c-fg-muted);
+  }
+  .ev__day ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .ev__day li {
+    padding-block: var(--space-4);
+  }
+  .ev__day li + li,
+  .ev__day + .ev__day {
+    border-block-start: 1px solid var(--c-border);
+  }
+  .ev__title {
+    font-size: var(--fs-l);
+    font-weight: var(--fw-semibold);
+    line-height: 1.55;
+  }
+  .ev__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-4);
+    font-size: var(--fs-s);
+    line-height: 2;
+    color: var(--c-fg-muted);
+  }
+  .ev__meta a:first-child {
+    font-weight: var(--fw-bold);
+  }
+  .ev__src {
+    color: var(--c-fg-muted);
+  }
+  @media (min-width: 640px) {
+    .ev__day {
+      grid-template-columns: 8.5rem minmax(0, 1fr);
+    }
+  }
+  @media (min-width: 1000px) {
+    .ev {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      gap: var(--space-8);
+    }
+    .ev__art {
+      max-width: none;
+    }
+  }
+</style>

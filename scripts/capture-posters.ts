@@ -17,7 +17,7 @@
 //
 // Output: <out>/<id>-<theme>.webp, exactly width×height, WebP at --quality (lowered in steps of 5, down to 40,
 // until the file is ≤ --max-kb). Exit code: 0 ok · 1 some poster failed/over budget · 2 setup error.
-import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { chromium, type Browser, type Page } from '@playwright/test';
@@ -66,9 +66,8 @@ function sceneFolders(): string[] {
   const dirs = readdirSync(scenesDir)
     .filter((d) => !d.startsWith('_') && !d.startsWith('.') && statSync(resolve(scenesDir, d)).isDirectory())
     .sort();
-  const unfinished = dirs.filter((d) => !existsSync(resolve(scenesDir, d, 'index.ts')));
-  if (unfinished.length) console.warn(`⚠ skipping scene folders without index.ts (not a scene yet): ${unfinished.join(', ')}`);
-  return dirs.filter((d) => !unfinished.includes(d));
+  // Folders with only a meta.json are 2D plates (src/components/plates/art): they need no poster.
+  return dirs.filter((d) => existsSync(resolve(scenesDir, d, 'index.ts')));
 }
 
 function chooseIds(): string[] {
@@ -80,13 +79,28 @@ function chooseIds(): string[] {
   return wanted.filter((w) => folders.includes(w));
 }
 
+/** One picture per variant: <id>-<theme>.webp for the default one, <id>-<variant>-<theme>.webp for the others. */
+interface Shot {
+  id: string;
+  name: string;
+  query: string;
+}
+function shotsOf(id: string): Shot[] {
+  const meta = JSON.parse(readFileSync(resolve(scenesDir, id, 'meta.json'), 'utf8')) as { variants?: string[]; defaultVariant?: string };
+  const others = (meta.variants ?? []).filter((v) => v !== meta.defaultVariant);
+  return [{ id, name: id, query: '' }, ...others.map((v) => ({ id, name: `${id}-${v}`, query: `&variant=${encodeURIComponent(v)}` }))];
+}
+/** A plain background compresses to 2–3 KB; every real scene is far above this. */
+const MIN_BYTES = 12 * 1024;
+
 const posterPath = (id: string, theme: Theme) => resolve(outDir, `${id}-${theme}.webp`);
 /** Repo-relative path with forward slashes, for messages. */
 const rel = (abs: string) => relative(ROOT, abs).split('\\').join('/') || '.';
 
 async function verify(ids: string[], themes: Theme[]): Promise<number> {
   let bad = 0;
-  for (const id of ids)
+  const names = ids.flatMap(shotsOf).map((s) => s.name);
+  for (const id of names)
     for (const theme of themes) {
       const p = posterPath(id, theme);
       const name = rel(p);
@@ -100,6 +114,7 @@ async function verify(ids: string[], themes: Theme[]): Promise<number> {
       const issues = [
         meta.format !== 'webp' ? `format ${meta.format}` : '',
         meta.width !== W || meta.height !== H ? `${meta.width}×${meta.height} (want ${W}×${H})` : '',
+        size < MIN_BYTES ? 'looks blank' : '',
         size > MAX_BYTES ? `${(size / 1024).toFixed(1)} KB > ${MAX_BYTES / 1024} KB` : '',
       ].filter(Boolean);
       if (issues.length) bad++;
@@ -107,7 +122,7 @@ async function verify(ids: string[], themes: Theme[]): Promise<number> {
     }
   const known = new Set<string>(SCENE_IDS);
   for (const id of ids) if (!known.has(id)) console.log(`⚠ src/three/scenes/${id}/ is not one of SCENE_IDS`);
-  console.log(`\n${ids.length} scenes · ${ids.length * themes.length} posters expected · ${bad} problems`);
+  console.log(`\n${ids.length} scenes · ${names.length * themes.length} posters expected · ${bad} problems`);
   return bad ? 1 : 0;
 }
 
@@ -152,9 +167,9 @@ async function encode(png: Buffer): Promise<{ buf: Buffer; quality: number }> {
   }
 }
 
-async function capture(browser: Browser, baseUrl: string, id: string, theme: Theme): Promise<{ ok: boolean; msg: string }> {
+async function capture(browser: Browser, baseUrl: string, { id, name, query }: Shot, theme: Theme): Promise<{ ok: boolean; msg: string }> {
   const route = args.url.replace(/\{id\}/g, encodeURIComponent(id)).replace(/\{theme\}/g, theme);
-  const url = urlFor(route, baseUrl);
+  const url = urlFor(route + query, baseUrl);
   const timeout = Number(args.timeout) || 30000;
 
   const shoot = async (dpr: number): Promise<ShotResult> => {
@@ -200,8 +215,9 @@ async function capture(browser: Browser, baseUrl: string, id: string, theme: The
   }
   if ('error' in r) return { ok: false, msg: r.error };
   const { buf, quality } = await encode(r.png);
+  if (buf.length < MIN_BYTES) return { ok: false, msg: `${(buf.length / 1024).toFixed(1)} KB — looks blank, not written` };
   mkdirSync(outDir, { recursive: true });
-  writeFileSync(posterPath(id, theme), buf);
+  writeFileSync(posterPath(name, theme), buf);
   const kb = (buf.length / 1024).toFixed(1);
   const over = buf.length > MAX_BYTES;
   const warn = r.problems.length ? ` · ${r.problems.length} console/network problems (first: ${r.problems[0]})` : '';
@@ -227,10 +243,11 @@ async function main(): Promise<number> {
   if (args.verify) return verify(ids, themes);
 
   const baseUrl = args.base ?? BASE_URL;
+  const shots = ids.flatMap(shotsOf);
   if (args['dry-run']) {
-    for (const id of ids)
+    for (const s of shots)
       for (const theme of themes)
-        console.log(`${urlFor(args.url.replace(/\{id\}/g, id).replace(/\{theme\}/g, theme), baseUrl)}  →  ${rel(posterPath(id, theme))}`);
+        console.log(`${urlFor(args.url.replace(/\{id\}/g, s.id).replace(/\{theme\}/g, theme) + s.query, baseUrl)}  →  ${rel(posterPath(s.name, theme))}`);
     return 0;
   }
 
@@ -241,21 +258,21 @@ async function main(): Promise<number> {
     return 2;
   }
 
-  console.log(`Posters · ${ids.length} scenes × ${themes.join('/')} · ${W}×${H} WebP ≤ ${MAX_BYTES / 1024} KB → ${rel(outDir)}`);
+  console.log(`Posters · ${shots.length} pictures of ${ids.length} scenes × ${themes.join('/')} · ${W}×${H} WebP ≤ ${MAX_BYTES / 1024} KB → ${rel(outDir)}`);
   const browser = await chromium.launch({ args: WEBGL_ARGS, ...(CHROMIUM_CHANNEL ? { channel: CHROMIUM_CHANNEL } : {}) });
   let failed = 0;
   try {
-    for (const id of ids)
+    for (const shot of shots)
       for (const theme of themes) {
         const t0 = Date.now();
-        const r = await capture(browser, baseUrl, id, theme).catch((e: unknown) => ({ ok: false, msg: (e as Error).message.split('\n')[0] ?? String(e) }));
+        const r = await capture(browser, baseUrl, shot, theme).catch((e: unknown) => ({ ok: false, msg: (e as Error).message.split('\n')[0] ?? String(e) }));
         if (!r.ok) failed++;
-        console.log(`  ${r.ok ? '✓' : '✗'} ${id}-${theme}.webp  ${r.msg}  (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+        console.log(`  ${r.ok ? '✓' : '✗'} ${shot.name}-${theme}.webp  ${r.msg}  (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
       }
   } finally {
     await browser.close();
   }
-  console.log(`\n${failed ? '✗' : '✓'} ${ids.length * themes.length - failed}/${ids.length * themes.length} posters written`);
+  console.log(`\n${failed ? '✗' : '✓'} ${shots.length * themes.length - failed}/${shots.length * themes.length} posters written`);
   return failed ? 1 : 0;
 }
 

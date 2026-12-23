@@ -83,6 +83,8 @@
 
 頁面上若有 `<ai-scene>`，測試會等它離開 `loading` 狀態（最多 15 秒），讓場景的錯誤記在正確的路由上。
 
+2D 圖解另有 `tests/e2e/plates.spec.ts`：每張圖解在桌面與手機各跑一次，逐步點過所有導覽步驟，檢查說明文字會換、圖中文字不會太小、超出畫面或互相重疊。新增圖解時，要在這個檔案的 `PAGES` 加上一個嵌入它的頁面。
+
 ```bash
 # 開發伺服器上的首頁（預設）
 npm run test:e2e
@@ -153,13 +155,13 @@ A11Y_ROUTES="company-profile=companies/nvidia/" npx playwright test tests/a11y
 | 每個場景 | `meta.budgetKB`（最多 60 KB） | 場景載入器 `import.meta.glob` 中 `…/scenes/<id>/index.ts` 對應的 chunk ＋ 靜態依賴，扣除 three、所有場景共用的執行環境、頁面初始 JS 與 JSON 資料 chunk |
 | 場景資料 | 300 KB | 檔名對應 `src/data/**/*.json` 的 chunk |
 | 每頁 CSS | 35 KB | `<link rel=stylesheet>` ＋ 內嵌 `<style>`（另列出全站 CSS 總量供參考） |
-| 每頁 HTML | 120 KB；明列例外：`/companies/` 220 KB、`/glossary/` 300 KB、`/memory/` 200 KB | HTML 檔本身 |
+| 每頁 HTML | 120 KB；明列例外：`/companies/` 220 KB、`/glossary/` 300 KB、`/memory/` 210 KB | HTML 檔本身 |
 
 **HTML 例外（`HTML_EXCEPTIONS`）：** 只有「必須是單一頁、深連結指向頁內 `#錨點`」的頁面可以列為例外，例外清單與理由寫在腳本內，摘要表會逐頁列出。
 
 - `/companies/`：220 KB。完整公司表在伺服器端產生，篩選、排序與無 JavaScript 的檢視都不需要另外抓資料。
 - `/glossary/`：300 KB（2026-10-20 實測約 268 KB）。約 300 個名詞必須在同一頁，因為各頁的 `<Term>` 說明卡片、「完整解釋」連結與搜尋結果都連到 `/glossary/#<名詞 id>`，所以不拆頁。
-- `/memory/`：200 KB（2026-10-23 在開發伺服器實測約 163 KB）。記憶體與儲存專題把四大類別、59 座廠區、36 項擴產與約 213 筆合併來源放在同一頁：每個 [n] 引用都連到頁內的 `#src-<key>`，其他頁面的專題卡片也連到 `/memory/#<類別>`，所以不拆頁。
+- `/memory/`：210 KB（2026-12-24 改版後實測 209.6 KB，**幾乎沒有餘裕**；再加資料前先精簡標記，例如圖表的提示文字與資料表，不要直接調高上限）。`memory.css` 不再 `@import` `memory-core.css`，用到它的頁面要兩個都引用。記憶體與儲存專題把四大類別、59 座廠區、36 項擴產與約 213 筆合併來源放在同一頁：每個 [n] 引用都連到頁內的 `#src-<key>`，其他頁面的專題卡片也連到 `/memory/#<類別>`，所以不拆頁。
 - `/sources/bibliography.json`（約 2 MB，gzip 約 430 KB）不算頁面預算：`/sources/` 只有在讀者展開某個發布者群組（或網址帶有該群組的 `#錨點`）時才會抓取，一般瀏覽不會載入。
 
 調高例外上限時，請同時更新本文件與 architecture §7.6，並附上實測大小。
@@ -181,7 +183,7 @@ A11Y_ROUTES="company-profile=companies/nvidia/" npx playwright test tests/a11y
 
 ### 4.4 場景海報 `scripts/capture-posters.ts`（`npm run posters`）
 
-對 `src/three/scenes/` 下每個已有 `index.ts` 的場景資料夾（沙盒也只為這些資料夾產生頁面），開啟開發沙盒 `/dev/scenes/<id>/?poster=1&theme=<light|dark>&quality=high`，等場景就緒後擷取舞台，輸出 `src/assets/scene-posters/<id>-<theme>.webp`：
+對 `src/three/scenes/` 下每個已有 `index.ts` 的場景資料夾（只剩 5 個 3D 場景；只有 `meta.json` 的是 2D 圖解，不需要海報），開啟開發沙盒 `/dev/scenes/<id>/?poster=1&theme=<light|dark>&quality=high`，等場景就緒後擷取舞台，輸出 `src/assets/scene-posters/<id>-<theme>.webp`（預設變體）與 `<id>-<變體>-<theme>.webp`（其他變體；頁面嵌入哪個變體就顯示哪一張），共 26 張。小於 12 KB 視為空白圖，不寫入。擷取期間不要改 `src/` 或 `docs/`，熱更新會讓頁面重新載入而拍到空白：
 
 - `poster=1`：沙盒只留下 800×450 的舞台（沒有側欄、統計框、工具列、示意資料標籤、提示與舊海報），場景自己的控制項（`[role=group]` 的篩選按鈕、滑桿）也會隱藏，只保留圖例與標籤；以裝置像素比 2 擷取，剛好 1600×900。
 - 建議加 `--settle 1500`，讓開場動畫與粒子流先跑完再擷取。2026-10-20 的 46 張海報為 27–82 KB。
@@ -211,7 +213,7 @@ npx tsx scripts/capture-posters.ts \
 - 公司：名冊 id × `src/content/companies/`，依主要環節、層級（tier）、檔案類型（full／compact）；並列出公司檔少於 8 家的環節。
 - 財務：各 tier 上市公司的財務檔覆蓋率、full 上市公司的財務檔、台股月營收序列、`hasFinancials` 與檔案不一致、沒有公司檔的財務檔。
 - 學習文章 × `curriculum.yaml`（依難度）、環節 × `SEGMENT_IDS`、模型 × `models-index.yaml`（依類型）、趨勢 × `trends-index.yaml`（依類別）、名詞 × `glossary-index/`（依分類檔）、單頁 × 固定清單。
-- 場景：`SCENE_IDS` × 資料夾、`index.ts`、`meta.json` 與兩張海報。
+- 場景：`SCENE_IDS` × 資料夾、`index.ts` 或 2D 圖解檔、`meta.json` 與海報（只有 3D 場景有）。
 - 各集合的編輯狀態（stub／draft／researched／fact-checked／無效），以及 tier 1 公司的狀態。資料來源名錄（`sources`）的 schema 沒有 `editorial` 欄位，不列入此表。
 
 選項：`--json`、`--all`（列出所有缺漏 id）、`--strict`（有缺檔即結束碼 1）。

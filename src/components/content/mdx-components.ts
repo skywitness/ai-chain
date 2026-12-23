@@ -2,8 +2,6 @@
 //   const { Content, headings } = await render(entry);
 //   <Content components={mdxComponents} />
 // MDX authors use these tags without imports (docs/CONTENT-GUIDE.md §3). Owner: design-system agent.
-import type { AstroComponentFactory } from 'astro/runtime/server/index.js';
-
 import Term from './Term.astro';
 import Cite from './Cite.astro';
 import CompanyChip from './CompanyChip.astro';
@@ -21,13 +19,9 @@ import StatGrid from './StatGrid.astro';
 import KeyTakeaways from './KeyTakeaways.astro';
 import Figure from './Figure.astro';
 import Diagram from './Diagram.astro';
-import ScenePlaceholder from './ScenePlaceholder.astro';
+import Scene3D from '../scene/Scene3D.astro';
 import BarChart from '../charts/BarChart.astro';
 import LineChart from '../charts/LineChart.astro';
-
-// Scene3D belongs to the 3D agent; resolve it lazily so MDX keeps compiling before it exists.
-const sceneModules = import.meta.glob<{ default: AstroComponentFactory }>('../scene/Scene3D.astro', { eager: true });
-const Scene3D: AstroComponentFactory = Object.values(sceneModules)[0]?.default ?? ScenePlaceholder;
 
 export const mdxComponents = {
   Term,

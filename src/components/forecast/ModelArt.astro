@@ -1,0 +1,32 @@
+---
+/**
+ * Drawings of the financial-model pages (model-art.ts), decorative.
+ *   <ModelArt slot="art" scene b={bundle} />   title scene: company prop, analyst, board with the real revenue bars
+ *   <ModelArt slot="art" hub />                title scene of /forecast/
+ *   <ModelArt company="tsmc" />                the company prop alone (cards)
+ */
+import '../plates/plates.css';
+import { FC_META, forecastOf, forecastQuarters, scenarioOf, type FcBundle } from '../../lib/forecast-data';
+import type { FcCompany } from '../../lib/forecast-config';
+import { MODEL_PROP, companyScene, hubScene, type BoardData } from './model-art';
+
+interface Props {
+  company?: FcCompany | undefined;
+  b?: FcBundle | undefined;
+  hub?: boolean | undefined;
+  class?: string | undefined;
+}
+const { company, b, hub = false, class: className } = Astro.props;
+
+function boardData({ inputs, model }: FcBundle): BoardData {
+  const fc = forecastQuarters(scenarioOf(model, 'base')).slice(0, 5).map((q) => {
+    const all = (['bear', 'base', 'bull'] as const).map((s) => forecastOf(model, s, q.period)?.revenue).filter((v): v is number => v != null);
+    return { base: q.revenue, lo: Math.min(...all), hi: Math.max(...all) };
+  });
+  return { hist: inputs.quarters.slice(-10).map((q) => q.revenue), fc };
+}
+const art = hub ? hubScene : b ? companyScene(b.company, boardData(b)) : { viewBox: '-2 -10 134 132', svg: company ? MODEL_PROP[company] : '' };
+const hue = company ?? b?.company;
+---
+
+<svg class:list={['art', className]} viewBox={art.viewBox} style={`--k: ${hue ? `var(--hue-${FC_META[hue].segment})` : 'var(--hue-networking-optics)'}`} aria-hidden="true" focusable="false" set:html={art.svg} />

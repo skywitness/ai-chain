@@ -1,7 +1,7 @@
 ---
 /**
- * Key metrics (market share, capacity, ARR …) as dated stat tiles with their source (owner:
- * pages-companies).
+ * Key metrics (market share, capacity, ARR …) with date and source (owner: pages-companies). The first figure is the
+ * headline when it is short: a tinted band across the page with one large number. The others follow as plain figures.
  *
  *   <KeyMetrics items={d.keyMetrics} />
  */
@@ -18,23 +18,36 @@ interface Props {
   items: readonly MetricLike[];
 }
 const { items } = Astro.props;
+
 /**
- * Value length decides the type size: a short figure (「72.5%」「逾 1,700 萬片」) is the tile's headline, but
- * many compact profiles store a whole clause as the value (「合併營收 73.47 億元（年增 12.3%）、每股盈餘…」),
- * which at headline size turns the tile into a wall of bold text.
+ * 「約 92.9%（FY2027 第三季，1,076.1 億美元）」 → the figure 「約 92.9%」 plus the qualifier in brackets. A short figure is set
+ * large, with its digits larger than its units; many compact profiles store a whole clause as the value
+ * (「合併營收 73.47 億元（年增 12.3%）、每股盈餘…」), which would be a wall of bold text at that size.
  */
-const sizeOf = (v: string) => {
-  const n = [...v].length;
-  return n <= 16 ? 'l' : n <= 30 ? 'm' : 's';
-};
+const rows = items.map((m) => {
+  const cut = m.value.indexOf('（');
+  const figure = cut > 0 ? m.value.slice(0, cut) : m.value;
+  const len = [...figure].length;
+  const size = len <= 16 && /\d/.test(figure) ? 'l' : [...m.value].length <= 30 ? 'm' : 's';
+  if (size !== 'l') return { m, size, parts: [{ t: m.value, n: false }], rest: '' };
+  const parts = figure.split(/(±?\d[\d,.]*(?:[–~]\d[\d,.]*)?%?)/).filter(Boolean).map((t) => ({ t, n: /^±?\d/.test(t) }));
+  return { m, size, parts, rest: m.value.slice(figure.length) };
+});
+const lead = rows.length > 1 && rows[0]!.size === 'l';
+const others = rows.length - (lead ? 1 : 0);
+/** columns of the plain figures, chosen so that the last line is as full as possible */
+const cols = others <= 4 ? others : others % 4 === 0 || others % 4 === 3 ? 4 : 3;
 ---
 
-<ul class="km" role="list">
+<ul class:list={['km', lead && 'km--lead']} role="list" style={`--cols:${cols}`}>
   {
-    items.map((m) => (
+    rows.map(({ m, size, parts, rest }) => (
       <li class="km__item">
         <p class="km__label">{m.label}</p>
-        <p class="km__value" data-size={sizeOf(m.value)}>{m.value}</p>
+        <p class="km__value" data-size={size}>
+          {size === 'l' ? parts.map((p) => (p.n ? <b>{p.t}</b> : p.t)) : m.value}
+          {rest && <span class="km__rest">{rest}</span>}
+        </p>
         {m.note && <p class="km__note">{m.note}</p>}
         <p class="km__meta">
           <span>截至 {m.asOf}</span>
@@ -51,60 +64,113 @@ const sizeOf = (v: string) => {
 <style>
   .km {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 13.5rem), 1fr));
-    gap: var(--space-3);
+    gap: var(--space-6) var(--space-5);
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+  @media (min-width: 560px) {
+    .km {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .km--lead .km__item:first-child {
+      grid-column: 1 / -1;
+    }
+  }
+  @media (min-width: 960px) {
+    .km {
+      grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+      gap: var(--space-6);
+    }
+    /* the band: the number on the left, what it means on the right */
+    .km--lead .km__item:first-child {
+      display: grid;
+      grid-template: auto 1fr auto / minmax(max-content, 1fr) minmax(0, 2fr);
+      gap: var(--space-1) var(--space-7);
+      padding: var(--space-5) var(--space-6);
+    }
+    .km--lead .km__item:first-child .km__value {
+      grid-area: 1 / 1 / -1 / auto;
+      align-self: center;
+      max-inline-size: 26rem;
+    }
+    .km--lead .km__item:first-child :is(.km__label, .km__note, .km__meta) {
+      grid-column: 2;
+    }
   }
   .km__item {
     display: flex;
     flex-direction: column;
     gap: 0.3rem;
-    padding: var(--space-4);
-    border: 1px solid var(--c-border);
+    min-width: 0;
+  }
+  .km--lead .km__item:first-child {
+    padding: var(--space-5);
     border-radius: var(--radius-l);
-    background: var(--c-bg-elev);
-    box-shadow: inset 0 3px 0 color-mix(in srgb, var(--profile-accent, var(--c-accent)) 70%, transparent);
+    background: color-mix(in oklab, var(--km-hue, var(--c-accent)) var(--room-tint), var(--room-base));
   }
   .km__label {
-    font-size: var(--fs-xs);
+    font-size: var(--fs-s);
     font-weight: var(--fw-semibold);
-    color: var(--c-fg-muted);
     line-height: 1.5;
+    color: var(--c-fg-muted);
   }
   .km__value {
-    font-size: var(--fs-l);
+    font-size: var(--fs-m);
     font-weight: var(--fw-bold);
-    line-height: 1.35;
-    color: var(--c-fg);
+    line-height: 1.5;
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
   }
-  .km__value[data-size='m'] {
+  .km__value[data-size='l'] {
+    line-height: 1.25;
+    /* a unit such as 億美元 moves to the next line as a whole */
+    word-break: keep-all;
+  }
+  .km__value[data-size='l'] b {
+    font-size: var(--fs-2xl);
+    letter-spacing: -0.01em;
+  }
+  .km--lead .km__item:first-child .km__value {
+    font-size: var(--fs-l);
+  }
+  .km--lead .km__item:first-child b {
+    font-size: calc(var(--fs-3xl) * 1.3);
+    line-height: 1.05;
+  }
+  .km--lead .km__item:first-child .km__label {
     font-size: var(--fs-m);
-    line-height: 1.5;
+    font-weight: var(--fw-bold);
+    color: var(--c-fg);
   }
   .km__value[data-size='s'] {
-    font-size: var(--fs-s);
     font-weight: var(--fw-semibold);
     line-height: 1.65;
   }
-  .km__note {
-    font-size: var(--fs-xs);
+  .km__rest {
+    display: block;
+    word-break: normal;
+    font-size: var(--fs-s);
+    font-weight: var(--fw-medium);
     line-height: 1.6;
+  }
+  .km__note {
+    font-size: var(--fs-s);
+    line-height: 1.7;
     color: var(--c-fg-muted);
   }
   .km__meta {
     display: flex;
     flex-wrap: wrap;
-    gap: 0 0.6rem;
-    margin-block-start: auto;
-    padding-block-start: 0.35rem;
-    font-size: 0.72rem;
+    gap: 0 0.75rem;
+    font-size: var(--fs-xs);
     color: var(--c-fg-subtle);
   }
+  .km--lead .km__item:first-child .km__meta,
+  .km--lead .km__item:first-child a {
+    color: var(--c-fg-muted);
+  }
   .km__meta a {
-    color: var(--c-fg-subtle);
+    color: inherit;
   }
 </style>

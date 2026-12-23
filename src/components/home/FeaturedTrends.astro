@@ -1,10 +1,10 @@
 ---
 /**
- * Featured trend cards (category, title, description, horizon / confidence / impact when the trend
- * article exists; the trends-index title otherwise).
+ * Featured trends: the first one large with a drawing, the others as a list (category, title, description, horizon /
+ * confidence / impact when the trend article exists; the trends-index title otherwise).
  *   <FeaturedTrends items={await getFeaturedTrends(6)} />
  */
-import Icon from '../ui/Icon.astro';
+import HomeArt from './HomeArt.astro';
 import { trendHref } from '../../lib/paths';
 import type { FeaturedTrend } from './home-data';
 
@@ -18,131 +18,163 @@ const CAT_COLOR: Record<string, string> = {
   market: 'var(--layer-foundation)',
   policy: 'var(--layer-applications)',
 };
+const [lead, ...rest] = items;
+const meta = (t: FeaturedTrend) => [t.horizon, t.impact && `影響 ${t.impact}`, t.confidence && `把握度 ${t.confidence}`].filter(Boolean);
 ---
 
-<ul class="ft" role="list">
+<div class="ft">
   {
-    items.map((t) => (
-      <li class="ft__card" style={`--ft-c: ${CAT_COLOR[t.category] ?? 'var(--c-accent)'}`}>
-        <p class="ft__cat">
-          <span class="ft__dot" aria-hidden="true" />
-          {t.categoryLabel}
-          {t.horizon && <span class="ft__horizon">· {t.horizon}</span>}
-        </p>
-        <h3 class="ft__title">
-          <a class="ft__link" href={trendHref(t.id)}>
-            {t.title}
-          </a>
-        </h3>
-        {t.description && <p class="ft__desc">{t.description}</p>}
-        {t.confidence || t.impact ? (
-          <p class="ft__meta">
-            {t.impact && <span>影響 {t.impact}</span>}
-            {t.confidence && <span>把握度 {t.confidence}</span>}
+    lead && (
+      <article class="ft__lead">
+        <div class="ft__text">
+          <p class="ft__cat">
+            <b>{lead.categoryLabel}</b>
+            {meta(lead).map((m) => (
+              <span>{m}</span>
+            ))}
           </p>
-        ) : (
-          !t.description && (
-            <p class="ft__meta ft__meta--pending">
-              <Icon name="clock" />
-              專文整理中：將整理驅動力、時間表與觀察指標
-            </p>
-          )
-        )}
-        <Icon name="arrow-right" class="ft__arrow" />
-      </li>
-    ))
+          <h3>
+            <a class="ft__link" href={trendHref(lead.id)}>
+              {lead.title}
+            </a>
+          </h3>
+          {lead.description && <p class="ft__desc">{lead.description}</p>}
+        </div>
+        <HomeArt id="lookout" hue="physical-ai" />
+      </article>
+    )
   }
-</ul>
+  <ul class="ft__list" role="list">
+    {
+      rest.map((t) => (
+        <li style={`--ft-c: ${CAT_COLOR[t.category] ?? 'var(--c-accent)'}`}>
+          <p class="ft__cat">
+            <b>{t.categoryLabel}</b>
+            {meta(t).map((m) => (
+              <span>{m}</span>
+            ))}
+          </p>
+          <h3>
+            <a class="ft__link" href={trendHref(t.id)}>
+              {t.title}
+            </a>
+          </h3>
+          <p class="ft__desc">{t.description ?? '專文整理中：將整理驅動力、時間表與觀察指標'}</p>
+        </li>
+      ))
+    }
+  </ul>
+</div>
 
 <style>
   .ft {
+    display: grid;
+    gap: var(--space-5) var(--space-7);
+  }
+  .ft__lead,
+  .ft__list li {
+    position: relative;
+  }
+  .ft__lead {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: var(--space-4);
+    overflow: hidden;
+    border-radius: var(--radius-l);
+    border-block-end: 0.55rem solid color-mix(in oklab, var(--art-ink) 86%, var(--art-paper));
+    background: color-mix(in oklab, var(--hue-physical-ai) var(--room-tint), var(--room-base));
+  }
+  .ft__text {
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-5) var(--space-5) 0;
+  }
+  .ft__lead h3 {
+    font-size: var(--fs-2xl);
+  }
+  .ft__lead .ft__desc {
+    font-size: 1rem;
+  }
+  .ft__cat {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-4);
+    font-size: var(--fs-s);
+    line-height: 1.6;
+    color: var(--c-fg-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .ft__cat b {
+    color: var(--ft-c, var(--c-fg));
+  }
+  .ft__list {
     list-style: none;
     margin: 0;
     padding: 0;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
-    gap: var(--space-4);
+    align-content: space-between;
   }
-  .ft__card {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-    padding: var(--space-4) var(--space-5) var(--space-5);
-    border: 1px solid var(--c-border);
-    border-radius: var(--radius-l);
-    background: var(--c-bg-elev);
-    min-block-size: 8.5rem;
-    transition:
-      border-color var(--dur-2) ease,
-      box-shadow var(--dur-2) ease;
+  .ft__list li {
+    padding-block: var(--space-4);
   }
-  .ft__card:hover {
-    border-color: color-mix(in srgb, var(--ft-c) 45%, var(--c-border));
-    box-shadow: var(--shadow-2);
+  .ft__list li + li {
+    border-block-start: 1px solid var(--c-border);
   }
-  .ft__card:has(.ft__link:focus-visible) {
-    outline: 2px solid var(--c-focus);
-    outline-offset: 2px;
-  }
-  .ft__cat {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.45em;
-    font-size: var(--fs-xs);
-    font-weight: var(--fw-semibold);
-    letter-spacing: 0.05em;
-    color: color-mix(in srgb, var(--ft-c) 75%, var(--c-fg));
-  }
-  .ft__dot {
-    inline-size: 0.55rem;
-    block-size: 0.55rem;
-    border-radius: 50%;
-    background: var(--ft-c);
-  }
-  .ft__horizon {
-    color: var(--c-fg-subtle);
-    font-weight: var(--fw-regular);
-  }
-  .ft__title {
+  .ft__list h3 {
+    margin-block: 0.15em 0.25em;
     font-size: var(--fs-l);
-    line-height: 1.45;
-    padding-inline-end: var(--space-5);
-    text-wrap: balance;
+    line-height: 1.5;
   }
   .ft__link {
     color: var(--c-fg);
-    text-decoration: none;
+    text-decoration-line: none;
+    text-decoration-thickness: 2px;
   }
   .ft__link::after {
     content: '';
     position: absolute;
     inset: 0;
   }
+  :is(.ft__lead, .ft__list li):hover .ft__link {
+    text-decoration-line: underline;
+  }
   .ft__link:focus-visible {
     outline: none;
   }
+  :is(.ft__lead, .ft__list li):has(.ft__link:focus-visible) {
+    outline: 3px solid var(--c-focus);
+    outline-offset: 2px;
+  }
   .ft__desc {
     font-size: var(--fs-s);
-    line-height: 1.7;
+    line-height: 1.75;
     color: var(--c-fg-muted);
   }
-  .ft__meta {
-    display: flex;
-    gap: var(--space-3);
-    margin-block-start: auto;
-    font-size: var(--fs-xs);
-    color: var(--c-fg-subtle);
+  @media (min-width: 640px) and (max-width: 899px) {
+    .ft__lead {
+      flex-direction: row;
+    }
+    .ft__lead > :global(svg) {
+      inline-size: 46%;
+      flex: none;
+      align-self: end;
+    }
+    .ft__text {
+      align-content: start;
+      padding-inline-end: 0;
+      padding-block-end: var(--space-5);
+    }
   }
-  .ft__meta--pending {
-    align-items: center;
-    gap: 0.4em;
-    line-height: 1.6;
-  }
-  .ft__card :global(.ft__arrow) {
-    position: absolute;
-    inset-inline-end: var(--space-4);
-    inset-block-start: var(--space-4);
-    color: var(--ft-c);
+  @media (min-width: 900px) {
+    .ft {
+      grid-template-columns: minmax(0, 6fr) minmax(0, 7fr);
+    }
+    .ft__list li:first-child {
+      padding-block-start: 0;
+    }
+    .ft__list li:last-child {
+      padding-block-end: 0;
+    }
   }
 </style>

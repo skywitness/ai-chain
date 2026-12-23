@@ -10,9 +10,12 @@
 import type { MarkdownHeading } from 'astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import DataAsOf from '../../components/ui/DataAsOf.astro';
+import PageHero from '../../components/ui/PageHero.astro';
 import TOC from '../../components/layout/TOC.astro';
 import SourcesList from '../../components/content/SourcesList.astro';
 import { mdxComponents } from '../../components/content/mdx-components';
+import HeroFacts from '../../components/reference/HeroFacts.astro';
+import Vignette from '../../components/reference/Vignette.astro';
 import MethodologyFallback from '../../components/reference/MethodologyFallback.astro';
 import FxTable from '../../components/reference/FxTable.astro';
 import EditorialStatusPanel from '../../components/reference/EditorialStatusPanel.astro';
@@ -25,7 +28,6 @@ import { DATA_DATE } from '../../lib/seo';
 
 const page = await loadPageEntry('methodology');
 const bib = await getBibliography();
-const fmt = (n: number) => n.toLocaleString('zh-TW');
 
 const FALLBACK_HEADINGS: MarkdownHeading[] = [
   { depth: 2, slug: 'principles', text: '資料原則' },
@@ -63,34 +65,24 @@ const Content = page?.Content;
   sources={pageSources}
   modifiedTime={updated}
 >
-  <div class="container src">
-    <header class="page-head src-head">
-      <p class="page-head__kicker">參考資料</p>
-      <h1 data-pagefind-weight="10">資料來源與研究方法</h1>
-      <p class="page-head__lede">
-        本站的每個數字都附上來源與日期。這一頁說明我們怎麼蒐集與換算資料、如何標示估計值，並列出全站實際引用的所有來源，方便你自行核對。
-      </p>
-      <DataAsOf date={updated} label="本頁更新於" />
-      <dl class="src-stats" data-pagefind-ignore>
-        <div>
-          <dt>不重複來源</dt>
-          <dd><span class="num">{fmt(bib.totalSources)}</span> 筆</dd>
-        </div>
-        <div>
-          <dt>引用次數</dt>
-          <dd><span class="num">{fmt(bib.totalCitations)}</span> 次</dd>
-        </div>
-        <div>
-          <dt>發布者</dt>
-          <dd><span class="num">{fmt(bib.groups.length)}</span> 個</dd>
-        </div>
-        <div>
-          <dt>附來源的頁面</dt>
-          <dd><span class="num">{fmt(bib.pagesWithSources)}</span> 頁</dd>
-        </div>
-      </dl>
-    </header>
+  <PageHero
+    title="資料來源與研究方法"
+    lede="本站的每個數字都附上來源與日期。這一頁說明我們怎麼蒐集與換算資料、如何標示估計值，並列出全站實際引用的所有來源，方便你自行核對。"
+    accent="var(--hue-servers-systems)"
+  >
+    <HeroFacts
+      items={[
+        { label: '不重複來源', value: bib.totalSources, unit: '筆' },
+        { label: '引用', value: bib.totalCitations, unit: '次' },
+        { label: '發布者', value: bib.groups.length, unit: '個' },
+        { label: '頁面', value: bib.pagesWithSources, unit: '個' },
+      ]}
+    />
+    <DataAsOf date={updated} label="本頁更新於" />
+    <Vignette slot="art" id="library" />
+  </PageHero>
 
+  <div class="container src">
     <div class="src-layout">
       <aside class="src-aside" aria-label="本頁目錄">
         <div class="src-aside__sticky">
@@ -155,67 +147,26 @@ const Content = page?.Content;
 
 <style>
   @layer components {
-    .src-head {
-      padding-block-end: var(--space-6);
-    }
-    /* 2 × 2 on phones (no lone fourth figure), one row from 640 px */
-    .src-stats {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, max-content));
-      gap: var(--space-4) var(--space-7);
-      margin: var(--space-3) 0 0;
-    }
-    @media (min-width: 640px) {
-      .src-stats {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--space-3) var(--space-7);
-      }
-    }
-    .src-stats > div {
-      display: grid;
-      gap: 2px;
-    }
-    .src-stats dt {
-      font-size: var(--fs-xs);
-      font-weight: var(--fw-semibold);
-      letter-spacing: var(--tracking-wide);
-      color: var(--c-fg-subtle);
-    }
-    .src-stats dd {
-      margin: 0;
-      font-size: var(--fs-s);
-      color: var(--c-fg-muted);
-    }
-    .src-stats dd > .num {
-      font-size: var(--fs-xl);
-      font-weight: var(--fw-bold);
-      color: var(--c-fg);
-      margin-inline-end: 0.15em;
-    }
-
-    .src-layout {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      gap: var(--space-7);
+    .src {
+      padding-block-start: var(--space-4);
     }
     .src-aside {
       display: none;
     }
     .src-main {
       display: grid;
-      gap: var(--space-8);
+      gap: var(--space-9);
       min-width: 0;
-      max-width: 48rem;
     }
     .src-main > :global(.src-toc-inline) {
-      margin-block-end: calc(-1 * var(--space-5));
+      align-self: start;
+      margin-block-end: calc(-1 * var(--space-8));
     }
     @media (min-width: 1100px) {
       .src-layout {
-        grid-template-columns: minmax(0, 48rem) minmax(13rem, 16rem);
-        justify-content: start;
-        column-gap: clamp(var(--space-7), 5vw, var(--space-9));
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 13rem;
+        column-gap: var(--space-8);
       }
       .src-aside {
         display: block;
@@ -232,11 +183,37 @@ const Content = page?.Content;
       }
     }
 
-    /* the grid gap already separates it */
-    .src-main > :global(.ref-sources.sources) {
-      margin-block-start: 0;
+    /* methodology: headings in the left column, text beside them */
+    .src-prose :global(h2) {
+      --flow: var(--space-7);
+      font-size: var(--fs-xl);
     }
     .src-prose > :global(:first-child) {
+      margin-block-start: 0;
+    }
+    @media (min-width: 860px) {
+      .src-prose {
+        display: grid;
+        grid-template-columns: 11rem minmax(0, 1fr);
+        column-gap: var(--space-6);
+        align-items: start;
+      }
+      .src-prose > :global(*) {
+        grid-column: 2;
+      }
+      .src-prose > :global(h2) {
+        grid-column: 1;
+      }
+      .src-prose > :global(h2 + *) {
+        margin-block-start: var(--space-7);
+      }
+      .src-prose > :global(h2:first-child + *) {
+        margin-block-start: 0;
+      }
+    }
+
+    /* the grid gap already separates it */
+    .src-main > :global(.ref-sources.sources) {
       margin-block-start: 0;
     }
     .src-sec {
@@ -245,32 +222,15 @@ const Content = page?.Content;
       min-width: 0;
     }
     .src-h2 {
-      position: relative;
-      padding-block-start: 0.9em;
       font-size: var(--fs-2xl);
-      scroll-margin-top: var(--space-2); /* plus html scroll-padding-top */
-    }
-    .src-h2::before {
-      content: '';
-      position: absolute;
-      inset-block-start: 0;
-      inset-inline-start: 0;
-      inline-size: 2.25rem;
-      block-size: 3px;
-      border-radius: 2px;
-      background: var(--c-accent);
-      opacity: 0.85;
     }
     .src-intro {
       max-width: var(--measure);
+      margin-block-end: var(--space-3);
       color: var(--c-fg-muted);
-      line-height: var(--lh-body);
     }
     .src-foot {
-      padding: var(--space-5);
-      border-radius: var(--radius-l);
-      background: var(--c-bg-sunken);
-      font-size: var(--fs-s);
+      margin-block-start: calc(-1 * var(--space-7));
       color: var(--c-fg-muted);
     }
   }

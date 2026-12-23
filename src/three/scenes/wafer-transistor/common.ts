@@ -4,24 +4,28 @@
  * Everything that is drawn as many axis-aligned boxes (die blocks, metal wires, transistor parts)
  * goes through `BoxSet`: one InstancedMesh of a unit box per material, with per-instance colours.
  * Boxes are described by their min/max corners (`Aabb`), which makes "morph" tweens a plain lerp.
+ *
+ * Colour language of the three variants (`hue`): dark silicon, pale oxide, violet gates, green
+ * channels, yellow high-k, blue n-type and pink p-type epi, copper / gold metal, blue signals.
+ * Camera poses are fitted at run time (`fitView`): each step names what must be visible, the view
+ * direction and the pixels to keep free for labels, so the subject fills every stage shape.
  */
 import {
   BoxGeometry,
   BufferGeometry,
   Color,
+  DirectionalLight,
+  DoubleSide,
   DynamicDrawUsage,
-  EquirectangularReflectionMapping,
   Float32BufferAttribute,
+  Group,
   InstancedMesh,
   LineBasicMaterial,
   LineSegments,
   Matrix4,
   Mesh,
-  MeshBasicMaterial,
-  PlaneGeometry,
-  PMREMGenerator,
+  SphereGeometry,
   Vector3,
-  type WebGLRenderTarget,
   type Material,
   type Object3D,
 } from 'three';
@@ -34,7 +38,7 @@ import type {
   StageSize,
   Vec3Like,
 } from '../../core/types';
-import { canvasTexture, radialTexture } from '../../kit/canvasTex';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 /** Global step indices (meta.json `steps`). */
 export const STEP = {
@@ -64,8 +68,10 @@ export interface View {
 export type Aabb = [number, number, number, number, number, number];
 export const ZERO: Aabb = [0, 0, 0, 0, 0, 0];
 
-/** A narrow landscape stage (phones show the default `normal` height as 4:3). */
-export const isCompact = (size: StageSize) => !size.portrait && size.aspect < 1.5;
+/** wide = 16:9 / 2:1 stages, compact = 4:3 (phones at the default height), portrait = taller than wide. */
+export type StageShape = 'wide' | 'compact' | 'portrait';
+export const shapeOf = (size: StageSize): StageShape =>
+  size.portrait ? 'portrait' : size.aspect < 1.5 ? 'compact' : 'wide';
 
 export const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 export const smooth = (a: number, b: number, x: number) => {
@@ -173,25 +179,38 @@ export class Lines {
   }
 }
 
-/** A soft contact shadow / glow disc lying on the XZ plane. */
-export function contactShadow(
-  ctx: SceneContext,
-  w: number,
-  d: number,
-): Mesh<PlaneGeometry, MeshBasicMaterial> {
-  const tex = ctx.track(radialTexture(128));
-  const mat = ctx.track(
-    new MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false }),
-  );
-  const m = new Mesh(ctx.track(new PlaneGeometry(w, d)), mat);
-  m.rotation.x = -Math.PI / 2;
-  m.renderOrder = -2;
-  return m;
-}
-export function tintShadow(m: Mesh<PlaneGeometry, MeshBasicMaterial>, p: Palette, strength = 1): void {
-  const dark = p.theme === 'dark';
-  m.material.color.copy(dark ? p.flow : p.fg);
-  m.material.opacity = (dark ? 0.07 : 0.1) * strength;
+/** A faded square grid on the studio floor, as in the other chip scenes. */
+export function floorGrid(ctx: SceneContext, y: number, radius: number, cx = 0, cz = 0): { object: LineSegments; apply(p: Palette): void } {
+  const step = 0.6;
+  const pieces = 16;
+  const n = Math.floor(radius / step);
+  const pos: number[] = [];
+  const fade: number[] = [];
+  const point = (x: number, z: number) => {
+    pos.push(cx + x, y, cz + z);
+    fade.push(Math.max(0, 1 - (x * x + z * z) / (radius * radius)) ** 1.7);
+  };
+  for (let i = -n; i <= n; i++)
+    for (let k = 0; k < pieces; k++)
+      for (const flip of [false, true])
+        for (const t of [k, k + 1]) {
+          const a = -radius + (2 * radius * t) / pieces;
+          if (flip) point(a, i * step);
+          else point(i * step, a);
+        }
+  const g = ctx.track(new BufferGeometry());
+  g.setAttribute('position', new Float32BufferAttribute(pos, 3));
+  const col = new Float32BufferAttribute(new Float32Array(fade.length * 4), 4);
+  g.setAttribute('color', col);
+  const object = new LineSegments(g, ctx.track(new LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, toneMapped: false })));
+  object.renderOrder = -2;
+  return {
+    object,
+    apply(p) {
+      fade.forEach((f, i) => col.setXYZW(i, p.grid.r, p.grid.g, p.grid.b, f * (p.theme === 'dark' ? 0.7 : 0.8)));
+      col.needsUpdate = true;
+    },
+  };
 }
 
 /** Labels that belong to a set of steps; `show(step)` toggles them. */
@@ -276,13 +295,64 @@ export class Hud {
 
 /** Colour helpers (all theme-aware: computed from the palette, never hex). */
 export const mix = (a: Color, b: Color, k: number, out = new Color()) => out.copy(a).lerp(b, k);
+const WHITE = new Color(1, 1, 1);
+/** A lighter tint of a colour (for the details on top of a coloured block). */
+export const tint = (c: Color, k: number, out = new Color()) => out.copy(c).lerp(WHITE, k);
 
-/** Silicon grey for substrates and wafers. */
+/** Dark silicon for wafers, dies and substrates (the same recipe as the HBM scene). */
 export const silicon = (p: Palette, out = new Color()) =>
   out
-    .copy(p.bg)
-    .lerp(p.fg, p.theme === 'dark' ? 0.3 : 0.42)
-    .lerp(p.muted, 0.25);
+    .copy(p.fg)
+    .lerp(p.bg, p.theme === 'dark' ? 0.66 : 0.16)
+    .lerp(p.layer.silicon, p.theme === 'dark' ? 0.2 : 0.16);
+/** Pale solid for oxide, the carrier wafer and the wafer chuck. */
+export const pale = (p: Palette, out = new Color()) =>
+  out.copy(p.fg).lerp(p.bg, p.theme === 'dark' ? 0.32 : 0.66);
+
+/** One hue per material, shared by the wafer, transistor and bspdn variants. */
+export const hue = {
+  gate: (p: Palette) => p.seg['ai-accelerators'],
+  channel: (p: Palette) => p.seg['cloud-neocloud'],
+  highk: (p: Palette) => p.seg['apps-agents'],
+  n: (p: Palette) => p.seg['servers-systems'],
+  p: (p: Palette) => p.seg['memory-storage'],
+  copper: (p: Palette) => p.seg['semi-equipment-materials'],
+  gold: (p: Palette) => p.seg['energy-power'],
+  signal: (p: Palette) => p.seg['servers-systems'],
+  good: (p: Palette) => p.seg['foundation-models'],
+  bad: (p: Palette) => p.seg['foundry-packaging'],
+} as const;
+
+/** Unit box with a one-segment chamfer: catches the studio highlights for ~100 triangles. */
+export const chamferBox = (ctx: SceneContext, radius: number) =>
+  ctx.track(new RoundedBoxGeometry(1, 1, 1, 1, radius));
+
+/** A flat rectangular ring on the XZ plane, facing up (die outlines). */
+export function ringGeometry(ctx: SceneContext, w: number, d: number, line: number): BufferGeometry {
+  const o: [number, number][] = [
+    [-w / 2, -d / 2],
+    [w / 2, -d / 2],
+    [w / 2, d / 2],
+    [-w / 2, d / 2],
+  ];
+  const pos: number[] = [];
+  const nor: number[] = [];
+  const idx: number[] = [];
+  for (const [x, z] of o) {
+    pos.push(x, 0, z, x - Math.sign(x) * line, 0, z - Math.sign(z) * line);
+    nor.push(0, 1, 0, 0, 1, 0);
+  }
+  for (let i = 0; i < 4; i++) {
+    const a = i * 2;
+    const b = ((i + 1) % 4) * 2;
+    idx.push(a, a + 1, b, b, a + 1, b + 1);
+  }
+  const g = ctx.track(new BufferGeometry());
+  g.setAttribute('position', new Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new Float32BufferAttribute(nor, 3));
+  g.setIndex(idx);
+  return g;
+}
 
 /** World-space corners of a local rectangle on an object's XZ plane (at height y). */
 export function worldCorners(obj: Object3D, hx: number, hz: number, y: number): [number, number, number][] {
@@ -296,16 +366,122 @@ export function worldCorners(obj: Object3D, hx: number, hz: number, y: number): 
   return [corner(-hx, -hz), corner(hx, -hz), corner(hx, hz), corner(-hx, hz)];
 }
 
-/** Callout: 4 connector lines + both outlines between two rectangles' corners. */
-export function calloutPoints(
-  a: [number, number, number][],
-  b: [number, number, number][],
-): [number, number, number][] {
-  const pts: [number, number, number][] = [];
-  for (let i = 0; i < 4; i++) pts.push(a[i]!, b[i]!);
-  for (let i = 0; i < 4; i++) pts.push(a[i]!, a[(i + 1) % 4]!);
-  return pts;
+/**
+ * A zoom callout: a pale translucent sheet between the edge of a small area on one part and the edge
+ * of its magnified copy next door, with a line along both sides.
+ */
+export class Zoom {
+  readonly group = new Group();
+  private readonly pos: Float32BufferAttribute;
+  private readonly edges: Lines;
+
+  /** `over`: draw across whatever lies between the two edges (parts of the same flat surface). */
+  constructor(ctx: SceneContext, over = false) {
+    const g = ctx.track(new BufferGeometry());
+    this.pos = new Float32BufferAttribute(new Float32Array(4 * 3), 3);
+    this.pos.setUsage(DynamicDrawUsage);
+    g.setAttribute('position', this.pos);
+    g.setIndex([0, 1, 2, 0, 2, 3]);
+    const mat = ctx.materials.basic(() => WHITE, {
+      transparent: true,
+      opacity: 0.4,
+      depthWrite: false,
+      depthTest: !over,
+      side: DoubleSide,
+    });
+    const face = new Mesh(g, mat);
+    face.onBeforeRender = () => {
+      mat.opacity = ctx.theme === 'dark' ? 0.12 : 0.45;
+    };
+    face.frustumCulled = false;
+    face.renderOrder = 2;
+    face.raycast = () => {};
+    this.edges = new Lines(ctx, ctx.materials.line('highlight', { transparent: true, opacity: 0.9, depthTest: !over }), 2);
+    this.edges.object.renderOrder = 3;
+    this.group.add(face, this.edges.object);
+  }
+
+  /** `a` and `b`: the two facing edges, each as [start, end] in the same direction. */
+  set(a: readonly [number, number, number][], b: readonly [number, number, number][]): void {
+    const [a0, a1, b0, b1] = [a[0]!, a[1]!, b[0]!, b[1]!];
+    [a0, a1, b1, b0].forEach((v, i) => this.pos.setXYZ(i, v[0], v[1], v[2]));
+    this.pos.needsUpdate = true;
+    this.edges.set([a0, b0, a1, b1]);
+  }
 }
+
+export interface LeaderLink {
+  label: LabelHandle;
+  /** The feature (gets a dot) … */
+  from: readonly [number, number, number];
+  /** … and the end of the line, at the label. */
+  to: readonly [number, number, number];
+}
+
+/**
+ * Thin leader lines from a feature to its label beside the subject. A line is drawn only while the
+ * label layer has actually placed its label (narrow stages may cull one).
+ */
+export class Leaders {
+  readonly group = new Group();
+  private readonly lines: Lines;
+  private readonly dots: InstancedMesh;
+  private links: readonly LeaderLink[] = [];
+  private readonly at: Matrix4 = new Matrix4();
+  private mask = -1;
+  private timer = 0;
+
+  constructor(
+    private readonly ctx: SceneContext,
+    max: number,
+    dot = 0.035,
+  ) {
+    const ink = (p: Palette) => p.fg.clone().lerp(p.bg, p.theme === 'dark' ? 0.1 : 0.2);
+    this.lines = new Lines(ctx, ctx.materials.line(ink, { transparent: true, opacity: 0.9 }), max);
+    this.lines.object.renderOrder = 6;
+    this.dots = new InstancedMesh(ctx.track(new SphereGeometry(dot, 12, 8)), ctx.materials.basic(ink), max);
+    this.dots.frustumCulled = false;
+    this.dots.raycast = () => {};
+    this.dots.count = 0;
+    ctx.track({ dispose: () => this.dots.dispose() });
+    ctx.track({ dispose: () => window.clearTimeout(this.timer) });
+    this.group.add(this.lines.object, this.dots);
+  }
+
+  /** `matrix`: the space the points are given in (default: world). */
+  set(links: readonly LeaderLink[], matrix?: Matrix4): void {
+    this.links = links;
+    if (matrix) this.at.copy(matrix);
+    else this.at.identity();
+    this.mask = -1;
+    this.sync();
+    // (labels are placed after a frame: with no frames coming, catch up once the burst has ended)
+    window.clearTimeout(this.timer);
+    this.timer = window.setTimeout(() => this.sync(), 180);
+  }
+
+  /** Call every frame. */
+  sync(): void {
+    let mask = 0;
+    this.links.forEach((l, i) => (mask |= l.label.shown ? 1 << i : 0));
+    if (mask === this.mask) return;
+    this.mask = mask;
+    const pts: [number, number, number][] = [];
+    for (const l of this.links) {
+      if (!l.label.shown) continue;
+      for (const q of [l.from, l.to]) {
+        const v = V_L.set(...q).applyMatrix4(this.at);
+        pts.push([v.x, v.y, v.z]);
+      }
+    }
+    this.lines.set(pts);
+    this.dots.count = pts.length >> 1;
+    for (let i = 0; i < this.dots.count; i++) this.dots.setMatrixAt(i, M4.makeTranslation(...pts[i * 2]!));
+    this.dots.instanceMatrix.needsUpdate = true;
+    this.ctx.invalidate();
+  }
+}
+const V_L = new Vector3();
 
 /**
  * ctx.setPose scales a pose's distance by |portrait| / |landscape| on portrait stages. Use this to
@@ -323,80 +499,89 @@ export function exactPose(ctx: SceneContext, pose: CameraPose): CameraPose {
   return { ...pose, position: [p.x, p.y, p.z] };
 }
 
+/** The eight corners of a box. */
+export const corners = (b: Aabb): Vector3[] =>
+  [b[0], b[3]].flatMap((x) => [b[1], b[4]].flatMap((y) => [b[2], b[5]].map((z) => new Vector3(x, y, z))));
+
+/** Stage pixels to keep free of the subject on each side (labels go there). */
+export type Pads = readonly [left: number, right: number, top: number, bottom: number];
+
+const V_F = new Vector3();
+const V_R = new Vector3();
+const V_U = new Vector3();
 /**
- * The current home pose, moved by (dx, dy, dz) and ready for ctx.setPose on any stage shape.
- * (ctx.setPose(ctx.homePose) would scale the already-portrait home pose a second time.)
+ * The closest camera that still shows every point inside the stage minus `pads`, looking along the
+ * given azimuth / elevation (degrees; azimuth 0 = from the front, positive = from the right).
+ * The result goes straight into ctx.setPose on any stage shape.
  */
-export function homePoseShifted(ctx: SceneContext, dx = 0, dy = 0, dz = 0): CameraPose {
-  const h = ctx.homePose;
-  const p = h.position instanceof Vector3 ? h.position : new Vector3(...h.position);
-  const t = h.target instanceof Vector3 ? h.target : new Vector3(...h.target);
-  return exactPose(ctx, { position: [p.x + dx, p.y + dy, p.z + dz], target: [t.x + dx, t.y + dy, t.z + dz] });
+export function fitView(
+  ctx: SceneContext,
+  points: readonly Vector3[],
+  azimuth: number,
+  elevation: number,
+  pads: Pads,
+): CameraPose {
+  const az = (azimuth * Math.PI) / 180;
+  const el = (elevation * Math.PI) / 180;
+  V_F.set(-Math.sin(az) * Math.cos(el), -Math.sin(el), -Math.cos(az) * Math.cos(el));
+  V_R.set(Math.cos(az), 0, -Math.sin(az));
+  V_U.crossVectors(V_R, V_F);
+  const w = Math.max(1, ctx.size.width);
+  const h = Math.max(1, ctx.size.height);
+  const ty = Math.tan((ctx.camera.fov * Math.PI) / 360);
+  const tx = (ty * w) / h;
+  // free window as view-space slopes
+  const [l, r, t, b] = pads;
+  const x0 = (-1 + (2 * l) / w) * tx;
+  const x1 = (1 - (2 * r) / w) * tx;
+  const y0 = (-1 + (2 * b) / h) * ty;
+  const y1 = (1 - (2 * t) / h) * ty;
+  let left = Infinity;
+  let right = -Infinity;
+  let low = Infinity;
+  let high = -Infinity;
+  let depth = 0;
+  for (const p of points) {
+    const px = p.dot(V_R);
+    const py = p.dot(V_U);
+    const pz = p.dot(V_F);
+    depth += pz / points.length;
+    left = Math.min(left, px - x0 * pz);
+    right = Math.max(right, px - x1 * pz);
+    low = Math.min(low, py - y0 * pz);
+    high = Math.max(high, py - y1 * pz);
+  }
+  const cf = Math.min((left - right) / (x1 - x0), (low - high) / (y1 - y0));
+  const cr = (left + x0 * cf + right + x1 * cf) / 2;
+  const cu = (low + y0 * cf + high + y1 * cf) / 2;
+  const pos = new Vector3().addScaledVector(V_R, cr).addScaledVector(V_U, cu).addScaledVector(V_F, cf);
+  const target = pos.clone().addScaledVector(V_F, depth - cf);
+  return exactPose(ctx, { position: [pos.x, pos.y, pos.z], target: [target.x, target.y, target.z] });
 }
 
+/** Default direction of the studio's key light (from the upper left, see core/studio.ts). */
+const KEY_DIR = [-0.8, 1.35, 0.3] as const;
 /**
- * A tiny procedural studio environment (equirect canvas → PMREM) so metals, copper and the wafer
- * pick up soft reflections. The PMREM is built with a private PMREMGenerator that is disposed right
- * away (the renderer's own cache would keep its blur planes and ping-pong target alive across
- * remounts, which the host's leak check reports); only the cube-UV render target is kept and it is
- * replaced on a theme change.
+ * Point the studio's shadow camera at what the current step shows. The studio sizes it once for the
+ * whole scene; a tighter frustum gives crisper contact shadows. `dir` may also turn the key light.
  */
-export function studioEnvironment(
+export function aimShadows(
   ctx: SceneContext,
-  intensity = 0.55,
-): { apply(p: Palette): void; dispose(): void } {
-  let rt: WebGLRenderTarget | null = null;
-  const apply = (p: Palette) => {
-    const dark = p.theme === 'dark';
-    const sky = new Color().copy(p.bg).lerp(p.fg, dark ? 0.32 : 0.12);
-    const floor = new Color().copy(p.bg).lerp(p.fg, dark ? 0.04 : 0.28);
-    const next = canvasTexture(256, 128, (g, w, h) => {
-      const grd = g.createLinearGradient(0, 0, 0, h);
-      grd.addColorStop(0, sky.getStyle());
-      grd.addColorStop(
-        0.5,
-        new Color()
-          .copy(p.bg)
-          .lerp(p.fg, dark ? 0.12 : 0.06)
-          .getStyle(),
-      );
-      grd.addColorStop(1, floor.getStyle());
-      g.fillStyle = grd;
-      g.fillRect(0, 0, w, h);
-      // two soft boxes (the palette's lightest ink) and a cool rim strip
-      const light = (dark ? p.fg : p.bg)
-        .clone()
-        .lerp(p.fg, dark ? 0 : 0.02)
-        .getStyle();
-      g.filter = 'blur(6px)';
-      g.fillStyle = light;
-      g.globalAlpha = 0.95;
-      g.fillRect(w * 0.12, h * 0.1, w * 0.18, h * 0.22);
-      g.globalAlpha = 0.7;
-      g.fillRect(w * 0.58, h * 0.14, w * 0.14, h * 0.16);
-      g.fillStyle = new Color().copy(p.flow).lerp(p.fg, 0.5).getStyle();
-      g.globalAlpha = 0.5;
-      g.fillRect(0, h * 0.42, w, h * 0.04);
-      g.globalAlpha = 1;
-      g.filter = 'none';
-    });
-    next.mapping = EquirectangularReflectionMapping;
-    const gen = new PMREMGenerator(ctx.renderer);
-    const out = gen.fromEquirectangular(next);
-    gen.dispose();
-    next.dispose();
-    ctx.scene.environment = out.texture;
-    ctx.scene.environmentIntensity = intensity * (dark ? 0.9 : 1);
-    rt?.dispose();
-    rt = out;
-  };
-  apply(ctx.palette);
-  return {
-    apply,
-    dispose() {
-      ctx.scene.environment = null;
-      rt?.dispose();
-      rt = null;
-    },
-  };
+  centre: readonly [number, number, number],
+  extent: number,
+  dir: readonly [number, number, number] = KEY_DIR,
+): void {
+  const key = ctx.scene
+    .getObjectByName('studio-lights')
+    ?.children.find((o): o is DirectionalLight => o instanceof DirectionalLight && o.castShadow);
+  if (!key) return;
+  key.target.position.set(...centre);
+  key.position.set(centre[0] + dir[0] * extent, centre[1] + dir[1] * extent, centre[2] + dir[2] * extent);
+  key.shadow.radius = 3;
+  const c = key.shadow.camera;
+  c.left = c.bottom = -extent;
+  c.right = c.top = extent;
+  c.near = 0.1;
+  c.far = extent * 4;
+  c.updateProjectionMatrix();
 }

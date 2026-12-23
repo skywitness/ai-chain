@@ -29,7 +29,7 @@ const { items, title, caption, class: className } = Astro.props;
 
 <figure class:list={['stat-grid', className]}>
   {title && <figcaption class="stat-grid__title">{title}</figcaption>}
-  <ul class="stat-grid__list" role="list">
+  <ul class="stat-grid__list" role="list" data-n={items.length}>
     {
       items.map((it) => (
         <li class="stat-grid__item">
@@ -44,39 +44,47 @@ const { items, title, caption, class: className } = Astro.props;
 <style>
   @layer components {
     .stat-grid {
+      /* the container is as wide as the list (prose caps lists at the text width), so the query below measures the real room */
       container-type: inline-size;
+      max-width: var(--measure);
       margin: 1.8em 0;
     }
     .stat-grid__title {
       margin-block-end: var(--space-3);
-      font-size: var(--fs-s);
       font-weight: var(--fw-bold);
     }
     .stat-grid__list {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
-      gap: 0;
+      gap: var(--space-5);
       margin: 0;
-      padding: 0;
+      padding: var(--space-5);
       list-style: none;
-      border: 1px solid var(--c-border);
-      border-radius: var(--radius-l);
-      background: var(--c-bg-elev);
-      overflow: hidden;
+      border-radius: var(--radius-m);
+      background: var(--inset, var(--c-bg-elev));
     }
     .stat-grid__item {
       margin: 0 !important;
-      padding: var(--space-4) clamp(var(--space-3), 3cqi, var(--space-5));
-      background: var(--c-bg-elev);
-      /* hairlines on the right and bottom; the outer ones are clipped by the list's overflow */
-      box-shadow:
-        1px 0 0 var(--c-border),
-        0 1px 0 var(--c-border);
     }
     .stat-grid__caption {
       margin-block-start: var(--space-2);
-      font-size: var(--fs-xs);
-      color: var(--c-fg-subtle);
+      font-size: var(--fs-s);
+      color: var(--c-fg-muted);
+    }
+    .stat-grid__list[data-n='4'] {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    @container (min-width: 46rem) {
+      .stat-grid__list[data-n='4'] {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+    @container (max-width: 26rem) {
+      .stat-grid__list {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: var(--space-4);
+        padding: var(--space-4);
+      }
     }
   }
 </style>

@@ -19,6 +19,8 @@ import TechRoadmap from './TechRoadmap.astro';
 import CiteText from './CiteText.astro';
 import StatusTag from './StatusTag.astro';
 import DataAsOf from '../ui/DataAsOf.astro';
+import MemoryArt from './MemoryArt.astro';
+import { PART_HUE } from './memory-art';
 import {
   BALANCE_META,
   CATEGORY_META,
@@ -42,7 +44,7 @@ interface Props {
 const { market: m, asOf, index, total } = Astro.props;
 const meta = CATEGORY_META[m.category];
 const id = m.category;
-const accent = meta.color;
+const accent = PART_HUE[id];
 const { current } = balanceNow(m, asOf);
 const supply = groupMetrics(m.supply);
 const demand = groupMetrics(m.demand);
@@ -80,34 +82,38 @@ const blocks = [
 ].filter((b) => b.show);
 ---
 
-<section class="mem-cat" id={id} aria-labelledby={`${id}-h`} style={`--cat: ${accent}`}>
-  <header class="mem-cat__head">
-    <p class="mem-cat__kicker">
-      <span class="mem-cat__n">{index}／{total}</span>
-      <span>{meta.role}</span>
-    </p>
-    <h2 id={`${id}-h`} class="mem-cat__title">{m.title}</h2>
-    <DataAsOf date={m.lastVerified} />
-    <div class="mem-cat__intro">
-      <p class="mem-cat__summary">{m.summary}</p>
-      <div class="mem-cat__points">
-        <p class="mem-cat__points-h">重點</p>
-        <ul>
-          {
-            m.keyPoints.map((k) => (
-              <li>
-                <CiteText text={k} />
-              </li>
-            ))
-          }
-        </ul>
-        <p class="mem-fine">摘要與重點整理自本節的各項資料，出處見各圖表與頁末資料來源。</p>
+<section class="mem-cat" id={id} aria-labelledby={`${id}-h`} style={`--hue: ${PART_HUE[id]}`}>
+  <header class="mem-cat__band">
+    <div class="container mem-cat__open">
+      <div>
+        <p class="mem-cat__kicker">
+          <span class="mem-cat__n">{index}／{total}</span>
+          <span>{meta.role}</span>
+        </p>
+        <h2 id={`${id}-h`} class="mem-cat__title">{m.title}</h2>
+        <p class="mem-cat__summary">{m.summary}</p>
+        <DataAsOf date={m.lastVerified} />
       </div>
+      <MemoryArt id={id} />
     </div>
-    <nav class="mem-cat__nav" aria-label={`${meta.short}段落`} data-pagefind-ignore>
-      {blocks.map((b) => <a href={`#${b.id}`}>{b.label}</a>)}
-    </nav>
   </header>
+  <div class="container">
+  <nav class="mem-cat__nav" aria-label={`${meta.short}段落`} data-pagefind-ignore>
+    {blocks.map((b) => <a href={`#${b.id}`}>{b.label}</a>)}
+  </nav>
+  <div class="mem-cat__points">
+    <p class="mem-cat__points-h">重點</p>
+    <ul>
+      {
+        m.keyPoints.map((k) => (
+          <li>
+            <CiteText text={k} />
+          </li>
+        ))
+      }
+    </ul>
+    <p class="mem-fine">摘要與重點整理自本節的各項資料，出處見各圖表與頁末資料來源。</p>
+  </div>
 
   {
     m.balance.length > 0 && (
@@ -245,4 +251,5 @@ const blocks = [
       </div>
     )
   }
+  </div>
 </section>

@@ -73,7 +73,7 @@ const names = info ? [info.zh, info.en].filter((x): x is string => !!x && x !== 
         data-popover-card
         role="dialog"
         aria-labelledby={`${pid}-t`}
-        style={`position-anchor: ${anchor}`}
+        style={`position-anchor: ${anchor}${lv ? `; --tc: var(--hue-${['cloud-neocloud', 'servers-systems', 'ai-accelerators'][lv.level - 1]})` : ''}`}
         data-pagefind-ignore
       >
         <span class="term-card__head">
@@ -81,7 +81,7 @@ const names = info ? [info.zh, info.en].filter((x): x is string => !!x && x !== 
             {info.term}
           </span>
           {lv && (
-            <span class="term-card__level" style={`--lv: ${lv.color}`}>
+            <span class="term-card__level">
               <span class="sr-only">難度：</span>
               {lv.label}
             </span>
@@ -97,8 +97,8 @@ const names = info ? [info.zh, info.en].filter((x): x is string => !!x && x !== 
               <path d="M6 6l12 12M18 6 6 18" />
             </svg>
           </button>
+          {names.length > 0 && <span class="term-card__names">{names.join('｜')}</span>}
         </span>
-        {names.length > 0 && <span class="term-card__names">{names.join('｜')}</span>}
         {info.short && <span class="term-card__short">{info.short}</span>}
         <a class="term-card__more" href={glossaryHref(id)}>
           完整解釋<span aria-hidden="true">→</span>
@@ -151,10 +151,11 @@ const names = info ? [info.zh, info.en].filter((x): x is string => !!x && x !== 
     .term-card {
       inline-size: min(22rem, calc(100vw - 2rem));
       max-block-size: min(70vh, 30rem);
-      padding: var(--space-4) var(--space-4) var(--space-3);
-      border: 1px solid var(--c-border);
-      border-radius: var(--radius-l);
-      background: var(--c-bg-elev);
+      --tc: var(--c-accent);
+      padding: 0;
+      border: 0;
+      border-radius: var(--radius-m);
+      background: var(--room-base);
       color: var(--c-fg);
       box-shadow: var(--shadow-2);
       font-size: var(--fs-s);
@@ -168,12 +169,15 @@ const names = info ? [info.zh, info.en].filter((x): x is string => !!x && x !== 
     }
     .term-card:popover-open {
       display: grid;
-      gap: var(--space-2);
+      gap: var(--space-3);
     }
     .term-card__head {
-      display: flex;
+      display: grid;
+      grid-template-columns: auto 1fr auto;
       align-items: center;
-      gap: var(--space-2);
+      gap: 0 var(--space-2);
+      padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+      background: color-mix(in oklab, var(--tc) calc(var(--room-tint) * 1.4), var(--room-base));
     }
     .term-card__term {
       font-size: var(--fs-l);
@@ -181,27 +185,22 @@ const names = info ? [info.zh, info.en].filter((x): x is string => !!x && x !== 
       line-height: 1.3;
     }
     .term-card__level {
-      --lv: var(--c-fg-muted);
-      padding: 0 0.5em;
-      border-radius: var(--radius-s);
-      border: 1px solid color-mix(in srgb, var(--lv) 35%, transparent);
-      background: color-mix(in srgb, var(--lv) 10%, transparent);
-      color: var(--lv);
-      font-size: var(--fs-xs);
-      font-weight: var(--fw-semibold);
+      color: var(--c-fg-muted);
+      font-size: var(--fs-s);
       line-height: 1.6;
       white-space: nowrap;
     }
     .term-card__close {
       display: inline-grid;
       place-items: center;
-      margin-inline-start: auto;
+      grid-column: 3;
+      grid-row: 1;
       inline-size: 2rem;
       block-size: 2rem;
       border: 0;
       border-radius: var(--radius-m);
       background: transparent;
-      color: var(--c-fg-subtle);
+      color: var(--c-fg-muted);
     }
     .term-card__close:hover {
       background: var(--c-hover);
@@ -214,11 +213,13 @@ const names = info ? [info.zh, info.en].filter((x): x is string => !!x && x !== 
       stroke-linecap: round;
     }
     .term-card__names {
+      grid-column: 1 / -1;
       color: var(--c-fg-muted);
-      font-size: var(--fs-xs);
       line-height: 1.5;
     }
     .term-card__short {
+      padding-inline: var(--space-4);
+      font-size: 1.05em;
       color: var(--c-fg);
     }
     .term-card__more {
@@ -227,6 +228,7 @@ const names = info ? [info.zh, info.en].filter((x): x is string => !!x && x !== 
       align-items: center;
       gap: 0.3em;
       min-height: 2rem;
+      margin: 0 var(--space-4) var(--space-3);
       font-weight: var(--fw-semibold);
       text-decoration: none;
     }
@@ -242,9 +244,7 @@ const names = info ? [info.zh, info.en].filter((x): x is string => !!x && x !== 
         inline-size: 100%;
         max-inline-size: none;
         border-radius: var(--radius-l) var(--radius-l) 0 0;
-        border-inline: 0;
-        border-block-end: 0;
-        padding: var(--space-5) var(--gutter) calc(var(--space-5) + env(safe-area-inset-bottom));
+        padding-block-end: calc(var(--space-4) + env(safe-area-inset-bottom));
       }
       .term-card::backdrop {
         background: var(--c-overlay);
@@ -256,7 +256,7 @@ const names = info ? [info.zh, info.en].filter((x): x is string => !!x && x !== 
       @media (min-width: 640px) {
         .term-card {
           inset: auto;
-          margin: 8px 0;
+          margin: 8px var(--space-3);
           position-area: bottom;
           position-try-fallbacks:
             flip-block,

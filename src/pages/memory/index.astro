@@ -12,6 +12,7 @@ import { render } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import Scene3D from '../../components/scene/Scene3D.astro';
 import DataAsOf from '../../components/ui/DataAsOf.astro';
+import PageHero from '../../components/ui/PageHero.astro';
 import Icon from '../../components/ui/Icon.astro';
 import SourcesList from '../../components/content/SourcesList.astro';
 import NextSteps from '../../components/content/NextSteps.astro';
@@ -21,12 +22,14 @@ import CategorySection from '../../components/memory/CategorySection.astro';
 import DashboardCard from '../../components/memory/DashboardCard.astro';
 import ExpansionTable from '../../components/memory/ExpansionTable.astro';
 import FabTable from '../../components/memory/FabTable.astro';
+import MemoryArt from '../../components/memory/MemoryArt.astro';
 import MemoryFamily from '../../components/memory/MemoryFamily.astro';
 import MemoryRisks from '../../components/memory/MemoryRisks.astro';
 import ForecastLinks from '../../components/memory/forecast/ForecastLinks.astro';
 import { FC_META, forecastCompaniesWithPages } from '../../lib/forecast-data';
 import { sectionHref } from '../../lib/paths';
 import { joinZh } from '../../lib/format';
+import '../../components/memory/memory-core.css';
 import '../../components/memory/memory.css';
 import {
   BALANCE_META,
@@ -135,29 +138,24 @@ const jsonLd = [
   <span hidden data-pagefind-filter="環節:記憶體與儲存"></span>
   <span hidden data-pagefind-sort={`updated:${asOf}`}></span>
 
-  <div class="mem-hero">
-    <div class="container">
-      <header class="page-head mem-head">
-        <p class="page-head__kicker mem-head__kicker">
-          <span class="mem-head__badge">專題</span>
-          記憶體與儲存 · HBM、DRAM、NAND、HDD
-        </p>
-        <h1 data-pagefind-weight="10">{h1}</h1>
-        <p class="page-head__lede mem-head__lede">
-          AI 讓記憶體從景氣循環變成算力瓶頸。這一頁用燈號、地圖與時間軸，看懂四大類記憶體與儲存各缺多少貨、誰在供貨、產能在哪裡、新廠何時開出。
-        </p>
-        <div class="mem-head__meta">
-          <DataAsOf date={asOf} note="數字僅供認識產業，不構成投資建議" />
-        </div>
-        <ul class="mem-head__facts" role="list" aria-label="本頁收錄範圍">
-          <li><strong>{data.markets.length}</strong> 大類別</li>
-          <li><strong>{fabs.length}</strong> 座廠區</li>
-          <li><strong>{expansions.length}</strong> 項擴產計畫</li>
-          <li><strong>{sources.length}</strong> 筆來源</li>
-        </ul>
-      </header>
-    </div>
-  </div>
+  <MemoryArt sprite />
+  <PageHero
+    title={h1}
+    kicker="HBM、DRAM、NAND、HDD"
+    lede="AI 讓記憶體從景氣循環變成算力瓶頸。這一頁用燈號、地圖與時間軸，看懂四大類記憶體與儲存各缺多少貨、誰在供貨、產能在哪裡、新廠何時開出。"
+    accent="var(--hue-memory-storage)"
+    class="mem-hero"
+  >
+    <span slot="title" data-pagefind-weight="10">{h1}</span>
+    <MemoryArt hero slot="art" />
+    <ul class="mem-facts" role="list" aria-label="本頁收錄範圍">
+      <li><strong>{data.markets.length}</strong> 大類別</li>
+      <li><strong>{fabs.length}</strong> 座廠區</li>
+      <li><strong>{expansions.length}</strong> 項擴產計畫</li>
+      <li><strong>{sources.length}</strong> 筆來源</li>
+    </ul>
+    <DataAsOf date={asOf} note="數字僅供認識產業，不構成投資建議" />
+  </PageHero>
 
   <!-- The section links stay under the site header while reading (the page is long, especially on phones). -->
   <nav class="mem-bar" aria-label="本頁段落" data-pagefind-ignore>
@@ -191,7 +189,7 @@ const jsonLd = [
         variant="hierarchy"
         step={5}
         autoload="click"
-        caption="記憶體階層塔：由上而下是暫存器、SRAM 快取、HBM、DDR／LPDDR、SSD 與 HDD；平台寬度代表容量、左側長條代表延遲、右側管道代表頻寬（皆為對數刻度的數量級示意）。按下「載入 3D」再用「導覽」看記憶體牆。"
+        caption="記憶體階層：由上而下是暫存器、SRAM 快取、HBM、DDR／LPDDR、SSD 與 HDD；平台寬度代表容量、左側長條代表延遲、右側長條代表頻寬（皆為對數刻度的數量級示意）。圖下的按鈕可以逐步看到記憶體牆。"
       />
     </div>
   </section>
@@ -200,7 +198,7 @@ const jsonLd = [
     <div class="sec-head">
       <h2 id="dashboard-h">供需燈號</h2>
       <p class="sec-head__lede">
-        每張卡片由本頁資料計算：目前這一期的供需狀態與原因、之後幾期的展望、市場規模、最大供應商與最新的價格變化。燈號由左到右是過剩、平衡、吃緊、短缺。
+        每一列由本頁資料計算：目前這一期的供需狀態與原因、之後幾期的展望、市場規模、最大供應商與最新的價格變化。燈號由左到右是過剩、平衡、吃緊、短缺。
       </p>
     </div>
     <div class="mem-dash-legend" aria-hidden="true">
@@ -218,7 +216,7 @@ const jsonLd = [
       {data.markets.map((m) => <DashboardCard market={m} asOf={asOf} />)}
     </div>
     <p class="mem-fine mem-dash-foot">
-      「目前」是涵蓋資料截至日（{asOf}）的那一期；標示「估計」的是研究機構或公司的推估，「預測」是對未來的預期。各卡片的數字來源不同，請點方括號裡的編號查看出處。
+      「目前」是涵蓋資料截至日（{asOf}）的那一期；標示「估計」的是研究機構或公司的推估，「預測」是對未來的預期。各列的數字來源不同，請點方括號裡的編號查看出處。
     </p>
   </section>
 
@@ -226,7 +224,7 @@ const jsonLd = [
     <div class="sec-head">
       <h2 id="fabs-h">全球記憶體產能地圖</h2>
       <p class="sec-head__lede">
-        記憶體產能高度集中在韓國、台灣、日本與中國，新加坡與美國也有重要廠區。轉動地球儀看看每座廠的產品與規模，或在下方表格依產品、狀態篩選，點欄位標題排序。
+        記憶體產能高度集中在韓國、台灣、日本與中國，新加坡與美國也有重要廠區。先從地圖看每座廠的產品與規模，再到下方表格依產品、狀態篩選，點欄位標題排序。
       </p>
     </div>
     <Scene3D
@@ -235,7 +233,7 @@ const jsonLd = [
       height="tall"
       autoload="visible"
       data={sceneData}
-      caption="地球儀上每根柱子是一座記憶體、HBM 封裝或硬碟廠區：柱高代表月產能（千片 12 吋晶圓／月），顏色代表主要產品；半透明段與虛線空心柱是擴產中或興建中的產能。可用「導覽」逐步看韓國重鎮、HBM 擴產、NAND 版圖與中國。"
+      caption="每棟小廠房是一座記憶體、HBM 封裝或硬碟廠區：顏色代表主要產品，虛線與起重機是擴產、興建或規劃中的產能。用下方按鈕逐步看韓國重鎮、HBM 擴產、NAND 版圖與中國自主；韓國與中國兩步以樓層代表已公開的月產能（12 吋晶圓）。"
     />
     <ul class="mem-fabmap__stats" role="list" aria-label="廠區統計">
       <li><strong>{fabs.length}</strong> 座廠區</li>
@@ -255,9 +253,7 @@ const jsonLd = [
 
   {
     data.markets.map((m, i) => (
-      <div class="container section mem-catwrap">
-        <CategorySection market={m} asOf={asOf} index={i + 1} total={data.markets.length} />
-      </div>
+      <CategorySection market={m} asOf={asOf} index={i + 1} total={data.markets.length} />
     ))
   }
 
@@ -316,30 +312,11 @@ const jsonLd = [
       ]}
     />
     <div class="mem-sources">
-      <SourcesList sources={sources} note={`本頁 ${sources.length} 筆來源合併自導讀與各類別資料；方括號編號對應下列順序，括號內為讀取日期。`} />
+      <SourcesList sources={sources} note={`本頁 ${sources.length} 筆來源合併自導讀與各類別資料；方括號編號對應下列順序，括號內為讀取日期。清單可以上下捲動。`} />
     </div>
   </section>
 </BaseLayout>
 
-<style>
-  .sec-head {
-    display: grid;
-    gap: var(--space-2);
-    margin-block-end: var(--space-5);
-  }
-  .sec-head h2 {
-    font-size: var(--fs-2xl);
-    scroll-margin-block-start: calc(var(--header-h) + var(--mem-bar-h, 0px) + var(--space-4));
-  }
-  .sec-head__lede {
-    margin: 0;
-    max-width: 46em;
-    color: var(--c-fg-muted);
-  }
-  section[id] {
-    scroll-margin-block-start: calc(var(--header-h) + var(--mem-bar-h) + var(--space-2));
-  }
-</style>
 
 <script>
   // Mark the section being read in the sticky bar and keep its link in view inside the bar.

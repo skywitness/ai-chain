@@ -72,7 +72,7 @@ node scripts/plan/make-update-args.mjs --type refresh --collection models --all 
 
 - 出現**全新的模型系列**時，先在 `src/data/models-index.yaml` 新增 id、title、lab、origin、kind，再用 `--type model --ids <新 id>` 撰寫。
 - 新的評測項目要先加到 `src/data/benchmarks.yaml`。
-- 模型星系 3D 場景的資料會在建置時自動從模型檔計算，不需要手動修改。
+- 模型定位圖（`model-galaxy`）的資料會在建置時自動從模型檔計算，不需要手動修改。
 
 ### 2.3 公司動態（融資、IPO、併購、改名）
 
@@ -107,9 +107,10 @@ node scripts/plan/make-update-args.mjs --type refresh --collection companies --a
 
 `/sources/` 頁面的「資料新鮮度」表會列出 `lastVerified` 超過 180 天的條目，`validate-data` 也會對這些條目發出警告。可以依此決定優先更新哪些內容。
 
-### 2.7 3D 場景或頁面修改
+### 2.7 圖解、3D 場景或頁面修改
 
-- **場景**：依 `docs/SCENE-CONTRACT.md` 與 `docs/SCENES.md` 修改 `src/three/scenes/<id>/`。修改後執行場景測試，並重新產生海報：
+- **2D 圖解**：依 `docs/ILLUSTRATIONS.md` 修改 `src/components/plates/art/<id>.astro`，步驟文字在 `src/three/scenes/<id>/meta.json`。開發頁 `/dev/plates/<id>/` 會列出所有變體。修改後執行 `npx playwright test tests/e2e/plates.spec.ts`。
+- **3D 場景**（`cowos`、`hbm`、`gpu-scale`、`wafer-transistor`、`datacenter`）：依 `docs/SCENE-CONTRACT.md` 與 `docs/SCENES.md` 修改 `src/three/scenes/<id>/`。修改後執行場景測試，並重新產生海報：
   ```bash
   npm run test:scene
   npx tsx scripts/capture-posters.ts
@@ -124,7 +125,7 @@ node scripts/plan/make-update-args.mjs --type refresh --collection companies --a
 | 檔案 | 內容 |
 |---|---|
 | `hbm.yaml`、`dram.yaml`、`nand.yaml`、`storage.yaml` | 各類別的摘要、重點、市場規模、供給與需求、需求結構、供需狀態（`balance`）、市占、價格、產能、擴產與技術路線 |
-| `fabs.yaml` | 全球記憶體廠區（3D 產能地圖 `memory-fab-map` 與「廠區一覽」表格） |
+| `fabs.yaml` | 全球記憶體廠區（產能地圖 `memory-fab-map` 與「廠區一覽」表格） |
 
 格式定義在 `src/schemas/memory.ts`（strictObject，不允許多餘欄位）。頁面由 `src/lib/memory-data.ts` 讀取並驗證，元件在 `src/components/memory/`，場景資料由 `src/lib/scene-data/memory-fabs.ts` 產生。
 

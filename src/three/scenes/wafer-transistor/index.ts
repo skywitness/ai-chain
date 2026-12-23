@@ -19,10 +19,10 @@ import { Group } from 'three';
 import json from './meta.json';
 import { addStudioLights } from '../../core/lights';
 import { defineScene, type HotspotSource, type SceneContext } from '../../core/types';
-import { buildBspdn } from './bspdn';
-import { STEP, studioEnvironment, type View } from './common';
-import { buildTransistor } from './transistor';
-import { buildWafer } from './wafer';
+import { BSPDN_FLOOR, buildBspdn } from './bspdn';
+import { STEP, floorGrid, type View } from './common';
+import { TRANSISTOR_FLOOR, buildTransistor } from './transistor';
+import { WAFER_FLOOR, buildWafer } from './wafer';
 
 const OWN: Record<string, readonly string[]> = {
   wafer: ['wafer', 'die', 'yield', 'floorplan', 'feol', 'beol', 'bump'],
@@ -37,36 +37,40 @@ export default defineScene({
   json,
   meta: {
     camera: {
-      position: [0.4, 6.4, 7.6],
-      target: [0.3, -0.3, 0.3],
+      // (start poses only: every step frames its subject for the actual stage shape, see `fitView`)
+      position: [0, 6.34, 6.59],
+      target: [0, -0.87, 0.54],
       fov: 36,
-      minDistance: 2.2,
-      maxDistance: 24,
+      minDistance: 2,
+      maxDistance: 40,
       minPolar: 0.12,
       maxPolar: 1.42,
-      portrait: { position: [0.3, 9.6, 8.6], target: [0.2, -0.5, 0.4] },
+      portrait: { position: [0, 10, 9.48], target: [0, -0.78, 0.43] },
     },
     controls: 'orbit',
+    studio: { floorY: WAFER_FLOOR },
     loop: 'continuous',
-    budget: { calls: 40, tris: 80_000 },
+    budget: { calls: 70, tris: 130_000 },
     variants: {
       transistor: {
+        studio: { floorY: TRANSISTOR_FLOOR },
         camera: {
           // = the CFET pose in transistor.ts (the tallest architecture): the reset pose for every step
-          position: [6.1, 4.26, 6.77],
-          target: [0.52, 0.59, -0.38],
+          position: [7.94, 4.68, 4.68],
+          target: [0.74, 0.61, -0.94],
           fov: 30,
           minDistance: 3.5,
           maxDistance: 22,
           minPolar: 0.2,
           maxPolar: 1.5,
-          portrait: { position: [8.48, 6.16, 9.19], target: [0.47, 0.61, -0.35] },
+          portrait: { position: [10.07, 9.36, 6.67], target: [0.57, 0.6, -0.76] },
         },
       },
       bspdn: {
+        studio: { floorY: BSPDN_FLOOR },
         camera: {
-          position: [1.0, 2.0, 9.6],
-          target: [0, 0.3, 0],
+          position: [0, 3.31, 9.15],
+          target: [0, 0.51, 0],
           fov: 34,
           minDistance: 4,
           maxDistance: 24,
@@ -74,7 +78,7 @@ export default defineScene({
           maxPolar: 1.62,
           minAzimuth: -1.1,
           maxAzimuth: 1.1,
-          portrait: { position: [1.81, 4.4, 17.64], target: [-0.05, 1.27, -0.04] },
+          portrait: { position: [4.83, 6.57, 15.03], target: [0, 2.64, 0.05] },
         },
       },
     },
@@ -85,8 +89,6 @@ export default defineScene({
     root.name = 'wafer-transistor';
     ctx.scene.add(root);
     const lights = addStudioLights(ctx.scene, ctx.palette);
-    // Soft reflections for metal / copper / the wafer on the mid and high tiers only (scenes3d.md A14).
-    const env = ctx.quality === 'low' ? { apply() {}, dispose() {} } : studioEnvironment(ctx);
 
     const variant = ctx.variant in OWN ? ctx.variant : 'wafer';
     const view: View =
@@ -95,6 +97,15 @@ export default defineScene({
         : variant === 'bspdn'
           ? buildBspdn(ctx, root)
           : buildWafer(ctx, root);
+    // (The wafer variant lays its three subjects out over a wide floor.)
+    const grid =
+      variant === 'transistor'
+        ? floorGrid(ctx, TRANSISTOR_FLOOR, 9)
+        : variant === 'bspdn'
+          ? floorGrid(ctx, BSPDN_FLOOR, 10)
+          : floorGrid(ctx, WAFER_FLOOR, 17, 3.5, -2);
+    grid.apply(ctx.palette);
+    root.add(grid.object);
 
     // Stubs for the other variants' hotspots: list / keyboard selection switches variant first.
     for (const [v, ids] of Object.entries(OWN)) {
@@ -139,7 +150,7 @@ export default defineScene({
       },
       onPalette(p) {
         lights.apply(p);
-        env.apply(p);
+        grid.apply(p);
         view.onPalette?.(p);
       },
       onMotion(animate) {
@@ -156,7 +167,6 @@ export default defineScene({
         view.dispose?.();
         root.removeFromParent();
         lights.group.removeFromParent();
-        env.dispose();
       },
     };
   },

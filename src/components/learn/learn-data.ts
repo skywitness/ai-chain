@@ -58,14 +58,6 @@ export interface LearnItem {
 export const TRACK_IDS = Object.keys(TRACK_LABELS) as TrackId[];
 
 /** Track colour: each track borrows the colour of the chain layer it is closest to. */
-export const TRACK_COLORS: Record<TrackId, string> = {
-  foundations: 'var(--layer-foundation)',
-  models: 'var(--layer-cloud-models)',
-  hardware: 'var(--layer-silicon)',
-  'infra-business': 'var(--layer-systems)',
-  society: 'var(--layer-applications)',
-};
-
 export const LEVEL_BLURBS: Record<Level, string> = {
   1: '從零開始：AI 是什麼、模型怎麼學習、晶片與資料中心的基本樣貌。',
   2: '拆開來看：Transformer、推理與 Agent，以及 GPU、製程、封裝、記憶體與網路。',
@@ -216,7 +208,7 @@ const SCENE_SEGMENT: Partial<Record<SceneId, SegmentId>> = {
   'agent-loop': 'apps-agents',
   'physical-ai': 'physical-ai',
 };
-const TRACK_SEGMENT: Record<TrackId, SegmentId> = {
+export const TRACK_SEGMENT: Record<TrackId, SegmentId> = {
   foundations: 'foundation-models',
   models: 'foundation-models',
   hardware: 'ai-accelerators',

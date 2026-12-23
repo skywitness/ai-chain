@@ -3,20 +3,22 @@
  * /about/ 關於本站: purpose, how to use the site 由淺入深, editorial and fact-check process,
  * update cadence and the disclaimer. Body from pages entry "about" (MDX), or AboutFallback.
  *
- * Layout: header, then (≥ 1100 px) the MDX body on the left and a 「網站收錄」 numbers card plus an
- * 「更新與查核」 card on the right; on narrow screens the numbers come first, the cards after the body.
- * The body's own 「免責聲明」 section is styled as a callout; when the body has no disclaimer the page
- * renders one. Owner: pages-reference agent.
+ * Layout: title band, the site numbers as one row, then the MDX body with its headings in the left column and
+ * the 「更新與查核」 panel on the right; 「怎麼使用本站」 and the disclaimer follow in the same two columns.
+ * The body's own 「免責聲明」 section is shown in the panel at the end instead; when the body has no disclaimer
+ * the page renders one. Owner: pages-reference agent.
  */
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import DataAsOf from '../../components/ui/DataAsOf.astro';
 import Icon from '../../components/ui/Icon.astro';
+import PageHero from '../../components/ui/PageHero.astro';
 import SourcesList from '../../components/content/SourcesList.astro';
 import { mdxComponents } from '../../components/content/mdx-components';
 import AboutFallback from '../../components/reference/AboutFallback.astro';
 import HowToUse from '../../components/reference/HowToUse.astro';
 import SectionLinks from '../../components/reference/SectionLinks.astro';
 import UpdateCadence from '../../components/reference/UpdateCadence.astro';
+import Vignette from '../../components/reference/Vignette.astro';
 import {
   getEditorialStatus,
   getSiteNumbers,
@@ -35,7 +37,7 @@ const pageSources = page?.data.sources ?? [];
 
 // Reading order: the MDX body (purpose, readers, editorial process) → 「怎麼使用本站：由淺入深」 →
 // 免責聲明 last. When the body ends with its own 「免責聲明」 section of plain paragraphs, that section
-// is hidden in place and its text is shown in the disclaimer callout at the end instead.
+// is hidden in place and its text is shown in the disclaimer panel at the end instead.
 const movedDisclaimer = page ? trailingSectionParagraphs(page.body, '免責聲明') : undefined;
 const bodyKeepsDisclaimer = !movedDisclaimer && !!page?.body.includes('不構成投資建議');
 const DEFAULT_DISCLAIMER = [
@@ -68,80 +70,56 @@ const numbers = [
   sources={pageSources}
   modifiedTime={updated}
 >
+  <PageHero title="關於本站" lede={SITE_DESCRIPTION} accent="var(--hue-cloud-neocloud)">
+    <DataAsOf date={updated} label="本頁更新於" />
+    <Vignette slot="art" id="atlas" />
+  </PageHero>
+
   <div class="container ab">
-    <header class="page-head ab-head">
-      <p class="page-head__kicker">關於</p>
-      <h1 data-pagefind-weight="10">關於本站</h1>
-      <p class="page-head__lede">{SITE_DESCRIPTION}</p>
-      <DataAsOf date={updated} label="本頁更新於" />
-    </header>
-
-    <div class="ab-grid">
-      <section class="ab-card ab-numbers" aria-labelledby="ab-numbers-h" data-pagefind-ignore>
-        <h2 id="ab-numbers-h" class="ab-card__h">網站收錄</h2>
-        <ul class="ab-numbers__list" role="list">
-          {
-            numbers.map((x) => (
-              <li>
-                <a href={x.href} class="ab-num">
-                  <span class="ab-num__value">
-                    <span class="num">{fmt(x.value)}</span>
-                    <span class="ab-num__unit">{x.unit}</span>
-                  </span>
-                  <span class="ab-num__label">{x.label}</span>
-                </a>
-              </li>
-            ))
-          }
-        </ul>
-      </section>
-
-      <div class="ab-main">
-        <div class:list={['prose', 'ab-body', { 'ab-body--moved': !!movedDisclaimer }]}>
-          {Content ? <Content components={mdxComponents} /> : <AboutFallback />}
-          {Content && <HowToUse />}
-        </div>
-
+    <section class="ab-row" aria-labelledby="ab-numbers-h" data-pagefind-ignore>
+      <h2 id="ab-numbers-h">網站收錄</h2>
+      <ul class="ab-numbers" role="list">
         {
-          !bodyKeepsDisclaimer && (
-            <section class="ab-disclaimer" aria-labelledby="disclaimer">
-              <h2 id="disclaimer" class="ab-disclaimer__h">
-                <Icon name="warn" size="1.1em" />
-                免責聲明
-              </h2>
-              {disclaimer.map((text, i) => (
-                <p class={i === 0 ? 'ab-disclaimer__lead' : undefined}>{text}</p>
-              ))}
-            </section>
-          )
+          numbers.map((x) => (
+            <li>
+              <a href={x.href}>
+                <span class="ab-num">
+                  <b>{fmt(x.value)}</b> {x.unit}
+                </span>
+                <span class="ab-num__label">{x.label}</span>
+              </a>
+            </li>
+          ))
         }
+      </ul>
+    </section>
 
-        {pageSources.length > 0 && <SourcesList sources={pageSources} title="本頁參考來源" class="ref-sources" />}
+    <div class="ab-main">
+      <div class:list={['prose', 'ab-body', { 'ab-body--moved': !!movedDisclaimer }]}>
+        {Content ? <Content components={mdxComponents} /> : <AboutFallback />}
       </div>
 
-      <section class="ab-card ab-updates" aria-labelledby="ab-updates-h">
-        <h2 id="ab-updates-h" class="ab-card__h">
-          更新與查核
-        </h2>
-        <div class="prose ab-updates__prose">
-          <UpdateCadence />
-        </div>
+      <section class="ab-updates" aria-labelledby="ab-updates-h">
+        <h2 id="ab-updates-h">更新與查核</h2>
         {statusTotal > 0 && (
           <dl class="ab-stats">
             <div>
               <dt>已調研</dt>
               <dd>
-                <span class="num">{fmt(researched)}</span> 筆
+                <b>{fmt(researched)}</b> 筆
               </dd>
             </div>
             <div>
               <dt>已獨立查核</dt>
               <dd>
-                <span class="num">{fmt(totals['fact-checked'])}</span> 筆
+                <b>{fmt(totals['fact-checked'])}</b> 筆
               </dd>
             </div>
           </dl>
         )}
+        <div class="prose">
+          <UpdateCadence />
+        </div>
         <a class="ab-updates__link" href={`${sectionHref('sources')}#editorial-status`}>
           查核狀態與研究方法
           <Icon name="arrow-right" size="1em" />
@@ -149,7 +127,26 @@ const numbers = [
       </section>
     </div>
 
-    <section class="ab-start" aria-labelledby="ab-start-h" data-pagefind-ignore>
+    <div class="prose ab-body ab-use">
+      <HowToUse />
+    </div>
+
+    {
+      !bodyKeepsDisclaimer && (
+        <section class="ab-row ab-disclaimer" aria-labelledby="disclaimer">
+          <h2 id="disclaimer">免責聲明</h2>
+          <div>
+            {disclaimer.map((text) => (
+              <p>{text}</p>
+            ))}
+          </div>
+        </section>
+      )
+    }
+
+    {pageSources.length > 0 && <SourcesList sources={pageSources} title="本頁參考來源" class="ref-sources" />}
+
+    <section aria-labelledby="ab-start-h" data-pagefind-ignore>
       <h2 id="ab-start-h" class="ab-h2">探索各單元</h2>
       <SectionLinks exclude={['about']} />
     </section>
@@ -160,217 +157,99 @@ const numbers = [
   @layer components {
     .ab {
       display: grid;
-      gap: var(--space-7);
+      gap: var(--space-8);
     }
-    .ab-head {
-      padding-block-end: 0;
+    .ab-row > h2,
+    .ab-updates > h2,
+    .ab-body > :global(h2) {
+      font-size: var(--fs-xl);
+      line-height: 1.4;
     }
-    .ab-head > :global(.page-head__lede) {
-      max-width: 42rem;
+    .ab-h2 {
+      margin-block-end: var(--space-4);
+      font-size: var(--fs-2xl);
     }
 
-    /* Narrow: numbers → body → updates. Wide: body on the left, the two cards stacked on the right. */
-    .ab-grid {
+    .ab-row {
       display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      grid-template-areas:
-        'numbers'
-        'main'
-        'updates';
-      gap: var(--space-7);
-    }
-    @media (min-width: 1100px) {
-      .ab-grid {
-        grid-template-columns: minmax(0, 46rem) minmax(17rem, 21rem);
-        grid-template-rows: auto auto 1fr;
-        grid-template-areas:
-          'main numbers'
-          'main updates'
-          'main .';
-        justify-content: space-between;
-        column-gap: clamp(var(--space-7), 6vw, var(--space-9));
-        row-gap: var(--space-5);
-        align-items: start;
-      }
+      gap: var(--space-3) var(--space-6);
     }
     .ab-numbers {
-      grid-area: numbers;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+      gap: var(--space-4);
+      margin: 0;
+      padding: 0;
+      list-style: none;
     }
+    .ab-numbers a {
+      display: grid;
+      font-size: var(--fs-s);
+      text-decoration: none;
+    }
+    .ab-num__label {
+      text-decoration: underline;
+      text-decoration-color: var(--c-border-strong);
+      text-underline-offset: 0.25em;
+    }
+    .ab-num {
+      display: inline-block;
+      color: var(--c-fg-muted);
+    }
+    .ab-num b {
+      font-size: var(--fs-3xl);
+      line-height: 1.15;
+      font-variant-numeric: tabular-nums;
+      color: var(--c-fg);
+    }
+
     .ab-main {
-      grid-area: main;
       display: grid;
       gap: var(--space-7);
       min-width: 0;
     }
-    .ab-updates {
-      grid-area: updates;
-    }
-
-    .ab-card {
-      display: grid;
-      gap: var(--space-4);
-      min-width: 0;
-    }
-    @media (min-width: 1100px) {
-      .ab-card {
-        padding: var(--space-5);
-        border: 1px solid var(--c-border);
-        border-radius: var(--radius-l);
-        background: var(--c-bg-elev);
-        box-shadow: var(--shadow-1);
-      }
-    }
-    .ab-card__h {
-      font-size: var(--fs-xs);
-      font-weight: var(--fw-semibold);
-      letter-spacing: var(--tracking-wide);
-      color: var(--c-fg-subtle);
-    }
-
-    .ab-numbers__list {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr));
-      gap: var(--space-2);
-      margin: 0;
-      padding: 0;
-    }
-    @media (min-width: 1100px) {
-      .ab-numbers__list {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-    }
-    .ab-num {
-      display: grid;
-      gap: 2px;
-      padding: var(--space-3) var(--space-4);
-      border: 1px solid var(--c-border);
-      border-radius: var(--radius-m);
-      background: var(--c-bg-elev);
-      color: var(--c-fg);
-      text-decoration: none;
-      transition:
-        border-color var(--dur-2) ease,
-        background-color var(--dur-2) ease;
-    }
-    @media (min-width: 1100px) {
-      .ab-num {
-        background: var(--c-bg);
-      }
-    }
-    .ab-num:hover {
-      border-color: var(--c-accent);
-      color: var(--c-fg);
-    }
-    .ab-num__value {
-      display: flex;
-      align-items: baseline;
-      gap: 0.2em;
-      font-size: var(--fs-xl);
-      font-weight: var(--fw-bold);
-      line-height: 1.2;
-      font-variant-numeric: tabular-nums;
-    }
-    .ab-num__unit {
-      font-size: var(--fs-xs);
-      font-weight: var(--fw-regular);
-      color: var(--c-fg-muted);
-    }
-    .ab-num__label {
-      font-size: var(--fs-s);
-      color: var(--c-fg-muted);
-    }
-
-    .ab-main > :global(.ref-sources.sources) {
-      margin-block-start: 0;
+    .ab-body {
+      max-width: none;
     }
     .ab-body > :global(:first-child) {
       margin-block-start: 0;
     }
-    /* When the body ends with 「免責聲明」, that section is shown in the callout below the body instead */
-    .ab-body--moved :global(h2[id^='免責聲明']),
-    .ab-body--moved :global(h2[id^='免責聲明'] ~ :not([data-htu], .htu-levels)) {
+    /* When the body ends with 「免責聲明」, that section is shown in the panel at the end of the page instead */
+    .ab-body--moved > :global(h2[id^='免責聲明']),
+    .ab-body--moved > :global(h2[id^='免責聲明'] ~ *) {
       display: none;
     }
 
-    .ab-disclaimer {
-      display: grid;
-      gap: var(--space-3);
-      padding: var(--space-5) var(--space-6);
-      border: 1px solid color-mix(in srgb, var(--c-warn) 35%, var(--c-border));
-      border-inline-start: 4px solid var(--c-warn);
-      border-radius: var(--radius-l);
-      background: color-mix(in srgb, var(--c-warn) 7%, var(--c-bg-elev));
-      font-size: var(--fs-s);
-      line-height: 1.8;
-      color: var(--c-fg-muted);
-    }
-    .ab-disclaimer__h {
-      display: flex;
-      align-items: center;
-      gap: 0.45em;
-      font-size: var(--fs-l);
-      color: var(--c-warn);
-    }
-    .ab-disclaimer__lead {
-      font-size: var(--fs-m);
-      font-weight: var(--fw-semibold);
-      color: var(--c-fg);
-    }
-    @media (max-width: 479px) {
-      .ab-disclaimer {
-        padding: var(--space-4);
-      }
-    }
-
-    .ab-h2 {
-      font-size: var(--fs-xl);
-      line-height: var(--lh-tight);
-    }
-
     .ab-updates {
+      display: grid;
+      align-content: start;
+      gap: var(--space-4);
       padding: var(--space-5);
       border-radius: var(--radius-l);
-      background: var(--c-bg-sunken);
+      background: var(--c-bg-elev);
     }
-    @media (min-width: 1100px) {
-      .ab-updates {
-        background: var(--c-bg-elev);
-      }
-    }
-    .ab-updates__prose {
+    .ab-updates .prose {
       font-size: var(--fs-s);
       line-height: 1.75;
     }
-    .ab-updates__prose :global(ul) {
+    .ab-updates .prose > :global(ul) {
       margin-block: 0;
     }
-    .ab-updates__prose :global(li + li) {
-      margin-block-start: var(--space-2);
-    }
     .ab-stats {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: var(--space-3);
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-3) var(--space-5);
       margin: 0;
-      padding-block-start: var(--space-4);
-      border-block-start: 1px solid var(--c-border);
     }
-    .ab-stats > div {
-      display: grid;
-      gap: 2px;
-    }
-    .ab-stats dt {
-      font-size: var(--fs-xs);
-      color: var(--c-fg-subtle);
-    }
-    .ab-stats dd {
+    .ab-stats :is(dt, dd) {
       margin: 0;
       font-size: var(--fs-s);
       color: var(--c-fg-muted);
     }
-    .ab-stats .num {
+    .ab-stats b {
       font-size: var(--fs-xl);
-      font-weight: var(--fw-bold);
+      line-height: 1.2;
+      font-variant-numeric: tabular-nums;
       color: var(--c-fg);
     }
     .ab-updates__link {
@@ -382,11 +261,69 @@ const numbers = [
       font-weight: var(--fw-semibold);
     }
 
-    .ab-start {
-      display: grid;
-      gap: var(--space-4);
-      padding-block-start: var(--space-7);
-      border-block-start: 1px solid var(--c-border);
+    .ab-disclaimer {
+      padding: var(--space-5);
+      border-radius: var(--radius-l);
+      background: color-mix(in oklab, var(--hue-energy-power) var(--room-tint), var(--room-base));
+      line-height: 1.8;
+    }
+    .ab-disclaimer p {
+      max-width: 44em;
+    }
+    .ab-disclaimer p + p {
+      margin-block-start: var(--space-3);
+      color: var(--c-fg-muted);
+    }
+    .ab-disclaimer p:first-child {
+      font-size: var(--fs-l);
+      font-weight: var(--fw-semibold);
+    }
+
+    /* headings in the left column, text beside them */
+    @media (min-width: 860px) {
+      .ab-row,
+      .ab-body {
+        display: grid;
+        grid-template-columns: 12rem minmax(0, 1fr);
+        column-gap: var(--space-6);
+        align-items: start;
+      }
+      .ab-row > h2 {
+        padding-block-start: 0.3rem;
+      }
+      .ab-body > :global(*) {
+        grid-column: 2;
+        max-width: var(--measure);
+      }
+      .ab-body > :global(h2) {
+        grid-column: 1;
+        text-wrap: balance;
+      }
+      .ab-body > :global(h2:not(:first-child) + *) {
+        margin-block-start: var(--space-7);
+      }
+      .ab-body > :global(h2:not(:first-child)) {
+        margin-block-start: var(--space-7);
+      }
+      .ab-body > :global(h2:first-child + *) {
+        margin-block-start: 0;
+      }
+      .ab-use > :global(h2) {
+        word-break: keep-all;
+      }
+      .ab-use > :global(.lp) {
+        max-width: none;
+      }
+      .ab-disclaimer {
+        padding: var(--space-6);
+        grid-template-columns: 10rem minmax(0, 1fr);
+      }
+    }
+    @media (min-width: 1100px) {
+      .ab-main {
+        grid-template-columns: minmax(0, 1fr) 19rem;
+        align-items: start;
+      }
     }
   }
 </style>

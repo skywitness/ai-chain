@@ -6,7 +6,7 @@
  *   <Badge tone="accent">一線</Badge>
  *   <Badge tone="estimate">估計</Badge>          (hatched, for estimated figures)
  *   <Badge level={2} />                           → 「進階」 with the level colour
- *   <Badge segment="foundry-packaging">代工封裝</Badge>   (segment colour dot)
+ *   <Badge segment="foundry-packaging">代工封裝</Badge>   (paint of the segment's room)
  */
 import { levelMeta, type SegmentId } from '../../lib/collections';
 
@@ -16,7 +16,7 @@ interface Props {
   tone?: BadgeTone | undefined;
   /** 1 入門 / 2 進階 / 3 深入. Renders the label when the slot is empty. */
   level?: 1 | 2 | 3 | undefined;
-  /** Adds a segment colour dot */
+  /** Paints the badge in the segment's colour */
   segment?: SegmentId | string | undefined;
   size?: 's' | 'm' | undefined;
   /** Accessible prefix read before the text, e.g. 「難度：」 */
@@ -28,16 +28,15 @@ interface Props {
 const { tone = 'neutral', level, segment, size = 's', srPrefix, title, class: className } = Astro.props;
 const lv = level ? levelMeta(level) : undefined;
 const hasSlot = Astro.slots.has('default');
-const style = lv ? `--badge-c: ${lv.color}` : segment ? `--badge-dot: var(--seg-${segment})` : undefined;
+const style = lv ? `--badge-c: ${lv.color}` : segment ? `--badge-k: var(--hue-${segment})` : undefined;
 ---
 
 <span
-  class:list={['badge', `badge--${lv ? 'level' : tone}`, `badge--${size}`, className]}
+  class:list={['badge', `badge--${lv ? 'level' : segment ? 'seg' : tone}`, `badge--${size}`, className]}
   data-level={lv?.level}
   style={style}
   title={title}
 >
-  {(lv || segment) && <span class="badge__dot" aria-hidden="true" />}
   {srPrefix && <span class="sr-only">{srPrefix}</span>}
   {hasSlot ? <slot /> : lv?.label}
 </span>
@@ -48,11 +47,9 @@ const style = lv ? `--badge-c: ${lv.color}` : segment ? `--badge-dot: var(--seg-
       --badge-c: var(--c-fg-muted);
       display: inline-flex;
       align-items: center;
-      gap: 0.4em;
-      padding: 0.1em 0.6em;
+      padding: 0.15em 0.65em;
       border-radius: var(--radius-s);
-      border: 1px solid color-mix(in srgb, var(--badge-c) 30%, transparent);
-      background: color-mix(in srgb, var(--badge-c) 9%, transparent);
+      background: color-mix(in srgb, var(--badge-c) 13%, var(--c-bg));
       color: var(--badge-c);
       font-size: var(--fs-xs);
       font-weight: var(--fw-semibold);
@@ -67,9 +64,11 @@ const style = lv ? `--badge-c: ${lv.color}` : segment ? `--badge-dot: var(--seg-
       padding: 0.15em 0.7em;
     }
     .badge--neutral {
-      --badge-c: var(--c-fg-muted);
       background: var(--c-bg-sunken);
-      border-color: var(--c-border);
+    }
+    .badge--seg {
+      background: color-mix(in oklab, var(--badge-k) calc(var(--room-tint) + 6%), var(--room-base));
+      color: var(--c-fg);
     }
     .badge--accent,
     .badge--info {
@@ -86,22 +85,13 @@ const style = lv ? `--badge-c: ${lv.color}` : segment ? `--badge-dot: var(--seg-
     }
     .badge--estimate {
       --badge-c: var(--c-estimate);
-      border-style: dashed;
+      outline: 1px dashed color-mix(in srgb, var(--c-estimate) 50%, transparent);
+      outline-offset: -1px;
       background: repeating-linear-gradient(
         135deg,
         color-mix(in srgb, var(--c-estimate) 16%, transparent) 0 2px,
         transparent 2px 6px
       );
-    }
-    .badge__dot {
-      inline-size: 0.55em;
-      block-size: 0.55em;
-      border-radius: 50%;
-      background: var(--badge-dot, var(--badge-c));
-      flex: none;
-    }
-    .badge--level {
-      background: color-mix(in srgb, var(--badge-c) 10%, transparent);
     }
     @media (forced-colors: active) {
       .badge {

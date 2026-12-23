@@ -1,152 +1,190 @@
 ---
 /**
- * Grid of the site's main sections (used by /404 and /about/).
- *   <SectionLinks />                       all sections
- *   <SectionLinks only={['learn', 'chain']} headingLevel={3} />
+ * The site's sections (used by /404 and /about/): two large tiles for the ways in, four smaller ones, and the
+ * rest as plain links.
+ *   <SectionLinks />    <SectionLinks exclude={['about']} />
  */
-import Icon from '../ui/Icon.astro';
-import type { IconName } from '../ui/icons';
+import HomeArt from '../home/HomeArt.astro';
+import type { HomeArtId } from '../home/home-art';
+import { TW_ICON } from '../home/taiwan-shape';
+import type { SegmentId } from '../../lib/collections';
 import { sectionHref, type RouteKey } from '../../lib/paths';
 
 interface Item {
   key: RouteKey;
   title: string;
   text: string;
-  icon: IconName;
-  color: string;
+  art?: HomeArtId | 'taiwan';
+  hue?: SegmentId;
 }
-const ITEMS: readonly Item[] = [
-  { key: 'learn', title: '學習路徑', text: '由淺入深的入門、進階、深入文章，從什麼是 AI 讀起。', icon: 'book', color: 'var(--level-1)' },
-  { key: 'chain', title: '產業鏈總覽', text: '五層十四個環節：從電力、晶片到雲端、模型與應用。', icon: 'layers', color: 'var(--layer-silicon)' },
-  { key: 'companies', title: '公司資料庫', text: '產業鏈上的主要公司：產品、技術與營收表現。', icon: 'data', color: 'var(--layer-systems)' },
-  { key: 'models', title: '大模型', text: '各家大型語言模型的特性、版本、價格與評測。', icon: 'compare', color: 'var(--layer-cloud-models)' },
-  { key: 'trends', title: '未來趨勢', text: '硬體、軟體、市場與政策的觀察重點與時間表。', icon: 'arrow-up-right', color: 'var(--layer-applications)' },
-  { key: 'taiwan', title: '台灣供應鏈', text: '從晶圓、封裝到伺服器，台灣在 AI 鏈中的角色。', icon: 'globe', color: 'var(--scene-tw-accent)' },
-  { key: 'glossary', title: '名詞解釋', text: 'HBM、CoWoS、Token 等術語的白話說明。', icon: 'info', color: 'var(--level-2)' },
-  { key: 'sources', title: '資料來源與研究方法', text: '每個數字從哪裡來、怎麼換算與查核。', icon: 'source', color: 'var(--c-fg-muted)' },
-  { key: 'about', title: '關於本站', text: '網站目的、編輯流程與免責聲明。', icon: 'tip', color: 'var(--c-fg-muted)' },
+const TILES: readonly Item[] = [
+  { key: 'learn', title: '學習路徑', text: '由淺入深的入門、進階、深入文章，從什麼是 AI 讀起。', art: 'level-1', hue: 'cloud-neocloud' },
+  { key: 'chain', title: '產業鏈總覽', text: '五層十四個環節：從電力、晶片到雲端、模型與應用。', art: 'chain', hue: 'ai-accelerators' },
+  { key: 'companies', title: '公司資料庫', text: '產業鏈上的主要公司：產品、技術與營收表現。', art: 'companies', hue: 'servers-systems' },
+  { key: 'models', title: '大模型', text: '各家大型語言模型的特性、版本、價格與評測。', art: 'models', hue: 'foundation-models' },
+  { key: 'trends', title: '未來趨勢', text: '硬體、軟體、市場與政策的觀察重點與時間表。', art: 'trends', hue: 'physical-ai' },
+  { key: 'taiwan', title: '台灣供應鏈', text: '從晶圓、封裝到伺服器，台灣在 AI 鏈中的角色。', art: 'taiwan', hue: 'datacenter-infra' },
+];
+const MORE: readonly Item[] = [
+  { key: 'memory', title: '記憶體專題', text: 'HBM、DRAM、NAND Flash 與硬碟的供需、市占、產能與擴產。' },
+  { key: 'forecast', title: '財報模型', text: '推動營收的驅動因子、回測誤差，以及保守、基準、樂觀三種情境。' },
+  { key: 'glossary', title: '名詞解釋', text: 'HBM、CoWoS、Token 等術語的白話說明。' },
+  { key: 'updates', title: '最近更新', text: '本站的更新紀錄，以及各公司最近的大事。' },
+  { key: 'sources', title: '資料來源與研究方法', text: '每個數字從哪裡來、怎麼換算與查核。' },
+  { key: 'about', title: '關於本站', text: '網站目的、編輯流程與免責聲明。' },
 ];
 
 interface Props {
-  only?: readonly RouteKey[] | undefined;
   exclude?: readonly RouteKey[] | undefined;
-  headingLevel?: 2 | 3 | undefined;
-  class?: string | undefined;
 }
-const { only, exclude = [], headingLevel = 3, class: className } = Astro.props;
-const H = `h${headingLevel}` as 'h2' | 'h3';
-const items = (only ? ITEMS.filter((i) => only.includes(i.key)) : ITEMS).filter((i) => !exclude.includes(i.key));
+const { exclude = [] } = Astro.props;
+const shown = (list: readonly Item[]) => list.filter((i) => !exclude.includes(i.key));
 ---
 
-<ul class:list={['sl', className]} role="list">
-  {
-    items.map((i) => (
-      <li class="sl__item" style={`--sl: ${i.color}`}>
-        <span class="sl__icon" aria-hidden="true">
-          <Icon name={i.icon} size="20px" />
-        </span>
-        <H class="sl__title">
-          <a href={sectionHref(i.key)} class="sl__link">
-            {i.title}
-          </a>
-        </H>
-        <p class="sl__text">{i.text}</p>
-        <span class="sl__arrow" aria-hidden="true">
-          <Icon name="arrow-right" size="16px" />
-        </span>
-      </li>
-    ))
-  }
-</ul>
+<div class="sl">
+  <ul class="sl__tiles" role="list">
+    {
+      shown(TILES).map((i) => (
+        <li class="sl__tile" style={`--k: var(--hue-${i.hue})`}>
+          <div class="sl__text">
+            <h3>
+              <a href={sectionHref(i.key)}>{i.title}</a>
+            </h3>
+            <p>{i.text}</p>
+          </div>
+          {i.art === 'taiwan' ? (
+            <svg class="art" viewBox="0 0 160 122" style="--k: var(--hue-foundation-models)" aria-hidden="true" focusable="false" set:html={TW_ICON} />
+          ) : (
+            i.art && i.hue && <HomeArt id={i.art} hue={i.hue} />
+          )}
+        </li>
+      ))
+    }
+  </ul>
+  <ul class="sl__more" role="list">
+    {
+      shown(MORE).map((i) => (
+        <li>
+          <h3>
+            <a href={sectionHref(i.key)}>{i.title}</a>
+          </h3>
+          <p>{i.text}</p>
+        </li>
+      ))
+    }
+  </ul>
+</div>
 
 <style>
   @layer components {
     .sl {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
-      gap: var(--space-3);
+      gap: var(--space-7);
+    }
+    .sl ul {
+      display: grid;
       margin: 0;
       padding: 0;
+      list-style: none;
     }
-    .sl__item {
+    .sl h3 {
+      font-size: var(--fs-l);
+    }
+    .sl p {
+      font-size: var(--fs-s);
+      line-height: 1.7;
+      color: var(--c-fg-muted);
+    }
+    .sl__tiles {
+      gap: var(--space-3);
+    }
+    /* a small room: the drawing stands on the floor line */
+    .sl__tile {
       position: relative;
       display: grid;
-      grid-template-columns: auto minmax(0, 1fr) auto;
-      grid-template-areas:
-        'icon title arrow'
-        'icon text arrow';
-      /* rows stay at the top when a grid row stretches the card (cards in one row share a height) */
-      grid-template-rows: auto 1fr;
-      align-items: start;
-      gap: 0.15rem var(--space-3);
-      padding: var(--space-4);
-      border: 1px solid var(--c-border);
-      border-radius: var(--radius-l);
-      background: var(--c-bg-elev);
-      transition:
-        border-color var(--dur-2) ease,
-        box-shadow var(--dur-2) ease,
-        transform var(--dur-2) var(--ease-out);
+      grid-template-columns: minmax(0, 1fr) 8rem;
+      align-items: end;
+      gap: var(--space-3);
+      padding: 0 var(--space-3) 0 var(--space-4);
+      border-radius: var(--radius-m) var(--radius-m) 0 0;
+      border-block-end: 0.4rem solid color-mix(in oklab, var(--art-ink) 86%, var(--art-paper));
+      background: color-mix(in oklab, var(--k) var(--room-tint), var(--room-base));
+      transition: background-color var(--dur-2) ease;
     }
-    .sl__item:hover {
-      border-color: var(--c-border-strong);
-      box-shadow: var(--shadow-2);
+    .sl__tile:hover {
+      background: color-mix(in oklab, var(--k) calc(var(--room-tint) + 10%), var(--room-base));
     }
-    @media (prefers-reduced-motion: no-preference) {
-      .sl__item:hover {
-        transform: translateY(-1px);
-      }
-    }
-    .sl__item:has(.sl__link:focus-visible) {
-      outline: 2px solid var(--c-focus);
+    .sl__tile:has(a:focus-visible) {
+      outline: 3px solid var(--c-focus);
       outline-offset: 2px;
     }
-    .sl__icon {
-      grid-area: icon;
-      align-self: start;
-      display: grid;
-      place-items: center;
-      inline-size: 2.5rem;
-      block-size: 2.5rem;
-      border-radius: var(--radius-m);
-      background: color-mix(in srgb, var(--sl) 12%, transparent);
-      color: var(--sl);
+    .sl__text {
+      align-self: center;
+      padding-block: var(--space-4);
     }
-    .sl__title {
-      grid-area: title;
-      font-size: var(--fs-m);
-      line-height: 1.4;
-    }
-    .sl__link {
+    .sl__tile a {
       color: var(--c-fg);
-      text-decoration: none;
+      text-decoration-color: transparent;
     }
-    .sl__link:focus-visible {
+    .sl__tile:hover a {
+      text-decoration-color: currentColor;
+    }
+    .sl__tile a:focus-visible {
       outline: none;
     }
-    .sl__link::after {
+    .sl__tile a::after {
       content: '';
       position: absolute;
       inset: 0;
-      border-radius: inherit;
     }
-    .sl__text {
-      grid-area: text;
-      font-size: var(--fs-s);
-      line-height: 1.6;
-      color: var(--c-fg-muted);
+    .sl__tile > :global(svg) {
+      display: block;
+      inline-size: 100%;
+      block-size: auto;
+      margin-block-end: -1px;
     }
-    .sl__arrow {
-      grid-area: arrow;
-      align-self: center;
-      color: var(--c-fg-subtle);
-      transition:
-        color var(--dur-1) ease,
-        transform var(--dur-2) var(--ease-out);
+    .sl__more {
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+      gap: var(--space-5) var(--space-6);
     }
-    .sl__item:hover .sl__arrow {
-      color: var(--c-link);
-      transform: translateX(2px);
+    .sl__more h3 {
+      font-size: var(--fs-m);
+    }
+    @media (min-width: 640px) {
+      .sl__tiles {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+      .sl__tile {
+        grid-column: span 2;
+        padding-inline: var(--space-5) var(--space-3);
+      }
+    }
+    @media (min-width: 1000px) {
+      .sl__tile:nth-child(-n + 2) {
+        grid-template-columns: minmax(0, 1fr) 21rem;
+        min-block-size: 11.5rem;
+      }
+      .sl__tile:nth-child(2) {
+        grid-template-columns: minmax(0, 1fr) 13.5rem;
+      }
+      .sl__tile:nth-child(-n + 2) h3 {
+        font-size: var(--fs-2xl);
+      }
+      .sl__tile:nth-child(-n + 2) p {
+        font-size: var(--fs-m);
+      }
+      .sl__tile:nth-child(n + 3) {
+        grid-column: span 1;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0;
+      }
+      .sl__tile:nth-child(n + 3) .sl__text {
+        align-self: start;
+      }
+      .sl__tile:nth-child(n + 3) > :global(svg) {
+        inline-size: 78%;
+        margin-inline: auto;
+      }
     }
   }
 </style>

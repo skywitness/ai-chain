@@ -1,8 +1,8 @@
 ---
 /**
- * /models/ 「大模型特性分析」: model-galaxy scene, 如何解讀評測 (pages/models-intro), flagship
- * comparison table, benchmark dot plots, filterable family directory grouped by origin, and the
- * multimodal / robotics section. Driven by src/data/models-index.yaml; families whose content entry
+ * /models/ 「大模型特性分析」: model map (model-galaxy plate) with the key to the drawings, 如何解讀評測
+ * (pages/models-intro), flagship rooms and table, benchmark dot plots, filterable family directory grouped by
+ * origin, and the multimodal / robotics section. Every family has one drawing (components/model/family-art.ts). Driven by src/data/models-index.yaml; families whose content entry
  * is still being written appear with a 「內容整理中」 card and are left out of charts.
  */
 import { render } from 'astro:content';
@@ -10,15 +10,20 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import Scene3D from '../../components/scene/Scene3D.astro';
 import DataAsOf from '../../components/ui/DataAsOf.astro';
 import Icon from '../../components/ui/Icon.astro';
+import Button from '../../components/ui/Button.astro';
 import Card from '../../components/ui/Card.astro';
-import Badge from '../../components/ui/Badge.astro';
+import PageHero from '../../components/ui/PageHero.astro';
 import { mdxComponents } from '../../components/content/mdx-components';
 import SourcesList from '../../components/content/SourcesList.astro';
 import ModelFamilyCard from '../../components/model/ModelFamilyCard.astro';
 import ModelFilters from '../../components/model/ModelFilters.astro';
 import ModelMiniList from '../../components/model/ModelMiniList.astro';
+import FlagshipRooms from '../../components/model/FlagshipRooms.astro';
 import FlagshipTable from '../../components/model/FlagshipTable.astro';
 import BenchmarkDots from '../../components/model/BenchmarkDots.astro';
+import '../../components/plates/plates.css';
+import '../../components/model/family-art.css';
+import { KEYS, compareHero, labHero, shelf } from '../../components/model/family-art';
 import {
   KIND_LABELS,
   KIND_ORDER,
@@ -28,7 +33,6 @@ import {
   commonBenchmarks,
   getFamilies,
   getLearnLinks,
-  kindColor,
   opennessBucket,
   originGroupOf,
   pickBenchmark,
@@ -90,8 +94,22 @@ const groups = ORIGIN_GROUPS.map((g) => ({
   ...g,
   families: families
     .filter((f) => originGroupOf(f.origin).id === g.id)
-    .sort((a, b) => KIND_ORDER.indexOf(a.kind as never) - KIND_ORDER.indexOf(b.kind as never)),
+    .sort(
+      (a, b) =>
+        KIND_ORDER.indexOf(a.kind as never) - KIND_ORDER.indexOf(b.kind as never) ||
+        (b.data?.positioning.capability ?? -1) - (a.data?.positioning.capability ?? -1),
+    ),
 })).filter((g) => g.families.length > 0);
+/**
+ * Card sizes that always complete the four-column grid: a large group opens with a 2 × 2 card, then as many of the next
+ * language models span two columns as the last row needs.
+ */
+const sizeOf = (list: FamilyView[], i: number): 'big' | 'wide' | undefined => {
+  const big = list.length >= 8 ? 1 : 0;
+  const wide = (4 - ((list.length + big * 3) % 4)) % 4;
+  if (list[i]!.kind !== 'llm' || !list[i]!.data) return undefined;
+  return i < big ? 'big' : i < big + wide ? 'wide' : undefined;
+};
 
 // Multimodal and robotics
 const MM_KINDS: Array<{ kind: string; blurb: string; bench?: string }> = [
@@ -135,10 +153,11 @@ const further = learn.filter((a) => !STARTER_IDS.includes(a.slug));
 
 const openFamilies = withData.filter((f) => ['open', 'restricted', 'source'].includes(f.opennessClass)).length;
 const stats = [
-  { label: '收錄模型系列', value: families.length, unit: '個' },
-  { label: '大型語言模型系列', value: llm.length, unit: '個' },
-  { label: '多模態與機器人系列', value: nonLlm.length, unit: '個' },
-  { label: '已完成分析', value: withData.length, unit: `／${families.length}` },
+  { label: '個模型系列', value: families.length },
+  { label: '個大型語言模型', value: llm.length },
+  { label: '個多模態與機器人', value: nonLlm.length },
+  { label: '個提供開放權重', value: openFamilies },
+  ...(withData.length < families.length ? [{ label: '個已完成分析', value: withData.length }] : []),
 ];
 const nav = [
   { id: 'reading', label: '如何解讀評測' },
@@ -158,46 +177,35 @@ const description =
   section="models"
   sources={introSources}
 >
-  <div class="container models">
-    <header class="page-head models-head">
-      <div class="models-head__text">
-        <p class="page-head__kicker">大模型</p>
-        <h1 data-pagefind-weight="10">大模型特性分析</h1>
-        <p class="page-head__lede">
-          從語言模型到圖像、影片、世界模型與機器人，把各家模型的能力、價格、開放程度與評測分數放在一起看。每個分數都附上日期與來源：評測方法與時間不同，數字只能當作參考座標，不是排行榜的最終答案。
-        </p>
-      </div>
-      <dl class="models-stats">
-        {
-          stats.map((s) => (
-            <div class="models-stat">
-              <dt>{s.label}</dt>
-              <dd>
-                <span class="models-stat__v">{s.value}</span>
-                <span class="models-stat__u">{s.unit}</span>
-              </dd>
-            </div>
-          ))
-        }
-      </dl>
-      <div class="models-head__meta">
-        <DataAsOf date={modelsAsOf} />
-        {openFamilies > 0 && <span class="models-head__note">其中 {openFamilies} 個已整理系列提供開放權重</span>}
-      </div>
-      <span hidden data-pagefind-filter="類型:模型"></span>
-      <nav class="models-jump" aria-label="本頁段落" data-pagefind-ignore>
-        <ul>
-          {nav.map((n) => <li><a href={`#${n.id}`}>{n.label}</a></li>)}
-          <li><a href={modelsCompareHref()} class="models-jump__cta">並排比較 <Icon name="arrow-right" /></a></li>
-        </ul>
-      </nav>
-    </header>
+  <PageHero
+    title="大模型特性分析"
+    accent="var(--hue-foundation-models)"
+    lede="從語言模型到圖像、影片、世界模型與機器人，把各家模型的能力、價格、開放程度與評測分數放在一起看。每個分數都附上日期與來源：評測方法與時間不同，數字只能當作參考座標，不是排行榜的最終答案。"
+  >
+    <span slot="title" data-pagefind-weight="10">大模型特性分析</span>
+    <svg slot="art" class="art" viewBox="0 0 480 122" style="--k: var(--hue-foundation-models)" focusable="false" set:html={labHero} />
+    <p class="mi-stats">
+      {stats.map((s) => <span><strong>{s.value}</strong> {s.label}</span>)}
+    </p>
+    <div class="mi-act">
+      <Button href={modelsCompareHref()} variant="primary" icon="compare">並排比較模型</Button>
+      <Button href="#families">瀏覽全部系列</Button>
+      <DataAsOf date={modelsAsOf} />
+    </div>
+    <span hidden data-pagefind-filter="類型:模型"></span>
+  </PageHero>
 
-    <section class="models-galaxy models-sec" id="galaxy" aria-labelledby="galaxy-title">
+  <div class="container models">
+    <nav class="mi-jump" aria-label="本頁段落" data-pagefind-ignore>
+      <ul>
+        {nav.map((n) => <li><a href={`#${n.id}`}>{n.label}</a></li>)}
+      </ul>
+    </nav>
+
+    <section class="models-sec" id="galaxy" aria-labelledby="galaxy-title">
       <div class="sec-head">
-        <p class="sec-kicker">先看全貌</p>
-        <h2 id="galaxy-title">模型星系：能力、成本與開放程度</h2>
-        <p class="sec-lede">每顆星是一個模型系列：越高越強、越右越貴、越前面越開放。跟著場景下方的導覽一步步看，或直接點選星點前往該系列。</p>
+        <h2 id="galaxy-title">模型定位圖：能力、成本與開放程度</h2>
+        <p class="sec-lede">每個圓是一個語言模型系列：越高越強、越右越貴，越空心越開放，也就是越能把模型帶回家。跟著圖下方的按鈕一步步看。</p>
       </div>
       <Scene3D
         id="model-galaxy"
@@ -205,31 +213,31 @@ const description =
         autoload="visible"
         height="tall"
         data={galaxy}
-        caption={`大模型星系：每顆星是一個模型系列，高度是綜合能力、左右是使用成本、前後是開放程度，顏色代表來源地區（${galaxy.length} 個系列，資料截至 ${modelsAsOf}）。點選星點可前往該系列頁面；同樣的清單見下方「模型系列」。`}
+        caption={`大模型定位圖：${galaxy.filter((g) => g.kind === 'llm').length} 個語言模型系列的綜合能力、使用成本與開放程度，資料截至 ${modelsAsOf}。同樣的清單見下方「模型系列」。`}
       />
-      <div class="axes" role="group" aria-labelledby="axes-title">
-        <h3 id="axes-title" class="axes__title">星系座標怎麼算</h3>
-        <dl class="axes__list">
-          <div>
-            <dt><span class="axes__dot" style="--c: var(--chart-1)"></span>綜合能力（0–100）・高度</dt>
-            <dd>語言模型取 Artificial Analysis 綜合智慧指數 v5（2026-10-27 改版，分數不能與 v4 互比），AA 尚未評測的系列為編輯估計；圖像、影片與世界模型沒有共同指數，改用各自排行榜換算或編輯判斷，不同類型之間不宜直接比較。</dd>
-          </div>
-          <div>
-            <dt><span class="axes__dot" style="--c: var(--chart-2)"></span>成本指數（0–100）・左右</dt>
-            <dd>以輸入與輸出 3：1 混合的每百萬 tokens 價格取對數換算：0.05 美元為 0、100 美元為 100。</dd>
-          </div>
-          <div>
-            <dt><span class="axes__dot" style="--c: var(--chart-3)"></span>開放程度（0–1）・前後</dt>
-            <dd>0 為封閉、0.5 為開放權重但授權有限制、0.8 為開放權重且授權寬鬆、1 為連訓練資料與方法都公開。</dd>
-          </div>
-        </dl>
-        <p class="axes__note">每個系列頁都列出座標的計算方式與日期。</p>
-      </div>
+      <h3 id="axes-title" class="axes__title">三個座標怎麼算，本頁的插畫怎麼看</h3>
+      <dl class="axes" aria-labelledby="axes-title">
+        <div>
+          <dt>綜合能力（0–100）：網路越大越強</dt>
+          <dd>語言模型取 Artificial Analysis 綜合智慧指數 v5（2026-10-27 改版，分數不能與 v4 互比），AA 尚未評測的系列為編輯估計；圖像、影片與世界模型沒有共同指數，改用各自排行榜換算或編輯判斷，不同類型之間不宜直接比較，插畫也畫成一樣大。</dd>
+          <svg class="art" viewBox="0 0 200 74" style="--k: var(--hue-foundation-models)" aria-hidden="true" focusable="false" set:html={KEYS.capability} />
+        </div>
+        <div>
+          <dt>成本指數（0–100）：硬幣越多越貴</dt>
+          <dd>以輸入與輸出 3：1 混合的每百萬 tokens 價格取對數換算：0.05 美元為 0、100 美元為 100。沒有官方 API 定價的系列不畫硬幣。</dd>
+          <svg class="art" viewBox="0 0 200 74" style="--k: var(--hue-foundation-models)" aria-hidden="true" focusable="false" set:html={KEYS.cost} />
+        </div>
+        <div>
+          <dt>開放程度（0–1）：玻璃櫃或木箱</dt>
+          <dd>0 為封閉（上鎖的玻璃櫃，只能透過 API 或 App 使用）、0.5 為開放權重但授權有限制（木箱掛著授權標籤）、0.8 為開放權重且授權寬鬆（可以搬走的木箱）、1 為連訓練資料與方法都公開（木箱附設計圖）。</dd>
+          <svg class="art" viewBox="0 0 200 74" style="--k: var(--hue-foundation-models)" aria-hidden="true" focusable="false" set:html={KEYS.openness} />
+        </div>
+      </dl>
+      <p class="axes__note">每個系列頁都列出座標的計算方式與日期；展示櫃與木箱插畫的顏色只用來區分系列，定位圖的顏色則代表來源地區。</p>
     </section>
 
     <section class="section models-sec" id="reading" aria-labelledby="reading-title">
       <div class="sec-head">
-        <p class="sec-kicker">閱讀指南</p>
         <h2 id="reading-title">如何解讀評測</h2>
       </div>
       <div class="reading">
@@ -297,12 +305,14 @@ const description =
 
     <section class="section models-sec" id="flagships" aria-labelledby="flagships-title">
       <div class="sec-head">
-        <p class="sec-kicker">大型語言模型</p>
-        <h2 id="flagships-title">旗艦模型比較</h2>
+        <h2 id="flagships-title">旗艦語言模型比較</h2>
         <p class="sec-lede">
           每個語言模型系列取一個旗艦版本，比較權重開放方式、上下文長度、API 價格、推理模式與關鍵評測。點選模型名稱可看完整的版本演進與評測。
         </p>
       </div>
+      <h3 class="sub-title">綜合能力最高的四個系列</h3>
+      <FlagshipRooms families={llmWithData} />
+      <h3 class="sub-title">全部 {llmWithData.length} 個語言模型系列</h3>
       <FlagshipTable families={llmWithData} benchmarks={flagshipBench} />
       {
         llm.length > llmWithData.length && (
@@ -323,7 +333,6 @@ const description =
 
     <section class="section models-sec" id="benchmarks" aria-labelledby="benchmarks-title">
       <div class="sec-head">
-        <p class="sec-kicker">評測分數</p>
         <h2 id="benchmarks-title">旗艦模型的評測分數</h2>
         <p class="sec-lede">
           同一項評測，各旗艦模型的分數排在同一條軸上。每列標示測試日期與來源類型；<strong>日期不同</strong>的分數可能來自不同的測試版本或設定，比較時請留意。
@@ -344,9 +353,8 @@ const description =
 
     <section class="section models-sec" id="families" aria-labelledby="families-title">
       <div class="sec-head">
-        <p class="sec-kicker">模型系列</p>
         <h2 id="families-title">各家模型系列一覽</h2>
-        <p class="sec-lede">依實驗室所在地分組。可依類型、來源地與開放程度篩選；每張卡片列出旗艦版本與一項關鍵指標。</p>
+        <p class="sec-lede">依實驗室所在地分組，各組最前面是綜合能力較高的語言模型。可依類型、來源地與開放程度篩選；每張卡片列出旗艦版本與關鍵指標。</p>
       </div>
       <ModelFilters target="model-directory" total={families.length} kinds={kindOptions} origins={originOptions} openness={openOptions} />
       <div id="model-directory" class="directory" data-pagefind-ignore>
@@ -360,8 +368,8 @@ const description =
                 </span>
               </h3>
               <ul class="dir-grid" role="list">
-                {g.families.map((f) => (
-                  <ModelFamilyCard family={f} headingLevel={4} />
+                {g.families.map((f, i) => (
+                  <ModelFamilyCard family={f} headingLevel={4} size={sizeOf(g.families, i)} />
                 ))}
               </ul>
             </section>
@@ -372,7 +380,6 @@ const description =
 
     <section class="section models-sec" id="multimodal" aria-labelledby="multimodal-title">
       <div class="sec-head">
-        <p class="sec-kicker">不只是文字</p>
         <h2 id="multimodal-title">多模態與機器人模型</h2>
         <p class="sec-lede">
           圖像、影片、語音、世界模型與機器人模型各有不同的評測方式與計價單位，因此不和語言模型放在同一張表比較。以下依類型整理代表系列。
@@ -381,21 +388,20 @@ const description =
       <div class="mm">
         {
           mmGroups.map((g) => (
-            <section class:list={['mm-group', { 'has-chart': g.items.length >= 2 }]} aria-labelledby={`mm-${g.kind}`} style={`--kind-c: ${kindColor(g.kind)}`}>
-              <div class="mm-group__head">
+            <section class:list={['mm-group', { 'has-chart': g.items.length >= 2 }]} aria-labelledby={`mm-${g.kind}`} style={`--k: ${g.families[0]!.hue}`}>
+              <div>
+                <div class="mm-wall" aria-hidden="true">
+                  <svg class="art" viewBox={g.items.length >= 2 ? '0 0 420 90' : '0 0 300 90'} focusable="false" set:html={shelf(g.families.map((f) => ({ exhibit: f.exhibit, hue: f.hue })), g.items.length >= 2 ? 420 : 300)} />
+                </div>
                 <h3 id={`mm-${g.kind}`} class="mm-group__title">
-                  <span class="mm-group__dot" aria-hidden="true" />
-                  {g.label}{' '}
-                  <Badge>{g.families.length} 個系列</Badge>
+                  {g.label} <small>{g.families.length} 個系列</small>
                 </h3>
                 <p class="mm-group__blurb">{g.blurb}</p>
-              </div>
-              <div class:list={['mm-group__body', { 'has-chart': g.items.length >= 2 }]}>
                 <ModelMiniList families={g.families} benchmarks={g.bench ? [g.bench] : []} />
-                {g.items.length >= 2 && g.bench && (
-                  <BenchmarkDots benchmark={g.bench} items={g.items} limit={g.limit} as="h4" class="mm-chart" notes={['較大的點為各系列目前的旗艦版本。']} />
-                )}
               </div>
+              {g.items.length >= 2 && g.bench && (
+                <BenchmarkDots benchmark={g.bench} items={g.items} limit={g.limit} as="h4" class="mm-chart" notes={['較大的點為各系列目前的旗艦版本。']} />
+              )}
             </section>
           ))
         }
@@ -404,17 +410,15 @@ const description =
 
     <section class="section models-sec" aria-labelledby="next-title">
       <div class="sec-head">
-        <p class="sec-kicker">延伸閱讀</p>
         <h2 id="next-title">想更了解模型？</h2>
       </div>
       <div class="next">
         <a class="next__compare" href={modelsCompareHref()}>
-          <span class="next__icon"><Icon name="compare" size="1.5em" /></span>
-          <span>
-            <strong>模型並排比較</strong>
+          <span class="next__text">
+            <strong>模型並排比較 <Icon name="arrow-right" /></strong>
             <span>任選 2 到 4 個版本，並排比較規格、價格與評測分數。</span>
           </span>
-          <Icon name="arrow-right" />
+          <svg class="art" viewBox="0 0 480 122" style="--k: var(--hue-networking-optics)" aria-hidden="true" focusable="false" set:html={compareHero} />
         </a>
         <ul class="next__learn" role="list">
           {
@@ -429,141 +433,118 @@ const description =
 </BaseLayout>
 
 <style>
-  .models-head {
-    padding-block-end: var(--space-6);
-    grid-template-columns: minmax(0, 1fr);
-    column-gap: var(--space-8);
-  }
-  .models-head__text {
-    display: grid;
-    gap: var(--space-3);
-  }
-  .models-head__text h1 {
-    font-size: clamp(2rem, 1.4rem + 2.6vw, 3rem);
-    line-height: 1.2;
-  }
-  .models-stats {
-    margin: var(--space-2) 0 0;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-3);
-    max-width: 52rem;
-  }
-  @media (min-width: 768px) {
-    .models-stats {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-    }
-  }
-  @media (min-width: 1100px) {
-    .models-head {
-      grid-template-columns: minmax(0, 1fr) minmax(20rem, 26rem);
-      align-items: end;
-    }
-    .models-head > :not(.models-head__text, .models-stats) {
-      grid-column: 1 / -1;
-    }
-    .models-stats {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      margin: 0;
-    }
-  }
-  .models-stat {
-    padding: var(--space-3) var(--space-4);
-    border: 1px solid var(--c-border);
-    border-radius: var(--radius-m);
-    background: var(--c-bg-elev);
-  }
-  .models-stat dt {
-    font-size: var(--fs-xs);
-    color: var(--c-fg-muted);
-  }
-  .models-stat dd {
-    margin: 0;
+  .mi-stats {
     display: flex;
-    align-items: baseline;
-    gap: 0.25em;
-  }
-  .models-stat__v {
-    font-size: var(--fs-xl);
-    font-weight: var(--fw-bold);
-    font-variant-numeric: tabular-nums;
-    line-height: 1.3;
-  }
-  .models-stat__u {
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-5);
     font-size: var(--fs-s);
     color: var(--c-fg-muted);
   }
-  .models-head__meta {
+  .mi-stats strong {
+    font-size: var(--fs-xl);
+    line-height: 1.2;
+    color: var(--c-fg);
+    font-variant-numeric: tabular-nums;
+  }
+  .mi-act {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-2) var(--space-4);
+    gap: var(--space-3);
   }
-  .models-head__note {
-    font-size: var(--fs-s);
-    color: var(--c-fg-muted);
-  }
-  .models-jump ul {
+  .mi-jump ul {
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2);
-    margin: var(--space-2) 0 0;
+    margin: 0;
     padding: 0;
     list-style: none;
   }
-  .models-jump a {
+  .mi-jump a {
     display: inline-flex;
     align-items: center;
-    gap: 0.35em;
     min-block-size: 2.75rem;
-    padding: 0 var(--space-4);
-    border: 1px solid var(--c-border);
+    padding-inline: 1.1rem;
     border-radius: var(--radius-pill);
-    background: var(--c-bg-elev);
+    background: var(--c-chip);
     color: var(--c-fg);
     font-size: var(--fs-s);
+    font-weight: var(--fw-medium);
     text-decoration: none;
   }
-  .models-jump a:hover {
-    border-color: var(--c-border-strong);
-    color: var(--c-link-hover);
-  }
-  .models-jump .models-jump__cta {
-    background: var(--c-accent);
-    border-color: var(--c-accent);
-    color: var(--c-accent-fg);
-    font-weight: var(--fw-semibold);
-  }
-  .models-jump .models-jump__cta:hover {
-    color: var(--c-accent-fg);
-    filter: brightness(1.08);
+  .mi-jump a:hover {
+    background: var(--c-chip-hover);
   }
 
   .models-sec {
-    scroll-margin-block-start: calc(var(--header-h) + var(--space-4));
+    padding-block-start: var(--space-7);
+    scroll-margin-block-start: calc(var(--header-h) - var(--space-5));
   }
   .models .section {
-    padding-block: var(--space-8) 0;
+    padding-block: var(--space-9) 0;
   }
   .sec-head {
     display: grid;
     gap: var(--space-2);
     margin-block-end: var(--space-5);
   }
-  .sec-kicker {
-    font-size: var(--fs-xs);
-    font-weight: var(--fw-semibold);
-    letter-spacing: var(--tracking-wide);
-    color: var(--c-accent);
-  }
   .sec-head h2 {
     font-size: var(--fs-2xl);
     line-height: 1.3;
   }
   .sec-lede {
-    max-width: var(--measure);
+    max-width: 44em;
     color: var(--c-fg-muted);
     line-height: 1.75;
+  }
+  .sub-title {
+    margin-block-end: var(--space-4);
+    font-size: var(--fs-l);
+  }
+
+  /* key: how the three coordinates are computed and drawn */
+  .axes__title {
+    margin-block: var(--space-7) var(--space-4);
+    font-size: var(--fs-l);
+  }
+  .axes {
+    display: grid;
+    gap: var(--space-6);
+    margin: 0;
+  }
+  @media (min-width: 900px) {
+    .axes {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  .axes > div {
+    display: grid;
+    align-content: start;
+    gap: var(--space-2);
+  }
+  .axes svg {
+    order: -1;
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+    max-block-size: 9rem;
+    padding-block-start: var(--space-4);
+    border-radius: var(--radius-l);
+    background: var(--plate-bg);
+  }
+  .axes dt {
+    font-weight: var(--fw-bold);
+  }
+  .axes dd {
+    margin: 0;
+    font-size: var(--fs-s);
+    line-height: 1.75;
+    color: var(--c-fg-muted);
+  }
+  .axes__note {
+    margin-block-start: var(--space-4);
+    font-size: var(--fs-s);
+    color: var(--c-fg-muted);
   }
 
   /* 如何解讀評測 */
@@ -572,64 +553,23 @@ const description =
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-6);
   }
-  @media (min-width: 1000px) {
-    .reading {
-      grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem);
-      align-items: start;
-    }
-  }
   .reading__main :global(.reading__sources) {
     margin-block-start: var(--space-6);
   }
   .reading__lede {
-    font-size: var(--fs-m);
     margin-block-end: var(--space-4);
   }
   .tips {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-3);
+    gap: var(--space-4);
     margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: tip;
-  }
-  @media (min-width: 640px) {
-    .tips {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-  .tips li {
-    counter-increment: tip;
-    position: relative;
-    padding: var(--space-4) var(--space-4) var(--space-4) calc(var(--space-4) + 2.2rem);
-    border: 1px solid var(--c-border);
-    border-radius: var(--radius-m);
-    background: var(--c-bg-elev);
-    font-size: var(--fs-s);
+    padding-inline-start: 1.4em;
     line-height: 1.75;
     color: var(--c-fg-muted);
-  }
-  .tips li::before {
-    content: counter(tip);
-    position: absolute;
-    inset-inline-start: var(--space-4);
-    inset-block-start: var(--space-4);
-    inline-size: 1.6rem;
-    block-size: 1.6rem;
-    border-radius: 50%;
-    display: grid;
-    place-items: center;
-    background: var(--c-accent-soft);
-    color: var(--c-accent);
-    font-weight: var(--fw-bold);
-    font-size: var(--fs-xs);
   }
   .tips strong {
     display: block;
     color: var(--c-fg);
-    font-size: var(--fs-base);
-    margin-block-end: var(--space-1);
   }
   .reading__pending,
   .pending-line {
@@ -638,7 +578,7 @@ const description =
     gap: 0.5em;
     margin-block-start: var(--space-4);
     font-size: var(--fs-s);
-    color: var(--c-fg-subtle);
+    color: var(--c-fg-muted);
   }
   .pending-line :global(svg),
   .reading__pending :global(svg) {
@@ -647,38 +587,23 @@ const description =
   }
   .pending-box {
     padding: var(--space-6);
-    border: 1px dashed var(--c-border-strong);
     border-radius: var(--radius-l);
+    background: var(--c-bg-elev);
     text-align: center;
     color: var(--c-fg-muted);
   }
-  /* 模型星系 */
-  .models-galaxy {
-    padding-block-start: var(--space-7);
-  }
-  .axes {
-    margin-block-start: var(--space-5);
-    padding: var(--space-5);
-    border: 1px solid var(--c-border);
-    border-radius: var(--radius-l);
-    background: var(--c-bg-sunken);
-  }
-  @media (min-width: 900px) {
-    .axes__list {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      column-gap: var(--space-6);
-    }
-  }
-
-  /* 新手先讀 */
   .starter {
     padding: var(--space-5);
-    border: 1px solid var(--c-border);
     border-radius: var(--radius-l);
     background: var(--c-bg-elev);
   }
   /* first in the DOM (beginners see it before the long read on phones); right column on wide screens */
   @media (min-width: 1000px) {
+    .reading {
+      grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem);
+      gap: var(--space-8);
+      align-items: start;
+    }
     .starter {
       grid-column: 2;
       grid-row: 1;
@@ -694,81 +619,41 @@ const description =
     display: flex;
     align-items: center;
     gap: 0.45em;
-    font-size: var(--fs-m);
+    font-size: var(--fs-l);
   }
   .starter__title :global(svg) {
     color: var(--c-accent);
   }
   .starter__lede {
-    margin-block: var(--space-2) var(--space-3);
+    margin-block: var(--space-2) var(--space-2);
     font-size: var(--fs-s);
     color: var(--c-fg-muted);
-    line-height: 1.7;
   }
   .starter__list {
     margin: 0;
     padding: 0;
     list-style: none;
-    display: grid;
   }
   .starter__list li + li {
     border-block-start: 1px solid var(--c-border);
   }
   .starter__list a {
     display: grid;
-    gap: 0.15rem;
     padding-block: var(--space-3);
-    min-block-size: 2.75rem;
+    line-height: 1.5;
     text-decoration: none;
-    color: var(--c-fg);
   }
   .starter__list a:hover .starter__t {
     text-decoration: underline;
   }
   .starter__lv {
-    font-size: var(--fs-xs);
-    color: var(--c-fg-subtle);
-  }
-  .starter__t {
-    color: var(--c-link);
-    font-weight: var(--fw-semibold);
-    line-height: 1.5;
-  }
-  .axes__title {
-    font-size: var(--fs-m);
-    margin-block-end: var(--space-3);
-  }
-  .axes__list {
-    margin: 0;
-    display: grid;
-    gap: var(--space-4);
-  }
-  .axes__list dt {
-    display: flex;
-    align-items: center;
-    gap: 0.5em;
-    font-weight: var(--fw-semibold);
     font-size: var(--fs-s);
-  }
-  .axes__dot {
-    inline-size: 0.7em;
-    block-size: 0.7em;
-    border-radius: 50%;
-    background: var(--c);
-  }
-  .axes__list dd {
-    margin: var(--space-1) 0 0;
-    font-size: var(--fs-s);
-    line-height: 1.7;
     color: var(--c-fg-muted);
   }
-  .axes__note {
-    margin-block-start: var(--space-4);
-    font-size: var(--fs-xs);
-    color: var(--c-fg-subtle);
+  .starter__t {
+    font-weight: var(--fw-semibold);
   }
 
-  /* dot plots */
   .dots-grid {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -787,24 +672,24 @@ const description =
     gap: var(--space-7);
     margin-block-start: var(--space-6);
   }
+  .dir-group[hidden] {
+    display: none;
+  }
   .dir-group__title {
-    display: flex;
-    align-items: baseline;
-    gap: var(--space-3);
-    font-size: var(--fs-xl);
-    padding-block-end: var(--space-2);
     margin-block-end: var(--space-4);
-    border-block-end: 1px solid var(--c-border);
+    font-size: var(--fs-xl);
   }
   .dir-group__count {
+    margin-inline-start: 0.4em;
     font-size: var(--fs-s);
     font-weight: var(--fw-regular);
-    color: var(--c-fg-subtle);
+    color: var(--c-fg-muted);
     font-variant-numeric: tabular-nums;
   }
   .dir-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+    grid-auto-flow: dense;
     gap: var(--space-4);
     margin: 0;
     padding: 0;
@@ -813,51 +698,50 @@ const description =
   /* multimodal */
   .mm {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
-    gap: var(--space-7) var(--space-6);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+    gap: var(--space-8) var(--space-6);
   }
   .mm-group {
-    display: flex;
-    flex-direction: column;
     min-width: 0;
   }
   .mm-group.has-chart {
     grid-column: 1 / -1;
-  }
-  .mm-group__head {
     display: grid;
-    gap: var(--space-2);
-    margin-block-end: var(--space-4);
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5) var(--space-6);
+    align-items: start;
+  }
+  @media (min-width: 1000px) {
+    .mm-group.has-chart {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .mm-wall {
+    padding-block-start: var(--space-4);
+    border-radius: var(--radius-l) var(--radius-l) 0 0;
+    border-block-end: 0.4rem solid color-mix(in oklab, var(--art-ink) 86%, var(--art-paper));
+    background: color-mix(in oklab, var(--k) var(--room-tint), var(--room-base));
+  }
+  .mm-wall svg {
+    display: block;
+    inline-size: 100%;
+    margin-block-end: -1.5%;
   }
   .mm-group__title {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2) var(--space-3);
+    margin-block: var(--space-4) var(--space-1);
     font-size: var(--fs-xl);
   }
-  .mm-group__dot {
-    inline-size: 0.6em;
-    block-size: 0.6em;
-    border-radius: 50%;
-    background: var(--kind-c);
+  .mm-group__title small {
+    margin-inline-start: 0.3em;
+    font-size: var(--fs-s);
+    font-weight: var(--fw-regular);
+    color: var(--c-fg-muted);
   }
   .mm-group__blurb {
-    max-width: var(--measure);
+    margin-block-end: var(--space-3);
     color: var(--c-fg-muted);
     font-size: var(--fs-s);
     line-height: 1.75;
-  }
-  .mm-group__body {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-5);
-  }
-  @media (min-width: 1100px) {
-    .mm-group__body.has-chart {
-      grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-      align-items: start;
-    }
   }
 
   /* next */
@@ -868,35 +752,37 @@ const description =
   }
   .next__compare {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: center;
-    gap: var(--space-4);
-    padding: var(--space-5);
-    border: 1px solid color-mix(in srgb, var(--c-accent) 35%, var(--c-border));
+    gap: var(--space-4) var(--space-6);
+    padding: var(--space-5) var(--space-6) 0;
     border-radius: var(--radius-l);
-    background: linear-gradient(120deg, var(--c-accent-soft), var(--c-bg-elev) 70%);
+    border-block-end: 0.5rem solid color-mix(in oklab, var(--art-ink) 86%, var(--art-paper));
+    background: color-mix(in oklab, var(--hue-networking-optics) var(--room-tint), var(--room-base));
     color: var(--c-fg);
     text-decoration: none;
   }
   .next__compare:hover {
-    border-color: var(--c-accent);
+    background: color-mix(in oklab, var(--hue-networking-optics) calc(var(--room-tint) + 10%), var(--room-base));
+    color: var(--c-fg);
   }
-  .next__compare strong {
+  .next__compare > svg {
     display: block;
-    font-size: var(--fs-l);
+    inline-size: 100%;
+    margin-block-end: -1px;
   }
-  .next__compare span span {
-    color: var(--c-fg-muted);
-    font-size: var(--fs-s);
+  @media (min-width: 760px) {
+    .next__compare {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+      align-items: end;
+    }
+    .next__text {
+      align-self: center;
+      padding-block-end: var(--space-5);
+    }
   }
-  .next__icon {
-    display: grid;
-    place-items: center;
-    inline-size: 3rem;
-    block-size: 3rem;
-    border-radius: 50%;
-    background: var(--c-accent);
-    color: var(--c-accent-fg);
+  .next__text strong {
+    display: block;
+    font-size: var(--fs-xl);
+    line-height: 1.5;
   }
   .next__learn {
     display: grid;

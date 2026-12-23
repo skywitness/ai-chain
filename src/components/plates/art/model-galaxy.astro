@@ -1,0 +1,334 @@
+---
+/**
+ * 大模型定位圖 (scene id model-galaxy): capability against price for the language-model families, linked to their pages.
+ * Colour = region, hollow = open. Two drawings of the same data (computer, phone), both laid out in ../model-galaxy.ts.
+ * Steps: 0 總覽 (all families, the ideal corner), 1 封閉與開放 (two shelves at the best closed / open score), 2 能力與成本 (the
+ * stairs of best value across every scored version), 3 前沿移動 (old version → new version), 4 同能力降價 (cheapest price over one bar).
+ */
+import { exhibit } from '../../model/family-art';
+import { ACCESS, ACCESSES, arrowHead, modelMap, n1, textWidth, uid, usd, type Access, type Region } from '../model-galaxy';
+import { person } from '../draw';
+import type { PlateArtProps } from '../registry';
+
+type Props = PlateArtProps;
+const { model, drawings } = await modelMap(Astro.props.data);
+const u = uid();
+
+const regions: { id: Region; name: string }[] = [
+  { id: 'us', name: '美國' },
+  { id: 'cn', name: '中國' },
+  { id: 'tw', name: '台灣' },
+  { id: 'other', name: model.other.length ? `其他（${model.other.join('、')}）` : '其他' },
+];
+/** locked disc, half disc, empty ring: the emptier, the more open */
+const mark = (a: Access, r: number) =>
+  a === 'closed'
+    ? `<circle r="${n1(r)}" class="a"/>` + (r > 4.5 ? `<path d="M-1 .3a2.2 2.2 0 1 1 2 0l1 3.3h-4z" class="p"${r < 7 ? ` transform="scale(${n1(r / 7.6)})"` : ''}/>` : '')
+    : `<circle r="${n1(r - r * 0.17)}" class="mg__ring" stroke-width="${n1(r * 0.34)}"/>` + (a === 'limited' ? `<path d="M0 ${n1(-r * 0.8)}a${n1(r * 0.8)} ${n1(r * 0.8)} 0 0 0 0 ${n1(r * 1.6)}z" class="a"/>` : '');
+/** n coins of height 3.8k, standing on (x, y) */
+const pile = (x: number, y: number, n: number, k = 1, w = 14 * k) =>
+  `<path class="mg__coin0" stroke-width="${n1(w)}" d="M${n1(x)} ${n1(y)}v${n1(-(n * 3.8 - 0.8) * k)}"/><path class="mg__coin" stroke-width="${n1(w)}" stroke-dasharray="${n1(3 * k)} ${n1(0.8 * k)}" d="M${n1(x)} ${n1(y)}v${n1(-(n * 3.8 - 0.8) * k)}"/>`;
+const V = '--k:var(--hue-ai-accelerators)';
+/** 'start' is the default and stays out of the markup */
+const anchor = (l: { anchor: string }) => (l.anchor === 'start' ? undefined : l.anchor);
+const at = (x: number, y: number, k = 1) => `translate(${n1(x)} ${n1(y)})${k === 1 ? '' : ` scale(${k})`}`;
+
+const art = {
+  closed: exhibit({ id: 'mg-case', kind: 'llm', openness: 'closed', capability: 60 }, { coins: false }),
+  open: exhibit({ id: 'mg-crate', kind: 'llm', openness: 'open', capability: 60 }, { coins: false }),
+};
+const records = model.shelves.map((h) => `${h.name}最高的是 ${h.best!.name}（${h.best!.cap} 分）`);
+const label = `大型語言模型定位圖：${model.families.length} 個系列，縱軸是綜合能力指數，橫軸是每百萬 Token 的價格（對數刻度）。${records.join('，')}。`;
+const wins = model.moves.filter((m) => m.gain > 0).length;
+const cheaper = model.moves.filter((m) => m.ratio < 0.975).length;
+const inside = drawings[0]!.keyInside;
+const keyAt = `inset-inline-start:${n1((drawings[0]!.X(62.5) / drawings[0]!.s.W) * 100)}%;inset-block-end:${n1((1 - (drawings[0]!.s.floor - 10) / drawings[0]!.s.H) * 100)}%`;
+---
+
+<div class="mg">
+  <svg class="art mg__defs" aria-hidden="true">
+    <defs>
+      <g id={`${u}closed`} class="art mgx" style={V} set:html={art.closed.svg} />
+      <g id={`${u}open`} class="art mgx" style={V} set:html={art.open.svg} />
+    </defs>
+  </svg>
+  <div class="mg__fig">
+    {
+      drawings.map((d) => {
+        const { s, X, Y, F, fs } = d;
+        const wide = s.kind === 'wide';
+        const k = wide ? 1 : 0.62;
+        const hitR = wide ? 14 : 11;
+        const title = F * (wide ? 1.18 : 1.08);
+        const lh = F * 1.42;
+        const m = (a: Access, size = '') => `#${u}${s.kind}${a}${size}`;
+        // the arrow into the ideal corner
+        const go = (wide ? [[43, 42.5], [27, 43], [16.5, 49.5]] : [[45, 43.5], [32, 44], [23, 49]]).map(([c, v]) => ({ x: X(c!), y: Y(v!) }));
+        return (
+          <svg class:list={['art mg__svg', `mg__svg--${s.kind}`]} viewBox={`0 0 ${s.W} ${s.H}`} role="group" aria-label={label} style={`--f0:${F}px;--fs0:${n1(fs)}px;--ft0:${n1(title)}px`}>
+            <defs>{ACCESSES.map((a) => <Fragment><g id={`${u}${s.kind}${a}`} class="art" set:html={mark(a, s.r)} /><g id={`${u}${s.kind}${a}-s`} class="art" set:html={mark(a, s.r * 0.58)} /></Fragment>)}</defs>
+            <g aria-hidden="true">
+              {d.zones.map((z, i) => <rect class={`mg__zone mg__zone--${i}`} x={z.x} y={s.top - 8} width={n1(z.w - (i < 3 ? 2 : 0))} height={s.floor - s.top + 8} />)}
+              <path class="mg__grid" d={d.ticks.slice(1).map((t) => `M${s.left} ${t.y}H${s.right}`).join('')} />
+              {d.ticks.map((t) => <text class="mg__tick" x={s.left - 6} y={n1(t.y + F * 0.34)}>{t.cap}</text>)}
+              <text class="mg__axis" x={wide ? 8 : 4} y={wide ? 17 : 13}>{wide ? '↑ 越高越強：綜合能力指數（AA v5，分）' : '↑ 綜合能力指數（AA v5，分）'}</text>
+              {d.zones.map((z) => {
+                const kk = wide ? 1 : 0.8;
+                const gap = 17 * kk;
+                const base = s.floor + (wide ? 38 : 32);
+                const name = !wide && z.from < 0 ? '<0.1' : z.name;
+                const w = z.stacks.length * gap + (wide ? 6 + textWidth(name, F) : 0);
+                const x = z.cx - w / 2 + gap / 2;
+                return (
+                  <Fragment>
+                    <g set:html={z.stacks.map((n, i) => pile(x + i * gap, base, n, kk)).join('')} />
+                    <text class="mg__zname" x={wide ? n1(x + z.stacks.length * gap - gap / 2 + 6) : z.cx} y={wide ? base - 1 : base + 14} text-anchor={wide ? 'start' : 'middle'}>{name}</text>
+                  </Fragment>
+                );
+              })}
+              <text class="mg__axis" x={s.right} y={s.H - (wide ? 8 : 7)} text-anchor="end">{wide ? '每百萬 Token 的混合價格（美元，輸入 3：輸出 1），每跨一格貴 10 倍 →' : '每百萬 Token 混合價格（美元）→'}</text>
+            </g>
+
+            <g data-show="0" style={V} aria-hidden="true">
+              <path class="mg__shelf" d={`M${n1(X(1))} ${n1(Y(52))}H${n1(X(wide ? 14.5 : 21))}`} />
+              <use href={`#${u}open`} transform={at(X(wide ? 6 : 8.5), Y(52) - 2, wide ? 1 : 0.7)} />
+              <g set:html={pile(X(wide ? 12.2 : 18), Y(52) - 2, 1, wide ? 1.6 : 1.1)} />
+              <path class="mg__go" d={`M${n1(go[0]!.x)} ${n1(go[0]!.y)}Q${n1(go[1]!.x)} ${n1(go[1]!.y)} ${n1(go[2]!.x + 6 * k)} ${n1(go[2]!.y + 3.5 * k)}`} />
+              <path class="mg__gohead" d={arrowHead(go[2]!.x - 9 * k, go[2]!.y - 6 * k, go[2]!.x - go[1]!.x, go[2]!.y - go[1]!.y, 24 * k, 14 * k)} />
+            </g>
+            <g data-show="0">
+              <text class="mg__title" x={n1(X(wide ? 16.5 : 23))} y={n1(Y(wide ? 60 : 62))}>
+                {wide ? '越往左上越划算' : <Fragment><tspan x={n1(X(23))}>越往左上</tspan><tspan x={n1(X(23))} dy={n1(lh)}>越划算</tspan></Fragment>}
+              </text>
+              {wide && <text class="mg__note" x={n1(X(16.5))} y={n1(Y(60) + lh)}>又強、又便宜，還能下載回去自己用</text>}
+            </g>
+
+            <g data-show="1" style={V}>
+              <rect class="mg__gap" x={s.left} y={d.shelves[0]?.y} width={s.right - s.left} height={n1(Math.abs((d.shelves[1]?.y ?? 0) - (d.shelves[0]?.y ?? 0)))} />
+              {d.shelves.map((h) => (
+                <Fragment>
+                  <path class="mg__dash" d={`M${n1(X(38))} ${h.y}H${s.right}`} />
+                  <path class="mg__shelf" d={`M${n1(s.left + 4)} ${h.y}H${n1(X(wide ? 38 : 44))}`} />
+                  <use href={`#${u}${h.id}`} transform={at(X(wide ? 3 : 5), h.y - 2, wide ? 0.68 : 0.52)} aria-hidden="true" />
+                  <text class="mg__title" x={n1(X(wide ? 8.5 : 13))} y={n1(h.y - (wide ? lh * 0.95 : lh) - 5)}>
+                    {wide ? `${h.name}最高 ${h.best!.cap} 分` : `${h.name.replace('權重', '').replace('模型', '')}最高 ${h.best!.cap} 分`}
+                  </text>
+                  <text class="mg__note" x={n1(X(wide ? 8.5 : 13))} y={n1(h.y - 7)}>{wide ? `${h.best!.name}；各系列價格中位數約 ${h.median.toFixed(1)} 美元` : `中位價 ${h.median.toFixed(1)} 美元`}</text>
+                  {/* the record holder, when it is not the version that stands for its family */}
+                  {!h.best!.flagship && (
+                    <a class={`mg__a mg-${h.best!.region}`} href={h.best!.href}>
+                      <circle class="mg__hit" cx={h.x} cy={h.y} r={hitR} />
+                      <use href={m(h.best!.access)} x={h.x} y={h.y} />
+                      <text class="mg__name" x={n1(Math.min(h.x, s.right - 3 - textWidth(h.best!.name, F) / 2))} y={n1(h.y - s.r - 6)} text-anchor="middle">{h.best!.name}</text>
+                    </a>
+                  )}
+                </Fragment>
+              ))}
+              {d.shelves.length > 1 && <text class="mg__title" x={s.right - (wide ? 12 : 4)} y={n1(d.shelves[0]!.y * 0.3 + d.shelves[1]!.y * 0.7 + F * 0.4)} text-anchor="end">{`差 ${Math.round(d.shelves[0]!.best!.cap - d.shelves[1]!.best!.cap)} 分`}</text>}
+            </g>
+
+            <g data-show="2" style={V}>
+              <path class="mg__under" d={d.under} />
+              {d.siblings.map((v) => (
+                <use class={`mg-${v.region}`} href={m(v.access, '-s')} x={v.x} y={v.y}>{wide && <title set:text={`${v.name}：${v.cap} 分，約 ${usd(v.price)} 美元`} />}</use>
+              ))}
+            </g>
+
+            <g class="mg__families" data-on="0 1" data-hotspot="model-stars">
+              {d.dots.map(({ f, x, y, label: l }) => (
+                <a class={`mg__a mg-${f.region}`} href={f.href} aria-label={wide || l ? undefined : f.name}>
+                  {wide && <title set:text={f.tip} />}
+                  {l?.lead && <path class="mg__lead" d={l.lead} />}
+                  <circle class="mg__hit" cx={x} cy={y} r={hitR} />
+                  <use href={m(f.access)} x={x} y={y} />
+                  {l && <text class="mg__name" x={l.x} y={n1(l.y + F * 0.93)} text-anchor={anchor(l)}>{f.name}</text>}
+                </a>
+              ))}
+            </g>
+
+            <g data-show="2" style={V} data-hotspot="frontier">
+              <path class="mg__stairs" d={d.line} />
+              {d.walker && <g transform={at(d.walker.x, d.walker.y - 2, wide ? 1.7 : 1.1)} style="--k:var(--hue-ai-accelerators)" set:html={person(0, 0, { arm: 'up', hair: 1 })} />}
+              {d.steps.map((p) => { const Tag = p.href ? 'a' : 'g'; return (
+                <Tag class={`mg__a mg-${p.region}`} href={p.href}>
+                  <circle class="mg__hit" cx={p.x} cy={p.y} r={hitR} />
+                  {p.label?.lead && <path class="mg__lead" d={p.label.lead} />}
+                  <use href={m(p.access)} x={p.x} y={p.y} />
+                  {p.label && (
+                    <text class="mg__name" x={p.label.x} y={n1(p.label.y + F * 0.93)} text-anchor={anchor(p.label)}>
+                      {p.lines[0]}
+                      <tspan class="mg__num" x={p.label.x} dy={n1(F * 1.16)}>{p.lines[1]}</tspan>
+                    </text>
+                  )}
+                </Tag>
+              ); })}
+              <text class="mg__title" x={n1(X(-1))} y={n1(s.top + lh * 0.7)}>{wide ? '階梯上方：目前還沒有模型做到' : '階梯上方還沒有模型'}</text>
+              <text class="mg__note" x={n1(X(-1))} y={n1(s.top + lh * 1.75)}>{wide ? '站在階梯上的，是同價位裡能力最高的版本' : '階梯上是同價位最強的版本'}</text>
+            </g>
+
+            <g data-show="3" style={V}>
+              <path class="mg__stairs mg__stairs--far" d={d.line} />
+              {d.trails.map((t) => (
+                <g class={`mg-${t.region}`}>
+                  <circle class="mg__old" cx={t.x0} cy={t.y0} r={n1(s.r * 0.62)} />
+                  <path class="mg__shaft" d={t.shaft} />
+                  <path class="mg__head" d={t.head} />
+                  <use href={m(t.access)} x={t.x1} y={t.y1} />
+                </g>
+              ))}
+              {d.trails.map((t) => t.label && (
+                <a class="mg__a" href={t.href}>
+                  {t.label.lead && <path class="mg__lead" d={t.label.lead} />}
+                  <text class="mg__name" x={t.label.x} y={n1(t.label.y + F * 0.93)} text-anchor={anchor(t.label)}>
+                    {t.lines[0]}
+                    <tspan class="mg__num" x={t.label.x} dy={n1(F * 1.16)}>{t.lines[1]}</tspan>
+                  </text>
+                </a>
+              ))}
+              <text class="mg__title" x={n1(X(-1))} y={n1(s.top + lh * 0.7)}>{wide ? `${model.moves.length} 組改版，${wins === model.moves.length ? '全部' : `${wins} 組`}更強` : `${model.moves.length} 組改版`}</text>
+              <text class="mg__note" x={n1(X(-1))} y={n1(s.top + lh * 1.75)}>{wide ? `其中 ${cheaper} 組還更便宜：前沿往左上角推進` : `${wins} 組更強，${cheaper} 組更便宜`}</text>
+            </g>
+
+            {d.fall && (
+              <g data-show="4" style={V} data-hotspot="cost-decline">
+                <path class="mg__dash mg__dash--bar" d={`M${s.left} ${d.fall.y}H${n1(d.fall.pts[0]!.x + (wide ? 40 : 18))}`} />
+                <text class="mg__num mg__halo" x={s.left + 5} y={n1(d.fall.y - 5)}>{`門檻 ${d.fall.bar} 分`}</text>
+                <path class="mg__hop" d={d.fall.pts.map((p, i) => (i ? `L${p.x} ${p.y}` : `M${p.x} ${p.y}`)).join('')} />
+                <path class="mg__gohead" d={d.fall.head} />
+                {d.fall.pts.map((p) => (
+                  <a class={`mg__a mg-${p.region}`} href={p.href}>
+                    <circle class="mg__hit" cx={p.x} cy={p.y} r={hitR} />
+                    {p.label?.lead && <path class="mg__lead" d={p.label.lead} />}
+                    <use href={m(p.access)} x={p.x} y={p.y} />
+                    {p.label && (
+                      <text class="mg__name" x={p.label.x} y={n1(p.label.y + F * 0.93)} text-anchor={anchor(p.label)}>
+                        {p.lines[0]}
+                        <tspan class="mg__num" x={p.label.x} dy={n1(F * 1.16)}>{p.lines[1]}</tspan>
+                      </text>
+                    )}
+                  </a>
+                ))}
+                <text class="mg__title" x={n1(X(-1))} y={n1(s.top + lh * 0.7)}>{wide ? `要買到 ${d.fall.bar} 分的能力，最低價 ${d.fall.months} 個月剩${d.fall.left}` : `${d.fall.bar} 分的最低價`}</text>
+                <text class="mg__note" x={n1(X(-1))} y={n1(s.top + lh * 1.75)}>{wide ? `每枚硬幣代表 ${d.fall.unit} 美元` : `${d.fall.months} 個月剩${d.fall.left}`}</text>
+                <path class="mg__shelf" d={`M${n1(s.left + 4)} ${n1(Y(42.5))}H${n1(X(wide ? 42 : 45))}`} />
+                {d.fall.piles.map((c, i) => {
+                  const x = X(wide ? 2 + i * 8.8 : 2.5 + i * 9.6);
+                  const ck = d.fall!.coin;
+                  const y = Y(42.5) - 2;
+                  return (
+                    <Fragment>
+                      <g set:html={pile(x, y, c.coins, ck, wide ? 30 : 15)} />
+                      <text class="mg__name" x={n1(x)} y={n1(y - (c.coins * 3.8 - 0.8) * ck - 5)} text-anchor="middle">{c.price}</text>
+                      <text class="mg__num" x={n1(x)} y={n1(y + 5 + F)} text-anchor="middle">{c.month}</text>
+                    </Fragment>
+                  );
+                })}
+              </g>
+            )}
+
+            <path class="mg__floor" d={`M${s.left - 4} ${s.floor + 3}H${s.right}`} aria-hidden="true" />
+          </svg>
+        );
+      })
+    }
+    <div class:list={['mg__key', { 'mg__key--in': inside }]} style={inside ? keyAt : undefined}>
+      <p>顏色：來源地區</p>
+      <ul role="list">
+        {regions.map((g) => <li><i class={`mg-${g.id}`}></i>{g.name}</li>)}
+      </ul>
+      <p>越空心越開放</p>
+      <ul role="list" class="mg__access">
+        {ACCESSES.map((a) => (
+          <li>
+            <svg class="art" viewBox="-8 -8 16 16" style="--k:var(--c-fg-muted)" aria-hidden="true" set:html={mark(a, 7.6)} />
+            {ACCESS[a]}
+          </li>
+        ))}
+      </ul>
+    </div>
+  </div>
+</div>
+
+<style is:inline>
+  .mg { --dim: 0.17; --mg-line: color-mix(in oklab, var(--art-metal) calc(var(--lamp-on) * 3), var(--art-ink)); --mg-wall: color-mix(in oklab, var(--room-base) 78%, var(--plate-bg)); padding: 0.9rem 0.75rem 0.5rem; }
+  .mg-us { --k: var(--hue-servers-systems); }
+  .mg-cn { --k: var(--hue-foundry-packaging); }
+  .mg-tw { --k: var(--hue-cloud-neocloud); }
+  .mg-other { --k: var(--art-metal); }
+  .mg__defs { position: absolute; inline-size: 0; block-size: 0; }
+  .mg__fig { position: relative; }
+  .mg__svg { --f: var(--f0); --fs: var(--fs0); --ft: var(--ft0); display: block; inline-size: 100%; block-size: auto; }
+  .mg__svg--tall { display: none; }
+  .mg text { font-size: var(--f); fill: var(--c-fg); }
+  .mg .mg__zone { fill: color-mix(in oklab, var(--art-glow) var(--z, 0%), var(--mg-wall)); }
+  .mg__zone--1 { --z: calc(5% - 0.12 * var(--lamp-on)); }
+  .mg__zone--2 { --z: calc(11% - 0.27 * var(--lamp-on)); }
+  .mg__zone--3 { --z: calc(19% - 0.47 * var(--lamp-on)); }
+  .mg__grid { fill: none; stroke: color-mix(in oklab, var(--art-metal) 32%, transparent); stroke-width: 1; }
+  .mg .mg__tick { fill: var(--c-fg-muted); font-size: var(--fs); text-anchor: end; font-variant-numeric: tabular-nums; }
+  .mg .mg__axis { fill: var(--c-fg-muted); font-size: var(--fs); }
+  .mg .mg__zname { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .mg__floor { fill: none; stroke: var(--mg-line); stroke-width: 6; }
+  .mg__coin, .mg__coin0 { fill: none; stroke: var(--art-glow); }
+  .mg__coin0 { stroke: color-mix(in oklab, var(--art-glow) 55%, var(--art-ink)); }
+  .mg__ring { fill: var(--mg-wall); stroke: var(--ka); }
+  .mg__hit { fill: transparent; }
+  .mg__a, .mg__a:hover { cursor: pointer; text-decoration: none; }
+  .mg__a:hover .mg__hit { fill: color-mix(in oklab, var(--k) 26%, transparent); }
+  .mg__a:focus { outline: none; }
+  .mg__a:focus-visible .mg__hit { stroke: var(--c-focus); stroke-width: 3; }
+  .mg__a:is(:hover, :focus-visible) .mg__name { text-decoration: underline; text-decoration-thickness: 2px; }
+  .mg .mg__name { font-weight: 700; }
+  .mg :is(.mg__name, .mg__title, .mg__note, .mg__halo) { paint-order: stroke; stroke: var(--mg-wall); stroke-width: 3.5px; stroke-linejoin: round; }
+  .mg .mg__title { font-size: var(--ft); font-weight: 700; }
+  .mg :is(.mg__note, .mg__num) { font-size: var(--fs); font-weight: 500; fill: var(--c-fg-muted); }
+  ai-plate:not([data-step='0'], [data-step='1']) .mg__families :is(.mg__name, .mg__lead) { display: none; }
+  .mg__lead { fill: none; stroke: var(--c-fg-muted); stroke-width: 1; }
+  .mg__shelf { fill: none; stroke: var(--mg-line); stroke-width: 4; }
+  .mg__go { fill: none; stroke: var(--art-glow); stroke-width: 9; }
+  .mg__svg--tall .mg__go { stroke-width: 5.5; }
+  .mg__gohead { fill: var(--art-glow); }
+  .mg__gap { fill: color-mix(in oklab, var(--art-glow) calc(20% - 0.35 * var(--lamp-on)), transparent); }
+  .mg__dash { fill: none; stroke: var(--c-fg-muted); stroke-width: 1.5; stroke-dasharray: 6 4; }
+  .mg__under { fill: color-mix(in oklab, var(--art-glow) calc(17% - 0.3 * var(--lamp-on)), transparent); }
+  .mg__stairs { fill: none; stroke: var(--art-glow); stroke-width: 5; stroke-linejoin: round; }
+  .mg__stairs--far { opacity: 0.45; stroke-width: 4; }
+  .mg__old { fill: color-mix(in oklab, var(--k) 55%, var(--mg-wall)); }
+  .mg__head { fill: var(--k); }
+  .mg__shaft { fill: none; stroke: var(--k); stroke-width: 3; stroke-linecap: round; }
+  .mg__hop { fill: none; stroke: var(--art-glow); stroke-width: 4; stroke-linejoin: round; }
+  /* the exhibits of the models page (inside <use>, so the selector starts at their own group) */
+  .mgx .gls { fill: color-mix(in oklab, var(--art-paper) calc(54% - 1.5 * var(--lamp-on)), transparent); }
+  .mgx .rim { fill: none; stroke: var(--art-metal); stroke-width: 1.5; }
+  .mgx .shine { fill: none; stroke: var(--art-paper); stroke-width: 2.2; stroke-linecap: round; }
+  .mgx .plank { fill: none; stroke: var(--kd); stroke-width: 1; opacity: 0.45; }
+  .mg__key { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.3rem 0.8rem; padding: 0.6rem 0.25rem 0.35rem; font-size: 0.8rem; line-height: 1.45; }
+  .mg__key p { margin: 0; font-weight: 700; }
+  .mg__key ul { display: flex; flex-wrap: wrap; gap: 0.15rem 0.9rem; margin: 0; padding: 0; list-style: none; }
+  .mg__key li { display: inline-flex; align-items: center; gap: 0.4rem; }
+  .mg__key i { background: var(--k); inline-size: 0.75rem; block-size: 0.75rem; border-radius: 50%; }
+  .mg__key svg { inline-size: 0.9rem; block-size: 0.9rem; }
+  @container plate (min-width: 44.01rem) {
+    .mg__key--in { position: absolute; display: block; padding: 0; line-height: 1.55; }
+    .mg__key--in ul + p { margin-block-start: 0.45rem; }
+    .mg__key--in .mg__access { display: grid; }
+  }
+  @container plate (min-width: 58rem) {
+    .mg__svg--wide { --f: calc(var(--f0) * 0.9); --fs: calc(var(--fs0) * 0.88); --ft: calc(var(--ft0) * 0.94); }
+  }
+  @container plate (min-width: 72rem) {
+    .mg__svg--wide { --f: calc(var(--f0) * 0.82); --fs: calc(var(--fs0) * 0.78); --ft: calc(var(--ft0) * 0.88); }
+    .mg__key.mg__key--in { font-size: 0.95rem; line-height: 1.65; }
+  }
+  @container plate (min-width: 62rem) {
+    .mg__key { font-size: var(--fs-s); }
+    .mg { padding: 1.1rem 1.25rem 0.75rem; }
+  }
+  @container plate (max-width: 44rem) {
+    .mg { padding: 0.6rem 0.15rem 0.5rem; }
+    .mg__svg--wide { display: none; }
+    .mg__svg--tall { display: block; }
+    .mg__key { grid-template-columns: minmax(0, 1fr); gap: 0.15rem; padding-inline: 0.6rem; }
+    .mg__key p:nth-of-type(2) { margin-block-start: 0.35rem; }
+  }
+</style>

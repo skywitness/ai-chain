@@ -1,10 +1,13 @@
 ---
 /**
- * 「關鍵數字」 tiles: numbers computed from the site's own data (roster, financials) plus dated
- * facts from the segments' keyMetrics, each with its date and a cited source.
- *   <KeyNumbers computed={tiles.computed} facts={tiles.facts} />
+ * 「關鍵數字」: a full-bleed band with one very large number standing over the drawing it belongs to (electricity flowing
+ * from the power plants into a data centre), then the other numbers as a list. Numbers are computed from the site's own
+ * data (roster, financials) or are dated facts from the segments' keyMetrics, each with its date and a cited source.
+ *   <KeyNumbers computed={tiles.computed} facts={tiles.facts} methodHref={…} />
+ * The band shows facts[0]: HOME_FACT_SEGMENTS (home-data.ts) starts with energy-power, which the drawing is about.
  */
 import Icon from '../ui/Icon.astro';
+import HomeArt from './HomeArt.astro';
 import type { KeyTile } from './home-data';
 
 interface Props {
@@ -13,43 +16,89 @@ interface Props {
   methodHref: string;
 }
 const { computed, facts, methodHref } = Astro.props;
-const tiles = [...computed.map((t) => ({ ...t, kind: 'computed' as const })), ...facts.map((t) => ({ ...t, kind: 'fact' as const }))];
+/** 「約 415 TWh」 → 約 / 415 / TWh */
+const parts = (v: string) => {
+  const m = /^(約)?\s*([\d.,]+)\s*(.*)$/.exec(v);
+  return m ? { pre: m[1], num: m[2]!, unit: m[3] } : { num: v };
+};
+const [lead, ...rest] = facts.length ? [facts[0]!, ...computed, ...facts.slice(1)] : computed;
 ---
 
-<ul class="kn" role="list">
+{
+  lead && (
+    <section class="kn" aria-labelledby="home-numbers">
+      <div class="container kn__top">
+        <div class="kn__head">
+          <h2 id="home-numbers">關鍵數字</h2>
+          <p>每個數字都標示日期與出處；公司數與營收合計由本站資料計算，其餘取自各環節頁。</p>
+        </div>
+        <p class="kn__label">{lead.label}</p>
+        <p class="kn__big">
+          {parts(lead.value).pre && <span>約</span>}
+          <strong>{parts(lead.value).num}</strong>
+          <span>{parts(lead.value).unit}</span>
+        </p>
+        <div class="kn__note">
+          {lead.detail && <p class="kn__detail">{lead.detail}</p>}
+          {lead.note && <p>{lead.note}</p>}
+          <p class="kn__meta">
+            {lead.asOf && (
+              <span>
+                資料截至 <time datetime={lead.asOf}>{lead.asOf}</time>
+              </span>
+            )}
+            {lead.source && (
+              <span>
+                來源：
+                <a href={lead.source.url} rel="noopener noreferrer" title={lead.source.title}>
+                  {lead.source.publisher}
+                  <Icon name="external" size="0.8em" />
+                </a>
+              </span>
+            )}
+            {lead.link && <a href={lead.link.href}>{lead.link.label}</a>}
+          </p>
+        </div>
+      </div>
+      <HomeArt id="landscape" hue="energy-power" class="kn__art" fit="xMaxYMax slice" />
+    </section>
+  )
+}
+<ul class="container knl" role="list">
   {
-    tiles.map((t) => (
-      <li class:list={['kn__tile', `kn__tile--${t.kind}`]} style={t.accent ? `--kn-c: ${t.accent}` : undefined}>
-        <p class="kn__label">{t.label}</p>
-        <p class="kn__value">{t.value}</p>
-        {t.detail && <p class="kn__detail">{t.detail}</p>}
-        {t.note && <p class="kn__note">{t.note}</p>}
-        <div class="kn__foot">
+    rest.map((t) => (
+      <li class="knl__row" style={t.accent ? `--kn-c: ${t.accent}` : undefined}>
+        <p class="knl__value">
+          {parts(t.value).pre && <span>約</span>}
+          <strong>{parts(t.value).num}</strong>
+          <span>{parts(t.value).unit}</span>
+        </p>
+        <div class="knl__text">
+          <p class="knl__label">
+            {t.label}
+            {t.detail && <span>{t.detail}</span>}
+          </p>
+          {t.note && <p class="knl__note">{t.note}</p>}
+        </div>
+        <p class="kn__meta">
           {t.asOf && (
-            <span class="kn__asof">
+            <span>
               資料截至 <time datetime={t.asOf}>{t.asOf}</time>
             </span>
           )}
-          {t.source ? (
-            <span class="kn__src">
-              來源：
+          <span>
+            來源：
+            {t.source ? (
               <a href={t.source.url} rel="noopener noreferrer" title={t.source.title}>
                 {t.source.publisher}
                 <Icon name="external" size="0.8em" />
               </a>
-            </span>
-          ) : (
-            <span class="kn__src">
-              來源：<a href={methodHref}>本站整理（研究方法）</a>
-            </span>
-          )}
-          {t.link && (
-            <a class="kn__link" href={t.link.href}>
-              {t.link.label}
-              <Icon name="arrow-right" />
-            </a>
-          )}
-        </div>
+            ) : (
+              <a href={methodHref}>本站整理（研究方法）</a>
+            )}
+          </span>
+          {t.link && <a href={t.link.href}>{t.link.label}</a>}
+        </p>
       </li>
     ))
   }
@@ -57,97 +106,121 @@ const tiles = [...computed.map((t) => ({ ...t, kind: 'computed' as const })), ..
 
 <style>
   .kn {
-    list-style: none;
-    margin: 0;
-    padding: 0;
+    /* warm paper by day, a night sky with lit racks in the dark theme */
+    background: color-mix(in oklab, var(--hue-energy-power) calc(var(--room-tint) - var(--lamp-on) * 0.7), var(--room-base));
+    border-block-end: 0.55rem solid color-mix(in oklab, var(--art-ink) 86%, var(--art-paper));
+  }
+  .kn__top {
+    padding-block-start: clamp(var(--space-7), 6vw, var(--space-8));
+  }
+  .kn__head {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
-    gap: var(--space-4);
-  }
-  @media (min-width: 1100px) {
-    .kn {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-  }
-  .kn__tile {
-    --kn-c: var(--c-accent);
-    position: relative;
-    display: flex;
-    flex-direction: column;
     gap: var(--space-2);
-    padding: var(--space-5);
-    border: 1px solid var(--c-border);
-    border-radius: var(--radius-l);
-    background: var(--c-bg-elev);
-    min-width: 0;
-  }
-  .kn__tile::before {
-    content: '';
-    position: absolute;
-    inset-inline-start: var(--space-5);
-    inset-block-start: 0;
-    inline-size: 2.5rem;
-    block-size: 3px;
-    border-radius: 0 0 3px 3px;
-    background: var(--kn-c);
-  }
-  .kn__tile--computed {
-    background:
-      linear-gradient(160deg, color-mix(in srgb, var(--kn-c) 8%, transparent), transparent 60%),
-      var(--c-bg-elev);
+    max-width: 34em;
+    margin-block-end: var(--space-6);
+    color: var(--c-fg-muted);
+    line-height: 1.75;
   }
   .kn__label {
-    font-size: var(--fs-s);
-    color: var(--c-fg-muted);
-    line-height: 1.55;
-  }
-  .kn__value {
-    font-size: var(--fs-2xl);
+    font-size: var(--fs-l);
     font-weight: var(--fw-bold);
-    line-height: 1.2;
-    letter-spacing: -0.01em;
-    font-variant-numeric: tabular-nums lining-nums;
   }
-  .kn__detail {
-    font-size: var(--fs-s);
-    font-weight: var(--fw-semibold);
-    color: color-mix(in srgb, var(--kn-c) 70%, var(--c-fg));
-    margin-block-start: calc(-1 * var(--space-1));
-  }
-  .kn__note {
-    font-size: var(--fs-xs);
-    line-height: 1.7;
-    color: var(--c-fg-subtle);
-  }
-  .kn__foot {
+  .kn__big,
+  .knl__value {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-1) var(--space-3);
-    margin-block-start: auto;
-    padding-block-start: var(--space-3);
-    border-block-start: 1px dashed var(--c-border);
-    font-size: var(--fs-xs);
-    color: var(--c-fg-subtle);
+    align-items: baseline;
+    gap: 0 0.18em;
+    font-weight: var(--fw-bold);
+    line-height: 1.05;
+    font-variant-numeric: tabular-nums lining-nums;
   }
-  .kn__asof time {
+  .kn__big {
+    font-size: clamp(1.6rem, 1.1rem + 2vw, 2.75rem);
+  }
+  .kn__big strong {
+    font-size: clamp(6rem, 3.2rem + 12vw, 13rem);
+    line-height: 0.95;
+    letter-spacing: -0.045em;
+  }
+  .kn__note {
+    display: grid;
+    gap: var(--space-1);
+    max-width: 30rem;
+    padding-block: var(--space-3) var(--space-4);
+    color: var(--c-fg-muted);
+  }
+  .kn__detail {
+    font-size: var(--fs-l);
+    font-weight: var(--fw-semibold);
+    color: var(--c-fg);
+  }
+  .kn__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-4);
+    font-size: var(--fs-s);
+    line-height: 1.9;
+    color: var(--c-fg-muted);
     font-variant-numeric: tabular-nums;
   }
-  .kn__src a {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.2em;
+  .kn :global(.kn__art) {
+    --art-ink: color-mix(in oklab, var(--art-metal) calc(var(--lamp-on) * 2), var(--art-night));
+    block-size: clamp(14.5rem, 25.5vw, 34rem);
+    margin-block-end: -1px;
   }
-  .kn__link {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25em;
-    margin-inline-start: auto;
-    font-weight: var(--fw-semibold);
-    text-decoration: none;
+
+  .knl {
+    list-style: none;
+    margin-block-start: var(--space-4);
   }
-  .kn__link:hover {
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
+  .knl__row {
+    display: grid;
+    gap: var(--space-2) var(--space-6);
+    padding-block: var(--space-5);
+  }
+  .knl__row + .knl__row {
+    border-block-start: 1px solid var(--c-border);
+  }
+  .knl__value strong {
+    font-size: clamp(2.5rem, 1.9rem + 2vw, 3.5rem);
+    letter-spacing: -0.03em;
+    color: var(--kn-c);
+  }
+  .knl__label {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 0.8em;
+    font-weight: var(--fw-bold);
+    line-height: 1.6;
+  }
+  .knl__label span {
+    font-size: var(--fs-s);
+    color: var(--c-fg-muted);
+  }
+  .knl__note {
+    max-width: 42em;
+    font-size: var(--fs-s);
+    line-height: 1.75;
+    color: var(--c-fg-muted);
+  }
+  @media (min-width: 900px) {
+    /* the number and its note sit in the sky, clear of the data centre on the right */
+    .kn__top {
+      margin-block-end: calc(-1 * clamp(8rem, 15vw, 20rem));
+      position: relative;
+      z-index: 1;
+    }
+    .kn__top > * {
+      max-width: 56%;
+    }
+    .knl__row {
+      grid-template-columns: 17rem minmax(0, 1fr) 17rem;
+      align-items: center;
+    }
+    .knl .kn__meta {
+      flex-direction: column;
+    }
   }
 </style>

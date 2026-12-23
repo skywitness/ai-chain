@@ -7,8 +7,10 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import DataAsOf from '../../components/ui/DataAsOf.astro';
 import Icon from '../../components/ui/Icon.astro';
+import PageHero from '../../components/ui/PageHero.astro';
 import CompareView from '../../components/model/CompareView.astro';
 import { buildCompareData } from '../../components/model/compare-data';
+import { compareHero } from '../../components/model/family-art';
 import { getFamilies } from '../../components/model/model-data';
 import { sectionHref } from '../../lib/paths';
 import { DATA_DATE } from '../../lib/seo';
@@ -33,21 +35,21 @@ const modelsAsOf =
   section="models"
   pagefind={false}
 >
-  <div class="container compare">
-    <header class="page-head">
-      <p class="page-head__kicker">大模型</p>
-      <h1>模型並排比較</h1>
-      <p class="page-head__lede">
-        挑選 2 到 4 個版本，並排比較規格、API 價格與評測分數。目前可比較 {familyCount} 個系列、{data.versions.length} 個版本；評測分數各自標示日期與來源類型。
-      </p>
-      <div class="compare__meta">
-        <DataAsOf date={modelsAsOf} />
-        <a href={sectionHref('models')} class="compare__back">
-          <Icon name="arrow-left" /> 回到大模型總覽
-        </a>
-      </div>
-    </header>
+  <PageHero
+    title="模型並排比較"
+    accent="var(--hue-networking-optics)"
+    lede={`挑選 2 到 4 個版本，並排比較規格、API 價格與評測分數。目前可比較 ${familyCount} 個系列、${data.versions.length} 個版本；評測分數各自標示日期與來源類型。`}
+  >
+    <svg slot="art" class="art" viewBox="0 0 480 122" style="--k: var(--hue-networking-optics)" focusable="false" set:html={compareHero} />
+    <div class="compare__meta">
+      <DataAsOf date={modelsAsOf} />
+      <a href={sectionHref('models')} class="compare__back">
+        <Icon name="arrow-left" /> 回到大模型總覽
+      </a>
+    </div>
+  </PageHero>
 
+  <div class="container compare">
     {
       data.versions.length >= 2 ? (
         <CompareView data={data} />
@@ -82,8 +84,7 @@ const modelsAsOf =
   .compare {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-6);
-    padding-block-end: var(--space-8);
+    gap: var(--space-8);
   }
   .compare__meta {
     display: flex;
@@ -100,32 +101,39 @@ const modelsAsOf =
   }
   .compare__pending {
     padding: var(--space-6);
-    border: 1px dashed var(--c-border-strong);
     border-radius: var(--radius-l);
+    background: var(--c-bg-elev);
     text-align: center;
     color: var(--c-fg-muted);
   }
-  .compare__tips {
-    padding: var(--space-5) var(--space-6);
-    border: 1px solid var(--c-border);
-    border-radius: var(--radius-l);
-    background: var(--c-bg-sunken);
-  }
   .compare__tips h2 {
-    font-size: var(--fs-l);
-    margin-block-end: var(--space-3);
+    margin-block-end: var(--space-4);
+    font-size: var(--fs-2xl);
   }
   .compare__tips ol {
-    margin: 0;
-    padding-inline-start: 1.3em;
     display: grid;
-    gap: var(--space-3);
-    font-size: var(--fs-s);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+    gap: var(--space-5) var(--space-6);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: tip;
     line-height: 1.75;
     color: var(--c-fg-muted);
   }
+  .compare__tips li {
+    counter-increment: tip;
+  }
+  .compare__tips li::before {
+    content: counter(tip);
+    display: block;
+    font-size: var(--fs-2xl);
+    font-weight: var(--fw-bold);
+    line-height: 1.2;
+    color: var(--c-accent);
+  }
   .compare__tips strong {
+    display: block;
     color: var(--c-fg);
-    margin-inline-end: 0.3em;
   }
 </style>

@@ -11,31 +11,29 @@ interface Props {
   color?: string | undefined;
   class?: string | undefined;
 }
-const { milestones, color = 'var(--c-accent)', class: className } = Astro.props;
+const { milestones, color, class: className } = Astro.props;
 const sorted = [...milestones].sort((a, b) => milestoneKey(a.date).localeCompare(milestoneKey(b.date)));
 const firstFuture = sorted.findIndex((m) => !isPast(m.date));
 const showToday = firstFuture > 0 || (firstFuture === -1 && sorted.length > 0);
 const todayAt = firstFuture === -1 ? sorted.length : firstFuture;
 ---
 
-<ol class:list={['ml', className]} style={`--mc: ${color}`} role="list">
+<ol class:list={['ml', className]} style={color ? `--k: ${color}` : undefined} role="list">
   {
     sorted.map((m, i) => (
       <>
         {showToday && i === todayAt && (
           <li class="ml__today" aria-hidden="true">
-            <span>資料基準日 {DATA_DATE}</span>
+            <span>現在（資料基準日 {DATA_DATE}）</span>
           </li>
         )}
         <li class:list={['ml__item', `ml__item--${m.status}`, { 'ml__item--past': isPast(m.date) }]}>
+          <p class="ml__meta">
+            <time datetime={String(m.date)}>{milestoneDateLabel(m.date)}</time>
+            <span>{MILESTONE_STATUS_META[m.status].label}</span>
+          </p>
           <span class="ml__mark" aria-hidden="true" />
-          <div class="ml__body">
-            <p class="ml__meta">
-              <time datetime={String(m.date)}>{milestoneDateLabel(m.date)}</time>
-              <span class="ml__status">{MILESTONE_STATUS_META[m.status].label}</span>
-            </p>
-            <p class="ml__label">{m.label}</p>
-          </div>
+          <p class="ml__label">{m.label}</p>
         </li>
       </>
     ))
@@ -43,102 +41,102 @@ const todayAt = firstFuture === -1 ? sorted.length : firstFuture;
   {
     showToday && todayAt === sorted.length && (
       <li class="ml__today" aria-hidden="true">
-        <span>資料基準日 {DATA_DATE}</span>
+        <span>現在（資料基準日 {DATA_DATE}）</span>
       </li>
     )
   }
 </ol>
 
 <style>
+  /* date | mark on the line | what happens; on phones the date sits above the text */
   .ml {
+    --mk: color-mix(in oklab, var(--k, var(--c-accent)) 78%, var(--c-fg));
+    --date: 0rem;
     position: relative;
     display: grid;
-    gap: var(--space-4);
+    gap: var(--space-5);
     margin: 0;
-    padding: 0 0 0 1.75rem;
+    padding: 0;
     list-style: none;
   }
   .ml::before {
     content: '';
     position: absolute;
     inset-block: 0.6rem;
-    inset-inline-start: calc(0.5rem - 1px);
-    inline-size: 2px;
-    border-radius: 1px;
-    background: linear-gradient(var(--c-border-strong), color-mix(in srgb, var(--c-border-strong) 30%, transparent));
+    inset-inline-start: calc(var(--date) + 0.5rem - 1.5px);
+    inline-size: 3px;
+    background: color-mix(in oklab, var(--mk) 30%, var(--c-bg));
   }
   .ml__item {
     position: relative;
+    display: grid;
+    padding-inline-start: 1.9rem;
+    line-height: 1.7;
   }
   .ml__mark {
     position: absolute;
-    inset-inline-start: -1.75rem;
-    inset-block-start: 0.3rem;
+    inset-inline-start: var(--date);
+    inset-block-start: 0.35rem;
     inline-size: 1rem;
     block-size: 1rem;
     border-radius: 50%;
-    border: 2.5px solid var(--mc);
+    border: 3px solid var(--mk);
     background: var(--c-bg);
-    box-sizing: border-box;
   }
   .ml__item--done .ml__mark {
-    background: var(--mc);
+    background: var(--mk);
   }
   .ml__item--speculative .ml__mark {
-    border-style: dashed;
-    border-width: 2px;
-  }
-  .ml__body {
-    display: grid;
-    gap: 2px;
+    border-style: dotted;
   }
   .ml p {
     margin: 0;
   }
   .ml__meta {
     display: flex;
-    flex-wrap: wrap;
-    gap: 0.3em 0.75em;
-    font-size: var(--fs-s);
+    gap: 0.75em;
     font-variant-numeric: tabular-nums;
   }
   .ml__meta time {
-    font-weight: var(--fw-semibold);
-    color: var(--c-fg);
+    font-weight: var(--fw-bold);
   }
-  .ml__status {
-    color: var(--c-fg-subtle);
-  }
-  .ml__label {
-    line-height: 1.7;
-  }
-  .ml__item--past .ml__label {
+  .ml__meta span {
+    font-size: var(--fs-s);
+    line-height: calc(1.7 * var(--fs-m));
     color: var(--c-fg-muted);
   }
   .ml__today {
     position: relative;
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    margin-inline-start: -1.75rem;
-    font-size: var(--fs-xs);
+    margin-inline-start: var(--date);
+    padding: 0.35rem 0.9rem;
+    justify-self: start;
+    border-radius: var(--radius-pill);
+    background: var(--c-accent);
+    color: var(--c-accent-fg);
+    font-size: var(--fs-s);
     font-weight: var(--fw-semibold);
-    color: var(--c-accent);
     font-variant-numeric: tabular-nums;
   }
-  .ml__today::before,
-  .ml__today::after {
-    content: '';
-    block-size: 2px;
-    background: var(--c-accent);
-    border-radius: 1px;
-  }
-  .ml__today::before {
-    inline-size: 1rem;
-    flex: none;
-  }
-  .ml__today::after {
-    flex: 1;
-    opacity: 0.35;
+  @media (min-width: 640px) {
+    .ml {
+      --date: 12.5rem;
+      gap: var(--space-4);
+    }
+    .ml__item {
+      grid-template-columns: 11.5rem minmax(0, 1fr);
+      column-gap: 2.9rem;
+      padding: 0;
+    }
+    .ml__meta {
+      justify-content: flex-end;
+      column-gap: 0.6em;
+      white-space: nowrap;
+    }
+    .ml__item > .ml__label {
+      grid-column: 2;
+    }
+    .ml__item > .ml__meta {
+      grid-row: 1;
+    }
   }
 </style>

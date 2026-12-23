@@ -4,7 +4,6 @@
  * collection is still being filled.
  *   <SourceRegistry />
  */
-import Badge from '../ui/Badge.astro';
 import { safeCollection } from '../../lib/collections';
 import { REGISTRY_KIND_LABELS, RELIABILITY_LABELS } from './reference-data';
 
@@ -37,7 +36,6 @@ const hostOf = (u: string) => {
     return u;
   }
 };
-const TONE = { primary: 'pos', secondary: 'info', tertiary: 'neutral' } as const;
 ---
 
 {
@@ -66,11 +64,12 @@ const TONE = { primary: 'pos', secondary: 'info', tertiary: 'neutral' } as const
       )}
       {groups.map((g) => (
         <section class="reg__group" aria-labelledby={`reg-${g.kind}`}>
-          <H class="reg__h" id={`reg-${g.kind}`}>
-            {g.zh}
-            <span class="reg__count num">{g.items.length}</span>
-          </H>
-          <p class="reg__blurb">{g.blurb}</p>
+          <div>
+            <H class="reg__h" id={`reg-${g.kind}`}>
+              {g.zh} <span class="reg__count num">{g.items.length}</span>
+            </H>
+            <p class="reg__blurb">{g.blurb}</p>
+          </div>
           <ul class="reg__list" role="list">
             {g.items.map((e) => (
               <li class="reg__item">
@@ -78,11 +77,11 @@ const TONE = { primary: 'pos', secondary: 'info', tertiary: 'neutral' } as const
                   <a href={e.data.homepage}>
                     {e.data.nameZh ?? e.data.name}
                   </a>
-                  <Badge tone={TONE[e.data.reliability]}>{RELIABILITY_LABELS[e.data.reliability]}</Badge>
                 </p>
                 <p class="reg__meta">
+                  <span class:list={['reg__rel', `reg__rel--${e.data.reliability}`]}>{RELIABILITY_LABELS[e.data.reliability]}</span>
                   {e.data.nameZh && e.data.nameZh !== e.data.name && <span lang="en">{e.data.name}</span>}
-                  <span class="reg__host">{hostOf(e.data.homepage)}</span>
+                  <span>{hostOf(e.data.homepage)}</span>
                 </p>
                 <p class="reg__usage">{e.data.usage}</p>
                 {e.data.notes && <p class="reg__notes">{e.data.notes}</p>}
@@ -112,106 +111,87 @@ const TONE = { primary: 'pos', secondary: 'info', tertiary: 'neutral' } as const
       display: inline-flex;
       align-items: center;
       gap: 0.5em;
-      min-height: 2.25rem;
-      padding: 0.1em 0.85em;
-      border: 1px solid var(--c-border);
+      min-height: 2.5rem;
+      padding-inline: 1em;
       border-radius: var(--radius-pill);
-      background: var(--c-bg-elev);
+      background: var(--c-chip);
       color: var(--c-fg);
       font-size: var(--fs-s);
       text-decoration: none;
     }
     .reg__index a:hover {
-      border-color: var(--c-accent);
-      background: var(--c-accent-soft);
+      background: var(--c-chip-hover);
     }
     .reg__index .num {
       color: var(--c-fg-subtle);
-      font-size: var(--fs-xs);
     }
     .reg__group {
       display: grid;
-      gap: var(--space-2);
-      padding: var(--space-5) var(--space-5) var(--space-3);
-      border: 1px solid var(--c-border);
-      border-radius: var(--radius-l);
-      background: var(--c-bg-elev);
-      box-shadow: var(--shadow-1);
-    }
-    @media (max-width: 479px) {
-      .reg__group {
-        padding-inline: var(--space-4);
-      }
+      gap: var(--space-4) var(--space-6);
+      padding-block-start: var(--space-5);
+      border-block-start: 1px solid var(--c-border);
     }
     .reg__h {
-      scroll-margin-top: var(--space-2); /* plus html scroll-padding-top */
-      display: flex;
-      align-items: center;
-      gap: var(--space-2);
+      scroll-margin-top: var(--space-5); /* plus html scroll-padding-top */
       font-size: var(--fs-l);
     }
     .reg__count {
-      padding: 0 0.55em;
-      border-radius: var(--radius-pill);
-      background: var(--c-bg-sunken);
+      margin-inline-start: 0.35em;
+      font-weight: var(--fw-regular);
       color: var(--c-fg-subtle);
-      font-size: var(--fs-xs);
-      font-weight: var(--fw-semibold);
-      line-height: 1.8;
     }
     .reg__blurb {
       font-size: var(--fs-s);
+      line-height: 1.7;
       color: var(--c-fg-muted);
     }
     .reg__list {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
-      gap: 0 var(--space-6);
-      margin: var(--space-2) 0 0;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+      gap: var(--space-5) var(--space-6);
+      margin: 0;
       padding: 0;
     }
     .reg__item {
-      display: grid;
-      align-content: start;
-      gap: 2px;
-      padding: var(--space-3) 0 var(--space-4);
-      border-block-start: 1px solid var(--c-border);
       font-size: var(--fs-s);
-      line-height: 1.7;
+      line-height: 1.65;
     }
     .reg__name {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: var(--space-2);
       font-size: var(--fs-m);
       font-weight: var(--fw-semibold);
-      max-width: none;
     }
     .reg__meta {
       display: flex;
       flex-wrap: wrap;
-      gap: 0.2em 0.8em;
-      font-size: var(--fs-xs);
+      gap: 0 0.9em;
       color: var(--c-fg-subtle);
     }
-    .reg__usage {
+    .reg__rel {
+      font-weight: var(--fw-semibold);
       color: var(--c-fg-muted);
     }
+    .reg__rel--primary {
+      color: var(--c-pos);
+    }
+    .reg__rel--secondary {
+      color: var(--c-accent);
+    }
     .reg__notes {
-      font-size: var(--fs-xs);
       color: var(--c-fg-subtle);
+    }
+    @media (min-width: 760px) {
+      .reg__group {
+        grid-template-columns: 12rem minmax(0, 1fr);
+      }
     }
     .reg-empty {
       display: grid;
       gap: var(--space-2);
       padding: var(--space-5);
-      border: 1px dashed var(--c-border-strong);
       border-radius: var(--radius-l);
+      background: var(--c-bg-elev);
       font-size: var(--fs-s);
       color: var(--c-fg-muted);
-      max-width: 48rem;
     }
     .reg-empty__title {
       font-size: var(--fs-m);

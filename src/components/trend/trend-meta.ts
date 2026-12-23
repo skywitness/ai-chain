@@ -20,7 +20,7 @@ export interface CategoryMeta {
   id: TrendCategory;
   label: string; // 硬體
   en: string;
-  /** CSS colour (validated categorical chart colours; used for dots and accents, never for text) */
+  /** Illustration hue (tokens.css): fills, drawings and tints only, never text */
   color: string;
   blurb: string;
 }
@@ -29,28 +29,28 @@ export const CATEGORY_META: Record<TrendCategory, CategoryMeta> = {
     id: 'hardware',
     label: TREND_CATEGORY_LABELS.hardware,
     en: 'Hardware',
-    color: 'var(--chart-1)',
+    color: 'var(--hue-servers-systems)',
     blurb: '製程、封裝、記憶體、互連、機櫃、散熱與供電：算力的物理基礎怎麼演進。',
   },
   software: {
     id: 'software',
     label: TREND_CATEGORY_LABELS.software,
     en: 'Software',
-    color: 'var(--chart-3)',
+    color: 'var(--hue-cloud-neocloud)',
     blurb: '推理模型、Agent、開放權重與世界模型：模型與應用層正在發生的轉變。',
   },
   market: {
     id: 'market',
     label: TREND_CATEGORY_LABELS.market,
     en: 'Market',
-    color: 'var(--chart-4)',
+    color: 'var(--hue-energy-power)',
     blurb: '資本支出、融資、需求與營收化，以及電力這個最現實的限制。',
   },
   policy: {
     id: 'policy',
     label: TREND_CATEGORY_LABELS.policy,
     en: 'Policy',
-    color: 'var(--chart-7)',
+    color: 'var(--hue-ai-accelerators)',
     blurb: '出口管制、各國法規、主權 AI 與在地影響：規則如何重塑產業鏈。',
   },
 };
@@ -201,4 +201,15 @@ export function horizonAxis(views: readonly TrendView[]): [number, number] {
     hi = Math.max(hi, v.horizonYears[1]);
   }
   return [lo, Math.min(hi, 2040)];
+}
+
+/** The data date as a decimal year (2026-10-06 → 2026.76). */
+export const TODAY = (() => {
+  const [y, m, d] = DATA_DATE.split('-').map(Number) as [number, number, number];
+  return y + (m - 1) / 12 + (d - 1) / 365;
+})();
+
+/** Position of a (decimal) year on an axis that covers whole years, in percent. */
+export function axisPos(year: number, [lo, hi]: readonly [number, number]): number {
+  return Math.max(0, Math.min(100, ((year - lo) / (hi + 1 - lo)) * 100));
 }

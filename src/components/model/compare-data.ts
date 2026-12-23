@@ -14,6 +14,7 @@ import {
   TIER_LABELS,
   WEIGHTS_LABELS,
   benchmarkMap,
+  costIndexOf,
   formatParams,
   formatScore,
   formatTokens,
@@ -37,7 +38,7 @@ export function buildCompareData(families: readonly FamilyView[]): CompareData &
 
   const usedBench = new Set<string>();
   const strengths: Record<string, string[]> = {};
-  for (const f of families) {
+  for (const [index, f] of families.entries()) {
     if (!f.data) continue;
     strengths[f.id] = f.data.strengths.slice(0, 3);
     for (const v of f.versions) {
@@ -93,6 +94,7 @@ export function buildCompareData(families: readonly FamilyView[]): CompareData &
           : undefined,
         bench,
         flagship: v.id === f.flagship?.id,
+        art: { kind: f.kind, hue: index, cost: Math.round(costIndexOf(p) ?? 0) || undefined },
       });
     }
   }

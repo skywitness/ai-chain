@@ -1,0 +1,308 @@
+---
+/**
+ * 神經網路如何學習: a cat becomes four numbers, a 4-6-6-3 network turns them into 貓／狗／鳥 probabilities.
+ * variant `forward` = the network after practice (right answer); `backprop` = the same network before practice
+ * (wrong answer), then the comparison, the error running back and the adjusted weights.
+ * Steps follow meta.json: 總覽, 前向傳播, 計算誤差, 反向傳播, 更新權重. Data and geometry: ../neural-net.ts.
+ */
+import type { PlateArtProps } from '../registry';
+import * as N from '../neural-net';
+import { CLASSES } from '../../../three/scenes/neural-net/mlp';
+
+type Props = PlateArtProps;
+const { variant } = Astro.props;
+const { before, after } = N;
+const LAYERS = ['輸入層', '隱藏層 1', '隱藏層 2', '輸出層'];
+const pos = (v: number, of: number) => `${Math.round((v / of) * 10000) / 100}%`;
+const gap = (i: number) => (i ? before.pct[i]! : 100 - before.pct[0]!);
+const lenses = [{ variant: 'forward', ...N.lens(after) }, { variant: 'backprop', ...N.lens(before) }];
+const loss = (v: number) => v.toFixed(2);
+const top = (pct: number[], i: number) => pct[i] === Math.max(...pct) && 'top';
+---
+
+<div class="nn">
+  <div class="nn__main">
+    <div class="nn__cat" data-on="1 2 4">
+      <svg class="art" viewBox="0 0 150 380" preserveAspectRatio="xMidYMid slice" aria-hidden="true" set:html={N.catScene(variant)} />
+      <p><b>這是貓、狗，還是鳥？</b>先把牠變成 4 個數字，再交給網路判斷。</p>
+    </div>
+    <ul class="nn__feat" role="list" aria-label="輸入：4 個特徵" data-on="1 4">
+      {
+        N.features.map((f, i) => (
+          <li style={`top:${pos(N.ny(0, i), N.NH)}`}>
+            <svg class="art" viewBox="0 0 24 24" aria-hidden="true" set:html={N.featureIcons[i]} />
+            <span>{f.name}</span>
+            <b>{f.value}</b>
+          </li>
+        ))
+      }
+    </ul>
+    <div class="nn__net">
+      <svg class="art" data-on="1 3 4" viewBox={`0 0 ${N.NW} ${N.NH}`} role="img" aria-label="小型神經網路：4 個輸入、兩層各 6 個隱藏神經元、3 個輸出，相鄰兩層的神經元全部以粗細不同的連線相連">
+        <g class="nn-chg" data-show="4" set:html={N.changed} />
+        <g class="nn-b nn__w" set:html={N.weights(before)} />
+        <g class="nn-a nn__w" set:html={N.weights(after)} />
+        <g data-show="1">
+          {N.signals(before).map((s, l) => <g class={`nn-b s${l}`} set:html={s} />)}
+          {N.signals(after).map((s, l) => <g class={`nn-a s${l}`} set:html={s} />)}
+        </g>
+        <g data-show="3">{N.blame.map((s, l) => <g class={`g${l}`} set:html={s} />)}</g>
+        <g set:html={N.lamps} />
+        {N.lights(before).map((s, l) => <g class={`nn-b l${l}`} set:html={s} />)}
+        {N.lights(after).map((s, l) => <g class={`nn-a l${l}`} set:html={s} />)}
+        <g data-show="1" set:html={N.lensRing} />
+      </svg>
+      <div class="nn__loss" data-show="2"><div>
+        <svg class="art" viewBox={`0 0 ${N.NW} ${N.NH}`} aria-hidden="true">
+          <path class="axis" d={`M${N.lossChart.x0} 60V${N.lossChart.y0}H380`} />
+          <path class="drop" d={`M${N.lossChart.x0} ${N.lossChart.y}H${N.lossChart.x}V${N.lossChart.y0}`} />
+          <path class="err" stroke-width="6" d={N.lossChart.line} />
+          <path class="aim" d={N.lossChart.way} /><path class="aim" d={N.lossChart.head} />
+          <circle class="goal" cx={N.lossChart.x1} cy={N.lossChart.y0} r="17" /><path class="tick" d={`M${N.lossChart.x1 - 7} ${N.lossChart.y0 + 1}l5 5l10 -11`} />
+          <g transform={`translate(${N.lossChart.x} ${N.lossChart.y})`}><g transform="scale(0.78)" set:html={N.face(0, variant)} /></g>
+        </svg>
+        <b style="left:3%;top:7%">誤差</b>
+        <span class="big" style={`left:${pos(N.lossChart.x + 48, N.NW)};top:${pos(N.lossChart.y - 38, N.NH)}`}>{`誤差 ${loss(N.curve[0]!)}`}</span>
+        <span class="mid-x" style={`left:${pos(N.lossChart.x, N.NW)};top:86%`}>{before.pct[0]}%</span>
+        <span class="mid-x" style={`left:${pos(N.lossChart.x1, N.NW)};top:89.5%`}>100%<br />誤差 0</span>
+        <b class="mid-x" style="left:54%;top:92%">貓的機率</b>
+      </div></div>
+      {LAYERS.map((name, l) => <span data-show="0 1 3 4" class="nn__layer" style={`left:${pos(N.LX[l]!, N.NW)}`}>{name}</span>)}
+      {CLASSES.map((c, i) => <span class="nn__tag" style={`top:${pos(N.ny(3, i), N.NH)}`} aria-hidden="true">{c}</span>)}
+    </div>
+    <div class="nn__out" data-on="1 2 3 4">
+      <p class="nn__say nn-b"><b>猜是狗<svg class="art" viewBox="0 0 20 20" role="img" aria-label="猜錯"><circle class="no" cx="10" cy="10" r="10" /><path class="tick" d="M6 6l8 8M14 6l-8 8" /></svg></b><span>還沒練習，像在亂猜</span></p>
+      <p class="nn__say nn-a"><b>猜是貓<svg class="art" viewBox="0 0 20 20" role="img" aria-label="猜對"><circle class="leaf" cx="10" cy="10" r="10" /><path class="tick" d="M5 10.500l3.500 3.500l6.500 -7.500" /></svg></b><span>{`練習 ${N.ROUNDS} 輪之後`}</span></p>
+      <ol role="list" aria-label="輸出：三種動物的機率">
+        {
+          CLASSES.map((c, i) => (
+            <li style={`--y:${pos(N.ny(3, i), N.NH)}`}>
+              <svg class="art" viewBox="-52 -52 104 104" aria-hidden="true" set:html={N.face(i, variant)} />
+              <p>
+                <span>{c}</span>
+                <b class:list={['nn-b', top(before.pct, i)]}>{before.pct[i]}%</b>
+                <b class:list={['nn-a', top(after.pct, i)]}>{after.pct[i]}%</b>
+              </p>
+              <div class="nn__bar" aria-hidden="true">
+                <i class="nn-b" style={`width:${before.pct[i]}%`} />
+                <i class="nn-a" style={`--w0:${before.pct[i]}%;width:${after.pct[i]}%`} />
+                <i class="miss" data-show="2 3" style={i ? `left:0;width:${gap(i)}%` : `right:0;width:${gap(i)}%`} />
+                <i class="was" data-show="4" style={`left:${before.pct[i]}%`} />
+              </div>
+              <small data-show="2 3">{i ? '正解是 0%' : '正解是 100%'}</small>
+              <small data-show="4">原本 {before.pct[i]}%</small>
+            </li>
+          ))
+        }
+      </ol>
+    </div>
+  </div>
+
+  <p class="nn__way fwd" data-show="0 1">前向傳播：訊號由左往右，算出答案</p>
+  <p class="nn__way cmp" data-show="2">和正確答案比一比，差多少就是誤差</p>
+  <p class="nn__way bwd" data-show="3">反向傳播：誤差由右往左，追查每條連線的責任</p>
+  <p class="nn__way fwd" data-show="4">調整連線粗細，再算一次就更準</p>
+
+  <div class="nn__note">
+    <ul class="nn__key" role="list" data-show="0">
+      <li><svg class="art" viewBox="0 0 40 30" aria-hidden="true"><path class="pos" stroke-width="1.5" d="M3 5h34" /><path class="pos" stroke-width="4" d="M4 13h32" /><path class="pos" stroke-width="8" d="M5 24h30" /></svg><p><span>連線是權重，</span><span>越粗影響越大</span></p></li>
+      <li><svg class="art" viewBox="0 0 40 30" aria-hidden="true"><path class="pos" stroke-width="7" d="M5 15h30" /></svg><p><span>青色是正權重，</span><span>讓下一個更亮</span></p></li>
+      <li><svg class="art" viewBox="0 0 40 30" aria-hidden="true"><path class="neg" stroke-width="7" d="M5 15h30" /></svg><p><span>橘色是負權重，</span><span>讓下一個變暗</span></p></li>
+      <li><svg class="art" viewBox="0 0 40 30" aria-hidden="true"><circle class="lamp" cx="10" cy="15" r="9" /><circle class="g" cx="10" cy="15" r="3" /><circle class="lamp" cx="30" cy="15" r="9" /><circle class="g" cx="30" cy="15" r="7" /></svg><p><span>黃光越大，</span><span>輸出越強</span></p></li>
+    </ul>
+    {
+      lenses.map((s) => (
+        <div class="nn__sum" data-show="1" data-variant={s.variant}>
+          <p>圈起來的神經元：輸入乘上權重、全部加起來，總和小於 0 就不亮</p>
+          <ul role="list">
+            {s.terms.map((t) => (
+              <li>
+                <span>{t.name}</span>
+                <b>{`${t.value} × ${t.w < 0 ? '−' : ''}${Math.abs(t.w).toFixed(1)}`}</b>
+                <i class={t.w < 0 ? 'neg' : 'pos'} style={`height:${N.thick(t.w)}px`} />
+              </li>
+            ))}
+            <li><span>偏差</span><b>{s.bias}</b></li>
+            <li class="res"><span>輸出</span><b>{s.out}</b></li>
+          </ul>
+        </div>
+      ))
+    }
+    <p class="nn__big" data-show="2"><b>{`誤差 ${loss(N.curve[0]!)}`}</b>{`貓的機率只有 ${before.pct[0]}%。離 100% 越遠，誤差就沿著曲線升得越快；訓練的目標是讓貓臉滑到右下角。`}</p>
+    <ul class="nn__fix" role="list" data-show="3">
+      <li><svg class="art" viewBox="-52 -52 104 104" aria-hidden="true" set:html={N.face(0, variant)} /><p><b>{`少猜了 ${gap(0)}%`}</b>往「貓」的連線要加強</p></li>
+      <li><svg class="art" viewBox="-52 -52 104 104" aria-hidden="true" set:html={N.face(1, variant)} /><p><b>{`多猜了 ${gap(1)}%`}</b>往「狗」的連線要減弱</p></li>
+      <li><svg class="art" viewBox="0 0 40 30" aria-hidden="true"><path class="err mid" stroke-width="1.5" d="M3 5h34" /><path class="err" stroke-width="4" d="M4 13h32" /><path class="err" stroke-width="8" d="M5 24h30" /></svg><p><b>紫線越粗</b>對這次誤差的影響越大</p></li>
+    </ul>
+    <div class="nn__chart" data-show="4">
+      <svg class="art" viewBox="0 0 220 78" aria-hidden="true">
+        <path class="axis" d="M8 4V70H214" /><path class="err" stroke-width="3" d={N.trainChart.line} />
+        {N.trainChart.points.map(([x, y]) => <circle class="dot" cx={x} cy={y} r="3.5" />)}
+      </svg>
+      <small><span>第 0 輪</span><span>{`第 ${N.ROUNDS} 輪`}</span></small>
+      <p><b>{`誤差 ${loss(N.curve[0]!)} → ${loss(after.pass.loss)}`}</b>{`每輪看 ${N.BATCH} 隻動物，再調整一次權重`}</p>
+      <ul role="list">
+        <li><svg class="art" viewBox="0 0 40 20" aria-hidden="true"><path class="grown" stroke-width="15" d="M8 10h24" /><path class="pos" stroke-width="7" d="M8 10h24" /></svg>變粗最多的連線</li>
+        <li><svg class="art" viewBox="0 0 40 20" aria-hidden="true"><path class="shrunk" stroke-width="13" d="M8 10h24" /><path class="pos mid" stroke-width="2.5" d="M8 10h24" /></svg>變細的連線</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<style is:inline>
+  @layer components {
+  .nn { --pos: var(--hue-datacenter-infra); --neg: var(--hue-semi-equipment-materials); --err: var(--hue-ai-accelerators); --body: color-mix(in oklab, var(--c-fg-muted) 24%, color-mix(in oklab, var(--art-metal) 24%, var(--art-ink))); --soft: color-mix(in oklab, var(--room-base) 62%, var(--plate-bg)); display: grid; gap: 0.75rem; padding: 1.1rem 1.25rem 1.25rem; font-size: var(--fs-s); line-height: 1.45; }
+  .nn :is(p, ul, ol, li) { max-inline-size: none; margin: 0; padding: 0; list-style: none; }
+  .nn svg { display: block; inline-size: 100%; block-size: auto; overflow: visible; }
+  .nn__main { display: grid; grid-template-columns: 150fr 78fr 400fr 160fr; }
+  .nn__cat { border-radius: var(--radius-m); overflow: hidden; background: color-mix(in oklab, var(--hue-foundation-models) var(--room-tint), var(--room-base)); }
+  .nn__cat p, .nn__tag { display: none; }
+  .nn-f .eye { fill: var(--art-night); }
+  :is(.nn, .nn-f) .ink { fill: none; stroke: var(--art-night); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .nn .tail { fill: none; stroke: var(--ka); stroke-width: 14; stroke-linecap: round; }
+  .nn .seam { fill: none; stroke: var(--kd); stroke-width: 2; stroke-linecap: round; }
+  .nn .meow { fill: var(--art-night); font-size: 19px; font-weight: 700; text-anchor: middle; }
+
+  .nn__feat { position: relative; }
+  .nn__feat li { position: absolute; inset-inline: 0 0.15rem; translate: 0 -50%; display: grid; justify-items: end; line-height: 1.25; font-weight: var(--fw-semibold); --k: var(--hue-foundation-models); }
+  .nn__feat svg { inline-size: 1.35rem; }
+  .nn__feat b { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+
+  .nn__net { position: relative; }
+  .nn__layer { position: absolute; inset-block-start: 2.2%; translate: -50% 0; font-weight: var(--fw-bold); white-space: nowrap; }
+  .nn .pos, .nn .neg, .nn .err { fill: none; stroke: var(--c); stroke-linecap: round; }
+  .nn .pos { --c: var(--pos); }
+  .nn .neg { --c: var(--neg); }
+  .nn .err { --c: var(--err); }
+  .nn .mid { stroke: color-mix(in oklab, var(--c) 62%, var(--plate-bg)); }
+  .nn .weak { stroke: color-mix(in oklab, var(--c) 34%, var(--plate-bg)); }
+  .nn .lamp { fill: var(--body); }
+  .nn .sig { fill: none; stroke: color-mix(in oklab, var(--art-glow) 50%, var(--hue-energy-power)); }
+  .nn .sig, .nn .run { stroke-linecap: butt; stroke-dasharray: 12 4; }
+  .nn .ring { fill: none; stroke: var(--c-fg); stroke-width: 2.5; }
+  .nn .grown { fill: none; stroke: color-mix(in oklab, var(--art-glow) 78%, var(--plate-bg)); stroke-linecap: round; }
+  .nn .shrunk { fill: none; stroke: color-mix(in oklab, var(--art-metal) 50%, var(--plate-bg)); stroke-linecap: round; }
+
+  .nn__loss { position: absolute; inset: 0; border-radius: var(--radius-m); background: var(--soft); }
+  .nn__loss > div { position: relative; block-size: 100%; aspect-ratio: 400 / 380; margin-inline: auto; }
+  .nn__loss :is(b, span) { position: absolute; line-height: 1.2; white-space: nowrap; }
+  .nn__loss .mid-x { translate: -50% 0; text-align: center; }
+  .nn__loss .big { font-size: 1.35rem; font-weight: var(--fw-bold); }
+  .nn .axis { fill: none; stroke: var(--c-border-strong); stroke-width: 1.6; stroke-linecap: round; }
+  .nn .drop { fill: none; stroke: var(--c-fg-muted); stroke-width: 1.6; stroke-dasharray: 4 4; }
+  .nn .aim { fill: none; stroke: var(--c-fg); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .nn .goal { fill: var(--art-leaf); }
+
+  .nn__out { position: relative; }
+  .nn__say { position: absolute; inset-block-start: 0; inset-inline: 1.1rem 0; display: grid; line-height: 1.3; }
+  .nn__say b { display: flex; align-items: center; gap: 0.45rem; font-size: 1.35rem; }
+  .nn__say svg { inline-size: 1.25rem; }
+  .nn .no { fill: var(--art-hot); }
+  .nn .tick { fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+  .nn__say span, .nn__out small { color: var(--c-fg-muted); font-size: 0.8125rem; }
+  .nn__out li { position: absolute; inset-inline: 0.7rem 0; inset-block-start: var(--y); translate: 0 -1.35rem; display: grid; grid-template-columns: 2.7rem minmax(0, 1fr); column-gap: 0.5rem; }
+  .nn__out li > svg { grid-row: span 3; }
+  .nn__out li > p { display: flex; justify-content: space-between; align-items: baseline; font-weight: var(--fw-semibold); line-height: 1.2; }
+  .nn__out li b { font-size: 1.05rem; font-weight: var(--fw-medium); font-variant-numeric: tabular-nums; }
+  .nn__out li b.top { font-size: 1.4rem; font-weight: var(--fw-bold); line-height: 1; }
+  .nn__bar { position: relative; block-size: 0.7rem; margin-block: 0.2rem; border-radius: 3px; overflow: hidden; background: color-mix(in oklab, var(--art-metal) 38%, var(--plate-bg)); }
+  .nn__bar i { position: absolute; inset-block: 0; }
+  .nn__bar i:is(.nn-a, .nn-b) { inset-inline-start: 0; background: var(--art-glow); }
+  .nn__bar .miss { background: repeating-linear-gradient(115deg, var(--err) 0 5px, color-mix(in oklab, var(--err) 55%, var(--art-paper)) 5px 9px); }
+  .nn__bar .was { inline-size: 2px; background: var(--c-fg); }
+
+  .nn__way { display: grid; place-items: center; min-block-size: 2rem; padding-inline: 1.5rem; font-weight: var(--fw-bold); text-align: center; }
+  .nn__way.fwd { background: var(--art-glow); color: var(--art-night); clip-path: polygon(0 0, calc(100% - 1.1rem) 0, 100% 50%, calc(100% - 1.1rem) 100%, 0 100%, 0.7rem 50%); }
+  .nn__way.bwd { background: color-mix(in oklab, var(--err) 82%, var(--art-ink)); color: #fff; clip-path: polygon(1.1rem 0, 100% 0, calc(100% - 0.7rem) 50%, 100% 100%, 1.1rem 100%, 0 50%); }
+  .nn__way.cmp { background: var(--body); color: #fff; border-radius: 4px; }
+
+  .nn__note { display: grid; align-items: center; min-block-size: 7.25rem; padding: 0.7rem 1rem; border-radius: var(--radius-m); background: var(--soft); }
+  .nn__key { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.6rem 1.1rem; }
+  .nn__key li { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr); gap: 0.6rem; align-items: center; }
+  .nn__key span { display: block; }
+  .nn__sum { display: grid; gap: 0.5rem; }
+  .nn__sum > p { font-weight: var(--fw-semibold); }
+  .nn__sum ul { display: grid; grid-template-columns: repeat(4, minmax(0, 1.5fr)) minmax(0, 0.8fr) minmax(0, 0.9fr); gap: 0.5rem 1.4rem; align-items: start; }
+  .nn__sum li { position: relative; display: grid; line-height: 1.3; }
+  .nn__sum li:not(:last-child)::after { content: '+'; position: absolute; inset-inline-end: -1rem; inset-block-start: 1.05em; font-weight: 700; }
+  .nn__sum li:nth-last-child(2)::after { content: '='; }
+  .nn__sum span { color: var(--c-fg-muted); font-size: 0.8125rem; }
+  .nn__sum b { font-size: 1rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .nn__sum i { align-self: center; margin-block-start: 0.2rem; border-radius: 9px; background: var(--c); }
+  .nn__sum i.pos { --c: var(--pos); }
+  .nn__sum i.neg { --c: var(--neg); }
+  .nn__sum .res b { justify-self: start; padding: 0 0.6rem; border-radius: 99px; background: var(--art-glow); color: var(--art-night); }
+  .nn__big { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1.6rem; align-items: center; }
+  .nn__big { text-wrap: pretty; }
+  .nn__big b { font-size: 1.9rem; line-height: 1.2; }
+  .nn__chart { display: grid; grid-template-columns: 11.5rem minmax(0, 1fr) auto; column-gap: 1.5rem; align-items: center; }
+  .nn__chart > small { grid-column: 1; display: flex; justify-content: space-between; font-size: 0.8125rem; color: var(--c-fg-muted); }
+  .nn__chart > p { grid-column: 2; grid-row: 1 / span 2; }
+  .nn__chart > ul { grid-column: 3; grid-row: 1 / span 2; display: grid; gap: 0.4rem; }
+  .nn__chart li { display: grid; grid-template-columns: 2.5rem auto; gap: 0.5rem; align-items: center; }
+  .nn__chart b, .nn__fix b { display: block; }
+  .nn__chart b { font-size: 1.35rem; line-height: 1.35; }
+  .nn .dot { fill: var(--c-fg); }
+  .nn__fix { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.8rem 1.2rem; }
+  .nn__fix li { display: grid; grid-template-columns: 2.7rem minmax(0, 1fr); gap: 0.7rem; align-items: center; }
+
+  /* the same network before (nn-b) and after practice (nn-a) */
+  ai-plate[data-variant='forward'] .nn .nn-b, ai-plate[data-variant='backprop']:not([data-step='4']) .nn .nn-a, ai-plate[data-step='4'] .nn .nn-b { display: none; }
+  ai-plate:is([data-step='1'], [data-step='3']) .nn__w { opacity: 0.2; }
+
+  @container plate (max-width: 44rem) {
+    .nn { gap: 0.65rem; padding: 0.8rem; }
+    .nn__main { grid-template-columns: 3.4rem minmax(0, 1fr); row-gap: 0.7rem; }
+    .nn__cat { grid-column: 1 / -1; display: grid; grid-template-columns: 7.4rem minmax(0, 1fr); align-items: center; gap: 0.7rem; padding-inline-end: 0.8rem; }
+    .nn__cat svg { block-size: 7.2rem; overflow: hidden; }
+    .nn__cat p, .nn__tag { display: block; }
+    .nn .meow { display: none; }
+    .nn__cat b { display: block; font-size: 1.05rem; }
+    .nn__feat li { inset-inline-end: 0.3rem; font-size: 0.8rem; }
+    .nn__feat svg { display: none; }
+    .nn__net { margin-inline-end: 1.3rem; }
+    .nn__layer { font-size: 0.75rem; }
+    .nn__tag { position: absolute; inset-inline-start: calc(100% + 0.1rem); translate: 0 -50%; font-weight: var(--fw-bold); }
+    .nn__out { grid-column: 1 / -1; display: grid; gap: 0.6rem; }
+    .nn__say { position: static; display: flex; align-items: center; gap: 0.7rem; }
+    .nn__out ol { display: grid; gap: 0.55rem; }
+    .nn__out li { position: relative; inset: auto; translate: none; align-items: center; grid-template-columns: 2.4rem minmax(0, 1fr); }
+    .nn__out li > svg { grid-row: span 2; }
+    .nn__out small { position: absolute; inset-block-start: 0.15rem; inset-inline-start: 4.9rem; }
+    .nn__loss { inset-inline: -3.4rem -1.3rem; z-index: 1; }
+    .nn__loss > div { block-size: 93%; }
+    .nn__way { padding-inline: 1.1rem; font-size: 0.85rem; }
+    .nn__note { min-block-size: 11.1rem; padding: 0.8rem; }
+    .nn__key { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem 0.8rem; }
+    .nn__key li { grid-template-columns: 2.1rem minmax(0, 1fr); gap: 0.5rem; }
+    .nn__sum ul { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.8rem 1.3rem; padding-inline-end: 0.5rem; }
+    .nn__sum b { font-size: 0.95rem; }
+    .nn__big { grid-template-columns: minmax(0, 1fr); gap: 0.4rem; }
+    .nn__chart { grid-template-columns: 8.4rem minmax(0, 1fr); column-gap: 1rem; }
+    .nn__chart > ul { grid-column: 1 / -1; grid-row: auto; display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; margin-block-start: 0.7rem; }
+    .nn__chart b { font-size: 1.15rem; }
+    .nn__fix { grid-template-columns: minmax(0, 1fr); gap: 0.6rem; }
+    .nn__fix li { grid-template-columns: 2.3rem minmax(0, 1fr); }
+  }
+
+  /* one pass on entering a step, layer by layer; then only the dashes keep moving */
+  @media (prefers-reduced-motion: no-preference) {
+    .nn .sig, .nn .run { animation: nn-run 0.9s linear infinite; }
+    ai-plate[data-step='1']:not([data-paused]) .nn .s0, ai-plate[data-step='3']:not([data-paused]) .nn .g2 { animation: nn-in 0.5s 0.2s backwards; }
+    ai-plate[data-step='1']:not([data-paused]) .nn .s1, ai-plate[data-step='3']:not([data-paused]) .nn .g1 { animation: nn-in 0.5s 1.1s backwards; }
+    ai-plate[data-step='1']:not([data-paused]) .nn .s2, ai-plate[data-step='3']:not([data-paused]) .nn .g0 { animation: nn-in 0.5s 2s backwards; }
+    .nn :is(.l1, .l2, .l3) circle { transform-box: fill-box; transform-origin: center; }
+    ai-plate[data-step='1']:not([data-paused]) .nn .l1 circle { animation: nn-lit 0.45s 0.7s backwards var(--ease-out); }
+    ai-plate[data-step='1']:not([data-paused]) .nn .l2 circle { animation: nn-lit 0.45s 1.6s backwards var(--ease-out); }
+    ai-plate[data-step='1']:not([data-paused]) .nn .l3 circle { animation: nn-lit 0.45s 2.5s backwards var(--ease-out); }
+    ai-plate[data-step='1']:not([data-paused]) .nn__bar i { animation: nn-grow 0.7s 2.6s backwards var(--ease-out); }
+    ai-plate[data-step='4']:not([data-paused]) .nn__bar .nn-a { animation: nn-from 1.4s 0.5s backwards var(--ease-in-out); }
+    ai-plate[data-step='4']:not([data-paused]) .nn__net .nn-chg { animation: nn-in 1s 0.6s backwards; }
+  }
+  @keyframes nn-run { to { stroke-dashoffset: -16; } }
+  @keyframes nn-in { from { opacity: 0; } }
+  @keyframes nn-lit { from { transform: scale(0); } }
+  @keyframes nn-grow { from { width: 0; } }
+  @keyframes nn-from { from { width: var(--w0); } }
+  }
+</style>

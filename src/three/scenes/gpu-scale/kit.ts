@@ -1,14 +1,15 @@
 /**
- * gpu-scale — scene-private helpers: palette tones, geometry builders, an instanced-part group
- * with per-instance hotspots, an emissive highlighter, the tray-front texture atlas, hotspot cards
- * and the faded floor grid. Nothing here is shared with other scenes (see proposals/scene-gpu-scale.yaml).
+ * gpu-scale — scene-private helpers: palette tones, geometry builders, merged vertex-coloured parts
+ * (one draw call for many tones), an instanced-part group with per-instance hotspots, a highlighter,
+ * the rack-front texture atlas, hotspot cards, the floor grid and per-step shadow focus.
  */
 import {
   BoxGeometry,
   BufferGeometry,
-  CatmullRomCurve3,
   Color,
+  Curve,
   CylinderGeometry,
+  DirectionalLight,
   Float32BufferAttribute,
   InstancedMesh,
   LineBasicMaterial,
@@ -16,19 +17,20 @@ import {
   Matrix4,
   Mesh,
   MeshBasicMaterial,
-  PlaneGeometry,
+  MeshStandardMaterial,
   Quaternion,
   TubeGeometry,
   Vector3,
+  type CanvasTexture,
   type Material,
-  type MeshStandardMaterial,
+  type MeshStandardMaterialParameters,
   type Object3D,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { CameraPose, CardContent, CardItem, LabelHandle, Palette, SceneContext, Vec3Like } from '../../core/types';
 import { toVec3 } from '../../core/tween';
-import { canvasTexture, radialTexture } from '../../kit/canvasTex';
+import { canvasTexture } from '../../kit/canvasTex';
 import json from './meta.json';
 
 export type Ctx = SceneContext;
@@ -36,40 +38,50 @@ export type Tone = (p: Palette) => Color;
 
 /* ───────────────────────── palette tones ───────────────────────── */
 
-const mix = (a: Color, b: Color, t: number) => a.clone().lerp(b, t);
-const dk = (p: Palette) => p.theme === 'dark';
+export const WHITE = new Color(1, 1, 1);
+export const mix = (a: Color, b: Color, t: number) => a.clone().lerp(b, t);
+export const dk = (p: Palette) => p.theme === 'dark';
+/** The colour a hue sinks into to get darker without going grey: ink on light, the stage on dark. */
+const deep = (p: Palette) => (dk(p) ? p.bg : p.fg);
 
-/** Theme-aware tones for hardware. Hues come from the palette tokens only. */
+/**
+ * Tones of the diorama. Structure is navy ink and light steel; every function keeps one vivid hue
+ * on every scale level: GPU violet, HBM pink, CPU cyan, compute trays blue, NVLink indigo, power and
+ * data gold, coolant blue → red, boards green.
+ */
 export const T = {
-  /** Rack cabinet frame: charcoal on light, slate on dark. */
-  cabinet: (p: Palette) => (dk(p) ? mix(p.bg, p.muted, 0.62) : mix(p.fg, p.bg, 0.2)),
-  /** Tray chassis sheet metal. */
-  chassis: (p: Palette) => (dk(p) ? mix(p.bg, p.fg, 0.4) : mix(p.fg, p.bg, 0.58)),
-  /** Light metal: cold plates, rails, covers. */
-  metal: (p: Palette) => (dk(p) ? mix(p.bg, p.fg, 0.62) : mix(p.bg, p.muted, 0.32)),
+  /** Cabinets, chip housings: navy ink (a lighter slate-navy on the dark stage). */
+  ink: (p: Palette) => (dk(p) ? mix(p.bg, p.seg['networking-optics'], 0.24).lerp(p.fg, 0.08) : mix(p.fg, p.seg['networking-optics'], 0.09)),
+  /** Sheet metal of tray bodies. */
+  steel: (p: Palette) => (dk(p) ? mix(p.bg, p.fg, 0.56) : mix(WHITE, p.muted, 0.44)),
+  /** Bright metal: cold plates, rails, lids. */
+  metal: (p: Palette) => (dk(p) ? mix(p.bg, p.fg, 0.7) : mix(WHITE, p.muted, 0.34)),
   /** Printed circuit board. */
-  pcb: (p: Palette) => (dk(p) ? mix(p.bg, p.seg['cloud-neocloud'], 0.3) : mix(p.seg['cloud-neocloud'], p.fg, 0.42)),
-  /** Organic package substrate: a calm, desaturated tone of the packaging hue. */
-  substrate: (p: Palette) =>
-    dk(p) ? mix(p.bg, p.seg['foundry-packaging'], 0.22).lerp(p.muted, 0.32) : mix(p.muted, p.seg['foundry-packaging'], 0.3).lerp(p.bg, 0.12),
-  /** Bare silicon (interposer, base die). */
-  silicon: (p: Palette) => (dk(p) ? mix(p.bg, p.fg, 0.5) : mix(p.fg, p.bg, 0.5)),
+  pcb: (p: Palette) => mix(p.seg['cloud-neocloud'], deep(p), dk(p) ? 0.64 : 0.66),
+  /** Package substrate: a brighter green than the board under it. */
+  substrate: (p: Palette) => mix(p.seg['cloud-neocloud'], deep(p), dk(p) ? 0.4 : 0.34),
+  /** Interposer: polished navy silicon, the same as in the cowos and hbm scenes. */
+  silicon: (p: Palette) => mix(dk(p) ? mix(p.bg, p.fg, 0.03) : p.fg, p.seg['networking-optics'], dk(p) ? 0.13 : 0.08),
+  /** Bare die silicon: dark, so the vivid patterns on it read. */
+  die: (p: Palette) => (dk(p) ? mix(p.fg, p.bg, 0.9) : mix(p.fg, p.bg, 0.12)).lerp(p.seg['ai-accelerators'], 0.24),
   gpu: (p: Palette) => p.seg['ai-accelerators'].clone(),
-  hbm: (p: Palette) => (dk(p) ? p.seg['memory-storage'].clone() : mix(p.seg['memory-storage'], p.bg, 0.16)),
+  hbm: (p: Palette) => p.seg['memory-storage'].clone(),
   cpu: (p: Palette) => p.seg['datacenter-infra'].clone(),
   compute: (p: Palette) => p.seg['servers-systems'].clone(),
-  nvswitch: (p: Palette) => p.seg['networking-optics'].clone(),
-  power: (p: Palette) => p.power.clone(),
-  coolant: (p: Palette) => p.coolant.clone(),
-  heat: (p: Palette) => p.heat.clone(),
-  optic: (p: Palette) => p.optic.clone(),
-  flow: (p: Palette) => p.flow.clone(),
-  sram: (p: Palette) => p.seg['cloud-neocloud'].clone(),
-  muted: (p: Palette) => p.muted.clone(),
+  nvlink: (p: Palette) => p.seg['networking-optics'].clone(),
+  power: (p: Palette) => p.seg['energy-power'].clone(),
+  cache: (p: Palette) => p.seg['servers-systems'].clone(),
+  cold: (p: Palette) => mix(p.seg['servers-systems'], WHITE, 0.08),
+  warm: (p: Palette) => p.seg['energy-power'].clone(),
+  hot: (p: Palette) => mix(p.seg['semi-equipment-materials'], p.seg['foundry-packaging'], 0.55),
+  copper: (p: Palette) => mix(p.seg['semi-equipment-materials'], p.seg['energy-power'], 0.35).lerp(WHITE, 0.12),
+  /** Data in motion and optical fibre: the site-wide warm yellow. */
+  data: (p: Palette) => mix(p.seg['apps-agents'], p.seg['energy-power'], 0.3).lerp(WHITE, 0.2),
+  white: () => WHITE.clone(),
 };
 
-/** A tray / module face tinted toward a functional hue (diorama colour coding). */
-export const face = (hue: Tone, k = 0.5): Tone => (p) => mix(T.chassis(p), hue(p), dk(p) ? k : k * 0.92);
+/** `hue` lightened toward white (k > 0) or deepened toward ink / the stage (k < 0). */
+export const shade = (hue: Tone, k: number): Tone => (p) => hue(p).lerp(k > 0 ? WHITE : deep(p), Math.abs(k));
 
 /* ───────────────────────── geometry ───────────────────────── */
 
@@ -77,58 +89,149 @@ export function bx(w: number, h: number, d: number, x = 0, y = 0, z = 0): Buffer
   return new BoxGeometry(w, h, d).translate(x, y, z);
 }
 
-export function rb(w: number, h: number, d: number, r: number, x = 0, y = 0, z = 0, seg = 2): BufferGeometry {
+export function rb(w: number, h: number, d: number, r: number, x = 0, y = 0, z = 0, seg = 1): BufferGeometry {
   return new RoundedBoxGeometry(w, h, d, seg, Math.min(r, w / 2, h / 2, d / 2) * 0.999).translate(x, y, z);
 }
 
-export function cyl(r: number, h: number, x = 0, y = 0, z = 0, axis: 'x' | 'y' | 'z' = 'y', seg = 10): BufferGeometry {
-  const g = new CylinderGeometry(r, r, h, seg, 1);
+export function cyl(r: number, h: number, x = 0, y = 0, z = 0, axis: 'x' | 'y' | 'z' = 'y', seg = 12, r2 = r): BufferGeometry {
+  const g = new CylinderGeometry(r2, r, h, seg, 1);
   if (axis === 'x') g.rotateZ(Math.PI / 2);
   if (axis === 'z') g.rotateX(Math.PI / 2);
   return g.translate(x, y, z);
 }
 
-/** Merge geometries that share attributes (all indexed, position/normal/uv) and dispose the inputs. */
-export function merge(ctx: Ctx, geos: BufferGeometry[]): BufferGeometry {
-  // RoundedBoxGeometry is non-indexed: flatten everything when the inputs are mixed.
-  const mixed = geos.some((x) => x.index) && geos.some((x) => !x.index);
-  const src = mixed ? geos.map((x) => (x.index ? x.toNonIndexed() : x)) : geos;
-  const g = mergeGeometries(src, false);
-  for (const x of new Set([...geos, ...src])) x.dispose();
-  return ctx.track(g ?? new BufferGeometry());
-}
-
-/** A tube with a per-vertex colour ramp along its length (heat pickup in a coolant loop). */
-export function rampTube(points: Vector3[], radius: number, segs = 64, radial = 6): { geo: TubeGeometry; curve: CatmullRomCurve3 } {
-  const curve = new CatmullRomCurve3(points, false, 'catmullrom', 0.15);
-  const geo = new TubeGeometry(curve, segs, radius, radial, false);
-  geo.setAttribute('color', new Float32BufferAttribute(new Float32Array(geo.attributes['position']!.count * 3), 3));
-  return { geo, curve };
-}
-
-/** Recolour a rampTube: colours sampled along u (0..1) from `stops`. */
-export function paintRamp(geo: TubeGeometry, stops: readonly Color[], segs = 64, radial = 6): void {
-  const col = geo.getAttribute('color') as Float32BufferAttribute;
-  const c = new Color();
-  for (let i = 0; i <= segs; i++) {
-    const u = i / segs;
-    const f = u * (stops.length - 1);
-    const i0 = Math.min(stops.length - 1, Math.floor(f));
-    c.copy(stops[i0]!).lerp(stops[Math.min(stops.length - 1, i0 + 1)]!, f - i0);
-    for (let j = 0; j <= radial; j++) col.setXYZ(i * (radial + 1) + j, c.r, c.g, c.b);
+/** Round the corners of a polyline: straight runs keep only their ends, corners get `n` steps. */
+export function rounded(pts: readonly Vector3[], r: number, n = 5): Vector3[] {
+  const out = [pts[0]!.clone()];
+  for (let i = 1; i < pts.length - 1; i++) {
+    const c = pts[i]!;
+    const a = pts[i - 1]!.clone().sub(c);
+    const b = pts[i + 1]!.clone().sub(c);
+    const k = Math.min(r, a.length() * 0.49, b.length() * 0.49);
+    const p0 = c.clone().add(a.setLength(k));
+    const p1 = c.clone().add(b.setLength(k));
+    for (let s = 0; s <= n; s++) {
+      const t = s / n;
+      out.push(
+        p0
+          .clone()
+          .multiplyScalar((1 - t) * (1 - t))
+          .addScaledVector(c, 2 * t * (1 - t))
+          .addScaledVector(p1, t * t),
+      );
+    }
   }
-  col.needsUpdate = true;
+  out.push(pts[pts.length - 1]!.clone());
+  return out;
+}
+
+/** A curve through given points, one tube ring per point (long straight pipes stay cheap). */
+class Poly extends Curve<Vector3> {
+  constructor(readonly p: readonly Vector3[]) {
+    super();
+  }
+  override getPoint(t: number, out = new Vector3()): Vector3 {
+    return out.copy(this.p[Math.round(t * (this.p.length - 1))]!);
+  }
+  override getPointAt(u: number, out?: Vector3): Vector3 {
+    return this.getPoint(u, out);
+  }
+  override getTangentAt(u: number, out = new Vector3()): Vector3 {
+    const i = Math.round(u * (this.p.length - 1));
+    const a = this.p[Math.max(0, i - 1)]!;
+    const c = this.p[i]!;
+    const b = this.p[Math.min(this.p.length - 1, i + 1)]!;
+    const d0 = c.clone().sub(a).normalize();
+    return out.copy(b).sub(c).normalize().add(d0).normalize();
+  }
+}
+
+/** A pipe along a polyline with rounded corners. */
+export function pipe(pts: readonly Vector3[], radius: number, corner = radius * 3, radial = 8, n = 5): BufferGeometry {
+  const p = rounded(pts, corner, n);
+  return new TubeGeometry(new Poly(p), p.length - 1, radius, radial, false);
 }
 
 const _q = new Quaternion();
 const _s = new Vector3();
 const _p = new Vector3();
-/** Compose a matrix from position, uniform-or-vector scale and a Y rotation. */
+const _up = new Vector3(0, 1, 0);
+/** Compose a matrix from position, scale and a Y rotation. */
 export function mat(x: number, y: number, z: number, sx = 1, sy = 1, sz = 1, rotY = 0): Matrix4 {
   _q.setFromAxisAngle(_up, rotY);
   return new Matrix4().compose(_p.set(x, y, z), _q, _s.set(sx, sy, sz));
 }
-const _up = new Vector3(0, 1, 0);
+
+const _hl = new Color();
+/**
+ * Hover highlight that stays clean on every hue: dark and saturated parts get lighter, pale parts turn
+ * warm yellow (mixing the highlight straight into navy or blue would make brown).
+ */
+function lightUp(c: Color, p: Palette, amount: number): Color {
+  const luma = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+  return c.lerp(_hl.copy(p.seg['servers-systems']).lerp(WHITE, 0.6).lerp(T.data(p), Math.min(1, luma * 2)), amount);
+}
+
+/* ───────────────────────── merged, vertex-coloured parts ───────────────────────── */
+
+export interface Paintable {
+  paint(p: Palette, hot: ReadonlySet<string> | null, amount?: number): void;
+}
+
+/** Collects geometry with a tone and a hotspot id per piece. */
+export class Parts {
+  readonly list: { g: BufferGeometry; tone: Tone; id: string | null }[] = [];
+  add(tone: Tone, id: string | null, ...geos: BufferGeometry[]): this {
+    for (const g of geos) this.list.push({ g, tone, id });
+    return this;
+  }
+}
+
+/**
+ * Many pieces with different tones as ONE mesh: colours live in a vertex attribute and are repainted
+ * for a theme change or a highlight. With `at`, the whole assembly is instanced.
+ */
+export class Painted implements Paintable {
+  readonly mesh: Mesh<BufferGeometry, MeshStandardMaterial>;
+  readonly mat: MeshStandardMaterial;
+  private readonly ranges: { from: number; to: number; tone: Tone; id: string | null }[] = [];
+  private readonly c = new Color();
+
+  constructor(ctx: Ctx, parts: Parts, params: MeshStandardMaterialParameters & { at?: readonly Matrix4[]; share?: MeshStandardMaterial } = {}) {
+    const { at, share, ...mp } = params;
+    const textured = !!(mp.map ?? share?.map);
+    let n = 0;
+    const flat = parts.list.map(({ g, tone, id }) => {
+      const f = g.index ? g.toNonIndexed() : g;
+      if (f !== g) g.dispose();
+      if (!textured) f.deleteAttribute('uv');
+      const count = f.getAttribute('position').count;
+      this.ranges.push({ from: n, to: n + count, tone, id });
+      n += count;
+      return f;
+    });
+    const geo = ctx.track(mergeGeometries(flat, false) ?? new BufferGeometry());
+    for (const f of flat) f.dispose();
+    geo.setAttribute('color', new Float32BufferAttribute(new Float32Array(n * 3), 3));
+    this.mat = share ?? ctx.track(new MeshStandardMaterial({ roughness: 0.5, metalness: 0.12, vertexColors: true, ...mp }));
+    if (at) {
+      const im = new InstancedMesh(geo, this.mat, at.length);
+      at.forEach((m, i) => im.setMatrixAt(i, m));
+      ctx.track({ dispose: () => im.dispose() });
+      this.mesh = im;
+    } else this.mesh = new Mesh(geo, this.mat);
+  }
+
+  paint(p: Palette, hot: ReadonlySet<string> | null, amount = 0.45): void {
+    const col = this.mesh.geometry.getAttribute('color') as Float32BufferAttribute;
+    for (const r of this.ranges) {
+      this.c.copy(r.tone(p));
+      if (hot && r.id && hot.has(r.id)) lightUp(this.c, p, amount);
+      for (let i = r.from; i < r.to; i++) col.setXYZ(i, this.c.r, this.c.g, this.c.b);
+    }
+    col.needsUpdate = true;
+  }
+}
 
 /* ───────────────────────── instanced parts with hotspots ───────────────────────── */
 
@@ -139,13 +242,13 @@ export interface InstItem {
 }
 
 /** An InstancedMesh whose instances carry a palette tone and an optional hotspot id. */
-export class Inst {
+export class Inst implements Paintable {
   readonly mesh: InstancedMesh;
   items: InstItem[];
   private readonly c = new Color();
 
-  constructor(ctx: Ctx, geo: BufferGeometry, material: Material, items: InstItem[], capacity = items.length) {
-    this.mesh = new InstancedMesh(geo, material, Math.max(1, capacity));
+  constructor(ctx: Ctx, geo: BufferGeometry, material: Material, items: InstItem[]) {
+    this.mesh = new InstancedMesh(geo, material, Math.max(1, items.length));
     this.items = items;
     this.mesh.count = items.length;
     items.forEach((it, i) => this.mesh.setMatrixAt(i, it.m));
@@ -159,10 +262,10 @@ export class Inst {
     this.mesh.computeBoundingSphere();
   }
 
-  paint(p: Palette, hot: ReadonlySet<string> | null, amount = 0.42): void {
+  paint(p: Palette, hot: ReadonlySet<string> | null, amount = 0.45): void {
     this.items.forEach((it, i) => {
       this.c.copy(it.tone(p));
-      if (hot && it.id && hot.has(it.id)) this.c.lerp(p.highlight, amount);
+      if (hot && it.id && hot.has(it.id)) lightUp(this.c, p, amount);
       this.mesh.setColorAt(i, this.c);
     });
     if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
@@ -173,17 +276,10 @@ export class Inst {
 
 /* ───────────────────────── highlight ───────────────────────── */
 
-interface Lit {
-  mat: MeshStandardMaterial;
-  base?: (p: Palette) => Color;
-}
-
-/** Emissive / instance-colour highlight shared by every hotspot of a variant. */
+/** Repaints every part of a variant for the current theme and the hovered hotspot. */
 export class Highlighter {
-  hot: string | null = null;
-  private mats = new Map<string, Lit[]>();
-  private insts: Inst[] = [];
-  private extra: ((p: Palette, hot: string | null) => void)[] = [];
+  private hot: string | null = null;
+  private readonly parts: Paintable[] = [];
 
   /** `aliases[id]` = other hotspot ids that light up together with `id` (e.g. the whole rack). */
   constructor(
@@ -191,16 +287,9 @@ export class Highlighter {
     private readonly aliases: Record<string, readonly string[]> = {},
   ) {}
 
-  addMats(id: string, mats: MeshStandardMaterial[], base?: (p: Palette) => Color): void {
-    const list = this.mats.get(id) ?? [];
-    for (const m of mats) list.push(base ? { mat: m, base } : { mat: m });
-    this.mats.set(id, list);
-  }
-  addInst(...i: Inst[]): void {
-    this.insts.push(...i);
-  }
-  onApply(fn: (p: Palette, hot: string | null) => void): void {
-    this.extra.push(fn);
+  add<P extends Paintable>(part: P): P {
+    this.parts.push(part);
+    return part;
   }
 
   set(id: string, on: boolean): void {
@@ -210,19 +299,19 @@ export class Highlighter {
   }
 
   apply(): void {
-    const p = this.ctx.palette;
-    const k = dk(p) ? 0.5 : 0.32;
     const set = this.hot ? new Set([this.hot, ...(this.aliases[this.hot] ?? [])]) : null;
-    for (const [id, list] of this.mats)
-      for (const l of list) {
-        if (l.base) l.mat.emissive.copy(l.base(p));
-        else l.mat.emissive.setRGB(0, 0, 0);
-        if (set?.has(id)) l.mat.emissive.copy(p.highlight).multiplyScalar(k);
-      }
-    for (const i of this.insts) i.paint(p, set);
-    for (const f of this.extra) f(p, this.hot);
+    for (const i of this.parts) i.paint(this.ctx.palette, set);
     this.ctx.invalidate();
   }
+}
+
+/** An invisible box that makes a region of a merged mesh pickable for one hotspot. */
+export function pickBox(ctx: Ctx, parent: Object3D, id: string, size: readonly [number, number, number], at: readonly [number, number, number]): Mesh {
+  const m = new Mesh(ctx.track(new BoxGeometry(...size)), ctx.track(new MeshBasicMaterial({ visible: false })));
+  m.position.set(...at);
+  parent.add(m);
+  ctx.picker.add(m, { id });
+  return m;
 }
 
 /* ───────────────────────── hotspots & cards ───────────────────────── */
@@ -415,10 +504,10 @@ export function crossHotspots(ctx: Ctx, own: readonly string[], anchor: Vec3Like
   }
 }
 
-/* ───────────────────────── floor ───────────────────────── */
+/* ───────────────────────── floor & shadows ───────────────────────── */
 
-/** A square grid of short segments fading out radially, plus a soft contact shadow. */
-export function floor(ctx: Ctx, radius: number, step: number, y = 0): { group: Object3D[]; apply(p: Palette): void } {
+/** A square grid of short segments fading out radially (the studio floor catches the shadows). */
+export function floor(ctx: Ctx, radius: number, step: number, y = 0, cx = 0, cz = 0): { object: Object3D; apply(p: Palette): void } {
   const pos: number[] = [];
   const fade: number[] = [];
   const pieces = 14;
@@ -428,7 +517,7 @@ export function floor(ctx: Ctx, radius: number, step: number, y = 0): { group: O
       for (const t of [i / pieces, (i + 1) / pieces]) {
         const x = ax + (bx2 - ax) * t;
         const z = az + (bz - az) * t;
-        pos.push(x, y, z);
+        pos.push(cx + x, y, cz + z);
         const r = Math.hypot(x, z) / radius;
         fade.push(Math.max(0, 1 - r * r) ** 1.6);
       }
@@ -443,166 +532,204 @@ export function floor(ctx: Ctx, radius: number, step: number, y = 0): { group: O
   const lm = ctx.track(new LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, toneMapped: false }));
   const lines = new LineSegments(g, lm);
   lines.renderOrder = -2;
-  const tex = ctx.track(radialTexture(256));
-  const sm = ctx.track(new MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false }));
-  const shadow = new Mesh(ctx.track(new PlaneGeometry(radius * 1.5, radius * 1.1)), sm);
-  shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = y + 0.002;
-  shadow.renderOrder = -1;
-  for (const o of [lines, shadow]) {
-    o.updateMatrix();
-    o.matrixAutoUpdate = false;
-  }
+  lines.matrixAutoUpdate = false;
   return {
-    group: [lines, shadow],
+    object: lines,
     apply(p) {
-      const c = mix(p.grid, p.fg, dk(p) ? 0.1 : 0.05);
-      const a = dk(p) ? 0.6 : 0.85;
+      const c = p.grid;
       const attr = g.getAttribute('color') as Float32BufferAttribute;
-      for (let i = 0; i < fade.length; i++) attr.setXYZW(i, c.r, c.g, c.b, (fade[i] ?? 0) * a);
+      for (let i = 0; i < fade.length; i++) attr.setXYZW(i, c.r, c.g, c.b, (fade[i] ?? 0) * (dk(p) ? 0.75 : 0.6));
       attr.needsUpdate = true;
-      sm.color.copy(dk(p) ? p.flow : p.fg);
-      sm.opacity = dk(p) ? 0.07 : 0.09;
     },
   };
 }
 
-/* ───────────────────────── tray-front texture atlas ───────────────────────── */
+/**
+ * Tighten the studio key light's shadow map around the part a step shows, so contact shadows stay
+ * crisp from a 6 m row of cabinets down to a 7 cm package. No-op without shadows (low quality).
+ */
+export function focusShadow(ctx: Ctx, centre: Vec3Like, extent: number): void {
+  const key = ctx.scene.getObjectByName('studio-lights')?.children.find((c): c is DirectionalLight => c instanceof DirectionalLight);
+  if (!key?.castShadow) return;
+  const c = toVec3(centre, _p);
+  key.position.set(c.x - extent * 0.8, c.y + extent * 1.35, c.z + extent * 0.45);
+  key.target.position.copy(c);
+  key.shadow.normalBias = extent * 0.004;
+  const cam = key.shadow.camera;
+  cam.left = cam.bottom = -extent;
+  cam.right = cam.top = extent;
+  cam.near = extent * 0.02;
+  cam.far = extent * 5;
+  cam.updateProjectionMatrix();
+}
+
+/* ───────────────────────── rack-front texture atlas ───────────────────────── */
 
 export const ATLAS_ROWS = ['compute', 'switch', 'power', 'mgmt', 'blank', 'net', 'rear', 'rear-power'] as const;
 export type FrontKind = (typeof ATLAS_ROWS)[number];
-const ROW_H = 64;
+const ROW_H = 128;
+const ATLAS = 1024;
 
-/**
- * Grayscale front-panel patterns (vents, ports, PSU fans, handles) multiplied with the material
- * colour, so they follow the theme. One 512 × 512 canvas, one row per front type.
- */
-export function frontAtlas(ctx: Ctx) {
-  return ctx.track(
-    canvasTexture(512, 512, (g, w) => {
-      g.fillStyle = 'rgba(255,255,255,1)';
-      g.fillRect(0, 0, w, 512);
-      const dark = (a: number) => `rgba(0,0,0,${a})`;
-      const lite = (a: number) => `rgba(255,255,255,${a})`;
-      const rect = (x: number, y: number, ww: number, hh: number, a: number) => {
-        g.fillStyle = dark(a);
-        g.fillRect(x, y, ww, hh);
-      };
-      const vents = (x0: number, y0: number, x1: number, y1: number, pitch = 7, a = 0.34) => {
-        for (let x = x0; x < x1 - 3; x += pitch) for (let y = y0; y < y1 - 3; y += pitch) rect(x, y, pitch - 3, pitch - 3, a);
-      };
-      const bevel = (y0: number) => {
-        rect(0, y0, w, 2, 0.25);
-        rect(0, y0 + ROW_H - 3, w, 3, 0.3);
-        rect(0, y0, 3, ROW_H, 0.3);
-        rect(w - 3, y0, 3, ROW_H, 0.3);
-      };
-      // compute: handle, NIC cages, vents, SSD bays
-      let y = 0;
-      rect(10, y + 14, 10, 36, 0.45);
-      for (let i = 0; i < 4; i++) {
-        rect(40 + i * 46, y + 16, 38, 32, 0.55);
-        g.fillStyle = lite(0.35);
-        g.fillRect(44 + i * 46, y + 22, 30, 8);
-      }
-      vents(232, y + 12, 400, y + 54);
-      for (let i = 0; i < 4; i++) rect(410 + i * 22, y + 12, 16, 40, 0.42);
-      rect(492, y + 14, 10, 36, 0.45);
-      bevel(y);
-      // switch: vents with a management port block
-      y = ROW_H;
-      rect(10, y + 14, 10, 36, 0.45);
-      vents(34, y + 12, 220, y + 54, 7, 0.3);
-      rect(232, y + 20, 48, 24, 0.5);
-      vents(292, y + 12, 480, y + 54, 7, 0.3);
-      rect(492, y + 14, 10, 36, 0.45);
-      bevel(y);
-      // power shelf: six PSUs with fans
-      y = ROW_H * 2;
-      for (let i = 0; i < 6; i++) {
-        const x = 6 + i * 84;
-        rect(x, y + 6, 80, 52, 0.12);
-        g.strokeStyle = dark(0.45);
-        g.lineWidth = 3;
+/** Front panels of every tray type in full colour (repainted for each theme), one row per type. */
+export function frontAtlas(ctx: Ctx): { tex: CanvasTexture; paint(p: Palette): void } {
+  const tex = ctx.track(canvasTexture(ATLAS, ATLAS, () => {}));
+  tex.anisotropy = 8;
+  return {
+    tex,
+    paint(p) {
+      const g = (tex.image as HTMLCanvasElement).getContext('2d');
+      if (!g) return;
+      const css = (c: Color) => c.getStyle();
+      const ink = css(mix(T.ink(p), p.bg, dk(p) ? 0.55 : 0));
+      const paper = css(dk(p) ? mix(p.fg, p.bg, 0.08) : WHITE);
+      const gold = css(T.data(p));
+      const box = (x: number, y: number, w: number, h: number, c: string, r = 0) => {
+        g.fillStyle = c;
         g.beginPath();
-        g.arc(x + 22, y + 32, 15, 0, Math.PI * 2);
-        g.stroke();
+        g.roundRect(x, y, w, h, r);
+        g.fill();
+      };
+      const dot = (x: number, y: number, r: number, c: string) => {
+        g.fillStyle = c;
         g.beginPath();
-        g.arc(x + 22, y + 32, 6, 0, Math.PI * 2);
-        g.stroke();
-        vents(x + 44, y + 14, x + 76, y + 52, 6, 0.32);
-      }
-      bevel(y);
-      // management switch: rows of small ports
-      y = ROW_H * 3;
-      for (let r = 0; r < 2; r++) for (let i = 0; i < 24; i++) rect(30 + i * 15 + (i >= 12 ? 8 : 0), y + 14 + r * 20, 11, 14, 0.55);
-      vents(420, y + 12, 500, y + 54, 7, 0.3);
-      bevel(y);
-      // blank panel: perforation
-      y = ROW_H * 4;
-      vents(8, y + 8, 504, y + 58, 9, 0.18);
-      bevel(y);
-      // network switch: dense OSFP cages
-      y = ROW_H * 5;
-      for (let r = 0; r < 2; r++) for (let i = 0; i < 16; i++) rect(14 + i * 30, y + 10 + r * 24, 24, 18, 0.55);
-      bevel(y);
-      // tray rear (seen from behind): blind-mate NVLink connector blocks, the busbar clip and the
-      // two coolant quick-disconnects
-      y = ROW_H * 6;
-      const conn = (x0: number) => {
-        for (let i = 0; i < 2; i++) {
-          const x = x0 + i * 74;
-          rect(x, y + 12, 66, 40, 0.5);
-          g.fillStyle = lite(0.28);
-          for (let r = 0; r < 3; r++) for (let c = 0; c < 10; c++) g.fillRect(x + 5 + c * 6, y + 18 + r * 11, 3, 6);
+        g.arc(x, y, r, 0, Math.PI * 2);
+        g.fill();
+      };
+      const row = (k: FrontKind, face: Color) => {
+        const y = ATLAS_ROWS.indexOf(k) * ROW_H;
+        box(0, y, ATLAS, ROW_H, css(face));
+        box(0, y, ATLAS, 9, css(mix(face, WHITE, 0.32)));
+        box(0, y + ROW_H - 12, ATLAS, 12, css(mix(face, deep(p), 0.35)));
+        return y;
+      };
+      const vents = (x0: number, x1: number, y: number, c: string) => {
+        for (let r = 0; r < 5; r++) for (let x = x0 + (r % 2) * 8; x < x1; x += 16) dot(x, y + 28 + r * 17, 5.2, c);
+      };
+      const handles = (y: number) => {
+        for (const x of [12, ATLAS - 40]) {
+          box(x, y + 22, 28, 80, paper, 6);
+          box(x + 9, y + 34, 10, 56, ink, 4);
         }
       };
-      conn(20);
-      conn(344);
-      rect(232, y + 8, 48, 48, 0.2);
-      rect(246, y + 12, 20, 40, 0.6);
-      for (const cx of [196, 316]) {
-        g.fillStyle = dark(0.55);
-        g.beginPath();
-        g.arc(cx, y + 32, 12, 0, Math.PI * 2);
-        g.fill();
-        g.fillStyle = lite(0.3);
-        g.beginPath();
-        g.arc(cx, y + 32, 5, 0, Math.PI * 2);
-        g.fill();
+      // Compute tray: four network cages, vents, eight SSD carriers.
+      const blue = T.compute(p);
+      let y = row('compute', blue);
+      handles(y);
+      for (let i = 0; i < 4; i++) {
+        box(58 + i * 104, y + 24, 92, 74, ink, 5);
+        box(66 + i * 104, y + 34, 76, 26, css(mix(blue, WHITE, 0.55)), 3);
+        box(66 + i * 104, y + 70, 14, 14, gold, 2);
       }
-      bevel(y);
-      // power-shelf rear: AC inlets, the busbar clip and exhaust grilles
-      y = ROW_H * 7;
+      vents(494, 704, y, css(mix(blue, deep(p), 0.55)));
+      for (let i = 0; i < 8; i++) {
+        box(722 + i * 31, y + 24, 24, 74, css(mix(blue, WHITE, 0.62)), 4);
+        box(728 + i * 31, y + 32, 12, 36, ink, 2);
+        box(728 + i * 31, y + 78, 12, 10, i % 3 ? css(T.substrate(p)) : gold, 2);
+      }
+      // NVLink switch tray: wide vents around a management block.
+      const indigo = T.nvlink(p);
+      y = row('switch', indigo);
+      handles(y);
+      vents(62, 400, y, css(mix(indigo, deep(p), 0.55)));
+      vents(632, 972, y, css(mix(indigo, deep(p), 0.55)));
+      box(416, y + 24, 192, 74, ink, 6);
+      for (let i = 0; i < 6; i++) box(428 + i * 29, y + 36, 22, 22, css(mix(indigo, WHITE, 0.5)), 3);
+      for (let i = 0; i < 6; i++) box(428 + i * 29, y + 72, 22, 12, i % 2 ? gold : css(mix(indigo, WHITE, 0.25)), 2);
+      // Power shelf: six supplies with a fan each.
+      const amber = T.power(p);
+      y = row('power', amber);
       for (let i = 0; i < 6; i++) {
-        rect(16 + i * 34, y + 18, 24, 28, 0.5);
-        g.fillStyle = lite(0.3);
-        g.fillRect(21 + i * 34, y + 24, 14, 6);
+        const x = 8 + i * 169;
+        box(x, y + 14, 160, 98, css(mix(amber, WHITE, 0.4)), 8);
+        dot(x + 48, y + 63, 38, ink);
+        g.strokeStyle = css(mix(amber, WHITE, 0.55));
+        g.lineWidth = 5;
+        for (let b = 0; b < 6; b++) {
+          const a = (b * Math.PI) / 3;
+          g.beginPath();
+          g.moveTo(x + 48 + Math.cos(a) * 10, y + 63 + Math.sin(a) * 10);
+          g.lineTo(x + 48 + Math.cos(a + 0.5) * 32, y + 63 + Math.sin(a + 0.5) * 32);
+          g.stroke();
+        }
+        dot(x + 48, y + 63, 9, paper);
+        box(x + 98, y + 28, 50, 38, ink, 5);
+        box(x + 98, y + 78, 14, 14, css(T.substrate(p)), 3);
+        box(x + 120, y + 78, 28, 14, css(mix(amber, deep(p), 0.45)), 3);
       }
-      rect(232, y + 8, 48, 48, 0.2);
-      rect(246, y + 12, 20, 40, 0.6);
-      vents(300, y + 12, 500, y + 54, 7, 0.3);
-      bevel(y);
-    }),
-  );
+      // Management switch: two rows of small ports on steel.
+      const steel = T.steel(p);
+      y = row('mgmt', steel);
+      for (let r = 0; r < 2; r++) for (let i = 0; i < 24; i++) box(40 + i * 32 + (i >= 12 ? 14 : 0), y + 24 + r * 42, 24, 32, r === 1 && i % 5 === 0 ? gold : ink, 3);
+      vents(850, 1000, y, css(mix(steel, deep(p), 0.4)));
+      // Blank panel: perforated ink.
+      const inkC = T.ink(p);
+      y = row('blank', mix(inkC, WHITE, 0.08));
+      for (let r = 0; r < 7; r++) for (let x = 22 + (r % 2) * 14; x < 1004; x += 28) dot(x, y + 22 + r * 14, 3.4, css(mix(inkC, WHITE, 0.3)));
+      // Scale-out switch: two dense rows of optical cages with link lights.
+      y = row('net', inkC);
+      for (let r = 0; r < 2; r++)
+        for (let i = 0; i < 16; i++) {
+          box(20 + i * 62, y + 16 + r * 50, 52, 30, css(mix(indigo, WHITE, 0.35)), 4);
+          box(20 + i * 62 + 8, y + 24 + r * 50, 36, 8, ink, 2);
+          box(20 + i * 62, y + 48 + r * 50, 12, 7, (i + r) % 3 ? gold : css(T.substrate(p)), 1);
+        }
+      // Tray rear: four blind-mate NVLink connectors, the busbar clip, two coolant couplings.
+      y = row('rear', steel);
+      for (const x of [34, 176, 700, 842]) {
+        box(x, y + 20, 128, 84, css(indigo), 8);
+        for (let r = 0; r < 4; r++) for (let c = 0; c < 9; c++) box(x + 9 + c * 12.6, y + 30 + r * 17, 7, 10, css(mix(indigo, WHITE, 0.6)), 1);
+      }
+      box(462, y + 14, 100, 98, css(amber), 8);
+      box(494, y + 24, 36, 78, ink, 4);
+      for (const [x, c] of [
+        [376, T.cold(p)],
+        [648, T.hot(p)],
+      ] as const) {
+        dot(x, y + 63, 36, ink);
+        dot(x, y + 63, 26, css(c));
+        dot(x, y + 63, 10, paper);
+      }
+      // Power-shelf rear: mains inlets, busbar clip, exhaust.
+      y = row('rear-power', mix(amber, WHITE, 0.25));
+      for (let i = 0; i < 6; i++) {
+        box(24 + i * 68, y + 30, 54, 62, ink, 8);
+        box(38 + i * 68, y + 44, 8, 22, paper, 1);
+        box(56 + i * 68, y + 44, 8, 22, paper, 1);
+      }
+      box(462, y + 14, 100, 98, css(amber), 8);
+      box(494, y + 24, 36, 78, ink, 4);
+      vents(590, 1000, y, css(mix(amber, deep(p), 0.5)));
+      tex.needsUpdate = true;
+    },
+  };
 }
 
-/** A front plate (facing +z) whose UVs select one atlas row. */
-export function frontPlate(ctx: Ctx, kind: FrontKind, w: number, h: number): PlaneGeometry {
-  const g = new PlaneGeometry(w, h);
+/** A front bezel (outward = +z, back face at z = 0) whose front shows one atlas row and whose sides take its edge colour. */
+export function frontBox(kind: FrontKind, w: number, h: number, t: number): BufferGeometry {
+  const g = new BoxGeometry(w, h, t).translate(0, 0, t / 2);
   const row = ATLAS_ROWS.indexOf(kind);
-  const v1 = 1 - (row * ROW_H) / 512;
-  const v0 = 1 - ((row + 1) * ROW_H) / 512;
+  const v1 = 1 - (row * ROW_H) / ATLAS - 0.003;
+  const v0 = 1 - ((row + 1) * ROW_H) / ATLAS + 0.003;
   const uv = g.getAttribute('uv') as Float32BufferAttribute;
-  for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) > 0.5 ? v1 - 0.002 : v0 + 0.002);
-  uv.needsUpdate = true;
-  return ctx.track(g);
+  const nor = g.getAttribute('normal');
+  for (let i = 0; i < uv.count; i++) {
+    if (nor.getZ(i) > 0.5) uv.setY(i, uv.getY(i) > 0.5 ? v1 : v0);
+    else uv.setXY(i, 0.004, (v0 + v1) / 2);
+  }
+  return g;
 }
 
 /* ───────────────────────── camera poses ───────────────────────── */
 
 const _pa = new Vector3();
 const _pb = new Vector3();
+
+/** Camera `dist` away from `target`, `az`° to the right of the front (+z) and `el`° up. */
+export function orbit(target: readonly [number, number, number], az: number, el: number, dist: number): CameraPose {
+  const a = (az * Math.PI) / 180;
+  const e = (el * Math.PI) / 180;
+  return { target: [...target], position: [target[0] + dist * Math.cos(e) * Math.sin(a), target[1] + dist * Math.sin(e), target[2] + dist * Math.cos(e) * Math.cos(a)] };
+}
 
 /** The same view direction and target with the camera distance multiplied by `f`. */
 export function zoomPose(p: CameraPose, f: number): CameraPose {
@@ -678,11 +805,6 @@ export function placeLabels(labs: readonly PlacedLabel[], portrait: boolean): vo
 }
 
 /* ───────────────────────── small utils ───────────────────────── */
-
-export const smoothstep = (a: number, b: number, x: number) => {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
 
 export function v3(x: number, y: number, z: number): Vector3 {
   return new Vector3(x, y, z);

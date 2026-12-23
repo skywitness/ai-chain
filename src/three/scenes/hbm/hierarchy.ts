@@ -1,41 +1,38 @@
 /**
- * hbm / variant "hierarchy" — the memory-hierarchy tower under a GPU compute block. Six tiers top →
- * bottom: registers, SRAM caches, HBM, DDR/LPDDR, SSD, HDD. Three log-scale encodings, all
- * order-of-magnitude illustrations (示意, no product figures):
- *   - slab width     = capacity (wider = more);
- *   - left bars      = access latency (a dot travels each bar out and back: longer = slower);
- *   - right pipes    = bandwidth (particle density and speed grow with bandwidth).
- * Step 「記憶體牆」 dims everything except HBM and DDR (same latency class, very different
- * bandwidth) and shows weights + KV cache streaming from HBM into the GPU for every token.
- * Three layouts: landscape; a compact one for narrow landscape stages (phones at 4:3), and a
- * narrower, taller one for portrait stages. Reduced motion: static dotted streams.
+ * hbm / variant "hierarchy" — the memory hierarchy as a tiered display stand. The GPU stands on the top
+ * landing; every step below holds one kind of memory: registers, SRAM caches, HBM, DDR/LPDDR, SSD, HDD.
+ * Each step is one row of a chart, all on log scales and order-of-magnitude only (示意, no product figures):
+ *   - platform width (middle) = capacity;
+ *   - rod (left)              = access latency, a signal dot runs out and back: longer = slower;
+ *   - lane (right)            = bandwidth, length and dot density grow with bandwidth.
+ * Names and values sit on the step's front face, so the hardware on the treads stays uncovered.
+ * Step 「記憶體牆」 dims everything except HBM and DDR (same latency class, very different bandwidth) and
+ * shows weights + KV cache streaming from HBM into the GPU for every token.
+ * Three layouts: landscape, a compact one for phones at 4:3 and a tall one for portrait stages.
  */
 import {
   BoxGeometry,
+  BufferGeometry,
   Color,
   CylinderGeometry,
+  Euler,
   Float32BufferAttribute,
-  BufferGeometry,
   Group,
   InstancedMesh,
   LineBasicMaterial,
   LineSegments,
   Matrix4,
   Mesh,
-  MeshBasicMaterial,
   MeshStandardMaterial,
-  PlaneGeometry,
-  Quaternion,
-  Vector3,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { addStudioLights } from '../../core/lights';
 import { scaleCount } from '../../core/quality';
 import type { CameraPose, CardContent, LabelHandle, Palette, SceneCameraSpec, SceneContext, SceneInstance } from '../../core/types';
-import { radialTexture } from '../../kit/canvasTex';
-import { GlowSprites } from '../../kit/GlowSprites';
 import { PathFlow, type FlowPath } from '../../kit/PathFlow';
-import { buildFloorGrid, fadeToBg } from './shared';
+import { Looks, buildFloor, dampRim, exact, orbit, partColors, plate, setMatrix, type PartColors } from '../cowos/common';
+import { paintGpu, skin } from '../cowos/textures';
 import { crossLink, HOTSPOT_TEXT, LINKS, resumeFocus, STACK_PART_STEP } from './links';
 
 /* ───────────────────────── tiers (log10 values: 數量級示意) ───────────────────────── */
@@ -43,7 +40,7 @@ import { crossLink, HOTSPOT_TEXT, LINKS, resumeFocus, STACK_PART_STEP } from './
 interface Tier {
   id: string;
   name: string;
-  /** Shorter name for the compact (narrow landscape) layout. */
+  /** Shorter name for narrow stages. */
   short?: string;
   where: string;
   /** log10 bytes */
@@ -64,6 +61,7 @@ const TIERS: readonly Tier[] = [
   { id: 'ssd', name: 'SSD', where: '伺服器內的快閃儲存', cap: 13.5, bw: 10.4, lat: -4.3, capText: '數十 TB', bwText: '數十 GB/s', latText: '數十 µs' },
   { id: 'hdd', name: 'HDD', where: '儲存伺服器', cap: 15.3, bw: 8.4, lat: -2.3, capText: 'PB 級', bwText: '數百 MB/s', latText: '數 ms' },
 ];
+const SRAM_I = 1;
 const HBM_I = 2;
 const DDR_I = 3;
 const LAT = { min: -10, max: -2 }; // 0.1 ns … 10 ms
@@ -79,70 +77,207 @@ const BW_TICKS: readonly [number, string][] = [
   [12, '1 TB/s'],
   [15, '1 PB/s'],
 ];
+const norm = (v: number, r: { min: number; max: number }) => Math.min(1, Math.max(0, (v - r.min) / (r.max - r.min)));
+
+/* ───────────────────────── layouts ───────────────────────── */
 
 interface Lay {
-  row: number;
-  top: number;
+  /** Step height and depth. */
+  rise: number;
+  tread: number;
+  /** Half the width of the stand. */
+  half: number;
+  /** Where the rods (left) and lanes (right) start, and their longest length. */
   xb: number;
   barMax: number;
+  /** Platform widths at the ends of the capacity scale. */
   wMin: number;
   wMax: number;
 }
-const LAND: Lay = { row: 0.86, top: 4.5, xb: 2.8, barMax: 3.2, wMin: 0.9, wMax: 4.5 };
-/**
- * Narrow stages share one arrangement: tier label = short name + capacity on the slab, latency and
- * bandwidth values beside their bars, the column headings flanking the GPU block, no axis ticks.
- * Portrait (phones, 4:5) gives it tall rows in a compact world scale (the host's portrait pose);
- * compact (narrow landscape stages, e.g. phones at 4:3) squeezes the rows under its own pose
- * (COMP_POSE).
- */
-const PORT: Lay = { row: 1.3, top: 6.5, xb: 1.3, barMax: 0.89, wMin: 0.38, wMax: 1.65 };
-const COMP: Lay = { row: 1.0, top: 5.0, xb: 2.0, barMax: 1.5, wMin: 0.55, wMax: 2.5 };
-const COMP_POSE: CameraPose = { position: [0.4, 3.35, 11.3], target: [0, 2.55, 0] };
 type Mode = 'land' | 'comp' | 'port';
-const LAYOUTS: Record<Mode, Lay> = { land: LAND, comp: COMP, port: PORT };
-const modeFor = (s: { width: number; aspect: number }): Mode => (s.aspect < 0.9 ? 'port' : s.width < 560 ? 'comp' : 'land');
+const LAYOUTS: Record<Mode, Lay> = {
+  land: { rise: 0.76, tread: 0.74, half: 5.8, xb: 2.5, barMax: 3.1, wMin: 0.9, wMax: 4.5 },
+  comp: { rise: 0.8, tread: 0.68, half: 4.2, xb: 1.85, barMax: 2.2, wMin: 0.8, wMax: 3.3 },
+  port: { rise: 0.96, tread: 0.86, half: 3.3, xb: 1.45, barMax: 1.72, wMin: 0.7, wMax: 2.55 },
+};
+const LANDING = 1.3; // depth of the top landing
+const modeFor = (s: { width: number; aspect: number }): Mode => (s.aspect < 0.95 ? 'port' : s.width < 560 ? 'comp' : 'land');
 
 export const HIER_CAMERA: SceneCameraSpec = {
-  position: [1.0, 3.7, 14.2],
-  target: [0, 2.45, 0],
-  fov: 34,
-  minDistance: 5,
-  maxDistance: 26,
-  minPolar: 0.7,
-  maxPolar: 1.75,
+  ...orbit([0, 2.38, 0], 4, 22, 21, 24),
+  minDistance: 6,
+  maxDistance: 30,
+  minPolar: 0.5,
+  maxPolar: 1.5,
   minAzimuth: -0.95,
   maxAzimuth: 0.95,
-  // Same distance as the main pose (ctx.setPose scales portrait poses by that ratio); the wider
-  // FOV leaves a margin above the GPU block and below the scale note.
-  portrait: { position: [0.5, 4.25, 14.1], target: [0, 3.6, 0], fov: 39.5 },
+  portrait: orbit([0, 3.3, 0], 6, 22, 21.4, 28),
+};
+const POSES: Record<Mode, readonly [home: CameraPose | null, wall: CameraPose]> = {
+  land: [null, orbit([0.05, 3.6, -0.4], 5, 21, 15.6, 24)],
+  comp: [orbit([0, 2.75, 0], 4, 20, 15.2, 24), orbit([0, 2.75, 0], 4, 20, 15.2, 24)],
+  port: [null, orbit([0, 3.3, 0], 6, 22, 21.4, 28)],
 };
 
-const norm = (v: number, r: { min: number; max: number }) => Math.min(1, Math.max(0, (v - r.min) / (r.max - r.min)));
+/* ───────────────────────── colours ───────────────────────── */
 
-const tierColor = (i: number, p: Palette, out: Color): Color => {
+const WHITE = new Color(1, 1, 1);
+const mix = (a: Color, b: Color, k: number) => a.clone().lerp(b, k);
+
+/** One hue per tier; the same parts wear the same hue in the chip scenes (cache blue, HBM pink). */
+const tierColor = (i: number, p: Palette): Color => {
   switch (i) {
     case 0:
-      return out.copy(p.seg['ai-accelerators']).lerp(p.fg, 0.22);
+      return p.seg['ai-accelerators'].clone();
     case 1:
-      return out.copy(p.seg['ai-accelerators']);
+      return p.seg['servers-systems'].clone();
     case 2:
-      return out.copy(p.seg['memory-storage']);
+      return p.seg['memory-storage'].clone();
     case 3:
-      return out.copy(p.seg['memory-storage']).lerp(p.muted, 0.5);
-    // The far tiers (storage) are toned down so the eye stays on the memory tiers near the GPU.
+      return mix(p.seg['memory-storage'], WHITE, 0.4);
     case 4:
-      return out.copy(p.seg['servers-systems']).lerp(p.muted, 0.22);
+      return p.seg['datacenter-infra'].clone();
     default:
-      return out.copy(p.seg['datacenter-infra']).lerp(p.muted, 0.45);
+      return mix(p.seg['networking-optics'], p.muted, 0.45);
   }
 };
 
-const m4 = new Matrix4();
-const v3 = new Vector3();
-const s3 = new Vector3();
-const qX = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), Math.PI / 2);
-const qI = new Quaternion();
+/* ───────────────────────── merged models ───────────────────────── */
+
+type Ink = (p: Palette, c: PartColors) => Color;
+
+/** Collects simple solids, each with a colour rule, into one mesh whose vertex colours follow the theme. */
+class Model {
+  private parts: BufferGeometry[] = [];
+  private inks: [count: number, ink: Ink][] = [];
+  private frame = new Matrix4();
+
+  /** Everything added by `fn` is placed in this frame. */
+  at(x: number, y: number, z: number, tilt: number, fn: () => void): void {
+    this.frame.makeRotationFromEuler(new Euler(tilt, 0, 0)).setPosition(x, y, z);
+    fn();
+    this.frame.identity();
+  }
+  add(g: BufferGeometry, ink: Ink): void {
+    const n = g.index ? g.toNonIndexed() : g;
+    if (n !== g) g.dispose();
+    n.applyMatrix4(this.frame);
+    this.parts.push(n);
+    this.inks.push([n.getAttribute('position').count, ink]);
+  }
+  /** A box standing on y; `r` rounds its edges. */
+  box(w: number, h: number, d: number, x: number, y: number, z: number, ink: Ink, r = 0): void {
+    this.add((r ? new RoundedBoxGeometry(w, h, d, 1, r) : new BoxGeometry(w, h, d)).translate(x, y + h / 2, z), ink);
+  }
+  disc(r: number, h: number, x: number, y: number, z: number, ink: Ink, seg = 32): void {
+    this.add(new CylinderGeometry(r, r, h, seg).translate(x, y + h / 2, z), ink);
+  }
+  build(): { geo: BufferGeometry; paint(p: Palette): void } {
+    const geo = mergeGeometries(this.parts) ?? new BufferGeometry();
+    this.parts.forEach((g) => g.dispose());
+    const total = this.inks.reduce((n, [c]) => n + c, 0);
+    const col = new Float32BufferAttribute(new Float32Array(total * 3), 3);
+    geo.setAttribute('color', col);
+    const { inks } = this;
+    return {
+      geo,
+      paint(p) {
+        const c = partColors(p);
+        let k = 0;
+        for (const [n, ink] of inks) {
+          const { r, g, b } = ink(p, c);
+          for (const end = k + n; k < end; k++) col.setXYZ(k, r, g, b);
+        }
+        col.needsUpdate = true;
+      },
+    };
+  }
+}
+
+const SLAB_H = 0.1;
+/** The platform (its width is the capacity) and the hardware on it. Origin: middle of the tread. */
+function tierModel(i: number, w: number, d: number): Model {
+  const m = new Model();
+  const main: Ink = (p) => tierColor(i, p);
+  const deep: Ink = (p, c) => mix(tierColor(i, p), c.silicon, 0.3);
+  const light: Ink = (p) => mix(tierColor(i, p), WHITE, 0.45);
+  const ink: Ink = (_p, c) => c.silicon;
+  const gold: Ink = (_p, c) => c.gold;
+  const steel: Ink = (_p, c) => mix(c.solder, WHITE, 0.35);
+  m.box(w, SLAB_H, d, 0, 0, 0, deep, 0.03);
+  const y = SLAB_H;
+  /** `n` things side by side, evenly spread over the platform. */
+  const spread = (n: number, fn: (x: number, cell: number) => void) => {
+    const cell = (w - 0.12) / n;
+    for (let k = 0; k < n; k++) fn(-w / 2 + 0.06 + (k + 0.5) * cell, cell);
+  };
+  switch (i) {
+    case 0: // registers: a few tiny cells
+      spread(6, (x, cell) => {
+        for (const z of [-0.14, 0.14]) m.box(cell * 0.66, 0.11, cell * 0.66, x, y, z * (d / 0.62), light, 0.012);
+      });
+      break;
+    case 1: // SRAM: cache blocks with bit lines
+      spread(4, (x, cell) => {
+        for (const z of [-0.145, 0.145]) {
+          m.box(cell * 0.84, 0.13, d * 0.38, x, y, z * (d / 0.62), main, 0.015);
+          for (const k of [-0.25, 0, 0.25]) m.box(0.018, 0.006, d * 0.3, x + k * cell * 0.8, y + 0.13, z * (d / 0.62), light);
+        }
+      });
+      break;
+    case 2: // HBM: layered stacks on a dark base die
+      spread(4, (x, cell) => {
+        const s = Math.min(cell * 0.84, d * 0.86);
+        m.box(s, 0.04, s, x, y, 0, ink);
+        for (let k = 0; k < 7; k++) {
+          m.box(s * 0.96, 0.012, s * 0.96, x, y + 0.04 + k * 0.038, 0, (_p, c) => mix(c.hbm, c.silicon, 0.7));
+          m.box(s, 0.026, s, x, y + 0.052 + k * 0.038, 0, k === 6 ? light : main);
+        }
+        m.box(s * 0.92, 0.004, s * 0.1, x, y + 0.306, 0, ink);
+      });
+      break;
+    case 3: // DDR: upright memory modules
+      for (const z of [-0.17, 0.14])
+        spread(3, (x, cell) => {
+          const mw = cell * 0.88;
+          m.box(mw + 0.05, 0.07, 0.12, x, y, z, ink);
+          m.box(mw, 0.3, 0.035, x, y + 0.02, z, (_p, c) => c.abf);
+          m.box(mw * 0.94, 0.03, 0.04, x, y + 0.075, z, gold);
+          for (let k = 0; k < 6; k++) m.box(mw * 0.115, 0.14, 0.03, x + ((k - 2.5) * mw) / 6.4, y + 0.14, z + 0.025, ink);
+        });
+      break;
+    case 4: // SSD: flash drives leaning back
+      spread(4, (x, cell) => {
+        const mw = cell * 0.86;
+        m.box(mw * 0.7, 0.16, 0.12, x, y, -0.12, ink);
+        m.at(x, y + 0.02, 0.24, 0.62, () => {
+          m.box(mw, 0.06, 0.5, 0, 0, -0.25, main, 0.02);
+          m.box(mw * 0.84, 0.012, 0.2, 0, 0.056, -0.33, (_p) => WHITE.clone());
+          m.box(mw * 0.5, 0.004, 0.035, -mw * 0.12, 0.068, -0.37, ink);
+          m.box(mw * 0.32, 0.004, 0.035, -mw * 0.21, 0.068, -0.3, ink);
+          for (const k of [-0.27, 0, 0.27]) m.box(mw * 0.2, 0.02, 0.13, k * mw, 0.056, -0.12, ink);
+          m.box(mw * 0.6, 0.03, 0.03, 0, 0.015, 0.012, gold);
+        });
+      });
+      break;
+    default: // HDD: open drives with platter, spindle and arm
+      spread(4, (x, cell) => {
+        const mw = cell * 0.86;
+        const R = Math.min(mw * 0.4, 0.23);
+        m.box(mw * 0.7, 0.18, 0.12, x, y, -0.14, ink);
+        m.at(x, y + 0.02, 0.26, 0.62, () => {
+          m.box(mw, 0.08, 0.56, 0, 0, -0.28, deep, 0.025);
+          m.box(mw * 0.92, 0.006, 0.51, 0, 0.078, -0.28, ink);
+          m.disc(R, 0.03, 0, 0.084, -0.32, steel, 40);
+          m.disc(R * 0.3, 0.02, 0, 0.114, -0.32, main, 24);
+          m.disc(R * 0.12, 0.03, 0, 0.114, -0.32, ink, 16);
+          m.disc(0.04, 0.05, mw * 0.36, 0.084, -0.07, gold, 16);
+          m.add(new BoxGeometry(0.035, 0.012, R * 1.25).translate(0, 0, -R * 0.62).rotateY(0.72).translate(mw * 0.36, 0.128, -0.07), gold);
+        });
+      });
+  }
+  return m;
+}
 
 export function createHierarchyScene(ctx: SceneContext): SceneInstance {
   const { scene, labels, hotspots } = ctx;
@@ -150,81 +285,97 @@ export function createHierarchyScene(ctx: SceneContext): SceneInstance {
   root.name = 'hbm-hierarchy';
   scene.add(root);
   const lights = addStudioLights(scene, ctx.palette);
+  const looks = new Looks(ctx);
+  const floor = buildFloor(ctx, 12, 0.75);
+  root.add(floor.group);
   let mode: Mode = modeFor(ctx.size);
   let L = LAYOUTS[mode];
   let step = 0;
-  const dim = TIERS.map(() => 0);
-  const hot = TIERS.map(() => 0);
   let wallK = 0; // step 「記憶體牆」 extras (0..1)
+  const dimOf = (i: number) => (i === HBM_I || i === DDR_I ? 0 : wallK);
 
-  const yOf = (i: number) => L.top - i * L.row;
+  const N = TIERS.length;
+  /** Row 0 is the landing, row i + 1 holds tier i. Tops, front edges and tread middles. */
+  const top = (row: number) => (N + 1 - row) * L.rise;
+  const front = (row: number) => LANDING + row * L.tread - (LANDING + N * L.tread) / 2;
+  const mid = (row: number) => (row ? front(row) - L.tread / 2 : front(0) - LANDING / 2);
   const wOf = (t: Tier) => L.wMin + norm(t.cap, CAP) * (L.wMax - L.wMin);
-  const dOf = (t: Tier) => 0.62 + 0.24 * (wOf(t) / L.wMax) * 3;
-  const latLen = (t: Tier) => Math.max(0.08, norm(t.lat, LAT) * L.barMax);
-  const bwLen = (t: Tier) => Math.max(0.08, norm(t.bw, BW) * L.barMax);
-  const bottomY = () => yOf(TIERS.length - 1);
-  // (Compact rows are tight: the GPU row sits a little higher to keep its labels clear.)
-  const gpuY = () => L.top + L.row * (mode === 'comp' ? 1.12 : 0.95);
+  const latLen = (t: Tier) => Math.max(0.1, norm(t.lat, LAT) * L.barMax);
+  const bwLen = (t: Tier) => Math.max(0.1, norm(t.bw, BW) * L.barMax);
+  const laneD = (t: Tier) => 0.14 + 0.36 * norm(t.bw, BW);
 
-  /* ───────── floor ───────── */
-  const grid = buildFloorGrid(9, 0.6);
-  const gridMat = ctx.track(new LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, toneMapped: false }));
-  const floor = new LineSegments(ctx.track(grid.geometry), gridMat);
-  root.add(floor);
-  const shadowMat = ctx.track(
-    new MeshBasicMaterial({ map: ctx.track(radialTexture(256)), transparent: true, depthWrite: false, toneMapped: false }),
-  );
-  const shadow = new Mesh(ctx.track(new PlaneGeometry(13, 7)), shadowMat);
-  shadow.rotation.x = -Math.PI / 2;
-  root.add(shadow);
-
-  /* ───────── decade grid (vertical lines behind the bars) ───────── */
-  const tickGeo = ctx.track(new BufferGeometry());
-  const tickMat = ctx.track(new LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, toneMapped: false }));
-  const ticks = new LineSegments(tickGeo, tickMat);
-  root.add(ticks);
-
-  /* ───────── tiers: slabs (one mesh each), latency bars, bandwidth pipes ───────── */
-  const slabMats = TIERS.map(() => ctx.track(new MeshStandardMaterial({ roughness: 0.42, metalness: 0.15 })));
-  const slabs = TIERS.map((_, i) => {
-    const m = new Mesh(undefined, slabMats[i]!);
+  /* ───────── meshes (made once; layouts only swap their geometry) ───────── */
+  const lit = (group: string, hot: string, roughness: number, metalness: number) =>
+    looks.add(new MeshStandardMaterial({ vertexColors: true, roughness, metalness }), group, hot, () => new Color(1, 1, 1));
+  const solid = (mat: MeshStandardMaterial) => {
+    const m = new Mesh<BufferGeometry, MeshStandardMaterial>(new BufferGeometry(), mat);
     root.add(m);
     return m;
-  });
-  const barMat = ctx.track(new MeshStandardMaterial({ roughness: 0.45, metalness: 0.1 }));
-  const bars = new InstancedMesh(ctx.track(new BoxGeometry(1, 1, 1)), barMat, TIERS.length);
-  bars.setColorAt(0, new Color());
-  root.add(bars);
-  ctx.track({ dispose: () => bars.dispose() });
-  const pipeMat = ctx.track(
-    new MeshStandardMaterial({ transparent: true, opacity: 0.3, depthWrite: false, roughness: 0.2, metalness: 0.05 }),
-  );
-  const pipes = new InstancedMesh(ctx.track(new CylinderGeometry(1, 1, 1, 28, 1, true)), pipeMat, TIERS.length);
-  pipes.setColorAt(0, new Color());
-  pipes.renderOrder = 4;
-  root.add(pipes);
-  ctx.track({ dispose: () => pipes.dispose() });
-  const pipeR = (t: Tier) => 0.07 + 0.075 * norm(t.bw, BW);
+  };
+  const painters: ((p: Palette) => void)[] = [];
+  const stand = solid(lit('stand', '', 0.62, 0.02));
+  const rows = TIERS.map((t, i) => solid(lit(`t${i}`, t.id, 0.45, 0.12)));
 
-  /* ───────── GPU compute block ───────── */
-  const gpuMat = ctx.track(new MeshStandardMaterial({ roughness: 0.35, metalness: 0.3 }));
-  const gpu = new Mesh(ctx.track(new RoundedBoxGeometry(1.25, 0.26, 1.0, 3, 0.06)), gpuMat);
+  const unit = ctx.track(new BoxGeometry(1, 1, 1));
+  const strips = () => {
+    const mat = ctx.track(new MeshStandardMaterial({ roughness: 0.45, metalness: 0.08 }));
+    const m = new InstancedMesh(unit, mat, N);
+    m.setColorAt(0, new Color());
+    root.add(m);
+    ctx.track({ dispose: () => m.dispose() });
+    return m;
+  };
+  const rods = strips();
+  const lanes = strips();
+
+  // The GPU: a package leaning on a stand, so its floorplan faces the reader.
+  const gpu = new Group();
   root.add(gpu);
-  const glows = ctx.track(new GlowSprites({ count: 2, theme: ctx.theme }));
-  root.add(glows.object);
+  const gpuBody = new Mesh<BufferGeometry, MeshStandardMaterial>(new BufferGeometry(), lit('gpu', 'gpu', 0.5, 0.08));
+  const gpuSkin = skin(ctx, 1024, 776, paintGpu);
+  const dieMat = looks.add(new MeshStandardMaterial({ map: gpuSkin.tex, roughness: 0.4, metalness: 0.2 }), 'gpu', 'gpu', () => new Color(1, 1, 1));
+  const TILT = 0.62;
+  const die = new Mesh(ctx.track(plate(1.25, 0.95, 0.09, 0.03, 0.012)), dieMat);
+  const lean = new Group();
+  lean.rotation.x = TILT;
+  lean.position.set(0, 0.06, 0.48);
+  die.position.set(0, 0.1, -0.62);
+  lean.add(die);
+  gpu.add(gpuBody, lean);
+  {
+    const m = new Model();
+    const ink: Ink = (_p, c) => c.silicon;
+    m.box(2.1, 0.07, 1.1, 0, 0, 0, ink, 0.025);
+    m.box(1.2, 0.5, 0.12, 0, 0.05, -0.32, ink);
+    m.at(0, 0.06, 0.48, TILT, () => {
+      m.box(1.9, 0.1, 1.24, 0, 0, -0.62, (_p, c) => c.abf, 0.02);
+      for (let k = 0; k < 9; k++) for (const s of [-1, 1]) m.box(0.09, 0.04, 0.06, -0.72 + k * 0.18, 0.1, -0.62 + s * 0.54, (_p, c) => c.gold);
+      for (let k = 0; k < 5; k++) for (const s of [-1, 1]) m.box(0.06, 0.04, 0.09, s * 0.8, 0.1, -0.98 + k * 0.18, (_p, c) => c.gold);
+    });
+    const b = m.build();
+    gpuBody.geometry = ctx.track(b.geo);
+    painters.push(b.paint);
+  }
+
+  // Scale lines run down the stand like the rules of a chart.
+  const ruleGeo = ctx.track(new BufferGeometry());
+  const ruleMat = ctx.track(new LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, toneMapped: false }));
+  root.add(new LineSegments(ruleGeo, ruleMat));
+  let ruleAlpha: number[] = [];
 
   /* ───────── flows ───────── */
   interface FlowSet {
     flow: PathFlow;
     max: number;
   }
-  let bwFlow: FlowSet | null = null;
+  let laneFlow: FlowSet | null = null;
   let pingFlow: FlowSet | null = null;
   let wallFlow: FlowSet | null = null;
-  const bwTier: number[] = [];
-  const allFlows = () => [bwFlow, pingFlow, wallFlow].filter((f): f is FlowSet => !!f);
+  const laneTier: number[] = [];
+  const allFlows = () => [laneFlow, pingFlow, wallFlow].filter((f): f is FlowSet => !!f);
   const makeFlow = (paths: FlowPath[], max: number, opts: Partial<ConstructorParameters<typeof PathFlow>[0]>): FlowSet => {
-    const flow = new PathFlow({ paths, count: max, theme: ctx.theme, smooth: false, ...opts });
+    // Solid dots on both themes: they run over lit parts, where a glow bleaches to white.
+    const flow = new PathFlow({ paths, count: max, theme: 'light', smooth: false, ...opts });
     flow.setCount(scaleCount(max, ctx.tier, Math.min(max, 12)));
     flow.setReduced(!ctx.animate);
     root.add(flow.object);
@@ -232,227 +383,202 @@ export function createHierarchyScene(ctx: SceneContext): SceneInstance {
   };
 
   /* ───────── labels ───────── */
-  const nameLabels: LabelHandle[] = TIERS.map((t) =>
-    labels.add({ text: `${t.name}・${t.capText}`, align: 'center', priority: 32, hotspot: t.id }),
-  );
-  const latLabels = TIERS.map((t) => labels.add({ text: t.latText, align: 'left', kind: 'tag', priority: 22, hotspot: t.id }));
-  const bwLabels = TIERS.map((t) => labels.add({ text: t.bwText, align: 'right', kind: 'tag', priority: 22, hotspot: t.id }));
-  const hLat = labels.add({ text: '← 存取延遲（越短越快）', align: 'above', kind: 'strong', priority: 36 });
-  const hBw = labels.add({ text: '頻寬（越長越多）→', align: 'above', kind: 'strong', priority: 36 });
-  const hCap = labels.add({ text: '平台寬度＝容量・皆為對數刻度、數量級示意', align: 'below', kind: 'muted', priority: 30 });
-  const gpuLabel = labels.add({ text: 'GPU 運算核心', align: 'right', kind: 'strong', priority: 34, hotspot: 'gpu' });
+  const nameLabels: LabelHandle[] = TIERS.map((t) => labels.add({ text: t.name, align: 'center', priority: 32, hotspot: t.id }));
+  const latLabels = TIERS.map((t) => labels.add({ text: t.latText, align: 'left', kind: 'muted', priority: 22, hotspot: t.id }));
+  const bwLabels = TIERS.map((t) => labels.add({ text: t.bwText, align: 'right', kind: 'muted', priority: 22, hotspot: t.id }));
+  const hLat = labels.add({ text: '', align: 'center', kind: 'strong', priority: 36 });
+  const hBw = labels.add({ text: '', align: 'center', kind: 'strong', priority: 36 });
+  const hCap = labels.add({ text: '', align: 'below', kind: 'muted', priority: 30 });
+  const gpuLabel = labels.add({ text: 'GPU 運算核心', align: 'center', kind: 'strong', priority: 34, hotspot: 'gpu' });
   const tickLabels = [...LAT_TICKS, ...BW_TICKS].map(([, text]) => labels.add({ text, align: 'below', kind: 'tag', priority: 8 }));
-  const wallLat = labels.add({ text: 'HBM 與 DDR 延遲相近', align: 'above', kind: 'strong', priority: 38 });
-  const wallBw = labels.add({ text: 'HBM 頻寬高出一截', align: 'above', kind: 'strong', priority: 38 });
-  const wallFlowLabel = labels.add({ text: '權重＋KV Cache：每個 Token 都要讀一遍', align: 'right', kind: 'default', priority: 39 });
-  /** Short texts (index 1) for the portrait and compact layouts. */
-  const LAT_HEAD = ['← 存取延遲（越短越快）', '← 延遲（越短越快）'] as const;
-  const BW_HEAD = ['頻寬（越長越多）→', '頻寬（越長越多）→'] as const;
-  const CAP_NOTE = ['平台寬度＝容量・皆為對數刻度、數量級示意', '平台寬度＝容量・對數刻度示意'] as const;
-  const WALL_FLOW = ['權重＋KV Cache：每個 Token 都要讀一遍', '權重＋KV Cache'] as const;
-  const WALL_BW = 'HBM 頻寬高出一截';
-  const WALL_LAT = ['HBM 與 DDR 延遲相近', '延遲相近'] as const;
+  const wallLat = labels.add({ text: '', align: 'center', kind: 'strong', priority: 38 });
+  const wallBw = labels.add({ text: 'HBM 頻寬高出一截', align: 'center', kind: 'strong', priority: 38 });
+  const wallNote = labels.add({ text: '', align: 'right', priority: 39 });
 
   /* ───────── layout ───────── */
+  let layoutPaint: ((p: Palette) => void)[] = [];
   const build = () => {
     L = LAYOUTS[mode];
-    const port = mode === 'port';
     const land = mode === 'land';
-    const fy = bottomY() - 0.55;
-    const fs = port ? 0.7 : mode === 'comp' ? 0.8 : 1;
-    floor.position.y = fy;
-    floor.scale.set(fs, 1, 1);
-    shadow.position.y = fy + 0.005;
-    shadow.scale.set(port ? 0.62 : fs, 1, 1);
-
-    TIERS.forEach((t, i) => {
-      const y = yOf(i);
-      const w = wOf(t);
-      const d = dOf(t);
-      slabs[i]!.geometry?.dispose();
-      slabs[i]!.geometry = ctx.track(new RoundedBoxGeometry(w, 0.36, d, 3, 0.06));
-      slabs[i]!.position.set(0, y, 0);
-      const ll = latLen(t);
-      bars.setMatrixAt(i, m4.compose(v3.set(-L.xb - ll / 2, y, 0), qI, s3.set(ll, 0.2, 0.34)));
-      const bl = bwLen(t);
-      const r = pipeR(t);
-      pipes.setMatrixAt(i, m4.compose(v3.set(L.xb + bl / 2, y, 0), qX, s3.set(r, bl, r)));
-      // Portrait rows are tall: the label sits above its slab so the slab width (capacity) shows.
-      nameLabels[i]!.set({
-        text: `${land ? t.name : (t.short ?? t.name)}・${t.capText}`,
-        position: [0, port ? y + 0.18 : y, d / 2 + 0.02],
-        align: port ? 'above' : 'center',
-        offset: port ? [0, 4] : [0, 0],
-      });
-      latLabels[i]!.set({ position: [-L.xb - ll - 0.06, y, 0] });
-      bwLabels[i]!.set({ position: [L.xb + bl + 0.06, y, 0] });
-    });
-    bars.instanceMatrix.needsUpdate = true;
-    pipes.instanceMatrix.needsUpdate = true;
-    bars.boundingSphere = null;
-    pipes.boundingSphere = null;
-
-    gpu.position.set(0, gpuY(), 0);
-    const top = L.top + L.row * 0.62;
-    const by = bottomY() - (mode === 'comp' ? 0.5 : 0.3);
-    const pi = land ? 0 : 1;
-    const zFront = dOf(TIERS[TIERS.length - 1]!) / 2;
-    if (land) {
-      // Column headings above the bars; the GPU label sits above the block, clear of both.
-      hLat.set({ text: LAT_HEAD[0], kind: 'strong', position: [-L.xb - L.barMax / 2, top, 0], align: 'above', offset: [0, 0] });
-      hBw.set({ text: BW_HEAD[0], kind: 'strong', position: [L.xb + L.barMax / 2, top, 0], align: 'above', offset: [0, 0] });
-      gpuLabel.set({ text: 'GPU 運算核心', kind: 'strong', position: [0, gpuY() + 0.13, 0.2], align: 'above', offset: [0, 2] });
-    } else {
-      // Narrow stages: the headings flank the GPU block (a short label sits on the block itself).
-      // (Pixel offsets keep them clear of the GPU label at any stage size.)
-      hLat.set({ text: LAT_HEAD[1], kind: 'default', position: [0, gpuY(), 0.5], align: 'left', offset: [-36, 0] });
-      hBw.set({ text: BW_HEAD[1], kind: 'default', position: [0, gpuY(), 0.5], align: 'right', offset: [36, 0] });
-      gpuLabel.set({ text: 'GPU', kind: 'default', position: [0, gpuY(), 0.52], align: 'center', offset: [0, 0] });
-    }
-    hCap.set({ text: CAP_NOTE[pi], position: [0, by, zFront] });
-    for (const tl of tickLabels) tl.set({ visible: land });
-    [...LAT_TICKS.map(([v]) => -L.xb - norm(v, LAT) * L.barMax), ...BW_TICKS.map(([v]) => L.xb + norm(v, BW) * L.barMax)].forEach(
-      (x, k) => tickLabels[k]!.set({ position: [x, by + 0.05, -0.3] }),
-    );
-    // 「記憶體牆」 callouts above the HBM bar and pipe (the SRAM row above is dimmed then, so its
-    // values are hidden). Narrow stages centre them in their columns on the dimmed SRAM row.
-    const hb = TIERS[HBM_I]!;
-    if (!land) {
-      const lift: [number, number] = [0, port ? -8 : -4]; // clear of the HBM label below
-      wallLat.set({ text: WALL_LAT[1], position: [-L.xb - L.barMax / 2, yOf(1), 0], align: 'center', offset: lift });
-      wallBw.set({ text: WALL_BW, position: [L.xb + L.barMax / 2, yOf(1), 0], align: 'center', offset: lift });
-    } else {
-      // (Lifted a few px so HBM's own values beside the bars keep their place.)
-      wallLat.set({ text: WALL_LAT[0], position: [-L.xb - latLen(hb) / 2, yOf(HBM_I) + 0.14, 0], align: 'above', offset: [0, -5] });
-      wallBw.set({ text: WALL_BW, position: [L.xb + bwLen(hb) * 0.5, yOf(HBM_I) + 0.2, 0], align: 'above', offset: [0, -5] });
-    }
-
-    // Decade grid lines.
-    const pos: number[] = [];
-    const col: number[] = [];
-    const y0 = bottomY() - 0.32;
-    const y1 = L.top + L.row * 0.45;
-    const addLine = (x: number, major: boolean) => {
-      pos.push(x, y0, -0.32, x, y1, -0.32);
-      const a = major ? 1 : 0.45;
-      col.push(1, 1, 1, a, 1, 1, 1, a * 0.25);
+    layoutPaint = [];
+    const put = (mesh: Mesh<BufferGeometry, MeshStandardMaterial>, m: Model) => {
+      mesh.geometry.dispose();
+      const b = m.build();
+      mesh.geometry = b.geo;
+      layoutPaint.push(b.paint);
     };
-    for (let v = LAT.min; v <= LAT.max; v++) addLine(-L.xb - norm(v, LAT) * L.barMax, LAT_TICKS.some(([t]) => t === v));
-    for (let v = BW.min; v <= BW.max; v++) addLine(L.xb + norm(v, BW) * L.barMax, BW_TICKS.some(([t]) => t === v));
-    // Baselines.
-    pos.push(-L.xb, y0, -0.32, -L.xb, y1, -0.32, L.xb, y0, -0.32, L.xb, y1, -0.32);
-    col.push(1, 1, 1, 1, 1, 1, 1, 0.3, 1, 1, 1, 1, 1, 1, 1, 0.3);
-    tickGeo.setAttribute('position', new Float32BufferAttribute(pos, 3));
-    tickGeo.setAttribute('color', new Float32BufferAttribute(col, 4));
-    tickGeo.computeBoundingSphere();
-    tickBase = col.slice();
 
-    // Flows (rebuilt with the layout).
-    for (const f of allFlows()) f.flow.dispose();
-    const bwPaths: FlowPath[] = [];
-    bwTier.length = 0;
+    /* The stand: solid steps in the tier's tint, a bright nosing on every edge, dark side panels. */
+    const paper = (p: Palette) => (p.theme === 'dark' ? mix(p.bg, WHITE, 0.07) : WHITE.clone());
+    const s = new Model();
+    for (let r = 0; r <= N; r++) {
+      const hue = (p: Palette) => tierColor(Math.max(0, r - 1), p);
+      const depth = r ? L.tread : LANDING;
+      const z = mid(r);
+      s.box(2 * L.half, top(r) - 0.05, depth, 0, 0, z, (p) => mix(paper(p), hue(p), p.theme === 'dark' ? 0.2 : 0.4));
+      s.box(2 * L.half, 0.05, depth, 0, top(r) - 0.05, z, (p) => mix(paper(p), hue(p), p.theme === 'dark' ? 0.34 : 0.17));
+      s.box(2 * L.half, 0.055, 0.05, 0, top(r) - 0.055, front(r) + 0.02, (p) => hue(p));
+      for (const side of [-1, 1]) s.box(0.13, top(r) + 0.07, depth + 0.05, side * (L.half + 0.065), 0, z + 0.025, (_p, c) => c.silicon);
+    }
+    put(stand, s);
+
     TIERS.forEach((t, i) => {
-      const y = yOf(i);
+      const r = i + 1;
+      const y = top(r);
+      put(rows[i]!, tierModel(i, wOf(t), L.tread * 0.8));
+      rows[i]!.position.set(0, y, mid(r) + 0.05);
+      rows[i]!.scale.y = 0.86; // keeps the hardware clear of the name on the step behind
+      const ll = latLen(t);
+      setMatrix(rods, i, -L.xb - ll / 2, y + 0.07, mid(r) + 0.05, ll, 0.14, 0.14);
       const bl = bwLen(t);
-      const r = pipeR(t) * 0.45;
+      setMatrix(lanes, i, L.xb + bl / 2, y + 0.04, mid(r) + 0.05, bl, 0.08, laneD(t) * (L.tread / 0.8));
+      const ly = y - L.rise * 0.44;
+      const zf = front(r) + 0.02;
+      nameLabels[i]!.set({ text: `${land ? t.name : (t.short ?? t.name)}・${t.capText}`, position: [0, ly, zf] });
+      // Narrow stages: shorter values at the outer edges, clear of the names.
+      const brief = (s: string) => (land ? s : s.replace(/ ?(級|以上)$/, ''));
+      latLabels[i]!.set({ text: brief(t.latText), ...(land ? { position: [-L.xb, ly, zf], align: 'left', offset: [10, 0] } : { position: [-L.half, ly, zf], align: 'right', offset: [-9, 0] }) });
+      bwLabels[i]!.set({ text: brief(t.bwText), ...(land ? { position: [L.xb, ly, zf], align: 'right', offset: [-10, 0] } : { position: [L.half, ly, zf], align: 'left', offset: [9, 0] }) });
+    });
+    for (const m of [rods, lanes]) {
+      m.instanceMatrix.needsUpdate = true;
+      m.boundingSphere = null;
+    }
+    gpu.position.set(0, top(0), mid(0) + 0.05);
+    gpu.scale.setScalar(land ? 1 : 0.9);
+
+    /* Headings, notes, axis ticks. */
+    const yh = top(0) + (land ? 0.42 : 0.3);
+    const xc = L.xb + L.barMax / 2;
+    hLat.set({ text: land ? '← 存取延遲（越短越快）' : '← 延遲', kind: land ? 'strong' : 'default', position: [-xc, yh, mid(0)] });
+    hBw.set({ text: land ? '頻寬（越長越多）→' : '頻寬 →', kind: land ? 'strong' : 'default', position: [xc, yh, mid(0)] });
+    gpuLabel.set({ text: 'GPU 運算核心', kind: land ? 'strong' : 'default' });
+    hCap.set({ text: land ? '平台寬度＝容量・皆為對數刻度、數量級示意' : '平台寬度＝容量・對數刻度示意', position: [0, 0, front(N) + 0.1] });
+    const xs = [...LAT_TICKS.map(([v]) => -L.xb - norm(v, LAT) * L.barMax), ...BW_TICKS.map(([v]) => L.xb + norm(v, BW) * L.barMax)];
+    xs.forEach((x, k) => tickLabels[k]!.set({ position: [x, 0, front(N) + 0.1], visible: land }));
+
+    /* 「記憶體牆」 callouts use the front faces of the two dimmed steps above HBM. */
+    const onStep = (row: number): number => top(row) - L.rise * 0.44;
+    wallLat.set({ text: land ? 'HBM 與 DDR 延遲相近' : '延遲相近', kind: land ? 'strong' : 'default', position: [-xc, onStep(SRAM_I + 1), front(SRAM_I + 1)] });
+    wallBw.set({ text: land ? 'HBM 頻寬高出一截' : '頻寬較高', kind: land ? 'strong' : 'default', position: [xc, onStep(SRAM_I + 1), front(SRAM_I + 1)] });
+    wallNote.set({ text: land ? '權重＋KV Cache：每個 Token 都要讀一遍' : '權重＋KV Cache', position: [land ? 0.75 : 0.45, onStep(1), front(1) + 0.3], visible: false });
+
+    /* Scale lines down the steps. */
+    const pos: number[] = [];
+    ruleAlpha = [];
+    const rule = (x: number, a: number) => {
+      const seg = (...v: number[]) => {
+        pos.push(...v);
+        ruleAlpha.push(a, a);
+      };
+      const e = 0.006;
+      for (let r = 1; r <= N; r++) {
+        seg(x, top(r) + e, front(r) - L.tread, x, top(r) + e, front(r) - 0.01);
+        seg(x, top(r) - 0.06, front(r) + e, x, r < N ? top(r + 1) : 0, front(r) + e);
+      }
+    };
+    for (let v = LAT.min; v <= LAT.max; v++) rule(-L.xb - norm(v, LAT) * L.barMax, v === LAT.min ? 0.75 : LAT_TICKS.some(([k]) => k === v) ? 0.42 : 0.16);
+    for (let v = BW.min; v <= BW.max; v++) rule(L.xb + norm(v, BW) * L.barMax, v === BW.min ? 0.75 : BW_TICKS.some(([k]) => k === v) ? 0.42 : 0.16);
+    ruleGeo.setAttribute('position', new Float32BufferAttribute(pos, 3));
+    ruleGeo.setAttribute('color', new Float32BufferAttribute(new Float32Array(ruleAlpha.length * 4), 4));
+    ruleGeo.computeBoundingSphere();
+
+    /* Flows (rebuilt with the layout). */
+    for (const f of allFlows()) f.flow.dispose();
+    const lanePaths: FlowPath[] = [];
+    laneTier.length = 0;
+    TIERS.forEach((t, i) => {
+      const y = top(i + 1) + 0.12;
       const k = norm(t.bw, BW);
-      for (const [dy, dz] of [
-        [0, 0],
-        [r, r * 0.4],
-        [-r, -r * 0.4],
-      ] as const) {
-        bwPaths.push({ points: [[L.xb + bl, y + dy, dz], [L.xb + 0.02, y + dy, dz]], weight: 0.15 + 2.2 * k * k, speed: 0.25 + 1.6 * k });
-        bwTier.push(i);
+      const spread = laneD(t) * (L.tread / 0.8) * 0.3;
+      for (const dz of k > 0.6 ? [-1, 0, 1] : k > 0.3 ? [-0.6, 0.6] : [0]) {
+        const z = mid(i + 1) + 0.05 + dz * spread;
+        lanePaths.push({ points: [[L.xb + bwLen(t) - 0.05, y, z], [L.xb + 0.05, y, z]], weight: 0.25 + 1.5 * k * k, speed: 0.25 + 1.6 * k });
+        laneTier.push(i);
       }
     });
-    bwFlow = makeFlow(bwPaths, 520, { size: 0.06, sizeVariance: 0.3, speed: 0.75, speedVariance: 0.15, fadeEnds: 0.1, seed: 21 });
-    const pingPaths: FlowPath[] = TIERS.map((t, i) => {
-      const y = yOf(i);
-      const a: [number, number, number] = [-L.xb - 0.03, y, 0.2];
-      const b: [number, number, number] = [-L.xb - latLen(t) + 0.03, y, 0.2];
-      return { points: [a, b, a] };
-    });
-    pingFlow = makeFlow(pingPaths, TIERS.length, { size: 0.15, sizeVariance: 0, speed: 1.1, speedVariance: 0, fadeEnds: 0.02, byLength: false, seed: 4 });
-    pingFlow.flow.setCount(TIERS.length);
-    const yH = yOf(HBM_I) + 0.18;
-    const zH = dOf(hb) / 2 + 0.14;
-    const wallPaths: FlowPath[] = [-0.24, 0, 0.24].map((x) => ({
-      points: [
-        [x, yH, zH],
-        [x * 0.8, yH + 0.4, zH + 0.05],
-        [x * 0.6, gpuY() - 0.5, 0.75],
-        [x * 0.5, gpuY() - 0.12, 0.45],
-      ],
-    }));
-    wallFlow = makeFlow(wallPaths, 150, { size: 0.07, sizeVariance: 0.3, speed: 0.9, speedVariance: 0.2, fadeEnds: 0.12, seed: 8, smooth: true });
-    // On the (dimmed) registers row, leaving the space above HBM to the callouts.
-    wallFlowLabel.set({ text: WALL_FLOW[pi], position: [0.35, yOf(0), dOf(TIERS[0]!) / 2 + 0.3] });
-    applyLook();
+    laneFlow = makeFlow(lanePaths, land ? 210 : 130, { size: land ? 0.075 : 0.09, sizeVariance: 0.15, speed: 0.75, speedVariance: 0.1, fadeEnds: 0.08, seed: 21 });
+    pingFlow = makeFlow(
+      TIERS.map((t, i) => {
+        const y = top(i + 1) + 0.16;
+        const z = mid(i + 1) + 0.14;
+        const a: [number, number, number] = [-L.xb - 0.05, y, z];
+        return { points: [a, [-L.xb - latLen(t) + 0.05, y, z], a] };
+      }),
+      N,
+      { size: land ? 0.15 : 0.17, sizeVariance: 0, speed: 1.1, speedVariance: 0, fadeEnds: 0.02, byLength: false, seed: 4 },
+    );
+    pingFlow.flow.setCount(N);
+    const y0 = top(HBM_I + 1) + SLAB_H + 0.36;
+    const z0 = mid(HBM_I + 1) + 0.05;
+    const y1 = top(0) + 0.5;
+    const z1 = mid(0) + 0.45;
+    const span = (wOf(TIERS[HBM_I]!) - 0.12) / 4;
+    wallFlow = makeFlow(
+      [-1.5, -0.5, 0.5, 1.5].map((k) => ({
+        points: [
+          [k * span, y0, z0],
+          [k * span * 0.96, y0 + (y1 - y0) * 0.42, z0 + 0.3],
+          [k * span * 0.7, y0 + (y1 - y0) * 0.85, z1 + 0.35],
+          [k * span * 0.42, y1, z1],
+        ],
+      })),
+      120,
+      { size: land ? 0.09 : 0.11, sizeVariance: 0.1, speed: 0.9, speedVariance: 0, fadeEnds: 0.06, seed: 8, smooth: true },
+    );
   };
-  let tickBase: number[] = [];
 
   /* ───────── colours ───────── */
-  const cT = new Color();
-  const cA = new Color();
-  const cE = new Color();
   const applyLook = () => {
     const p = ctx.palette;
+    const c = partColors(p);
     const dark = p.theme === 'dark';
     TIERS.forEach((_, i) => {
-      tierColor(i, p, cT);
-      const base = cA.copy(cT).lerp(p.bg, dark ? 0.12 : 0.04);
-      // The self-glow fades with the tier (otherwise dimmed tiers keep shining on dark).
-      const glow = ((dark ? 0.16 : 0.03) + hot[i]! * (dark ? 0.3 : 0.18)) * (1 - 0.9 * dim[i]!);
-      fadeToBg(slabMats[i]!, base, p, dim[i]! * 0.85, cE.copy(cT).multiplyScalar(glow));
-      bars.setColorAt(i, cA.copy(cT).lerp(p.bg, (dark ? 0.3 : 0.38) + dim[i]! * 0.5).lerp(p.highlight, hot[i]! * 0.3));
-      pipes.setColorAt(i, cA.copy(cT).lerp(p.bg, dim[i]! * 0.7));
-      const muted = dim[i]! > 0.5;
-      // Dimmed tiers drop their names: their rows host the 「記憶體牆」 callouts and flow label.
-      nameLabels[i]!.set({ kind: muted ? 'muted' : 'default', swatch: muted ? '' : cT.getStyle(), visible: !muted });
-      latLabels[i]!.set({ visible: !muted });
-      bwLabels[i]!.set({ visible: !muted });
+      const hue = tierColor(i, p);
+      const d = dimOf(i);
+      looks.dim(`t${i}`, d * 0.62);
+      const fade = mix(p.bg, hue, dark ? 0.24 : 0.3);
+      rods.setColorAt(i, mix(mix(hue, c.silicon, 0.12), fade, d));
+      lanes.setColorAt(i, mix(mix(hue, c.silicon, 0.12), fade, d));
+      // Dimmed tiers drop their names and values: their steps carry the 「記憶體牆」 callouts.
+      const on = d < 0.5;
+      nameLabels[i]!.set({ swatch: hue.getStyle(), visible: on });
+      latLabels[i]!.set({ visible: on });
+      bwLabels[i]!.set({ visible: on });
     });
-    if (bars.instanceColor) bars.instanceColor.needsUpdate = true;
-    if (pipes.instanceColor) pipes.instanceColor.needsUpdate = true;
-    pipeMat.opacity = dark ? 0.3 : 0.32;
-    barMat.color.setRGB(1, 1, 1);
-    fadeToBg(gpuMat, cA.copy(p.seg['ai-accelerators']).lerp(p.bg, dark ? 0.15 : 0.05), p, 0, cT.copy(p.seg['ai-accelerators']).multiplyScalar(dark ? 0.35 : 0.08));
-    glows.set(0, gpu.position, 2.2, p.seg['ai-accelerators'], dark ? 0.45 : 0.22);
-    glows.set(1, [0, yOf(HBM_I), 0], 3.6, p.seg['memory-storage'], wallK * (dark ? 0.32 : 0.18));
-    // Flows.
-    bwFlow?.flow.recolor((k) => {
-      const i = bwTier[k] ?? 0;
-      return tierColor(i, p, new Color()).lerp(p.fg, dark ? 0.25 : 0).lerp(p.bg, dim[i]! * 0.8);
-    });
-    pingFlow?.flow.recolor((i) => cA.copy(p.highlight).lerp(p.bg, dim[i]! * 0.8).clone());
-    wallFlow?.flow.recolor(() => p.seg['memory-storage'].clone().lerp(p.fg, dark ? 0.3 : 0));
-    for (const f of allFlows()) f.flow.setTheme(p.theme);
-    bwFlow?.flow.setSize(dark ? 0.065 : 0.05);
-    pingFlow?.flow.setSize(dark ? 0.17 : 0.13);
-    wallFlow?.flow.setSize(dark ? 0.08 : 0.065);
-    wallFlow?.flow.setOpacity(wallK);
-    if (wallFlow) wallFlow.flow.object.visible = wallK > 0.01;
-    // Ticks.
-    const tc = cA.copy(p.fg).lerp(p.bg, dark ? 0.72 : 0.7);
-    const attr = tickGeo.getAttribute('color') as Float32BufferAttribute | undefined;
-    if (attr) {
-      for (let k = 0; k < attr.count; k++) attr.setXYZW(k, tc.r, tc.g, tc.b, (tickBase[k * 4 + 3] ?? 0) * (dark ? 0.75 : 0.9));
-      attr.needsUpdate = true;
+    for (const m of [rods, lanes]) if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    looks.paint();
+
+    laneFlow?.flow.recolor((k) => mix(WHITE, mix(p.bg, tierColor(laneTier[k] ?? 0, p), 0.3), dimOf(laneTier[k] ?? 0)));
+    pingFlow?.flow.recolor((i) => mix(c.power, mix(p.bg, c.power, 0.25), dimOf(i)));
+    wallFlow?.flow.recolor(() => mix(c.hbm, dark ? WHITE : c.silicon, dark ? 0.3 : 0.08));
+    if (wallFlow) {
+      wallFlow.flow.setOpacity(wallK);
+      wallFlow.flow.object.visible = wallK > 0.01;
     }
-    grid.recolor(p.grid.clone().lerp(p.fg, dark ? 0.08 : 0.04), dark ? 0.5 : 0.7);
-    shadowMat.color.copy(dark ? p.flow : p.fg);
-    shadowMat.opacity = dark ? 0.06 : 0.07;
-    wallLat.set({ visible: wallK > 0.5 });
-    wallBw.set({ visible: wallK > 0.5 });
-    // (Compact rows leave no room for it above the callouts; the step caption says the same.)
-    wallFlowLabel.set({ visible: wallK > 0.5 && mode !== 'comp' });
-    gpuLabel.set({ swatch: p.css['seg-ai-accelerators'] ?? '' });
+    const attr = ruleGeo.getAttribute('color') as Float32BufferAttribute;
+    ruleAlpha.forEach((a, k) => attr.setXYZW(k, p.fg.r, p.fg.g, p.fg.b, a * (dark ? 0.6 : 0.55)));
+    attr.needsUpdate = true;
+    const wall = wallK > 0.5;
+    wallLat.set({ visible: wall });
+    wallBw.set({ visible: wall });
+    // (Compact steps leave no room for it beside the arcs; the caption says the same.)
+    wallNote.set({ visible: wall && mode !== 'comp' });
+    // The arcs into the GPU run over its name: it steps aside.
+    gpuLabel.set({
+      swatch: p.css['seg-ai-accelerators'] ?? '',
+      position: [wall ? (mode === 'land' ? 0.75 : 0.45) : 0, top(0) - L.rise * 0.46, front(0) + 0.02],
+      align: wall ? 'right' : 'center',
+    });
     ctx.invalidate();
   };
 
   const applyPalette = (p: Palette) => {
     lights.apply(p);
-    glows.setTheme(p.theme);
+    dampRim(lights);
+    floor.apply(p);
+    gpuSkin.paint(p);
+    for (const f of [...painters, ...layoutPaint]) f(p);
     applyLook();
   };
 
@@ -463,7 +589,7 @@ export function createHierarchyScene(ctx: SceneContext): SceneInstance {
     const c: CardContent = {
       title: t.id === 'hbm-stack' ? 'HBM（高頻寬記憶體）' : (txt?.label ?? t.name),
       subtitle: t.where,
-      swatch: tierColor(i, ctx.palette, new Color()).getStyle(),
+      swatch: tierColor(i, ctx.palette).getStyle(),
       items: [
         { label: '存取延遲', meta: `${t.latText}（示意）` },
         { label: '頻寬', meta: `${t.bwText}（示意）` },
@@ -482,40 +608,26 @@ export function createHierarchyScene(ctx: SceneContext): SceneInstance {
     }
     return c;
   };
-  const hotTw = new Map<number, { cancel(): void }>();
   TIERS.forEach((t, i) => {
-    const y = () => yOf(i);
     hotspots.register(t.id, {
-      object: slabs[i]!,
-      anchor: slabs[i]!,
-      pose: { position: [0.6, y() + 1.0, 8.6], target: [0, y(), 0] },
+      object: rows[i]!,
+      anchor: rows[i]!,
+      pose: exact(ctx, orbit([0, top(i + 1), mid(i + 1)], 5, 24, mode === 'land' ? 13 : 12, 24)),
       card: () => cardFor(i),
-      onHighlight: (on) => {
-        hotTw.get(i)?.cancel();
-        const from = hot[i]!;
-        hotTw.set(
-          i,
-          ctx.tween.run(
-            (k) => {
-              hot[i] = from + ((on ? 1 : 0) - from) * k;
-              applyLook();
-            },
-            { duration: 200, fade: true },
-          ),
-        );
-      },
+      onHighlight: (on) => looks.heat(t.id, on),
     });
   });
   const tierOf = ({ instanceId }: { instanceId?: number }) => (instanceId !== undefined ? (TIERS[instanceId]?.id ?? null) : null);
-  ctx.picker.add(bars, { id: tierOf });
-  ctx.picker.add(pipes, { id: tierOf });
+  ctx.picker.add(rods, { id: tierOf });
+  ctx.picker.add(lanes, { id: tierOf });
   hotspots.register('gpu', {
     object: gpu,
     anchor: gpu,
+    onHighlight: (on) => looks.heat('gpu', on),
     card: () => {
       const txt = HOTSPOT_TEXT.get('gpu');
       const c: CardContent = { title: txt?.label ?? 'GPU', swatch: ctx.palette.css['seg-ai-accelerators'] ?? '' };
-      c.body = '運算核心從上方的暫存器與 SRAM 取資料最快；資料一旦要從 HBM 以下的層級搬上來，就得等待更久、能搬的量也更少。';
+      c.body = '運算核心從晶片內的暫存器與 SRAM 取資料最快；資料一旦要從 HBM 以下的層級搬上來，就得等待更久、能搬的量也更少。';
       const link = LINKS['gpu'];
       if (link) {
         c.href = link[0];
@@ -528,38 +640,35 @@ export function createHierarchyScene(ctx: SceneContext): SceneInstance {
 
   /* ───────── steps ───────── */
   let dimTween: { cancel(): void } | null = null;
-  // A gentle move-in: HBM's bandwidth value at the pipe end must stay on stage at ~700 px wide.
-  const wallPose = (): CameraPose => ({ position: [0.4, yOf(HBM_I) + 1.07, 13.2], target: [0.15, (yOf(HBM_I) + yOf(DDR_I)) / 2 + 0.45, 0] });
+  let camTween: { cancel(): void } | null = null;
+  const poseFor = (): CameraPose => {
+    const pose = POSES[mode][step === 6 ? 1 : 0];
+    return pose ? exact(ctx, pose) : exact(ctx, ctx.homePose);
+  };
+  const move = (opts?: { duration: number }) => {
+    camTween?.cancel();
+    camTween = ctx.setPose(poseFor(), opts);
+  };
   const goStep = (i: number) => {
     step = i;
-    const wall = step === 6;
     dimTween?.cancel();
-    const from = dim.slice();
-    const wFrom = wallK;
+    const from = wallK;
+    const to = step === 6 ? 1 : 0;
     dimTween = ctx.tween.run(
       (k) => {
-        TIERS.forEach((_, j) => {
-          const to = wall && j !== HBM_I && j !== DDR_I ? 1 : 0;
-          dim[j] = from[j]! + (to - from[j]!) * k;
-        });
-        wallK = wFrom + ((wall ? 1 : 0) - wFrom) * k;
+        wallK = from + (to - from) * k;
         applyLook();
       },
       { duration: 700, fade: true },
     );
-    ctx.setPose(poseFor(), first ? { duration: 0 } : undefined);
+    move(first ? { duration: 0 } : undefined);
     first = false;
   };
-  /**
-   * Landscape moves in on the HBM / DDR pair for 「記憶體牆」; portrait and compact already frame
-   * the whole (narrow) tower, and the dimming carries the focus there.
-   */
-  const poseFor = (): CameraPose => (mode === 'comp' ? COMP_POSE : step === 6 && mode === 'land' ? wallPose() : ctx.homePose);
   let first = true; // the first step is applied as a cut (no fly-in on load)
 
   build();
   applyPalette(ctx.palette);
-  labels.setMax(ctx.quality === 'low' ? 16 : 34);
+  labels.setMax(ctx.quality === 'low' ? 20 : 34);
   resumeFocus(ctx);
 
   return {
@@ -573,8 +682,8 @@ export function createHierarchyScene(ctx: SceneContext): SceneInstance {
       for (const f of allFlows()) f.flow.setReduced(!animate);
     },
     onQuality(_q, tier) {
-      for (const f of [bwFlow, wallFlow]) f?.flow.setCount(scaleCount(f.max, tier, 12));
-      labels.setMax(tier.maxLabels <= 12 ? 16 : 34);
+      for (const f of [laneFlow, wallFlow]) f?.flow.setCount(scaleCount(f.max, tier, 12));
+      labels.setMax(tier.maxLabels <= 12 ? 20 : 34);
     },
     onPalette(p) {
       applyPalette(p);
@@ -584,14 +693,18 @@ export function createHierarchyScene(ctx: SceneContext): SceneInstance {
       if (next === mode) return;
       mode = next;
       build();
-      ctx.setPose(poseFor());
+      applyPalette(ctx.palette);
+      move({ duration: 0 });
     },
     dispose() {
       dimTween?.cancel();
-      hotTw.forEach((tw) => tw.cancel());
+      camTween?.cancel();
+      looks.dispose();
       for (const f of allFlows()) f.flow.dispose();
+      for (const m of [stand, ...rows]) m.geometry.dispose();
       root.removeFromParent();
       lights.group.removeFromParent();
     },
   };
 }
+

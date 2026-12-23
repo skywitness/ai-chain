@@ -1,14 +1,15 @@
 ---
 /**
- * 「趨勢速覽」 panel at the top of a trend article: time range (with a time bar), confidence with its
- * rationale, and impact with the affected segments.
+ * 「趨勢速覽」 at the top of a trend article: time range, impact and confidence in one row; below it the reason for the
+ * confidence and the segments the trend touches. (The drawing of the kind stands in the title band.)
  *   <TrendSummary trend={view} rationale={d.confidenceRationale} />
  */
-import Badge from '../ui/Badge.astro';
 import HorizonBar from './HorizonBar.astro';
+import Meter from './Meter.astro';
+import SegArt from './SegArt.astro';
 import { segmentMeta } from '../../lib/collections';
 import { segmentHref } from '../../lib/paths';
-import { CONFIDENCE_META, HORIZON_META, IMPACT_META, categoryMeta, yearsLabel, type TrendView } from './trend-meta';
+import { CONFIDENCE_META, HORIZON_META, categoryMeta, yearsLabel, type TrendView } from './trend-meta';
 
 interface Props {
   trend: TrendView;
@@ -18,48 +19,54 @@ interface Props {
 const { trend: t, rationale, class: className } = Astro.props;
 const cat = categoryMeta(t.category);
 const hz = t.horizon ? HORIZON_META[t.horizon] : undefined;
-const conf = t.confidence ? CONFIDENCE_META[t.confidence] : undefined;
-const imp = t.impact ? IMPACT_META[t.impact] : undefined;
 const y = t.horizonYears;
 const axis: [number, number] = [Math.min(2025, (y?.[0] ?? 2026) - 1), Math.max(2032, (y?.[1] ?? 2031) + 1)];
 const segs = t.relatedSegments.map((s) => segmentMeta(s)).filter((s): s is NonNullable<typeof s> => !!s);
 ---
 
-<section class:list={['ts', className]} style={`--tc: ${cat.color}`} aria-label="趨勢速覽">
-  <div class="ts__cell">
-    <p class="ts__label">時間範圍</p>
-    <p class="ts__value">
-      {hz ? hz.label : '—'}
-      {y && <span class="ts__years">{yearsLabel(y)}</span>}
-    </p>
-    {y && <HorizonBar years={y} axis={axis} color={cat.color} />}
-  </div>
-  <div class="ts__cell">
-    <p class="ts__label">信心程度</p>
-    <p class="ts__value">
-      {conf ? <Badge tone={conf.tone} size="m">{conf.label}</Badge> : '—'}
-      {conf && <span class="ts__hint">{conf.hint}</span>}
-    </p>
-    {rationale && <p class="ts__text">{rationale}</p>}
-  </div>
-  <div class="ts__cell">
-    <p class="ts__label">影響程度</p>
-    <p class="ts__value">{imp ? <Badge tone={imp.tone} size="m">{imp.label}</Badge> : '—'}</p>
+<section class:list={['ts', className]} style={`--k: ${cat.color}`} aria-label="趨勢速覽">
+  <dl class="ts__facts">
+    <div class="ts__when">
+      <dt>時間範圍</dt>
+      <dd>
+        {hz ? hz.label : '—'}
+        {y && <span>{yearsLabel(y)}</span>}
+      </dd>
+      {y && <dd class="ts__bar"><HorizonBar years={y} axis={axis} color={cat.color} /></dd>}
+    </div>
+    <div>
+      <dt>影響程度</dt>
+      <dd>{t.impact ? <Meter kind="impact" level={t.impact} size="l" /> : '—'}</dd>
+    </div>
+    <div>
+      <dt>信心程度</dt>
+      <dd>{t.confidence ? <Meter kind="confidence" level={t.confidence} size="l" /> : '—'}</dd>
+    </div>
+  </dl>
+  <div class="ts__notes">
+    {
+      t.confidence && (
+        <div class="ts__why">
+          <h2>信心為什麼是「{CONFIDENCE_META[t.confidence].label}」</h2>
+          <p>{CONFIDENCE_META[t.confidence].hint}。{rationale}</p>
+        </div>
+      )
+    }
     {
       segs.length > 0 && (
-        <>
-          <p class="ts__note">影響的環節</p>
+        <div>
+          <h2>影響的環節</h2>
           <ul class="ts__segs" role="list">
             {segs.map((s) => (
               <li>
-                <a href={segmentHref(s.id)} style={`--sc: ${s.color}`} title={s.title}>
-                  <i aria-hidden="true" />
-                  {s.short}
+                <a href={segmentHref(s.id)} style={`--k: var(--hue-${s.id})`} title={s.title}>
+                  <SegArt id={s.id} />
+                  <span>{s.short}</span>
                 </a>
               </li>
             ))}
           </ul>
-        </>
+        </div>
       )
     }
   </div>
@@ -68,73 +75,50 @@ const segs = t.relatedSegments.map((s) => segmentMeta(s)).filter((s): s is NonNu
 <style>
   .ts {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
-    gap: 0;
-    border: 1px solid var(--c-border);
-    border-block-start: 3px solid var(--tc);
-    border-radius: var(--radius-l);
-    background: var(--c-bg-elev);
-    box-shadow: var(--shadow-1);
-    overflow: hidden;
+    gap: var(--space-5);
   }
-  .ts__cell {
-    display: grid;
-    align-content: start;
-    gap: var(--space-2);
-    padding: var(--space-4) var(--space-5);
-    min-width: 0;
-    border-block-end: 1px solid var(--c-border);
-  }
-  @media (min-width: 760px) {
-    .ts {
-      grid-template-columns: 1fr 1.35fr 1fr;
-    }
-    .ts__cell {
-      border-block-end: 0;
-    }
-    .ts__cell + .ts__cell {
-      border-inline-start: 1px solid var(--c-border);
-    }
-  }
-  .ts__cell:last-child {
-    border-block-end: 0;
-  }
+  .ts dl,
+  .ts dd,
   .ts p {
     margin: 0;
   }
-  .ts__label {
-    font-size: var(--fs-xs);
-    font-weight: var(--fw-semibold);
-    letter-spacing: var(--tracking-wide);
+  .ts__facts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4) var(--space-6);
+  }
+  .ts__when {
+    grid-column: 1 / -1;
+  }
+  .ts dt {
+    margin-block-end: var(--space-1);
     color: var(--c-fg-muted);
   }
-  .ts__value {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2) var(--space-3);
-    font-size: var(--fs-l);
+  .ts__when dd:not(.ts__bar) {
+    font-size: var(--fs-2xl);
     font-weight: var(--fw-bold);
-    line-height: 1.4;
-  }
-  .ts__years {
+    line-height: 1.2;
     font-variant-numeric: tabular-nums;
-    font-weight: var(--fw-semibold);
+  }
+  .ts__when dd > span {
+    margin-inline-start: 0.35em;
+  }
+  .ts__bar {
+    margin-block-start: var(--space-3) !important;
+  }
+  .ts__notes {
+    display: grid;
+    gap: var(--space-5) var(--space-7);
+  }
+  .ts__notes h2 {
+    margin-block-end: var(--space-2);
+    font-size: var(--fs-m);
+  }
+  .ts__why {
+    max-width: 44em;
+  }
+  .ts__why p {
     color: var(--c-fg-muted);
-  }
-  .ts__hint {
-    font-size: var(--fs-s);
-    font-weight: var(--fw-regular);
-    color: var(--c-fg-muted);
-  }
-  .ts__text {
-    font-size: var(--fs-s);
-    line-height: 1.75;
-    color: var(--c-fg);
-  }
-  .ts__note {
-    font-size: var(--fs-xs);
-    color: var(--c-fg-subtle);
   }
   .ts__segs {
     display: flex;
@@ -145,26 +129,50 @@ const segs = t.relatedSegments.map((s) => segmentMeta(s)).filter((s): s is NonNu
     list-style: none;
   }
   .ts__segs a {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4em;
-    min-block-size: 2rem;
-    padding: 0 0.7em;
-    border: 1px solid var(--c-border);
-    border-radius: var(--radius-pill);
-    background: var(--c-bg);
+    display: grid;
+    inline-size: 7rem;
+    overflow: hidden;
+    border-radius: var(--radius-m);
+    background: color-mix(in oklab, var(--k) var(--room-tint), var(--room-base));
     color: var(--c-fg);
     font-size: var(--fs-s);
+    font-weight: var(--fw-semibold);
+    text-align: center;
     text-decoration: none;
   }
-  .ts__segs a:hover {
-    border-color: color-mix(in srgb, var(--sc) 60%, var(--c-border));
-    background: color-mix(in srgb, var(--sc) 8%, var(--c-bg));
+  .ts__segs a > :global(svg) {
+    padding: 0.4rem 0.4rem 0;
   }
-  .ts__segs i {
-    inline-size: 0.35em;
-    block-size: 0.9em;
-    border-radius: 1px;
-    background: var(--sc);
+  .ts__segs span {
+    padding-block: 0.35rem;
+    background: color-mix(in oklab, var(--k) calc(var(--room-tint) + 14%), var(--room-base));
+  }
+  .ts__segs a:hover span {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  /* phones: four tiles as two pairs, not three and one */
+  @media (max-width: 559px) {
+    .ts__segs:has(> li:nth-child(4):last-child) {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .ts__segs:has(> li:nth-child(4):last-child) a {
+      inline-size: auto;
+    }
+  }
+  @media (min-width: 760px) {
+    .ts__facts {
+      /* first column as wide as the one of the notes below */
+      grid-template-columns: calc((100% - var(--space-7)) * 6 / 11) repeat(2, minmax(0, 1fr));
+      column-gap: var(--space-7);
+    }
+    .ts__when {
+      grid-column: auto;
+    }
+    .ts__notes {
+      grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+      margin-block-start: var(--space-3);
+    }
   }
 </style>

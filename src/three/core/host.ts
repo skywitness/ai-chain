@@ -20,6 +20,7 @@ import { prefersReducedMotion, watchReducedMotion } from './motion';
 import { PickerImpl } from './picking';
 import { Governor, TIERS, higherQuality, lowerQuality } from './quality';
 import { createRenderer } from './renderer';
+import { applyStudio, type Studio } from './studio';
 import { createRng } from './rng';
 import { readPalette, watchTheme } from './theme';
 import { TweenEngine, toVec3 } from './tween';
@@ -90,6 +91,7 @@ export class SceneHost {
   private readonly view: HTMLElement;
   private canvas: HTMLCanvasElement | null = null;
   private renderer: WebGLRenderer | null = null;
+  private studio: Studio | null = null;
   private camera = new PerspectiveCamera(40, 16 / 9, 0.1, 200);
   private controls: ControlsManager | null = null;
   private loop: Loop;
@@ -300,6 +302,9 @@ export class SceneHost {
     const ctx = this.buildContext(this.s);
     this.s.instance = await this.mod.create(ctx as SceneContext<unknown>);
     if (this.disposed) return;
+    this.studio = this.meta.studio
+      ? this.s.bag.track(applyStudio(this.renderer!, scene, this.palette, this.quality, this.meta.studio))
+      : null;
     const steps = this.mod.json.steps ?? [];
     if (steps.length) {
       this.stepIndex = Math.max(0, Math.min(this.stepIndex, steps.length - 1));
@@ -603,6 +608,7 @@ export class SceneHost {
     this.palette = p;
     this.s.materials.apply(p);
     this.s.instance?.onPalette?.(p);
+    this.studio?.apply(p);
     this.invalidate();
   }
 

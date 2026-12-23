@@ -1,6 +1,6 @@
 ---
 /**
- * 大事記: a vertical timeline, newest first (owner: pages-companies).
+ * 大事記: events grouped by year, newest first (owner: pages-companies). The year stands large in the margin.
  *
  *   <Timeline events={d.timeline} />
  */
@@ -21,100 +21,96 @@ interface Props {
 const { events, newestFirst = true } = Astro.props;
 const sorted = [...events].sort((a, b) => (newestFirst ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date)));
 const isoDate = (d: string) => (d.length === 4 ? d : d.length === 7 ? d : d.slice(0, 10));
+/** 「10 月 15 日」 beside the year heading; the whole date stays in the text for screen readers */
+const dayZh = (d: string) => partialDateZh(d).replace(/^\d{4} 年\s?/, '');
+const years = [...new Set(sorted.map((e) => e.date.slice(0, 4)))].map((y) => ({ y, items: sorted.filter((e) => e.date.startsWith(y)) }));
 ---
 
 <ol class="tl" role="list">
   {
-    sorted.map((e) => (
-      <li class:list={['tl__item', `tl__item--${e.kind}`]}>
-        <span class="tl__node" aria-hidden="true" />
-        <p class="tl__when">
-          <time datetime={isoDate(e.date)}>{partialDateZh(e.date)}</time>
-          <span class="tl__kind">{TIMELINE_KIND[e.kind] ?? e.kind}</span>
-        </p>
-        <p class="tl__title">{e.title}</p>
-        {e.detail && <p class="tl__detail">{e.detail}</p>}
-        {e.source && (
-          <p class="tl__src">
-            <a href={e.source.url} rel="noopener noreferrer" target="_blank">
-              {e.source.publisher}
-              <span class="sr-only">：{e.source.title}（另開新視窗）</span>
-            </a>
-          </p>
-        )}
+    years.map(({ y, items }) => (
+      <li class="tl__year">
+        <p class="tl__y">{y}</p>
+        <ol class="tl__list" role="list">
+          {items.map((e) => (
+            <li class:list={['tl__item', `tl__item--${e.kind}`]}>
+              <p class="tl__when">
+                <time datetime={isoDate(e.date)} class:list={[e.date.length === 4 && 'is-year']}>
+                  <span class="sr-only">{y} 年 </span>
+                  {dayZh(e.date)}
+                </time>
+                <span class="tl__kind">{TIMELINE_KIND[e.kind] ?? e.kind}</span>
+              </p>
+              <div class="tl__body">
+                <p class="tl__title">{e.title}</p>
+                {e.detail && <p class="tl__detail">{e.detail}</p>}
+                {e.source && (
+                  <p class="tl__src">
+                    <a href={e.source.url} rel="noopener noreferrer" target="_blank">
+                      {e.source.publisher}
+                      <span class="sr-only">：{e.source.title}（另開新視窗）</span>
+                    </a>
+                  </p>
+                )}
+              </div>
+            </li>
+          ))}
+        </ol>
       </li>
     ))
   }
 </ol>
 
 <style>
-  .tl {
-    position: relative;
-    display: grid;
-    gap: var(--space-4);
+  .tl,
+  .tl__list {
     margin: 0;
-    padding: 0 0 0 1.5rem;
+    padding: 0;
     list-style: none;
   }
-  .tl::before {
-    content: '';
-    position: absolute;
-    inset-block: 0.5rem 0.5rem;
-    inset-inline-start: 0.36rem;
-    inline-size: 2px;
-    border-radius: 1px;
-    background: linear-gradient(var(--profile-accent, var(--c-accent)), var(--c-border) 70%);
-    opacity: 0.6;
+  .tl {
+    container-type: inline-size;
+    display: grid;
+    gap: var(--space-6);
+  }
+  .tl__year {
+    display: grid;
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+  }
+  .tl__y {
+    font-size: var(--fs-2xl);
+    font-weight: var(--fw-bold);
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+    color: var(--profile-accent, var(--c-accent));
+  }
+  .tl__list {
+    display: grid;
+    gap: var(--space-5);
   }
   .tl__item {
-    position: relative;
     display: grid;
-    gap: 0.2rem;
-    max-width: 46rem;
-  }
-  .tl__node {
-    position: absolute;
-    inset-inline-start: -1.5rem;
-    inset-block-start: 0.4rem;
-    inline-size: 0.8rem;
-    block-size: 0.8rem;
-    border: 2px solid var(--profile-accent, var(--c-accent));
-    border-radius: 50%;
-    background: var(--c-bg);
-  }
-  .tl__item--founding .tl__node,
-  .tl__item--ipo .tl__node,
-  .tl__item--acquisition .tl__node,
-  .tl__item--milestone .tl__node {
-    background: var(--profile-accent, var(--c-accent));
+    grid-template-columns: 7.5rem minmax(0, 1fr);
+    gap: var(--space-1) var(--space-4);
+    padding-block-start: 0.35rem;
   }
   .tl__when {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
-    font-size: var(--fs-xs);
-    color: var(--c-fg-muted);
+    font-weight: var(--fw-semibold);
+    line-height: 1.7;
     font-variant-numeric: tabular-nums;
   }
-  .tl__when time {
-    font-weight: var(--fw-semibold);
-    color: var(--c-fg);
-  }
   .tl__kind {
-    padding: 0 0.45rem;
-    border: 1px solid var(--c-border);
-    border-radius: var(--radius-pill);
-    font-size: 0.7rem;
-    line-height: 1.6;
+    display: block;
+    font-size: var(--fs-s);
+    font-weight: var(--fw-regular);
+    color: var(--c-fg-muted);
   }
   .tl__title {
-    font-weight: var(--fw-semibold);
-    line-height: 1.6;
-    color: var(--c-fg);
+    font-weight: var(--fw-bold);
+    line-height: 1.7;
   }
   .tl__detail {
-    font-size: var(--fs-s);
+    margin-block-start: 0.15rem;
     line-height: 1.75;
     color: var(--c-fg-muted);
   }
@@ -123,5 +119,23 @@ const isoDate = (d: string) => (d.length === 4 ? d : d.length === 7 ? d : d.slic
   }
   .tl__src a {
     color: var(--c-fg-subtle);
+  }
+  @container (max-width: 40rem) {
+    .tl__year {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-3);
+    }
+    .tl__item {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .tl__when {
+      display: flex;
+      align-items: baseline;
+      gap: 0.6em;
+    }
+    /* an event known only by its year has no day to show: the kind moves to the edge */
+    .tl__when time.is-year {
+      position: absolute;
+    }
   }
 </style>

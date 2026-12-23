@@ -1,6 +1,6 @@
 /**
- * hbm / variant "hbm" — an AI package diorama (heights exaggerated, 示意): package substrate → C4
- * bumps → silicon interposer → GPU die + four HBM stacks, two on each long side.
+ * hbm / variant "hbm" — an AI package diorama (heights exaggerated, 示意): solder balls → layered
+ * substrate → C4 bumps → silicon interposer → GPU die + four HBM stacks, two on each long side.
  *
  * The front-right stack is the "featured" one. It is built from instanced half-dies (split at
  * z = 0, its TSV row) so it can:
@@ -18,25 +18,22 @@
 import {
   BoxGeometry,
   Color,
+  type BufferGeometry,
   CylinderGeometry,
   Group,
-  IcosahedronGeometry,
   InstancedMesh,
-  LineBasicMaterial,
-  LineSegments,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
-  PlaneGeometry,
   Quaternion,
   Object3D as Obj3D,
+  SphereGeometry,
   Vector3,
   type Raycaster,
   type Intersection,
   type Object3D,
 } from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { addStudioLights } from '../../core/lights';
 import { scaleCount } from '../../core/quality';
@@ -51,25 +48,11 @@ import type {
   SceneContext,
   SceneInstance,
 } from '../../core/types';
-import { canvasTexture, radialTexture } from '../../kit/canvasTex';
 import { GlowSprites } from '../../kit/GlowSprites';
 import { PathFlow, type FlowPath } from '../../kit/PathFlow';
-import {
-  TSV_PER_GROUP,
-  TSV_X,
-  buildFloorGrid,
-  createLegend,
-  createTogglePanel,
-  dieGeometry,
-  easeOut,
-  fadeToBg,
-  lerp,
-  paintBase,
-  paintDram,
-  paintGpu,
-  siliconColor,
-  smoothstep,
-} from './shared';
+import { Callouts, buildFloor, dampRim, exact, orbit, orderedGrid, partColors, pickProxy, plate, type CalloutSpec, type PartColors } from '../cowos/common';
+import { paintBoard, paintInterposer, skin } from '../cowos/textures';
+import { TSV_X, createLegend, createTogglePanel, dieGeometry, easeOut, fadeToBg, lerp, paintBase, paintDram, paintGpu, smoothstep } from './shared';
 import { crossLink, gotoStep, HIERARCHY_IDS, HOTSPOT_TEXT, LINKS, resumeFocus, STACK_PART_STEP } from './links';
 
 /* ───────────────────────── dimensions (world units, heights exaggerated) ───────────────────────── */
@@ -86,11 +69,13 @@ const GPU_W = 2.9;
 const GPU_D = 3.7;
 const SX = 2.85; // |x| of the HBM stacks (gap to the GPU exaggerated for legibility)
 const SZ = 0.98; // |z|
-const IP = { w: 8.1, d: 4.4, t: 0.12 }; // interposer (top at y = 0)
-const C4H = 0.045;
-const SUB = { w: 9.9, d: 6.0, t: 0.3 };
-const SUB_TOP = -IP.t - C4H;
-const FLOOR_Y = SUB_TOP - SUB.t - 0.02;
+const IP = { w: 8.1, d: 4.4, t: 0.24 }; // interposer (top at y = 0)
+const C4 = { r: 0.055, h: 0.08, pitch: 0.2 };
+const SUB = { w: 10.2, d: 6.9, h: 0.42, top: 0.05 };
+const BGA = { r: 0.15, pitch: 0.46, h: 0.23 };
+const SUB_TOP = -IP.t - C4.h;
+const SUB_Y = SUB_TOP - SUB.h;
+export const FLOOR_Y = SUB_Y - BGA.h;
 /** Featured first: front-right; then the three context stacks. */
 const STACKS: readonly (readonly [number, number])[] = [
   [SX, SZ],
@@ -100,10 +85,10 @@ const STACKS: readonly (readonly [number, number])[] = [
 ];
 const MOLD_EPS = 0.004;
 const CUT_EPS = 0.004; // gap between the mold halves and the cut plane
-const TSV_R = 0.0085; // copper TSV (thinner than the micro-bump it lands on)
-const BUMP_R = 0.0125;
+const TSV_R = 0.02; // copper TSV (thinner than the micro-bump it lands on)
+const BUMP_R = 0.03;
 const FLOW_LIFT = 0.03; // particles float clear of the surface they follow (no clipped discs)
-const PHY_BUMPS = 8;
+const PHY_BUMPS = 3;
 const LANES = 32;
 const GAP_X0 = GPU_W / 2; // GPU edge (x > 0 side)
 const GAP_X1 = SX - W / 2; // stack inner edge
@@ -122,59 +107,55 @@ interface View {
   ghost: number;
   mold: number;
   fill: number;
+  /** 1 = the gap filler wears its own colour (NCF film / MUF) instead of the plain dark one. */
+  glue: number;
   dim: number;
   dimGpu: number;
   tsv: number;
   lanes: number;
 }
 const VIEWS: readonly View[] = [
-  { explode: 0, gap: 1, ghost: 0, mold: 1, fill: 1, dim: 0, dimGpu: 0, tsv: 0, lanes: 1 },
-  { explode: 1, gap: 1, ghost: 0, mold: 0, fill: 0, dim: 1, dimGpu: 0.85, tsv: 0, lanes: 0.3 },
-  { explode: 0, gap: 1.8, ghost: 1, mold: 0, fill: 0, dim: 1, dimGpu: 0.75, tsv: 1, lanes: 0.25 },
-  { explode: 0, gap: 1.8, ghost: 1, mold: 1, fill: 1, dim: 1, dimGpu: 0.85, tsv: 0, lanes: 0.2 },
-  { explode: 0, gap: 1, ghost: 0, mold: 1, fill: 1, dim: 0.35, dimGpu: 0, tsv: 0, lanes: 1 },
+  { explode: 0, gap: 1, ghost: 0, mold: 0, fill: 1, glue: 0, dim: 0, dimGpu: 0, tsv: 0, lanes: 1 },
+  { explode: 1, gap: 1, ghost: 0, mold: 0, fill: 0, glue: 0, dim: 0.62, dimGpu: 0.6, tsv: 0, lanes: 0.3 },
+  { explode: 0, gap: 1.8, ghost: 1, mold: 0, fill: 0, glue: 0, dim: 0.62, dimGpu: 0.5, tsv: 1, lanes: 0.4 },
+  { explode: 0, gap: 1.8, ghost: 1, mold: 1, fill: 1, glue: 1, dim: 0.62, dimGpu: 0.6, tsv: 0, lanes: 0.3 },
+  { explode: 0, gap: 1, ghost: 0, mold: 0, fill: 1, glue: 0, dim: 0.3, dimGpu: 0, tsv: 0, lanes: 1 },
 ];
 const TSV_VIEW = VIEWS[2]!;
 
 export const STACK_CAMERA: SceneCameraSpec = {
-  position: [6.2, 6.3, 9.6],
-  target: [0.3, -0.1, 0.25],
-  fov: 34,
+  ...orbit([0.35, -0.2, 0.2], 27, 34, 14.6),
   minDistance: 1.6,
-  maxDistance: 22,
+  maxDistance: 26,
   minPolar: 0.12,
   maxPolar: 1.5,
-  portrait: { position: [9.1, 10.3, 3.6], target: [0.3, -0.1, 0.3], fov: 36 },
+  portrait: orbit([0.2, -0.1, 0], 60, 42, 17.6, 36),
 };
 
 const STEP_POSES: readonly (CameraPose | null)[] = [
   null,
-  { position: [6.8, 3.6, 6.4], target: [2.7, 1.3, 0.9] },
-  { position: [3.95, 1.5, 4.75], target: [2.5, 0.62, 0.98] },
-  { position: [4.2, 2.05, 5.1], target: [2.7, 0.78, 0.98] },
+  orbit([SX - 0.05, 1.5, SZ], 24, 15, 8.4),
+  orbit([SX - 0.12, 0.56, SZ], 13, 12, 4.3),
+  orbit([SX, 0.68, SZ], 16, 17, 4.7),
   // In front of the GPU ↔ HBM gap, looking along it: the channel lanes read as the rungs of a
-  // ladder between the GPU PHY (left) and the stack's base die (right). Framed so the front end of
-  // the ladder (and its 「HBM4：2,048 位元」 label) sits clear of the bottom-left legend.
-  { position: [2.0, 4.0, 5.7], target: [1.95, 0.2, 0.7] },
+  // ladder between the GPU PHY (left) and the stack's base die (right).
+  orbit([2.0, 0.1, 0.72], 2, 37, 6.4),
 ];
-/**
- * Portrait stages (4:5) see a much narrower slice (null = landscape pose). The subject is pulled
- * back and pushed off-centre so the short side labels (compact texts) still fit beside it.
- */
+/** Portrait stages (4:5) see a much narrower slice: the subject steps back so its labels fit beside it. */
 const PORTRAIT_POSES: readonly (CameraPose | null)[] = [
   null,
-  { position: [7.2, 3.9, 7.4], target: [2.35, 1.3, 0.9] },
-  { position: [3.75, 1.5, 5.3], target: [2.62, 0.6, 0.98] },
-  { position: [4.3, 2.15, 5.85], target: [2.95, 0.74, 0.98] },
-  { position: [1.95, 6.0, 3.6], target: [1.8, 0.1, 0.5] },
+  orbit([SX - 0.2, 1.4, SZ], 24, 15, 10.2, 36),
+  orbit([SX - 0.1, 0.52, SZ], 13, 12, 6.6, 36),
+  orbit([SX + 0.25, 0.66, SZ], 16, 17, 7.2, 36),
+  orbit([2.15, 0.1, 0.72], 2, 50, 8.4, 36),
 ];
 /** Narrow stages (phones, portrait or 4:3) get short 3D label texts; the cards carry the rest. */
 const isCompact = (s: { width: number; portrait: boolean }): boolean => s.portrait || s.width < 560;
 
 /** Camera poses for list focus on context parts (featured parts use their step's pose). */
 const PART_POSES: Record<string, CameraPose> = {
-  gpu: { position: [1.4, 3.9, 6.0], target: [0.2, 0.4, 0.2] },
-  interposer: { position: [-2.2, 2.6, 6.6], target: [-1.4, -0.1, 1.2] },
+  gpu: orbit([0.2, 0.5, 0], -24, 34, 9.6), // (from the left: clear of the featured stack when it is pulled apart)
+  interposer: orbit([-1.4, -0.1, 0.8], -18, 28, 8),
 };
 
 type Gen = 'hbm3e' | 'hbm4';
@@ -225,57 +206,86 @@ export function createStackScene(ctx: SceneContext): SceneInstance {
   const hot: Record<string, number> = {};
 
   /* ───────── floor ───────── */
-  const grid = buildFloorGrid(9, 0.6);
-  const gridMat = ctx.track(new LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, toneMapped: false }));
-  const gridLines = new LineSegments(ctx.track(grid.geometry), gridMat);
-  gridLines.position.y = FLOOR_Y;
-  root.add(gridLines);
-  const shadowMat = ctx.track(
-    new MeshBasicMaterial({ map: ctx.track(radialTexture(256)), transparent: true, depthWrite: false, toneMapped: false }),
-  );
-  const shadow = new Mesh(ctx.track(new PlaneGeometry(14, 10)), shadowMat);
-  shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = FLOOR_Y + 0.005;
-  root.add(shadow);
+  const floor = buildFloor(ctx, 11, 0.6);
+  floor.group.position.y = FLOOR_Y;
+  root.add(floor.group);
 
-  /* ───────── package: substrate, C4 bumps, passives, interposer ───────── */
-  const subMat = ctx.track(new MeshStandardMaterial({ roughness: 0.7, metalness: 0.1 }));
-  const substrate = new Mesh(ctx.track(new RoundedBoxGeometry(SUB.w, SUB.t, SUB.d, 2, 0.06)), subMat);
-  substrate.position.y = SUB_TOP - SUB.t / 2;
-  root.add(substrate);
+  /* ───────── package: layered substrate, solder balls, stiffener ring, capacitors, C4 bumps, interposer ───────── */
+  // The same parts, painted the same way, as in the cowos scene.
+  const still = (geo: BufferGeometry, mat: MeshStandardMaterial, count: number) => {
+    const m = new InstancedMesh(ctx.track(geo), mat, count);
+    root.add(m);
+    ctx.track({ dispose: () => m.dispose() });
+    return m;
+  };
+  const metal = (roughness: number, metalness: number) => ctx.track(new MeshStandardMaterial({ roughness, metalness }));
+  // Bottom → top: solder mask, ABF, Cu, ABF, glass-fibre core, ABF, Cu, ABF (the top mask is its own plate).
+  const FILMS: readonly (readonly [keyof PartColors, number])[] = [
+    ['board', 0.03], ['abf', 0.048], ['copper', 0.014], ['abf2', 0.048], ['core', 0.12], ['abf2', 0.048], ['copper', 0.014], ['abf', 0.048],
+  ];
+  const subMat = metal(0.6, 0.05);
+  const films = still(plate(SUB.w, SUB.d, 1, 0.16), subMat, FILMS.length);
+  FILMS.reduce((y, [, h], i) => {
+    setM(films, i, 0, y, 0, 1, h, 1);
+    return y + h;
+  }, SUB_Y);
+  const boardSkin = skin(ctx, 1200, 812, paintBoard({ w: SUB.w, d: SUB.d, iw: IP.w, id: IP.d }));
+  const boardMat = ctx.track(new MeshStandardMaterial({ map: boardSkin.tex, roughness: 0.55, metalness: 0.05 }));
+  const board = new Mesh(ctx.track(plate(SUB.w, SUB.d, SUB.top, 0.16, 0.014)), boardMat);
+  board.position.y = SUB_TOP - SUB.top;
+  root.add(board);
 
-  const c4Pos: [number, number][] = [];
-  for (const inset of [0.1, 0.24]) {
-    const hw = IP.w / 2 - inset;
-    const hd = IP.d / 2 - inset;
-    for (let x = -hw; x <= hw + 1e-6; x += 0.17) c4Pos.push([x, hd], [x, -hd]);
-    for (let z = -hd + 0.17; z < hd - 1e-6; z += 0.17) c4Pos.push([hw, z], [-hw, z]);
-  }
-  const c4Mat = ctx.track(new MeshStandardMaterial({ roughness: 0.4, metalness: 0.3 }));
-  const c4 = new InstancedMesh(ctx.track(new IcosahedronGeometry(0.034, 0)), c4Mat, c4Pos.length);
-  c4Pos.forEach(([x, z], i) => setM(c4, i, x, SUB_TOP + C4H / 2, z, 1, 0.7, 1));
-  root.add(c4);
-  ctx.track({ dispose: () => c4.dispose() });
+  const solderMat = metal(0.3, 0.5);
+  const rim = (x: number, z: number) => Math.abs(x) > SUB.w / 2 - 1.3 || Math.abs(z) > SUB.d / 2 - 1.3;
+  const balls = orderedGrid(-SUB.w / 2 + 0.28, SUB.w / 2 - 0.28, -SUB.d / 2 + 0.28, SUB.d / 2 - 0.28, BGA.pitch, rim).pts;
+  const bga = still(new SphereGeometry(BGA.r, 12, 7), solderMat, balls.length);
+  balls.forEach(([x, z], i) => setM(bga, i, x, FLOOR_Y + BGA.h / 2 + 0.015, z, 1, (BGA.h + 0.03) / (2 * BGA.r), 1));
 
-  // Decoupling capacitors on the substrate around the interposer (decor).
+  const ringMat = metal(0.36, 0.5);
+  const ring = new Mesh(ctx.track(plate(SUB.w - 0.12, SUB.d - 0.12, 0.12, 0.14, 0.022, { w: SUB.w - 0.76, d: SUB.d - 0.76, r: 0.12 })), ringMat);
+  ring.position.y = SUB_TOP;
+  root.add(ring);
+
   const capPos: [number, number, boolean][] = [];
-  for (let x = -3.6; x <= 3.6 + 1e-6; x += 0.4) capPos.push([x, IP.d / 2 + 0.42, false], [x, -IP.d / 2 - 0.42, false]);
-  for (let z = -1.6; z <= 1.6 + 1e-6; z += 0.4) capPos.push([IP.w / 2 + 0.38, z, true], [-IP.w / 2 - 0.38, z, true]);
-  const capMat = ctx.track(new MeshStandardMaterial({ roughness: 0.45, metalness: 0.35 }));
-  const caps = new InstancedMesh(ctx.track(new BoxGeometry(0.18, 0.07, 0.1)), capMat, capPos.length);
-  const qy = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 2);
-  capPos.forEach(([x, z, rot], i) => caps.setMatrixAt(i, m4.compose(v3.set(x, SUB_TOP + 0.035, z), rot ? qy : qI, s3.set(1, 1, 1))));
-  root.add(caps);
-  ctx.track({ dispose: () => caps.dispose() });
+  for (let i = 0; i < 13; i++) for (const s of [-1, 1]) capPos.push([-3.48 + i * 0.58, s * (IP.d / 2 + 0.45), true]);
+  for (let i = 0; i < 7; i++) for (const s of [-1, 1]) capPos.push([s * (IP.w / 2 + 0.34), -1.74 + i * 0.58, false]);
+  const capMat = metal(0.45, 0.1);
+  const capBody = still(new BoxGeometry(1, 1, 1), capMat, capPos.length);
+  const capEnds = still(new BoxGeometry(1, 1, 1), solderMat, capPos.length * 2);
+  capPos.forEach(([x, z, alongX], i) => {
+    setM(capBody, i, x, SUB_TOP + 0.06, z, alongX ? 0.2 : 0.14, 0.12, alongX ? 0.14 : 0.2);
+    for (const e of [0, 1]) {
+      const o = (e * 2 - 1) * 0.12;
+      setM(capEnds, i * 2 + e, x + (alongX ? o : 0), SUB_TOP + 0.066, z + (alongX ? 0 : o), alongX ? 0.055 : 0.16, 0.132, alongX ? 0.16 : 0.055);
+    }
+  });
 
-  const ipMat = ctx.track(new MeshStandardMaterial({ roughness: 0.6, metalness: 0.12 }));
-  const interposer = new Mesh(ctx.track(new BoxGeometry(IP.w, IP.t, IP.d)), ipMat);
-  interposer.position.y = -IP.t / 2;
+  const edge = (x: number, z: number) => Math.abs(x) > IP.w / 2 - 0.4 || Math.abs(z) > IP.d / 2 - 0.4;
+  const c4Pos = orderedGrid(-IP.w / 2 + 0.1, IP.w / 2 - 0.1, -IP.d / 2 + 0.1, IP.d / 2 - 0.1, C4.pitch, edge).pts;
+  const c4 = still(new SphereGeometry(C4.r, 8, 5), solderMat, c4Pos.length);
+  c4Pos.forEach(([x, z], i) => setM(c4, i, x, SUB_TOP + C4.h / 2, z, 1, C4.h / (2 * C4.r), 1));
+
+  const feet = [[0, 0, GPU_W, GPU_D] as const, ...STACKS.map(([x, z]) => [x, z, W, D] as const)];
+  const ipSkin = skin(ctx, 1536, Math.round((1536 * IP.d) / IP.w), paintInterposer({ w: IP.w, d: IP.d, feet, bundles: [] }, 'S'));
+  const ipMat = ctx.track(new MeshStandardMaterial({ map: ipSkin.tex, roughness: 0.42, metalness: 0.15 }));
+  const interposer = new Mesh(ctx.track(plate(IP.w, IP.d, IP.t, 0.07, 0.014)), ipMat);
+  interposer.position.y = -IP.t;
   root.add(interposer);
+  // The wiring layer shows as one bright line around the slab; copper TSVs stand on its cut faces.
+  const seamMat = metal(0.4, 0.2);
+  const seam = new Mesh(ctx.track(plate(IP.w + 0.012, IP.d + 0.012, 0.03, 0.076)), seamMat);
+  seam.position.y = -0.065;
+  root.add(seam);
+  const viaMat = metal(0.34, 0.35);
+  const viaXZ: [number, number][] = [];
+  for (const x of new Set(c4Pos.map(([x]) => x))) viaXZ.push([x, IP.d / 2 - 0.008], [x, -IP.d / 2 + 0.008]);
+  for (const z of new Set(c4Pos.map(([, z]) => z))) viaXZ.push([IP.w / 2 - 0.008, z], [-IP.w / 2 + 0.008, z]);
+  const vias = still(new CylinderGeometry(0.024, 0.024, IP.t - 0.075, 8, 1, true), viaMat, viaXZ.length);
+  viaXZ.forEach(([x, z], i) => setM(vias, i, x, -IP.t + (IP.t - 0.075) / 2, z, 1, 1, 1));
 
   /* ───────── interface lanes (one strip = one 64-bit channel, 示意) ───────── */
   const laneMat = ctx.track(new MeshStandardMaterial({ roughness: 0.4, metalness: 0.25 }));
-  const lanes = new InstancedMesh(ctx.track(new BoxGeometry(1, 0.004, 1)), laneMat, STACKS.length * LANES);
+  const lanes = new InstancedMesh(ctx.track(new BoxGeometry(1, 0.008, 1)), laneMat, STACKS.length * LANES);
   root.add(lanes);
   ctx.track({ dispose: () => lanes.dispose() });
   const zLane16 = (j: number) => -D * 0.46 + (Math.floor(j / 2) + 0.5) * ((D * 0.92) / 16);
@@ -291,8 +301,8 @@ export function createStackScene(ctx: SceneContext): SceneInstance {
       const { mid, len } = laneX(sx);
       for (let j = 0; j < LANES; j++) {
         const z = sz + lerp(zLane16(j), zLane32(j), laneT);
-        const w = j % 2 === 0 ? 0.022 : 0.022 * laneT;
-        setM(lanes, s * LANES + j, mid, 0.002, z, len, 1, Math.max(w, 1e-4));
+        const w = lerp(0.034, 0.026, laneT) * (j % 2 === 0 ? 1 : laneT);
+        setM(lanes, s * LANES + j, mid, 0.004, z, len, 1, Math.max(w, 1e-4));
       }
     });
     touch(lanes);
@@ -309,16 +319,18 @@ export function createStackScene(ctx: SceneContext): SceneInstance {
   root.add(proxies);
 
   /* ───────── GPU die ───────── */
-  const gpuTex = ctx.track(canvasTexture(512, 640, () => {}));
-  const gpuMat = ctx.track(new MeshStandardMaterial({ map: gpuTex, roughness: 0.42, metalness: 0.25 }));
-  const gpu = new Mesh(ctx.track(dieGeometry(GPU_W, H - Y0, GPU_D)), gpuMat);
-  gpu.position.y = (Y0 + H) / 2;
+  const gpuSkin = skin(ctx, 800, 1020, paintGpu);
+  const gpuMat = ctx.track(new MeshStandardMaterial({ map: gpuSkin.tex, roughness: 0.4, metalness: 0.2 }));
+  const gpu = new Mesh(ctx.track(plate(GPU_W, GPU_D, H - Y0, 0.05, 0.018)), gpuMat);
+  gpu.position.y = Y0;
   root.add(gpu);
 
   /* ───────── HBM materials & textures ───────── */
-  const dramTex = ctx.track(canvasTexture(512, 512, () => {}));
-  const baseTex = ctx.track(canvasTexture(512, 512, () => {}));
-  const dieParams = { roughness: 0.5, metalness: 0.2 };
+  const dramSkin = skin(ctx, 512, 560, paintDram);
+  const baseSkin = skin(ctx, 512, 560, paintBase);
+  const dramTex = dramSkin.tex;
+  const baseTex = baseSkin.tex;
+  const dieParams = { roughness: 0.45, metalness: 0.12 };
   const dramMat = ctx.track(new MeshStandardMaterial({ map: dramTex, ...dieParams }));
   const dramFrontMat = ctx.track(new MeshStandardMaterial({ map: dramTex, ...dieParams }));
   const baseMat = ctx.track(new MeshStandardMaterial({ map: baseTex, ...dieParams }));
@@ -331,7 +343,6 @@ export function createStackScene(ctx: SceneContext): SceneInstance {
   const moldParams = { transparent: true, depthWrite: false, roughness: 0.25, metalness: 0.05 };
   const moldMat = ctx.track(new MeshStandardMaterial(moldParams));
   const moldFrontMat = ctx.track(new MeshStandardMaterial(moldParams));
-  const ctxMoldMat = ctx.track(new MeshStandardMaterial(moldParams));
   const headMat = ctx.track(new MeshStandardMaterial({ roughness: 0.4, metalness: 0.3 }));
 
   /* ───────── featured stack (instanced half-dies) ───────── */
@@ -352,7 +363,7 @@ export function createStackScene(ctx: SceneContext): SceneInstance {
   const fillBack = inst(backGeo, fillMat, NMAX);
   const fillFront = inst(frontGeo, fillFrontMat, NMAX);
   const tsvGeo = ctx.track(new CylinderGeometry(TSV_R, TSV_R, 1, 8, 1, true));
-  const tsv = inst(tsvGeo, tsvMat, NMAX * TSV_X.length);
+  const tsv = inst(tsvGeo, tsvMat, (NMAX + 1) * TSV_X.length);
   const bumpGeo = ctx.track(new CylinderGeometry(BUMP_R, BUMP_R, 1, 10, 1));
   const bumps = inst(bumpGeo, bumpMat, NMAX * TSV_X.length + TSV_X.length + PHY_BUMPS);
   const baseBack = new Mesh(ctx.track(dieGeometry(W, TB, D, 'back')), baseMat);
@@ -385,10 +396,9 @@ export function createStackScene(ctx: SceneContext): SceneInstance {
   ctxLayers.setColorAt(0, new Color());
   root.add(ctxLayers);
   ctx.track({ dispose: () => ctxLayers.dispose() });
-  const ctxMold = new InstancedMesh(ctx.track(new BoxGeometry(W + 2 * moldM, 1, D + 2 * moldM).translate(0, 0.5, 0)), ctxMoldMat, STACKS.length - 1);
-  ctxMold.renderOrder = 6;
-  root.add(ctxMold);
-  ctx.track({ dispose: () => ctxMold.dispose() });
+  // Pick target of the closed featured stack (steps 0 and 4).
+  const stackBox = pickProxy(new Mesh(ctx.track(new BoxGeometry(W + 0.02, H + 0.02, D + 0.02).translate(0, H / 2 + 0.01, 0)), ctx.track(new MeshBasicMaterial())));
+  feat.add(stackBox);
 
   /* ───────── glows ───────── */
   const glows = ctx.track(new GlowSprites({ count: 3, theme: ctx.theme }));
@@ -434,7 +444,7 @@ export function createStackScene(ctx: SceneContext): SceneInstance {
     let bi = 0;
     for (const x of TSV_X) setM(tsv, ti++, x, Y0 + TB / 2, 0, 1, TB, 1);
     for (const x of TSV_X) setM(bumps, bi++, x, Y0 / 2, 0, 1, Y0, 1);
-    for (let k = 0; k < PHY_BUMPS; k++) setM(bumps, bi++, -W / 2 + 0.07 + k * 0.042, Y0 / 2, 0, 1, Y0, 1);
+    for (let k = 0; k < PHY_BUMPS; k++) setM(bumps, bi++, -W / 2 + 0.09 + k * 0.08, Y0 / 2, 0, 1, Y0, 1);
     let dies = 0;
     let top = Y0 + TB;
     for (let i = 1; i <= n; i++) {
@@ -456,7 +466,9 @@ export function createStackScene(ctx: SceneContext): SceneInstance {
         setM(fillFront, i - 1, 0, bottom, 0, 1e-4, 1e-4, 1e-4);
       }
       for (const x of TSV_X) setM(bumps, bi++, x, bottom - gap / 2, 0, 1, gap, 1);
-      if (i < n) for (const x of TSV_X) setM(tsv, ti++, x, cy, 0, 1, th, 1);
+      // Pulled apart, the TSVs reach down to the die below; the top die has none of its own.
+      if (i < n) for (const x of TSV_X) setM(tsv, ti++, x, cy - G / 2, 0, 1, th + G, 1);
+      else if (G > 1e-3) for (const x of TSV_X) setM(tsv, ti++, x, bottom - (G + gap) / 2, 0, 1, G + gap, 1);
       dies = i;
       if (anim.drop[i]! < 1e-4) top = Math.max(top, bottom + th);
     }
@@ -480,7 +492,7 @@ export function createStackScene(ctx: SceneContext): SceneInstance {
     const cFill = new Color();
     const p = ctx.palette;
     baseTint(p, cBase);
-    mufColor(p, cFill).multiplyScalar(1.4);
+    fillerColor(p, cFill);
     STACKS.slice(1).forEach(([sx, sz], s) => {
       k = s * (1 + 2 * n);
       setM(ctxLayers, k, sx, Y0 + TB / 2, sz, 1, TB, 1);
@@ -490,14 +502,13 @@ export function createStackScene(ctx: SceneContext): SceneInstance {
         const bottom = dieBottom(i, g, 0, t);
         setM(ctxLayers, k, sx, bottom + th / 2, sz, 1, th, 1);
         ctxLayers.setColorAt(k++, cDie);
-        setM(ctxLayers, k, sx, bottom - g / 2, sz, 1.002, g, 1.002);
+        setM(ctxLayers, k, sx, bottom - g / 2, sz, 0.985, g, 0.985);
         ctxLayers.setColorAt(k++, cFill);
       }
-      setM(ctxMold, s, sx, 0, sz, 1, H - MOLD_EPS, 1);
     });
     ctxLayers.count = (STACKS.length - 1) * (1 + 2 * n);
     if (ctxLayers.instanceColor) ctxLayers.instanceColor.needsUpdate = true;
-    touch(ctxLayers, ctxMold);
+    touch(ctxLayers);
   };
 
   /* ───────── colours ───────── */
@@ -505,54 +516,58 @@ export function createStackScene(ctx: SceneContext): SceneInstance {
   const cHL = new Color();
   const cTint = new Color();
   const cFillC = new Color();
-  const cSi = new Color();
-  const mufColor = (p: Palette, out: Color) =>
-    out.copy(p.seg['memory-storage']).lerp(p.bg, p.theme === 'dark' ? 0.55 : 0.35).lerp(p.fg, 0.08);
+  /** Plain gap filler: a dark line between the bright DRAM layers. */
+  const fillerColor = (p: Palette, out: Color) => {
+    const c = partColors(p);
+    return out.copy(c.hbm).lerp(c.silicon, 0.72);
+  };
   const baseTint = (p: Palette, out: Color) =>
-    gen === 'hbm4' ? out.setRGB(1, 1, 1).lerp(p.seg['foundry-packaging'], p.theme === 'dark' ? 0.32 : 0.22) : out.setRGB(1, 1, 1);
+    gen === 'hbm4' ? out.setRGB(1, 1, 1).lerp(p.seg['foundry-packaging'], 0.35).multiplyScalar(1.25) : out.setRGB(1, 1, 1);
 
   const applyColors = () => {
     const p = ctx.palette;
     const dark = p.theme === 'dark';
+    const c = partColors(p);
+    const white = tmp2.setRGB(1, 1, 1).clone();
     const hl = (id: string, k = 0.3) => cHL.copy(p.highlight).multiplyScalar((hot[id] ?? 0) * (dark ? k : k * 0.6));
-    const si = siliconColor(p, cSi); // scratch: this runs every frame during the step-3 replay
 
-    fadeToBg(subMat, tmp2.copy(p.muted).lerp(p.bg, dark ? 0.6 : 0.35).lerp(p.seg['cloud-neocloud'], dark ? 0.1 : 0.2), p, cur.dim * 0.7);
-    fadeToBg(ipMat, tmp2.copy(si).lerp(p.bg, dark ? 0.25 : 0.1), p, cur.dim * 0.55, hl('interposer'));
-    fadeToBg(c4Mat, tmp2.copy(p.fg).lerp(p.bg, 0.45), p, cur.dim * 0.7);
-    fadeToBg(capMat, tmp2.copy(p.muted).lerp(p.power, 0.25), p, cur.dim * 0.7);
-    fadeToBg(laneMat, tmp2.copy(p.power).lerp(p.fg, dark ? 0.1 : 0.05), p, 1 - (0.25 + 0.75 * cur.lanes), hl('interface', 0.6));
-    fadeToBg(gpuMat, tmp2.setRGB(1, 1, 1), p, cur.dimGpu * 0.8, hl('gpu'));
-    fadeToBg(ctxMat, tmp2.setRGB(1, 1, 1), p, cur.dim * 0.8, hl('hbm-stack', 0.25));
+    // Context parts step back toward the page but keep their shape and shadows.
+    fadeToBg(subMat, white, p, cur.dim);
+    fadeToBg(boardMat, white, p, cur.dim);
+    fadeToBg(ipMat, white, p, cur.dim * 0.6, hl('interposer'));
+    fadeToBg(seamMat, tmp2.copy(p.seg['networking-optics']), p, cur.dim * 0.6);
+    fadeToBg(viaMat, tmp2.copy(c.copper), p, cur.dim * 0.6);
+    fadeToBg(solderMat, tmp2.copy(c.solder), p, cur.dim);
+    fadeToBg(ringMat, tmp2.copy(c.steel), p, cur.dim);
+    fadeToBg(capMat, tmp2.copy(c.gold), p, cur.dim);
+    fadeToBg(laneMat, tmp2.copy(c.wire), p, (1 - cur.lanes) * 0.6, hl('interface', 0.6));
+    fadeToBg(gpuMat, white, p, cur.dimGpu, hl('gpu'));
+    fadeToBg(ctxMat, white, p, cur.dim, hl('hbm-stack', 0.25));
     // Faded context parts go matte so the key light's specular cannot outshine the subject.
-    gpuMat.roughness = 0.42 + 0.5 * cur.dimGpu;
-    gpuMat.metalness = 0.25 * (1 - cur.dimGpu);
-    ctxMat.roughness = 0.5 + 0.4 * cur.dim;
-    ipMat.roughness = 0.6 + 0.3 * cur.dim;
-    const moldC = tmp2.copy(p.seg['memory-storage']).lerp(p.fg, dark ? 0.05 : 0);
-    for (const m of [moldMat, moldFrontMat, ctxMoldMat]) {
-      m.color.copy(moldC);
-      m.emissive.copy(p.seg['memory-storage']).multiplyScalar((dark ? 0.12 : 0.02) + (hot['hbm-stack'] ?? 0) * 0.25);
+    gpuMat.roughness = 0.4 + 0.5 * cur.dimGpu;
+    ctxMat.roughness = 0.45 + 0.45 * cur.dim;
+    ipMat.roughness = 0.42 + 0.4 * cur.dim;
+    for (const m of [moldMat, moldFrontMat]) {
+      m.color.copy(c.underfill);
+      m.emissive.copy(c.underfill).multiplyScalar(dark ? 0.12 : 0.02);
     }
-    const moldA = dark ? 0.3 : 0.26;
-    ctxMoldMat.opacity = moldA * (1 - 0.65 * cur.dim);
+    const moldA = 0.32;
     const mk = cur.mold * anim.mold;
     moldMat.opacity = moldA * mk;
-    moldFrontMat.opacity = moldA * mk * (1 - 0.85 * cur.ghost);
+    moldFrontMat.opacity = moldA * mk * (1 - cur.ghost);
     moldBack.visible = moldMat.opacity > 0.01;
     moldFront.visible = moldFrontMat.opacity > 0.01;
 
+    // (The featured stack answers to its own part highlights and to the whole-stack one.)
     for (const m of [dramMat, dramFrontMat]) {
       m.color.setRGB(1, 1, 1);
-      m.emissive.copy(hl('dram-die'));
+      m.emissive.copy(hl('dram-die')).add(cTint.copy(p.highlight).multiplyScalar((hot['hbm-stack'] ?? 0) * (dark ? 0.25 : 0.15)));
     }
     const bt = baseTint(p, cTint);
     for (const m of [baseMat, baseFrontMat]) {
       m.color.copy(bt);
       m.emissive.copy(hl('base-die'));
     }
-    // Light theme: the ghosted front halves stack up a dozen translucent layers; keep them fainter.
-    const ghostA = 1 - (dark ? 0.95 : 0.975) * cur.ghost;
     const see = cur.ghost > 0.001;
     for (const m of [dramFrontMat, baseFrontMat, fillFrontMat]) {
       // `transparent` is part of the program key (OPAQUE define): recompile when it flips.
@@ -560,27 +575,28 @@ export function createStackScene(ctx: SceneContext): SceneInstance {
         m.transparent = see;
         m.needsUpdate = true;
       }
-      m.opacity = ghostA;
+      m.opacity = 1 - cur.ghost;
       m.depthWrite = cur.ghost < 0.5;
     }
-    const fc = anim.film ? cFillC.copy(p.coolant).lerp(p.bg, dark ? 0.25 : 0.1) : mufColor(p, cFillC);
+    // Fully cut away: gone, so it neither veils the section nor throws a shadow on it.
+    dramFront.visible = baseFront.visible = fillFront.visible = cur.ghost < 0.98;
+    fillerColor(p, cFillC).lerp(anim.film ? c.dielectric : c.abf2, cur.glue);
     for (const m of [fillMat, fillFrontMat]) {
-      m.color.copy(fc);
+      m.color.copy(cFillC);
       m.emissive.copy(hl('fill', 0.4));
     }
-    // Copper TSVs stay copper (a soft self-glow in the cross-section); solder bumps are silver-grey.
-    tsvMat.color.copy(p.power).lerp(p.heat, 0.18);
+    // Copper TSVs glow softly in the cross-section; solder bumps stay a step darker than tin, so the columns lead.
+    tsvMat.color.copy(c.gold);
     tsvMat.emissive
-      .copy(p.power)
-      .multiplyScalar(cur.tsv * tsvVis * (dark ? 0.22 : 0.06))
+      .copy(c.gold)
+      .multiplyScalar(cur.tsv * tsvVis * (dark ? 0.3 : 0.12))
       .add(hl('tsv', 0.8));
-    // Solder micro-bumps: bright tin-silver, clearly lighter than the grey silicon cut faces.
-    bumpMat.color.copy(p.fg).lerp(p.bg, dark ? 0.12 : 0.86);
+    bumpMat.color.copy(c.steel).lerp(c.solder, 0.35);
     bumpMat.emissive
       .copy(p.heat)
       .multiplyScalar(anim.reflow * (dark ? 0.9 : 0.6))
       .add(hl('micro-bump', 0.8));
-    headMat.color.copy(p.fg).lerp(p.bg, dark ? 0.45 : 0.55);
+    headMat.color.copy(c.steel);
     headMat.emissive.copy(p.heat).multiplyScalar(anim.headHeat * (dark ? 0.45 : 0.3));
   };
 
@@ -591,14 +607,15 @@ export function createStackScene(ctx: SceneContext): SceneInstance {
   }
   const flows: FlowSet[] = [];
   const makeFlow = (paths: FlowPath[], max: number, size: number, speed: number, seed: number): FlowSet => {
-    const flow = new PathFlow({ paths, count: max, size, speed, speedVariance: 0.2, sizeVariance: 0.25, fadeEnds: 0.18, theme: ctx.theme, seed, smooth: false });
+    const flow = new PathFlow({ paths, count: max, size, speed, speedVariance: 0.2, sizeVariance: 0.25, fadeEnds: 0.12, theme: 'light', seed, smooth: false });
     flow.setCount(scaleCount(max, ctx.tier, 24));
     flow.setReduced(!ctx.animate);
     const fs = { flow, max };
     flows.push(fs);
     return fs;
   };
-  const dirColor = (read: boolean, p: Palette) => (read ? p.flow : p.optic);
+  /** Bright dots in both themes: they always run over dark silicon. Cyan = read, lilac = write. */
+  const dirColor = (read: boolean, p: Palette) => (read ? partColors(p).data : p.optic.clone().lerp(new Color(1, 1, 1), 0.5));
 
   const lanePaths = (laneCount: 16 | 32): { paths: FlowPath[]; read: boolean[] } => {
     const paths: FlowPath[] = [];
@@ -608,7 +625,7 @@ export function createStackScene(ctx: SceneContext): SceneInstance {
       for (let j = 0; j < laneCount; j++) {
         const z = sz + (laneCount === 16 ? zLane16(j * 2) : zLane32(j));
         const r = j % 2 === 0;
-        const from: [number, number, number] = [b, FLOW_LIFT, z];
+        const from: [number, number, number] = [b + Math.sign(sx) * 0.24 * ((j * 0.38) % 1), FLOW_LIFT, z]; // (staggered dots)
         const to: [number, number, number] = [a, FLOW_LIFT, z];
         paths.push({ points: r ? [from, to] : [to, from], color: dirColor(r, ctx.palette) });
         read.push(r);
@@ -639,10 +656,9 @@ export function createStackScene(ctx: SceneContext): SceneInstance {
     const z = TSV_R + FLOW_LIFT; // just in front of the TSV, on the cut face
     const paths: FlowPath[] = [];
     tsvRead = [];
-    for (let gI = 0; gI < TSV_X.length / TSV_PER_GROUP; gI++) {
-      const c = gI * TSV_PER_GROUP + 1; // the middle TSV of each group
+    for (let c = 1; c < TSV_X.length; c += 2) {
       const x = TSV_X[c]!;
-      const r = gI % 2 === 0;
+      const r = c % 4 === 1;
       const k = n - ((c * 7) % Math.max(2, Math.floor(n / 2)));
       const a: [number, number, number] = [x, yMid(Math.min(n - 1, Math.max(1, k))), z];
       const b: [number, number, number] = [x, yMid(0), z];
@@ -653,7 +669,7 @@ export function createStackScene(ctx: SceneContext): SceneInstance {
     const phy: FlowPath[] = [];
     phyRead = [];
     const gx = GAP_X0 - SX - 0.18;
-    [7, 10, 13, 16].forEach((c, i) => {
+    [1, 3, 5, 7].forEach((c, i) => {
       const x = TSV_X[c]!;
       const r = i % 2 === 0;
       const pts: [number, number, number][] = [
@@ -671,9 +687,7 @@ export function createStackScene(ctx: SceneContext): SceneInstance {
   };
 
   const applyFlowLook = () => {
-    const p = ctx.palette;
-    const dark = p.theme === 'dark';
-    const base = dark ? 1 : 0.85;
+    const base = 1;
     const laneVis = 0.25 + 0.75 * cur.lanes;
     flowA.flow.setOpacity(base * laneVis * (1 - laneT));
     flowB.flow.setOpacity(base * laneVis * laneT);
@@ -685,8 +699,7 @@ export function createStackScene(ctx: SceneContext): SceneInstance {
       fs.flow.object.visible = tsvVis > 0.01;
     }
     for (const fs of flows) {
-      fs.flow.setTheme(p.theme);
-      fs.flow.setSize(fs === tsvFlow || fs === phyFlow ? (dark ? 0.042 : 0.032) : dark ? 0.044 : 0.034);
+      fs.flow.setSize(fs === tsvFlow || fs === phyFlow ? 0.048 : 0.05);
     }
   };
   const recolorFlows = (p: Palette) => {
@@ -696,46 +709,41 @@ export function createStackScene(ctx: SceneContext): SceneInstance {
     phyFlow?.flow.recolor((i) => dirColor(phyRead[i] ?? true, p));
   };
 
-  /* ───────── labels ───────── */
+  /* ───────── labels: beside the subject, tied to their part with one thin line ───────── */
   const L = (spec: LabelSpec) => labels.add(spec);
   const featW = (x: number, y: number, z: number): [number, number, number] => [SX + x, y, SZ + z];
+  const notes = new Callouts(ctx, 14);
+  root.add(notes.lines);
+  const call = (id: string, priority: number, spec: Omit<CalloutSpec, 'from' | 'to'>) => notes.add(id, root, { from: [0, 0, 0], to: [0, 0, 0], ...spec }, priority);
+  call('gpu', 34, { text: 'GPU（AI 加速器）', align: 'above', kind: 'strong', hotspot: 'gpu' });
+  call('stack', 33, { text: 'HBM 堆疊 ×4', align: 'above', kind: 'strong', hotspot: 'hbm-stack' });
+  call('gen', 24, { text: '', align: 'right', hotspot: 'hbm-stack' });
+  call('interposer', 26, { text: '矽中介層', align: 'left', hotspot: 'interposer' });
+  call('substrate', 20, { text: '封裝載板', align: 'below' });
+  call('base', 30, { text: '', align: 'left', hotspot: 'base-die' });
+  call('dram', 31, { text: '', align: 'left', hotspot: 'dram-die' });
+  call('topDie', 24, { text: '', align: 'left', hotspot: 'dram-die' });
+  call('tsv', 30, { text: '', align: 'right', hotspot: 'tsv' });
+  call('bump', 28, { text: '微凸塊', align: 'right', hotspot: 'micro-bump' });
+  call('fill', 26, { text: '', align: 'right', hotspot: 'fill' });
+  call('baseProc', 26, { text: '', align: 'right', hotspot: 'base-die' });
   const lab = {
-    gpu: L({ text: 'GPU（AI 加速器）', position: [0, H + 0.02, 0], align: 'above', kind: 'strong', priority: 30, hotspot: 'gpu' }),
-    stack: L({ text: 'HBM 堆疊', position: featW(0, H + 0.04, 0), align: 'above', kind: 'strong', priority: 30, hotspot: 'hbm-stack' }),
-    ctxTags: STACKS.slice(1).map(([sx, sz]) =>
-      L({ text: 'HBM', position: [sx, H + 0.04, sz], align: 'above', kind: 'tag', priority: 12, hotspot: 'hbm-stack' }),
-    ),
-    interposer: L({ text: '矽中介層', position: [-IP.w / 2 + 0.9, -IP.t / 2, IP.d / 2], align: 'below', offset: [0, 4], priority: 18, hotspot: 'interposer' }),
-    substrate: L({ text: '封裝載板', position: [-SUB.w / 2 + 1.0, SUB_TOP - SUB.t, SUB.d / 2], align: 'below', priority: 14 }),
-    gen: L({ text: '', position: featW(0, 0, D / 2 + 0.1), align: 'below', offset: [0, 10], kind: 'tag', priority: 16 }),
-    base: L({ text: '基底晶粒（邏輯晶片）', align: 'left', priority: 26, hotspot: 'base-die' }),
-    dram: L({ text: '', align: 'left', priority: 25, hotspot: 'dram-die' }),
-    topDie: L({ text: '頂層晶粒（較厚）', align: 'left', priority: 18, hotspot: 'dram-die' }),
-    banks: L({ text: '記憶體陣列', align: 'above', kind: 'tag', priority: 14, hotspot: 'dram-die' }),
-    tsvZone: L({ text: 'TSV 區', align: 'above', kind: 'tag', priority: 14, hotspot: 'tsv' }),
-    tsv: L({ text: 'TSV（矽穿孔）', align: 'right', priority: 26, hotspot: 'tsv' }),
-    bump: L({ text: '微凸塊', align: 'right', priority: 24, hotspot: 'micro-bump' }),
     flowNote: L({ text: '資料沿 TSV 上下傳遞', align: 'above', kind: 'muted', priority: 20 }),
-    phy: L({ text: '經中介層 → GPU', align: 'below', kind: 'tag', priority: 20, hotspot: 'interposer' }),
+    phy: L({ text: '經中介層 → GPU', align: 'below', kind: 'tag', priority: 22, hotspot: 'interposer' }),
     phase: L({ text: '', align: 'above', kind: 'strong', priority: 40, always: true }),
-    fillTag: L({ text: '', align: 'right', priority: 24, hotspot: 'fill' }),
     headTag: L({ text: '熱壓接合頭', align: 'right', kind: 'tag', priority: 18, hotspot: 'fill' }),
     width: L({ text: '', align: 'below', kind: 'strong', priority: 40, hotspot: 'interface' }),
-    laneNote: L({ text: '每條線＝1 個 64 位元通道（示意）', align: 'above', kind: 'tag', priority: 22 }),
-    baseProc: L({ text: '', align: 'right', priority: 24, hotspot: 'base-die' }),
-    gpuPhy: L({ text: 'GPU 端 PHY', align: 'left', kind: 'tag', priority: 20, hotspot: 'gpu' }),
   };
-  const STEP_LABELS: Record<number, LabelHandle[]> = {
-    0: [lab.gpu, lab.stack, ...lab.ctxTags, lab.interposer, lab.substrate, lab.gen],
-    // (The generation / height tag stays on the overview: here the toggles and 「DRAM ×n」 carry it,
-    // and at the foot of the exploded stack it would sit under the legend on smaller stages.)
-    1: [lab.base, lab.dram, lab.topDie, lab.banks, lab.tsvZone],
-    2: [lab.base, lab.dram, lab.topDie, lab.tsv, lab.bump, lab.flowNote, lab.phy],
-    3: [lab.phase, lab.fillTag, lab.headTag],
-    4: [lab.width, lab.laneNote, lab.baseProc, lab.gpuPhy],
-  };
-  const allLabels = Object.values(STEP_LABELS).flat();
-  let baseProcTop = false;
+  const STEP_NOTES: readonly (readonly string[])[] = [
+    ['gpu', 'stack', 'gen', 'interposer', 'substrate'],
+    ['base', 'dram', 'topDie', 'tsv'],
+    ['base', 'dram', 'topDie', 'tsv', 'bump'],
+    ['fill'],
+    ['baseProc'],
+  ];
+  const STEP_LABELS: readonly (readonly LabelHandle[])[] = [[], [], [lab.flowNote, lab.phy], [lab.phase, lab.headTag], [lab.width]];
+  let notesStep = -1;
+  let notesFilled = true;
 
   const updateLabels = () => {
     const { g, t } = dimsFor(n);
@@ -743,45 +751,57 @@ export function createStackScene(ctx: SceneContext): SceneInstance {
     const G = (EXPLODE / n) * cur.explode;
     const midDie = Math.max(2, Math.round(n / 2));
     const dieY = (i: number) => dieBottom(i, gap, G, t) + t / 2;
-    // Edge labels sit on the front edge, or on the cut face once the front half is ghosted.
+    // Lines start on the front edge, or on the cut face once the front half is gone.
     const zEdge = lerp(D / 2, 0.02, cur.ghost);
     const c = compact;
-    lab.base.set({ text: c ? '基底晶粒' : '基底晶粒（邏輯晶片）', position: featW(-W / 2 - 0.02, Y0 + TB / 2, zEdge) });
-    lab.dram.set({ text: c ? `DRAM ×${n}` : `DRAM 核心晶粒 ×${n}`, position: featW(-W / 2 - 0.02, dieY(midDie), zEdge) });
-    lab.topDie.set({
-      text: step === 2 ? (c ? '頂層無 TSV' : '頂層晶粒：不需 TSV') : c ? '頂層晶粒' : '頂層晶粒（較厚）',
-      position: featW(-W / 2 - 0.02, dieY(n) + TOP_X / 2, zEdge),
-    });
-    lab.banks.set({ position: featW(0.42, stackTop, -0.42) });
-    lab.tsvZone.set({ position: featW(-0.18, stackTop, 0) });
-    lab.tsv.set({ text: c ? 'TSV' : 'TSV（矽穿孔）', position: featW(TSV_X[TSV_X.length - 1]! + 0.03, dieY(Math.max(1, n - 3)), 0.02) });
-    lab.bump.set({ position: featW(TSV_X[TSV_X.length - 1]! + 0.02, dieBottom(Math.max(2, Math.round(n / 3)), gap, G, t) - gap / 2, 0.02) });
-    lab.flowNote.set({ text: c ? '資料沿 TSV 上下' : '資料沿 TSV 上下傳遞', position: featW(0, stackTop + 0.04, 0) });
-    // Front end of the interposer lanes, clear of the base-die label.
-    lab.phy.set({ position: [GAP_X0 + 0.12, 0.01, SZ + D * 0.46] });
-    lab.phase.set({ position: featW(0, Math.max(stackTop, anim.headOn ? anim.headY + 0.34 : 0) + 0.08, -0.1) });
-    lab.fillTag.set({
+    const bits = gen === 'hbm4' ? '2,048' : '1,024';
+    // Overview call-outs stand on free floor around the board; the portrait camera looks from the side.
+    const tall = ctx.size.portrait;
+    notes.set('gpu', { text: c ? 'GPU' : 'GPU（AI 加速器）', from: tall ? [-0.6, H, -0.6] : [-0.5, H, -1.2], to: tall ? [-3.2, 1.7, -0.6] : c ? [-1.1, 1.2, -2.2] : [-0.9, 1.55, -2.5] });
+    notes.set('stack', { text: c ? 'HBM ×4' : 'HBM 堆疊 ×4', from: [SX + (tall ? -0.3 : 0.2), H, -SZ - 0.3], to: tall ? [1.3, 1.7, -3.1] : c ? [SX + 0.7, 1.4, -2.5] : [SX + 0.3, 1.5, -2.6] });
+    notes.set('gen', { text: c ? `${n} 層` : `${GEN_TEXT[gen].short}・${n} 層`, from: featW(W / 2, 0.72, 0), to: [SX + 2.4, 0.95, -0.35] });
+    notes.set('interposer', tall ? { align: 'below', from: [IP.w / 2, -0.1, 1.9], to: [SUB.w / 2 + 0.9, FLOOR_Y, 2.7] } : { align: 'left', from: [-IP.w / 2 + 0.2, -0.02, 1.7], to: [-SUB.w / 2 - 0.35, 0.55, 1.7] });
+    notes.set('substrate', { from: [-SUB.w / 2 + 0.55, SUB_TOP - 0.2, SUB.d / 2], to: [-SUB.w / 2 + 0.55, FLOOR_Y, SUB.d / 2 + 0.75] });
+
+    const left = -W / 2 - (step === 1 ? 0.42 : 0.2);
+    const side = (id: string, text: string, y: number, dy = 0) => notes.set(id, { text, from: featW(-W / 2, y, zEdge), to: featW(left, y + dy, zEdge) });
+    side('base', c ? '基底晶粒' : '基底晶粒（邏輯晶片）', Y0 + TB / 2, 0.03);
+    side('dram', c ? `DRAM ×${n}` : `DRAM 核心晶粒 ×${n}`, dieY(midDie));
+    side('topDie', step === 2 ? (c ? '頂層無 TSV' : '頂層晶粒：不需 TSV') : c ? '頂層晶粒' : '頂層晶粒（較厚）', dieY(n) + TOP_X / 2);
+    const right = W / 2 + (step === 1 ? 0.42 : 0.2);
+    const xr = TSV_X[TSV_X.length - 1]!;
+    const yt = step === 1 ? dieBottom(n - 2, gap, G, t) - G / 2 : dieY(n - 3);
+    notes.set('tsv', { text: c ? 'TSV' : step === 1 ? 'TSV 貫穿各層' : 'TSV（矽穿孔）', from: featW(xr, yt, 0.02), to: featW(right, yt, 0.02) });
+    const yb = dieBottom(Math.max(2, Math.round(n / 3)), gap, G, t) - gap / 2;
+    notes.set('bump', { from: featW(xr + 0.02, yb, 0.02), to: featW(right, yb, 0.02) });
+    lab.flowNote.set({ text: c ? '資料沿 TSV 上下' : '資料沿 TSV 上下傳遞', position: featW(0.1, stackTop + 0.05, 0) });
+    lab.phy.set({ position: [GAP_X0 + 0.3, 0.01, SZ + D * 0.46] });
+    lab.phase.set({ position: featW(0, Math.max(stackTop, anim.headOn ? anim.headY + 0.34 : 0) + 0.16, -D / 2) });
+    const yf = dieBottom(Math.min(n, 5), gap, G, t) - gap / 2;
+    notes.set('fill', {
       text: anim.film ? (c ? 'NCF 膜' : '非導電膜（NCF）') : c ? 'MUF 填充' : '模封填充材料（MUF）',
-      position: featW(W / 2 + (anim.film ? 0.04 : 0.01), dieBottom(Math.min(n, 4), gap, G, t) - gap / 2, 0.15),
+      from: featW(W / 2 + 0.01, yf, 0),
+      to: featW(W / 2 + 0.3, yf, 0),
     });
-    lab.headTag.set({ position: featW(W * 0.47, anim.headY + 0.02, -0.05), visible: step === 3 && anim.headOn });
-    lab.gen.set({ text: `${GEN_TEXT[gen].short}・${n} 層・${gen === 'hbm4' ? '2,048' : '1,024'} 位元` });
-    lab.width.set({ text: GEN_TEXT[gen].width, position: [(GAP_X0 + GAP_X1) / 2, 0.01, SZ + D / 2] });
-    lab.laneNote.set({ position: [(GAP_X0 + GAP_X1) / 2, 0.01, SZ - D / 2] });
-    // Portrait looks down on the stack (its base die is out of sight): tag the stack's top face.
-    const topTag = ctx.size.portrait;
-    if (topTag !== baseProcTop) {
-      baseProcTop = topTag;
-      lab.baseProc.set(topTag ? { align: 'center', kind: 'tag' } : { align: 'right', kind: 'default' });
+    lab.headTag.set({ position: featW(W * 0.47, anim.headY + 0.02, -0.05) });
+    lab.width.set({ text: c ? `${GEN_TEXT[gen].short}：${bits} 位元` : GEN_TEXT[gen].width, position: [(GAP_X0 + GAP_X1) / 2, 0.01, SZ + D / 2 + 0.12] });
+    notes.set('baseProc', {
+      text: c ? (gen === 'hbm4' ? '基底：邏輯製程' : '基底：DRAM 製程') : GEN_TEXT[gen].base,
+      from: featW(0.1, Y0 + TB / 2, D / 2),
+      to: featW(0.3, -0.1, D / 2 + 0.75),
+    });
+    // (MR-MUF first stacks bare dies: the filler's name waits until there is some.)
+    const filled = step !== 3 || anim.fill[1]! > 0.4;
+    if (notesFilled !== filled && notesStep === step) notes.show(filled ? (STEP_NOTES[step] ?? []) : []);
+    notesFilled = filled;
+    if (notesStep !== step) {
+      notesStep = step;
+      notes.show(filled ? (STEP_NOTES[step] ?? []) : []);
+      const lanesStep = step === 4;
+      legend.set(step !== 1 && step !== 3, lanesStep ? '每條線＝1 個 64 位元通道（示意）' : '厚度放大、線路簡化（示意）', lanesStep ? '每線 64 位元' : '厚度放大（示意）');
     }
-    lab.baseProc.set(
-      topTag
-        ? { text: gen === 'hbm4' ? '基底晶粒：邏輯製程' : '基底晶粒：DRAM 製程', position: featW(0, stackTop, 0.25) }
-        : { text: c ? (gen === 'hbm4' ? '基底：邏輯製程' : '基底：DRAM 製程') : GEN_TEXT[gen].base, position: featW(0.1, Y0 + TB / 2, D / 2 + 0.02) },
-    );
-    lab.gpuPhy.set({ position: [GAP_X0, H, SZ - 0.15] });
     const shown = STEP_LABELS[step] ?? [];
-    for (const h of allLabels) h.set({ visible: shown.includes(h) && (h !== lab.headTag || anim.headOn) });
+    for (const h of Object.values(lab)) h.set({ visible: shown.includes(h) && (h !== lab.headTag || anim.headOn) });
   };
 
   /* ───────── combined refresh ───────── */
@@ -802,19 +822,20 @@ export function createStackScene(ctx: SceneContext): SceneInstance {
 
   /* ───────── palette ───────── */
   const applyPalette = (p: Palette) => {
-    const dark = p.theme === 'dark';
     lights.apply(p);
-    paintDram(dramTex, p);
-    paintBase(baseTex, p);
-    paintGpu(gpuTex, p, 2);
-    grid.recolor(p.grid.clone().lerp(p.fg, dark ? 0.08 : 0.04), dark ? 0.55 : 0.75);
-    shadowMat.color.copy(dark ? p.flow : p.fg);
-    shadowMat.opacity = dark ? 0.07 : 0.08;
+    dampRim(lights);
+    floor.apply(p);
+    for (const k of [boardSkin, ipSkin, gpuSkin, dramSkin, baseSkin]) k.paint(p);
+    const parts = partColors(p);
+    FILMS.forEach(([k], i) => films.setColorAt(i, parts[k]));
+    if (films.instanceColor) films.instanceColor.needsUpdate = true;
+    legend.color(0, dirColor(true, p).getStyle());
+    legend.color(1, dirColor(false, p).getStyle());
     glows.setTheme(p.theme);
     recolorFlows(p);
     layoutContext();
-    lab.stack.set({ swatch: p.css['seg-memory-storage'] ?? '' });
-    lab.gpu.set({ swatch: p.css['seg-ai-accelerators'] ?? '' });
+    notes.swatch('stack', p.css['seg-memory-storage'] ?? '');
+    notes.swatch('gpu', p.css['seg-ai-accelerators'] ?? '');
     refresh();
   };
 
@@ -882,8 +903,8 @@ export function createStackScene(ctx: SceneContext): SceneInstance {
   ]);
 
   const legend = createLegend(ctx, [
-    { color: 'var(--scene-flow)', text: '讀取：HBM → GPU', short: '讀取 HBM→GPU' },
-    { color: 'var(--scene-optic)', text: '寫入：GPU → HBM', short: '寫入 GPU→HBM' },
+    { color: 'currentColor', text: '讀取：HBM → GPU', short: '讀取 HBM→GPU' },
+    { color: 'currentColor', text: '寫入：GPU → HBM', short: '寫入 GPU→HBM' },
     { color: '', text: '厚度放大、線路簡化（示意）', short: '厚度放大（示意）' },
   ]);
 
@@ -1016,17 +1037,12 @@ export function createStackScene(ctx: SceneContext): SceneInstance {
     });
     for (const o of extra) ctx.picker.add(o, { id });
   };
-  const moldPickable = () => step === 0 || step === 4;
-  gateRaycast(moldBack, () => moldPickable() && moldBack.visible);
-  gateRaycast(moldFront, () => moldPickable() && moldFront.visible);
+  gateRaycast(stackBox, () => step === 0 || step === 4);
   gateRaycast(dramFront, () => cur.ghost < 0.5);
   gateRaycast(baseFront, () => cur.ghost < 0.5);
   gateRaycast(fillFront, () => cur.ghost < 0.5);
-  const moldGroup = new Group();
-  feat.add(moldGroup);
-  moldGroup.add(moldBack, moldFront);
 
-  reg('hbm-stack', moldGroup, () => featW(0, H + 0.05, 0), [ctxMold, ctxLayers]);
+  reg('hbm-stack', stackBox, () => featW(0, H + 0.05, 0), [ctxLayers]);
   reg('gpu', gpu, () => [0, H, 0]);
   reg('interposer', interposer, () => [-IP.w / 2 + 0.9, 0, IP.d / 2]);
   reg('base-die', baseBack, () => featW(-W / 2, Y0 + TB, D / 2), [baseFront]);
@@ -1072,8 +1088,10 @@ export function createStackScene(ctx: SceneContext): SceneInstance {
     goView(step);
     ctx.setPose(poseFor(step));
   };
-  const poseFor = (i: number): CameraPose =>
-    (ctx.size.portrait ? PORTRAIT_POSES[i] : null) ?? STEP_POSES[i] ?? ctx.homePose;
+  const poseFor = (i: number): CameraPose => {
+    const tall = ctx.size.portrait ? PORTRAIT_POSES[i] : null;
+    return tall ? exact(ctx, tall) : (STEP_POSES[i] ?? ctx.homePose);
+  };
   let wasPortrait = ctx.size.portrait;
 
   /* ───────── initial state ───────── */
@@ -1085,6 +1103,7 @@ export function createStackScene(ctx: SceneContext): SceneInstance {
 
   return {
     update(dt, t) {
+      if (notes.update()) ctx.invalidate();
       for (const fs of flows) fs.flow.update(t);
       if (step === 3 && ctx.animate) {
         bondT += dt;

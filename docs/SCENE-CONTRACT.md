@@ -1,29 +1,29 @@
 # 3D Scene Contract (for scene agents)
 
+> Since 2026-12-23 only five subjects are three.js scenes: `cowos`, `hbm`, `gpu-scale`, `wafer-transistor`,
+> `datacenter`. Everything else is a 2D plate (`src/components/plates/art/<id>.astro`, see
+> `docs/ILLUSTRATIONS.md`) and keeps only its `meta.json` in `src/three/scenes/<id>/`.
+> Lighting, shadows and materials (the `studio` option) are described in `docs/ILLUSTRATIONS.md` §3.
+
 This is the working contract for every scene in `src/three/scenes/<id>/`. It is precise on purpose:
 if this document and an older design note disagree, **this document and `docs/SCENES.md` win**
 (`research/design/scenes3d.md` is background reading).
 
-Two exemplar scenes set the quality bar. Read them before you start:
+One exemplar scene sets the quality bar. Read it before you start:
 
-- `src/three/scenes/neural-net/` — a concept scene: real computation (a tiny MLP), guided steps that
-  switch variants, `PathFlow` in `'once'` mode, instanced meshes, a static reduced-motion state,
-  hotspots with per-instance cards, a portrait layout.
-- `src/three/scenes/chain-panorama/` — a data-driven scene: page data with a type guard and a fixture,
-  `PathFlow` loops with colour ramps, label placement on a crowded layout, hover cards with company
-  lists, click-to-navigate, step focus (dimming), two variants with different camera and labels.
+- `src/three/scenes/hbm/` — studio lighting with a floor shadow, vivid materials, instanced TSVs, an exploded
+  view, guided steps that switch variants, hotspots, a portrait layout and a static reduced-motion state.
 
-Open them in the sandbox: `http://127.0.0.1:4321/dev/scenes/neural-net/` and `/dev/scenes/chain-panorama/`.
+Open it in the sandbox: `http://127.0.0.1:4321/dev/scenes/hbm/`.
 
 ---
 
 ## 1. What you own and what you never touch
 
-You write **only** `src/three/scenes/<id>/**` (and `src/three/fixtures/<id>.json` if your scene takes
-data). The folder name **must** equal the scene id from `SCENE_IDS` in `src/schemas/common.ts`.
+You write **only** `src/three/scenes/<id>/**`. The folder name **must** equal the scene id from `SCENE_IDS` in `src/schemas/common.ts`.
 
 Nothing registers a scene: the engine discovers `/src/three/scenes/*/index.ts` with
-`import.meta.glob`, and `Scene3D.astro` / the sandbox read `/src/three/scenes/*/meta.json`.
+`import.meta.glob`, and `Stage3D.astro` / the sandbox read `/src/three/scenes/*/meta.json`.
 
 Never edit `src/three/core/**`, `src/three/kit/**`, `src/components/scene/**` or the sandbox. If you
 need a new kit helper or an engine feature, write `proposals/<your-label>.yaml` (what, why, the API
@@ -35,8 +35,8 @@ you want) and meanwhile implement it locally inside your scene folder.
 src/three/scenes/<id>/
   meta.json      the JSON half of the metadata (validated by src/schemas/scene.ts)
   index.ts       export default defineScene({...})   ← the scene module
-  *.ts           optional helpers (geometry builders, simulation, layout) — scene-private
-src/three/fixtures/<id>.json   optional illustrative data for data-driven scenes
+  *.ts           optional helpers (geometry builders, simulation, layout) — scene-private (exception: `hbm` imports `cowos/common.ts` and `cowos/textures.ts`
+                 so the same parts look the same; when you change those two files, check `hbm` as well)
 ```
 
 Keep everything procedural: no downloaded models, no image files, no fonts. zh-TW text is **never**
@@ -97,7 +97,7 @@ export default defineScene<MyData>({
   json,                 // meta.json (typed structurally)
   meta: { ... },        // runtime half: camera, controls, loop, budget (SceneMeta below)
   guard: isMyData,      // optional: type guard for page data
-  fixture: () => import('../../fixtures/<id>.json'), // optional, lazy
+  fixture: () => import('./fixture.json'), // optional, lazy
   create(ctx) {         // build the scene; may be async
     ...
     return { update, setStep, setVariant, onPalette, onQuality, onMotion, onResize, dispose };
@@ -346,17 +346,15 @@ const isCloudData = (d: unknown): d is CloudData =>
 export default defineScene<CloudData>({
   json, meta,
   guard: isCloudData,
-  fixture: () => import('../../fixtures/cloud-globe.json'),
+  fixture: () => import('./fixture.json'),
   create(ctx) { const campuses = ctx.data?.campuses ?? []; … },
 });
 ```
 
-- If page data is missing or fails the guard (a console **warning**, not an error), the fixture is
-  loaded and the stage shows 「示意資料」 (`ctx.isFixture === true`).
-- Fixtures are for development only: plausible, clearly illustrative, no invented precise figures.
-- Never `fetch` at runtime. The only runtime assets are the generated geo files, loaded lazily:
-  `Globe.create()` imports `src/data/geo/land-dots.json`; import `src/data/geo/taiwan.json` with a
-  dynamic `import()` inside `create` so it stays out of other chunks.
+- None of the five current scenes takes page data, and the old fixtures are gone. A scene that needs data again
+  brings its own fixture (`fixture: () => import('./fixture.json')`), shown with 「示意資料」 when page data is
+  missing or fails the guard.
+- Never `fetch` at runtime.
 - Links inside data are site-relative without the base; pass them through `ctx.href()` (cards do it
   for you).
 
@@ -384,14 +382,6 @@ flow.recolor((i) => colorsFor(i, p)); flow.setTheme(p.theme); flow.setSize(0.06)
 flow.setCount(n);          // quality changes (any prefix samples every path)
 ```
 
-### ArcRibbons — instanced arcs (one draw call)
-```ts
-const arcs = ctx.track(new ArcRibbons({ count: 64, mode: 'planar' /* | 'globe' */, radius: 1, up: [0,1,0], segments: 32, flow: 0.4, theme: ctx.theme }));
-arcs.setArcs([{ start, end, height: 0.5, width: 0.02, color, alpha: 1, progress: 1 }]);
-arcs.setProgress(i, k); arcs.setAlpha(i, a); arcs.setColor(i, c); arcs.setWidth(i, w);
-arcs.update(t); arcs.setTheme(theme); arcs.setOpacity(o);
-```
-
 ### GlowSprites — additive halos (fake bloom)
 ```ts
 const glows = ctx.track(new GlowSprites({ count: 20, theme: ctx.theme }));
@@ -405,32 +395,6 @@ const stack = ctx.track(new ExplodedStack({ layers: [{ object: substrate, label:
 ctx.scene.add(stack.group);
 stack.set(0.5); stack.animateTo(1, ctx.tween); stack.anchor(i) /* world point at the +X edge */;
 ```
-
-### Axes3D — linear/log axes with HTML ticks
-```ts
-const axes = ctx.track(new Axes3D({
-  size: [6, 3, 3],
-  x: { label: '每百萬 token 價格（美元，對數）', domain: [0.05, 100], scale: 'log' },
-  y: { label: '能力指數', domain: [0, 100], ticks: 5 },
-  z: { label: '開放程度', domain: [0, 1], ticks: [0, 0.5, 1], format: (v) => `${v}` },
-  grid: ['xz', 'xy'], labels: ctx.labels, materials: ctx.materials,
-}));
-ctx.scene.add(axes.group); const p = axes.map(price, capability, openness);
-```
-
-### Globe — dotted land, ocean, atmosphere, markers
-```ts
-import { Globe, latLonToVec3, vec3ToLatLon } from '../../kit/Globe';
-const globe = ctx.track(await Globe.create({ materials: ctx.materials, palette: ctx.palette, radius: 1,
-  density: ctx.quality === 'high' ? 1 : ctx.quality === 'medium' ? 0.6 : 0.4 }));
-ctx.scene.add(globe.group);
-globe.setMarkers([{ id: 'tsmc', lat: 24.77, lon: 121.0, color, height: 0.05, size: 0.008 }]); // same 0.25° bucket → stacked
-ctx.picker.addPoints(() => globe.points(), { cull: (w) => globe.isBehind(w, ctx.camera) });
-ctx.labels.setOccluder((w, cam) => globe.isBehind(w, cam));
-ctx.setPose(globe.poseFor(25, 121, 3.2));   // fly to
-globe.setPalette(p);                         // in onPalette (atmosphere is dark-theme only)
-```
-Coordinates: y up, lon 0 faces +z, east is +x.
 
 ### projectTw — Taiwan projection (shared with scripts/gen-geo.ts)
 ```ts

@@ -1,7 +1,7 @@
 ---
 /**
  * /companies/[slug]/ — one profile per ROSTER id (owner: pages-companies).
- * Full content entry → header, chain position, key metrics, products, technologies, revenue, relations,
+ * Full content entry → header, key metrics, chain position, products, technologies, revenue, relations,
  * funding, timeline, units, MDX analysis, backlinks and sources. Missing entry → a compact page from
  * the roster (role, HQ, listings) plus financials when present. Never throws on missing data.
  */
@@ -9,6 +9,8 @@ import type { GetStaticPaths } from 'astro';
 import { render } from 'astro:content';
 import ProfileLayout, { type Fact } from '../../layouts/ProfileLayout.astro';
 import Badge from '../../components/ui/Badge.astro';
+import Icon from '../../components/ui/Icon.astro';
+import TOC from '../../components/layout/TOC.astro';
 import Callout from '../../components/content/Callout.astro';
 import CompanyChip from '../../components/content/CompanyChip.astro';
 import ModelChip from '../../components/content/ModelChip.astro';
@@ -145,7 +147,7 @@ const aliases = [...new Set([...(d?.aliases ?? []), ...tickers])].filter((a) => 
 const nameShort = name.replace(/\s*[（(][^（）()]*[）)]\s*$/, '') || name;
 const title = `${twoNames && !sameName(nameShort, nameZh) ? `${nameZh}（${nameShort}）` : nameZh}：${d ? '產品、技術與營收' : '公司簡介與營收'}`;
 const description = clampDescription(summary || nz('在 AI 產業鏈中的角色、產品與營收表現。'), 150);
-const kicker = `公司資料庫・${seg?.title ?? ''}`;
+const kicker = [layer?.title, seg?.title].filter(Boolean).join('・');
 const inactive = status !== 'active';
 
 const EDITORIAL: Record<string, string> = { stub: '初稿', draft: '草稿', researched: '已完成調研', 'fact-checked': '已查核' };
@@ -160,12 +162,12 @@ const facts: Fact[] = [
   { label: '資料狀態', value: d ? EDITORIAL[d.editorial.status] ?? d.editorial.status : '整理中', note: d ? `${profile === 'full' ? '完整檔案' : '精簡檔案'}，資料截至 ${lastVerified}` : fin ? '目前有名冊基本資料與財報數字' : '目前僅有名冊基本資料' },
 ];
 
-// ── sections present (also feeds the in-page nav) ──
+// ── sections present, in page order (feeds the table of contents) ──
 const unitsTitle = units.length && models.length ? '旗下事業與模型' : units.length ? '旗下事業' : '旗下模型';
 const showRevenue = true;
 const toc = [
-  { id: 'position', label: '在產業鏈中的位置', on: true },
   { id: 'metrics', label: '關鍵指標', on: keyMetrics.length > 0 },
+  { id: 'position', label: '在產業鏈中的位置', on: true },
   { id: 'products', label: '產品', on: products.length > 0 },
   { id: 'technologies', label: '關鍵技術', on: technologies.length > 0 },
   { id: 'revenue', label: '營收表現', on: showRevenue },
@@ -177,7 +179,9 @@ const toc = [
   { id: 'analysis', label: '深度分析', on: !!Content },
   { id: 'related', label: '延伸閱讀', on: true },
   { id: 'sources', label: '資料來源', on: sources.length > 0 },
-].filter((t) => t.on);
+]
+  .filter((t) => t.on)
+  .map((t) => ({ depth: 2, slug: t.id, text: t.label }));
 
 // ── JSON-LD ──
 const jsonLd: JsonLd[] = [
@@ -256,17 +260,26 @@ const revenueLede = !fin
   <span hidden data-pagefind-sort={`updated:${lastVerified}`}></span>
 
   {
+    keyMetrics.length > 0 && (
+      <div slot="lead" style={`--km-hue:var(--hue-${primary})`}>
+        <ProfileSection id="metrics" title="關鍵指標" lede="幾個最能說明這家公司現況的數字，各附資料日期與來源。">
+          <KeyMetrics items={keyMetrics} />
+        </ProfileSection>
+      </div>
+    )
+  }
+  {
     toc.length > 3 && (
-      <nav class="jump" aria-label="本頁內容">
-        <span class="jump__label">本頁內容</span>
-        <ul class="jump__list" role="list">
-          {toc.map((t) => (
-            <li>
-              <a href={`#${t.id}`}>{t.label}</a>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      <div slot="sidebar" class="co-toc-wide">
+        <TOC headings={toc} />
+      </div>
+    )
+  }
+  {
+    toc.length > 3 && (
+      <div class="co-toc-narrow">
+        <TOC headings={toc} variant="disclosure" />
+      </div>
     )
   }
 
@@ -310,14 +323,6 @@ const revenueLede = !fin
       <MiniChain primary={primary} secondary={secondary} name={nameZh} />
     </div>
   </ProfileSection>
-
-  {
-    keyMetrics.length > 0 && (
-      <ProfileSection id="metrics" title="關鍵指標" lede="幾個最能說明這家公司現況的數字，各附資料日期與來源。">
-        <KeyMetrics items={keyMetrics} />
-      </ProfileSection>
-    )
-  }
 
   {
     products.length > 0 && (
@@ -380,7 +385,9 @@ const revenueLede = !fin
         <div class="mr">
           {moat.length > 0 && (
             <div class="mr__col mr__col--pos">
-              <h3 class="mr__title">競爭優勢</h3>
+              <h3 class="mr__title">
+                <Icon name="check" /> 競爭優勢
+              </h3>
               <ul class="mr__list">
                 {moat.map((m) => (
                   <li>{m}</li>
@@ -390,7 +397,9 @@ const revenueLede = !fin
           )}
           {risks.length > 0 && (
             <div class="mr__col mr__col--neg">
-              <h3 class="mr__title">主要風險</h3>
+              <h3 class="mr__title">
+                <Icon name="warn" /> 主要風險
+              </h3>
               <ul class="mr__list">
                 {risks.map((m) => (
                   <li>{m}</li>
@@ -421,7 +430,7 @@ const revenueLede = !fin
 
   {
     timeline.length > 0 && (
-      <ProfileSection id="timeline" title="大事記" lede="由近而遠排列；實心圓點是成立、上市、併購等里程碑。">
+      <ProfileSection id="timeline" title="大事記" lede="由近而遠排列。">
         <Timeline events={timeline} />
       </ProfileSection>
     )
@@ -433,7 +442,7 @@ const revenueLede = !fin
         {units.length > 0 && (
           <ul class="units" role="list">
             {units.map((u) => (
-              <li class="units__item" style={`--sc:var(--seg-${refId(u.segment) ?? primary})`}>
+              <li class="units__item">
                 <p class="units__name">
                   {u.nameZh}
                   {u.name !== u.nameZh && <span lang="en">{u.name}</span>}
@@ -460,8 +469,10 @@ const revenueLede = !fin
 
   {
     Content && (
-      <section class="analysis" id="analysis" aria-label="深度分析">
-        <p class="analysis__kicker">深度分析</p>
+      <section class="analysis" id="analysis" aria-labelledby="analysis-title">
+        <h2 class="analysis__title" id="analysis-title">
+          深度分析
+        </h2>
         <div class="prose">
           <Content components={mdxComponents} />
         </div>
@@ -472,54 +483,48 @@ const revenueLede = !fin
   <ProfileSection id="related" title="延伸閱讀">
     <RelatedPages id={slug} name={nameZh} segment={primary} />
   </ProfileSection>
-
 </ProfileLayout>
 
 <style>
+  .co-toc-wide {
+    display: none;
+  }
+  .co-toc-narrow {
+    margin-block-end: var(--space-6);
+  }
+  @media (min-width: 1000px) {
+    .co-toc-wide {
+      display: block;
+    }
+    .co-toc-narrow {
+      display: none;
+    }
+  }
+
   .co-notes {
     display: grid;
-    gap: var(--space-3);
+    gap: var(--space-4);
     max-width: 46rem;
-    margin-block-end: var(--space-6);
+    margin-block-end: var(--space-7);
   }
   .co-notes > :global(*) {
     margin-block: 0;
     max-width: none;
   }
   .co-pending {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0.25rem 0.75rem;
-    padding: var(--space-3) var(--space-4);
-    border: 1px dashed var(--c-border-strong);
-    border-radius: var(--radius-m);
-    font-size: var(--fs-s);
     line-height: 1.75;
     color: var(--c-fg-muted);
   }
   .co-pending__k {
-    flex: none;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.45em;
-    font-weight: var(--fw-semibold);
+    margin-inline-end: 0.75em;
+    font-weight: var(--fw-bold);
     color: var(--c-fg);
   }
-  .co-pending__k::before {
-    content: '';
-    inline-size: 0.5em;
-    block-size: 0.5em;
-    border-radius: 50%;
-    background: var(--profile-accent, var(--c-accent));
-  }
-  .cpos {
-    display: grid;
-    gap: var(--space-4);
-  }
+
+  .cpos,
   .cpos__text {
     display: grid;
-    gap: var(--space-3);
+    gap: var(--space-5);
   }
   .cpos__text p {
     max-width: var(--measure);
@@ -527,26 +532,15 @@ const revenueLede = !fin
   }
   .cpos__seg {
     display: grid;
-    gap: 0.2rem;
-    max-width: var(--measure);
-    padding: var(--space-3) var(--space-4);
-    border-inline-start: 3px solid var(--profile-accent, var(--c-accent));
-    border-radius: 0 var(--radius-m) var(--radius-m) 0;
-    background: var(--c-bg-sunken);
-    font-size: var(--fs-s);
+    gap: var(--space-1);
     color: var(--c-fg-muted);
   }
-  .cpos__text .cpos__seg p {
-    line-height: 1.75;
-  }
-  .cpos__text .cpos__seg .cpos__seg-k {
-    font-size: var(--fs-xs);
+  .cpos__text .cpos__seg-k {
+    font-size: var(--fs-s);
     font-weight: var(--fw-semibold);
-    letter-spacing: 0.04em;
-    color: var(--c-fg-subtle);
   }
-  .cpos__text .cpos__seg .cpos__seg-tag {
-    font-weight: var(--fw-semibold);
+  .cpos__text .cpos__seg-tag {
+    font-weight: var(--fw-bold);
     color: var(--c-fg);
   }
 
@@ -554,16 +548,14 @@ const revenueLede = !fin
     display: grid;
     gap: var(--space-2);
     padding: var(--space-5);
-    border: 1px dashed var(--c-border-strong);
     border-radius: var(--radius-l);
     background: var(--c-bg-elev);
-    font-size: var(--fs-s);
     line-height: 1.8;
     color: var(--c-fg-muted);
   }
   .co-empty__title {
-    font-size: var(--fs-m);
-    font-weight: var(--fw-semibold);
+    font-size: var(--fs-l);
+    font-weight: var(--fw-bold);
     color: var(--c-fg);
   }
 
@@ -577,38 +569,38 @@ const revenueLede = !fin
     }
   }
   .mr__col {
-    padding: var(--space-4) var(--space-5);
-    border: 1px solid var(--c-border);
+    padding: var(--space-5);
     border-radius: var(--radius-l);
     background: var(--c-bg-elev);
-    box-shadow: inset 0 3px 0 var(--mr-c);
-  }
-  .mr__col--pos {
-    --mr-c: var(--c-pos);
-  }
-  .mr__col--neg {
-    --mr-c: var(--c-warn);
   }
   .mr__title {
-    margin-block-end: var(--space-2);
-    font-size: var(--fs-m);
+    display: flex;
+    align-items: center;
+    gap: 0.4em;
+    margin-block-end: var(--space-3);
+    font-size: var(--fs-l);
+  }
+  .mr__col--pos .mr__title :global(.icon) {
+    color: var(--c-pos);
+  }
+  .mr__col--neg .mr__title :global(.icon) {
+    color: var(--c-warn);
   }
   .mr__list {
     display: grid;
-    gap: var(--space-2);
+    gap: var(--space-3);
     margin: 0;
     padding-inline-start: 1.1em;
-    font-size: var(--fs-s);
     line-height: 1.75;
   }
   .mr__list li::marker {
-    color: var(--mr-c);
+    color: var(--c-fg-subtle);
   }
 
   .units {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
-    gap: var(--space-3);
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+    gap: var(--space-4);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -617,30 +609,25 @@ const revenueLede = !fin
     display: grid;
     align-content: start;
     gap: var(--space-2);
-    padding: var(--space-4);
-    border: 1px solid var(--c-border);
+    padding: var(--space-5);
     border-radius: var(--radius-l);
     background: var(--c-bg-elev);
-    box-shadow: inset 3px 0 0 var(--sc);
   }
   .units__name {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
     gap: 0 0.5em;
+    font-size: var(--fs-l);
     font-weight: var(--fw-bold);
     line-height: 1.45;
   }
   .units__name span {
-    font-size: var(--fs-xs);
+    font-size: var(--fs-s);
     font-weight: var(--fw-regular);
     color: var(--c-fg-muted);
   }
-  .units__seg {
-    font-size: var(--fs-s);
-  }
   .units__desc {
-    font-size: var(--fs-s);
     line-height: 1.75;
     color: var(--c-fg-muted);
   }
@@ -651,90 +638,27 @@ const revenueLede = !fin
     gap: var(--space-2);
   }
   .units + .units__models {
-    margin-block-start: var(--space-4);
+    margin-block-start: var(--space-5);
   }
   .units__models-label {
-    font-size: var(--fs-xs);
+    font-size: var(--fs-s);
     font-weight: var(--fw-semibold);
     color: var(--c-fg-muted);
   }
 
   .analysis {
     scroll-margin-top: calc(var(--header-h, 4rem) + var(--space-4));
-    padding-block: var(--space-6);
-    border-block-start: 1px solid var(--c-border);
+    padding-block: var(--space-7);
   }
-  .analysis__kicker {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5em;
-    margin-block-end: var(--space-3);
-    font-size: var(--fs-xs);
-    font-weight: var(--fw-semibold);
-    letter-spacing: var(--tracking-wide);
-    color: var(--c-fg-subtle);
+  .analysis__title {
+    margin-block-end: var(--space-5);
+    line-height: 1.3;
   }
-  .analysis__kicker::before {
-    content: '';
-    inline-size: 0.5em;
-    block-size: 0.5em;
-    border-radius: 50%;
-    background: var(--profile-accent, var(--c-accent));
+  /* the headings of the text sit one step below the section titles of the page */
+  .analysis .prose :global(h2) {
+    font-size: var(--fs-xl);
   }
   .analysis .prose > :global(h2:first-child) {
     margin-block-start: 0;
-  }
-  .analysis .prose :global(h2)::before {
-    background: var(--profile-accent, var(--c-accent));
-  }
-
-  .jump {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: var(--space-2) var(--space-3);
-    margin-block-end: var(--space-6);
-    padding-block-end: var(--space-4);
-    border-block-end: 1px solid var(--c-border);
-  }
-  .jump__label {
-    font-size: var(--fs-xs);
-    font-weight: var(--fw-semibold);
-    letter-spacing: var(--tracking-wide);
-    color: var(--c-fg-subtle);
-  }
-  .jump__list {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-1) var(--space-1);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .jump__list a {
-    display: inline-flex;
-    align-items: center;
-    min-block-size: 2rem;
-    padding: 0 0.7rem;
-    border: 1px solid var(--c-border);
-    border-radius: var(--radius-pill);
-    background: var(--c-bg-elev);
-    font-size: var(--fs-xs);
-    color: var(--c-fg-muted);
-    text-decoration: none;
-  }
-  .jump__list a:hover {
-    border-color: var(--profile-accent, var(--c-accent));
-    color: var(--c-fg);
-  }
-  .jump + :global(.psec),
-  .jump + .co-notes + :global(.psec) {
-    padding-block-start: 0;
-    border-block-start: 0;
-  }
-
-  /* MDX analysis H2s match the section titles above */
-  .analysis .prose :global(h2) {
-    font-size: var(--fs-xl);
   }
 </style>

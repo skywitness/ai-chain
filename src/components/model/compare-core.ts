@@ -3,6 +3,8 @@
 // produce identical markup. All display strings are prepared at build time (compare-data.ts);
 // this module only arranges and escapes them. Owner: pages-models.
 
+import { cardArt, hueAt, CARD_BOX, type Exhibit } from './family-art';
+
 export interface CompareBenchScore {
   /** formatted score, e.g. 「96.1%」 */
   text: string;
@@ -41,6 +43,8 @@ export interface CompareVersion {
   price?: { input: string; output: string; cached: string; asOf: string; note?: string | undefined } | undefined;
   bench: Record<string, CompareBenchScore>;
   flagship: boolean;
+  /** drawing: family kind, registry index of the family (→ hue) and the price on the cost index */
+  art: { kind: string; hue: number; cost?: number | undefined };
 }
 
 export interface CompareBench {
@@ -98,6 +102,31 @@ export function resolveSelection(tokens: readonly string[], versions: readonly C
   return out;
 }
 
+const AA_V5 = 'aa-intelligence-index-v5';
+const exhibitOf = (v: CompareVersion): Exhibit => ({
+  id: v.familyId,
+  kind: v.art.kind,
+  openness: !v.open ? 'closed' : v.weights === '完全開源' ? 'source' : 'open',
+  capability: v.bench[AA_V5]?.score,
+  costIndex: v.art.cost,
+});
+/** The selected versions as exhibits on one floor, aligned with the table columns below. */
+function lineup(sel: CompareVersion[]): string {
+  const rooms = sel
+    .map((v) => {
+      const k = `style="--k: ${hueAt(v.art.hue)}"`;
+      return `<span class="cmp__room" ${k}><svg class="art" ${k} viewBox="0 0 ${CARD_BOX.w} ${CARD_BOX.h}" focusable="false">${cardArt(exhibitOf(v))}</svg></span>`;
+    })
+    .join('');
+  const llm = sel.some((v) => v.art.kind === 'llm');
+  return `<div class="cmp__line cmp--n${sel.length}"><p class="cmp__key">玻璃櫃是封閉模型，木箱是開放權重；硬幣越多，API 越貴。${
+    llm ? '網路大小依 AA 綜合智慧指數 v5，沒有分數的版本畫成中等大小。' : ''
+  }</p><span class="cmp__rooms" aria-hidden="true">${rooms}</span></div>`;
+}
+/** Bar from zero to `share` (0–1) of the cell, in the colour of the version; soft = reported by the lab itself, as in FlagshipTable. */
+const bar = (share: number, soft = false) => `<i class="cmp__bar${soft ? ' is-soft' : ''}" style="--w: ${Math.round(Math.min(1, Math.max(0, share)) * 1000) / 10}%" aria-hidden="true"></i>`;
+const usd = (s: string | undefined) => Number.parseFloat((s ?? '').replace(/[^\d.]/g, '')) || 0;
+
 interface Row {
   label: string;
   sub?: string | undefined;
@@ -111,7 +140,7 @@ function rowHtml(r: Row, sel: CompareVersion[]): string {
     : '';
   const head = `<th scope="row" class="cmp__rh">${esc(r.label)}${warn}${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</th>`;
   const cells = r.cells
-    .map((c, i) => `<td data-label="${esc(sel[i]?.name ?? '')}"><div class="cmp__c">${c || '<span class="cmp__na">—</span>'}</div></td>`)
+    .map((c, i) => `<td data-label="${esc(sel[i]?.name ?? '')}" style="--k: ${hueAt(sel[i]?.art.hue ?? 0)}"><div class="cmp__c">${c || '<span class="cmp__na">—</span>'}</div></td>`)
     .join('');
   return `<tr${r.warn ? ' class="has-warn"' : ''}>${head}${cells}</tr>`;
 }
@@ -158,11 +187,14 @@ export function renderCompareTable(
   const priceWarn = priceSpread > WARN_DAYS ? `定價日期相差 ${priceSpread} 天` : undefined;
   if (priceWarn) warnings.push(`價格：${priceWarn}`);
   const anyPrice = sel.some((v) => v.price);
+  // Input and output share one scale, so the two rows can be compared as well.
+  const dearest = Math.max(...sel.flatMap((v) => [usd(v.price?.input), usd(v.price?.output)]), 0.01);
+  const money = (s: string) => `<strong class="cmp__score">${esc(s)}</strong>${usd(s) > 0 ? bar(usd(s) / dearest) : ''}`;
   const prices: Row[] = anyPrice
     ? [
-        { label: '輸入', sub: '美元／每百萬 tokens', cells: sel.map((v) => (v.price ? `<strong>${esc(v.price.input)}</strong>` : '<span class="cmp__na">無官方 API 定價</span>')) },
+        { label: '輸入', sub: '美元／每百萬 tokens', cells: sel.map((v) => (v.price ? money(v.price.input) : '<span class="cmp__na">無官方 API 定價</span>')) },
         { label: '快取輸入', sub: '美元／每百萬 tokens', cells: sel.map((v) => (v.price ? esc(v.price.cached) : '')) },
-        { label: '輸出', sub: '美元／每百萬 tokens', cells: sel.map((v) => (v.price ? `<strong>${esc(v.price.output)}</strong>` : '')) },
+        { label: '輸出', sub: '美元／每百萬 tokens', cells: sel.map((v) => (v.price ? money(v.price.output) : '')) },
         { label: '定價日', cells: sel.map((v) => (v.price ? sub(v.price.asOf, v.price.note) : '')), warn: priceWarn },
       ]
     : [];
@@ -177,6 +209,8 @@ export function renderCompareTable(
     if (warn) warnings.push(`${b.zh}：日期相差 ${spread} 天`);
     const best =
       present.length >= 2 ? (b.higherIsBetter ? Math.max(...present.map((s) => s.score)) : Math.min(...present.map((s) => s.score))) : null;
+    // Bars only on scales that run from 0 to 100; an Elo bar would exaggerate the gaps.
+    const zeroBased = /%|0–100/.test(b.scale);
     benchRows.push({
       label: b.zh,
       sub: b.scale,
@@ -185,7 +219,7 @@ export function renderCompareTable(
         s
           ? `<span class="cmp__score${best !== null && s.score === best ? ' is-best' : ''}">${esc(s.text)}${
               best !== null && s.score === best ? '<span class="sr-only">（所選版本中最高）</span>' : ''
-            }</span><small>${esc(s.date)}・${esc(s.reporter)}${s.setting ? `<br>${esc(s.setting)}` : ''}</small>`
+            }</span>${zeroBased ? bar(s.score / 100, s.reporter.includes('自評')) : ''}<small>${esc(s.date)}・${esc(s.reporter)}${s.setting ? `<br>${esc(s.setting)}` : ''}</small>`
           : '',
       ),
     });
@@ -204,7 +238,7 @@ export function renderCompareTable(
   const head = `<thead><tr><th scope="col" class="cmp__corner">項目</th>${sel
     .map(
       (v) =>
-        `<th scope="col" class="cmp__vh" style="--k: var(--chart-${(sel.indexOf(v) % 8) + 1})"><a href="${esc(v.href)}">${esc(v.name)}</a><small>${esc(v.lab)}</small></th>`,
+        `<th scope="col" class="cmp__vh"><a href="${esc(v.href)}">${esc(v.name)}</a><small>${esc(v.lab)}</small></th>`,
     )
     .join('')}</tr></thead>`;
 
@@ -212,7 +246,7 @@ export function renderCompareTable(
     ? `<p class="cmp__notice">${WARN_SVG}<span>日期相差超過 ${WARN_DAYS} 天的項目：${esc(warnings.join('；'))}。比較時請以各格標示的日期為準。</span></p>`
     : '';
 
-  return `${notice}<div class="cmp__scroll scroll-x" role="region" aria-label="模型比較表"><table class="cmp cmp--n${sel.length}"><caption class="sr-only">模型並排比較：${esc(
+  return `${lineup(sel)}${notice}<div class="cmp__scroll scroll-x" role="region" aria-label="模型比較表"><table class="cmp cmp--n${sel.length}"><caption class="sr-only">模型並排比較：${esc(
     sel.map((v) => v.name).join('、'),
   )}</caption>${head}${group('基本資料', basics, sel)}${group('規格', specs, sel)}${group('API 價格', prices, sel)}${group(
     '評測分數',

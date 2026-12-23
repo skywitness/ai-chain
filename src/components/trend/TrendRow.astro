@@ -1,0 +1,228 @@
+---
+/**
+ * One trend of a category list on /trends/: title and summary, its years as a bar on the shared time axis, and the
+ * gauges for 影響 and 信心. The whole row links to the article. Bar thickness follows the impact, its solidity the
+ * confidence. Carries the data-* attributes TrendFilters works on.
+ *   <TrendRow trend={view} axis={[2024, 2035]} lead />
+ */
+import Meter from './Meter.astro';
+import { HORIZON_META, axisPos, yearsLabel, type TrendView } from './trend-meta';
+
+interface Props {
+  trend: TrendView;
+  axis: readonly [number, number];
+  headingLevel?: 3 | 4 | undefined;
+  /** the first trend of a list: larger title, full summary */
+  lead?: boolean | undefined;
+}
+const { trend: t, axis, headingLevel = 4, lead = false } = Astro.props;
+const H = `h${headingLevel}` as 'h3' | 'h4';
+const y = t.horizonYears;
+const a = y ? axisPos(y[0], axis) : 0;
+const w = y ? axisPos(y[1] + 1, axis) - a : 0;
+const hz = t.horizon ? HORIZON_META[t.horizon].label : '';
+---
+
+<li
+  class:list={['tr', { 'tr--lead': lead }]}
+  data-trend-card
+  data-category={t.category}
+  data-horizon={t.horizon ?? ''}
+  data-confidence={t.confidence ?? ''}
+>
+  <div class="tr__text">
+    <H class="tr__title"><a href={t.href} class="tr__link">{t.title}</a></H>
+    {t.description && <p class="tr__desc">{t.description}</p>}
+  </div>
+  {
+    y && (
+      <div
+        class="tr__axis"
+        role="img"
+        aria-label={`時間範圍：${hz}，${yearsLabel(y)} 年`}
+        data-impact={t.impact}
+        data-conf={t.confidence}
+        style={`--a: ${a.toFixed(1)}%; --w: ${w.toFixed(1)}%`}
+      >
+        <span class="tr__years">
+          {hz} <b>{yearsLabel(y)}</b>
+        </span>
+        <span class="tr__bar" />
+      </div>
+    )
+  }
+  <p class="tr__facts">
+    {t.impact && <Meter kind="impact" level={t.impact} />}
+    {t.confidence && <Meter kind="confidence" level={t.confidence} />}
+    {t.milestones.length > 0 && <span class="tr__ms">{t.milestones.length} 個里程碑</span>}
+  </p>
+</li>
+
+<style>
+  .tr {
+    position: relative;
+    display: grid;
+    gap: var(--space-3) var(--space-6);
+    padding-block: var(--space-4);
+  }
+  .tr + .tr {
+    border-block-start: 1px solid var(--c-border);
+  }
+  .tr:hover {
+    --row: color-mix(in oklab, var(--k) 7%, var(--c-bg));
+    background: var(--row);
+  }
+  .tr__text {
+    min-width: 0;
+  }
+  .tr__title {
+    font-size: var(--fs-m);
+    line-height: 1.5;
+    text-wrap: pretty;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+  .tr__link {
+    color: var(--c-fg);
+    text-decoration: none;
+  }
+  .tr__link::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+  }
+  .tr:hover .tr__link {
+    color: var(--c-link);
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.22em;
+  }
+  .tr__link:focus-visible {
+    outline: none;
+  }
+  .tr__link:focus-visible::after {
+    outline: 3px solid var(--c-focus);
+    outline-offset: -1px;
+    border-radius: var(--radius-s);
+  }
+  .tr__desc {
+    margin-block-start: var(--space-1);
+    font-size: var(--fs-s);
+    line-height: 1.7;
+    color: var(--c-fg-muted);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .tr--lead {
+    padding-block: var(--space-5);
+  }
+  .tr--lead .tr__title {
+    font-size: var(--fs-xl);
+    line-height: 1.4;
+  }
+  .tr--lead .tr__desc {
+    display: block;
+    max-width: 40em;
+    margin-block-start: var(--space-2);
+    font-size: var(--fs-m);
+    line-height: 1.75;
+  }
+
+  /* The axis: year lines and 「現在」 run through every row, so the bars of a list can be compared. */
+  .tr__axis {
+    position: relative;
+    display: grid;
+    align-content: center;
+    gap: 0.3rem;
+    min-width: 0;
+    padding-block: 0.35rem;
+    background: repeating-linear-gradient(90deg, var(--c-border) 0 1px, transparent 1px var(--step));
+  }
+  .tr__axis::after {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: var(--now);
+    inline-size: 2px;
+    background: var(--c-fg);
+    opacity: 0.4;
+  }
+  .tr__years {
+    z-index: 1;
+    justify-self: start;
+    margin-inline-start: var(--a);
+    padding-inline-end: 0.35em;
+    background: var(--row, var(--c-bg));
+    font-size: var(--fs-s);
+    line-height: 1.3;
+    color: var(--c-fg-muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .tr__years b {
+    font-weight: var(--fw-semibold);
+    color: var(--c-fg);
+  }
+  .tr__bar {
+    block-size: 0.6rem;
+    inline-size: var(--w);
+    margin-inline-start: var(--a);
+    border-radius: 3px;
+    background: var(--k);
+  }
+  .tr__axis[data-impact='high'] .tr__bar {
+    block-size: 1.05rem;
+  }
+  .tr__axis[data-impact='low'] .tr__bar {
+    block-size: 0.35rem;
+  }
+  .tr__axis[data-conf='medium'] .tr__bar {
+    background: color-mix(in oklab, var(--k) 55%, var(--c-bg));
+  }
+  .tr__axis[data-conf='low'] .tr__bar {
+    background: repeating-linear-gradient(135deg, var(--k) 0 3px, color-mix(in oklab, var(--k) 22%, var(--c-bg)) 3px 7px);
+  }
+  .tr__facts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-4);
+    margin: 0;
+  }
+  .tr__ms {
+    font-size: var(--fs-s);
+    color: var(--c-fg-subtle);
+    font-variant-numeric: tabular-nums;
+  }
+  @media (min-width: 900px) {
+    .tr {
+      grid-template-columns: var(--tr-cols);
+      padding-block: 0;
+    }
+    .tr__text,
+    .tr__facts {
+      padding-block: var(--space-4);
+    }
+    .tr--lead {
+      padding-block: 0;
+    }
+    .tr--lead > :is(.tr__text, .tr__facts) {
+      padding-block: var(--space-5);
+    }
+    .tr__facts {
+      align-self: center;
+      flex-direction: column;
+      align-items: flex-start;
+    }
+  }
+  @media (forced-colors: active) {
+    .tr__bar {
+      forced-color-adjust: none;
+      background: CanvasText;
+    }
+  }
+</style>

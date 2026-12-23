@@ -1,21 +1,22 @@
 ---
 /**
- * /chain/ explorer: the chain-panorama scene (variant explore) with a side panel kept in sync
- * through `scene:hotspot` events. Hovering or selecting a segment in the scene (or in the scene's
- * own hotspot list) shows its card here; picking a segment in the panel focuses it in the scene via
- * `scene:command {type:'focus', id}`. Without JavaScript the panel shows the first card and the
- * segment table further down the page carries the same information.
- *   <ChainExplorer data={segmentsSceneData} cards={cards} />
+ * /chain/ explorer: the cut-away building (chain-panorama plate, variant explore) with a side panel kept in sync through
+ * `scene:hotspot` events. Pointing at or focusing a room shows its card here; the two arrow buttons step through the
+ * segments and mark the room in the building (`scene:command {type:'focus', id}`). Without JavaScript the panel shows the
+ * first card and the segment table further down the page carries the same information.
+ *   <ChainExplorer data={segmentsSceneData} cards={cards} />       needs <SegmentArtDefs> on the page
  */
 import Scene3D from '../scene/Scene3D.astro';
 import Icon from '../ui/Icon.astro';
+import Button from '../ui/Button.astro';
 import BottleneckMeter from './BottleneckMeter.astro';
+import SegmentArt from './SegmentArt.astro';
 import { companyHref, segmentHref } from '../../lib/paths';
 import type { SegmentSceneDatum } from '../../lib/scene-data/segments';
-import { layersWithSegments } from './chain-data';
+import type { SegmentId } from '../../lib/collections';
 
 export interface ExplorerCard {
-  id: string;
+  id: SegmentId;
   order: number;
   title: string;
   layerTitle: string;
@@ -34,7 +35,6 @@ interface Props {
   caption?: string | undefined;
 }
 const { data, cards, caption } = Astro.props;
-const layers = [...layersWithSegments()].reverse();
 const first = cards[0]?.id;
 ---
 
@@ -50,80 +50,63 @@ const first = cards[0]?.id;
     />
   </div>
   <aside class="cx__panel" aria-label="環節說明">
-    <p class="cx__panel-kicker">
-      <Icon name="layers" />
-      環節說明
-    </p>
     <div class="cx__cards" aria-live="polite">
       {
         cards.map((c) => (
-          <article class="cx__card" data-cx-card={c.id} hidden={c.id !== first ? true : undefined} style={`--cx-c: ${c.color}`}>
-            <p class="cx__card-kicker">
-              第 {c.order} 環 · {c.layerTitle}
-            </p>
-            <h3 class="cx__card-title">{c.title}</h3>
-            <p class="cx__card-tag">{c.tagline}</p>
-            <dl class="cx__facts">
-              {c.concentration && (
+          <article class="cx__card" data-cx-card={c.id} hidden={c.id !== first ? true : undefined} style={`--k: var(--hue-${c.id})`}>
+            <div class="cx__art">
+              <SegmentArt id={c.id} shared />
+            </div>
+            <div class="cx__body">
+              <p class="cx__order">
+                第 {c.order} 環 · {c.layerTitle}
+              </p>
+              <h3 class="cx__title">{c.title}</h3>
+              <p class="cx__tag">{c.tagline}</p>
+              <dl class="cx__facts">
+                {c.concentration && (
+                  <div>
+                    <dt>市場結構</dt>
+                    <dd>{c.concentration}</dd>
+                  </div>
+                )}
+                {c.bottleneck && (
+                  <div>
+                    <dt>瓶頸程度</dt>
+                    <dd>
+                      <BottleneckMeter level={c.bottleneck} color={c.color} />
+                    </dd>
+                  </div>
+                )}
                 <div>
-                  <dt>市場結構</dt>
-                  <dd>{c.concentration}</dd>
-                </div>
-              )}
-              {c.bottleneck && (
-                <div>
-                  <dt>瓶頸程度</dt>
+                  <dt>收錄公司</dt>
                   <dd>
-                    <BottleneckMeter level={c.bottleneck} color={c.color} />
+                    {c.companyCount} 家
+                    {c.taiwanCount > 0 && <span class="cx__tw">（台灣 {c.taiwanCount} 家）</span>}
                   </dd>
                 </div>
-              )}
-              <div>
-                <dt>收錄公司</dt>
-                <dd>
-                  {c.companyCount} 家
-                  {c.taiwanCount > 0 && <span class="cx__tw">（台灣 {c.taiwanCount} 家）</span>}
-                </dd>
-              </div>
-            </dl>
-            {c.companies.length > 0 && (
-              <div class="cx__cos">
-                <p class="cx__cos-title">代表公司</p>
-                <ul class="cx__cos-list" role="list">
-                  {c.companies.map((co) => (
-                    <li>
-                      <a href={companyHref(co.id)}>{co.nameZh}</a>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            <a class="cx__go" href={segmentHref(c.id)}>
-              認識{c.title}
-              <Icon name="arrow-right" />
-            </a>
+                {c.companies.length > 0 && (
+                  <div>
+                    <dt>代表公司</dt>
+                    <dd class="cx__cos">
+                      {c.companies.map((co) => (
+                        <a href={companyHref(co.id)}>{co.nameZh}</a>
+                      ))}
+                    </dd>
+                  </div>
+                )}
+              </dl>
+              <Button href={segmentHref(c.id)} variant="primary" icon="arrow-right" iconPosition="end" class="cx__go">
+                認識{c.title}
+              </Button>
+            </div>
           </article>
         ))
       }
     </div>
-    <div class="cx__picker" data-cx-picker hidden>
-      <p class="cx__picker-title" id="cx-picker-title">選擇環節（由上而下）</p>
-      <ol class="cx__layers" role="list" aria-labelledby="cx-picker-title">
-        {
-          layers.map((l) => (
-            <li class="cx__layer" style={`--lc: ${l.color}`}>
-              <span class="cx__layer-name">{l.title}</span>
-              <span class="cx__layer-segs">
-                {l.segs.map((s) => (
-                  <button type="button" class="cx__pick" data-cx-pick={s.id} aria-pressed={s.id === first ? 'true' : 'false'} style={`--sc: ${s.color}`}>
-                    {s.short}
-                  </button>
-                ))}
-              </span>
-            </li>
-          ))
-        }
-      </ol>
+    <div class="cx__pager" data-cx-pager hidden>
+      <button type="button" data-cx-move="-1" aria-label="上一環"><Icon name="arrow-left" /></button>
+      <button type="button" data-cx-move="1" aria-label="下一環"><Icon name="arrow-right" /></button>
     </div>
   </aside>
 </div>
@@ -133,27 +116,24 @@ const first = cards[0]?.id;
   function init(root: HTMLElement) {
     if (root.dataset['cxReady']) return;
     root.dataset['cxReady'] = '1';
-    const scene = root.querySelector<HTMLElement>('ai-scene');
+    const scene = root.querySelector<HTMLElement>('ai-scene, ai-plate');
     const cards = [...root.querySelectorAll<HTMLElement>('[data-cx-card]')];
-    const picks = [...root.querySelectorAll<HTMLButtonElement>('[data-cx-pick]')];
-    const picker = root.querySelector<HTMLElement>('[data-cx-picker]');
-    if (picker) picker.hidden = false;
-    let current = cards.find((c) => !c.hidden)?.dataset['cxCard'] ?? '';
-    const show = (id: string) => {
-      if (!id || id === current || !cards.some((c) => c.dataset['cxCard'] === id)) return;
-      current = id;
-      for (const c of cards) c.hidden = c.dataset['cxCard'] !== id;
-      for (const p of picks) p.setAttribute('aria-pressed', String(p.dataset['cxPick'] === id));
+    const pager = root.querySelector<HTMLElement>('[data-cx-pager]');
+    if (pager) pager.hidden = false;
+    let at = Math.max(0, cards.findIndex((c) => !c.hidden));
+    const show = (i: number) => {
+      if (i < 0 || i === at) return;
+      at = i;
+      cards.forEach((c, j) => (c.hidden = j !== i));
     };
     root.addEventListener('scene:hotspot', (ev) => {
       const d = (ev as CustomEvent<HotspotDetail>).detail;
-      if (d?.id && d.action !== 'leave') show(d.id);
+      if (d?.id && d.action !== 'leave') show(cards.findIndex((c) => c.dataset['cxCard'] === d.id));
     });
-    for (const p of picks) {
-      p.addEventListener('click', () => {
-        const id = p.dataset['cxPick'] ?? '';
-        show(id);
-        scene?.dispatchEvent(new CustomEvent('scene:command', { detail: { type: 'focus', id } }));
+    for (const b of root.querySelectorAll<HTMLButtonElement>('[data-cx-move]')) {
+      b.addEventListener('click', () => {
+        show((at + Number(b.dataset['cxMove']) + cards.length) % cards.length);
+        scene?.dispatchEvent(new CustomEvent('scene:command', { detail: { type: 'focus', id: cards[at]?.dataset['cxCard'] } }));
       });
     }
   }
@@ -168,57 +148,70 @@ const first = cards[0]?.id;
     gap: var(--space-5);
     align-items: start;
   }
+  .cx__scene {
+    min-width: 0;
+  }
+  .cx__scene :global(.plate) {
+    margin-block: 0;
+  }
+  .cx__panel {
+    position: relative;
+    display: grid;
+    min-width: 0;
+  }
   @media (min-width: 1024px) {
     .cx {
       grid-template-columns: minmax(0, 1fr) minmax(19rem, 23rem);
-      gap: var(--space-6);
     }
     .cx__panel {
       position: sticky;
       top: calc(var(--header-h) + var(--space-4));
     }
   }
-  .cx__scene {
-    min-width: 0;
-  }
-  .cx__panel {
+  /* all cards share one cell, so the panel keeps the height of the longest one */
+  .cx__cards {
     display: grid;
-    gap: var(--space-4);
-    min-width: 0;
-  }
-  .cx__panel-kicker {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4em;
-    font-size: var(--fs-xs);
-    font-weight: var(--fw-semibold);
-    letter-spacing: var(--tracking-wide);
-    color: var(--c-fg-subtle);
   }
   .cx__card {
-    display: grid;
-    gap: var(--space-3);
-    padding: var(--space-5);
-    border: 1px solid var(--c-border);
-    border-block-start: 4px solid var(--cx-c);
+    grid-area: 1 / 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
     border-radius: var(--radius-l);
     background: var(--c-bg-elev);
-    box-shadow: var(--shadow-2);
   }
   .cx__card[hidden] {
-    display: none;
+    visibility: hidden;
   }
-  .cx__card-kicker {
-    font-size: var(--fs-xs);
-    font-weight: var(--fw-semibold);
-    color: color-mix(in srgb, var(--cx-c) 70%, var(--c-fg));
-    letter-spacing: 0.04em;
+  .cx__art {
+    display: grid;
+    align-items: end;
+    block-size: 10rem;
+    padding-inline: var(--space-4);
+    border-block-end: 0.4rem solid color-mix(in oklab, var(--art-ink) 86%, var(--art-paper));
+    background: color-mix(in oklab, var(--k) var(--room-tint), var(--room-base));
   }
-  .cx__card-title {
+  .cx__art :global(.room-art) {
+    max-block-size: 8.8rem;
+  }
+  .cx__body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: start;
+    gap: var(--space-2);
+    padding: var(--space-4) var(--space-5) var(--space-5);
+  }
+  .cx__order {
+    padding-inline-end: 6.5rem;
+    font-size: var(--fs-s);
+    color: var(--c-fg-muted);
+  }
+  .cx__title {
     font-size: var(--fs-xl);
-    line-height: 1.3;
+    line-height: 1.35;
   }
-  .cx__card-tag {
+  .cx__tag {
     color: var(--c-fg-muted);
     line-height: 1.7;
     font-size: var(--fs-s);
@@ -226,15 +219,13 @@ const first = cards[0]?.id;
   .cx__facts {
     display: grid;
     gap: var(--space-2);
-    margin: 0;
-    padding-block: var(--space-3);
-    border-block: 1px solid var(--c-border);
+    margin: var(--space-2) 0 var(--space-4);
     font-size: var(--fs-s);
+    line-height: 1.6;
   }
   .cx__facts > div {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
+    display: grid;
+    grid-template-columns: 5em minmax(0, 1fr);
     gap: var(--space-3);
   }
   .cx__facts dt {
@@ -243,117 +234,53 @@ const first = cards[0]?.id;
   .cx__facts dd {
     margin: 0;
     font-weight: var(--fw-semibold);
-    text-align: end;
   }
   .cx__tw {
     font-weight: var(--fw-regular);
     color: var(--c-fg-muted);
   }
-  .cx__cos-title {
-    font-size: var(--fs-xs);
-    color: var(--c-fg-subtle);
-    margin-block-end: var(--space-2);
-  }
-  .cx__cos-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
+  .cx__facts .cx__cos {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-2);
+    gap: 0 0.9em;
+    margin-block: -0.25rem; /* the links below have a taller touch area than their text */
   }
-  .cx__cos-list a {
-    display: inline-flex;
-    align-items: center;
-    min-block-size: 32px;
-    padding: 2px var(--space-3);
-    border-radius: var(--radius-pill);
-    border: 1px solid var(--c-border);
-    background: var(--c-bg);
-    font-size: var(--fs-s);
+  .cx__cos a {
+    padding-block: 0.25rem;
     color: var(--c-fg);
-    text-decoration: none;
+    text-decoration-color: var(--c-border-strong);
+    text-underline-offset: 0.25em;
   }
-  .cx__cos-list a:hover {
-    border-color: var(--cx-c);
-    color: var(--c-fg);
+  .cx__cos a:hover {
+    color: var(--c-link);
   }
-  .cx__go {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.4em;
-    min-block-size: var(--tap);
-    border-radius: var(--radius-m);
-    /* segment colour pulled toward the text colour: ≥ 4.5:1 for the label in both themes */
-    background: color-mix(in srgb, var(--cx-c) 62%, var(--c-fg));
-    color: var(--c-bg);
-    font-weight: var(--fw-semibold);
-    text-decoration: none;
+  .cx__body :global(.cx__go) {
+    margin-block-start: auto;
+    white-space: normal;
   }
-  .cx__go:hover {
-    background: color-mix(in srgb, var(--cx-c) 52%, var(--c-fg));
-    color: var(--c-bg);
+  .cx__pager {
+    position: absolute;
+    inset-block-start: calc(10.4rem + var(--space-3));
+    inset-inline-end: var(--space-4);
+    display: flex;
+    gap: var(--space-1);
   }
-  .cx__picker[hidden] {
+  .cx__pager[hidden] {
     display: none;
   }
-  .cx__picker-title {
-    font-size: var(--fs-xs);
-    font-weight: var(--fw-semibold);
-    color: var(--c-fg-subtle);
-    margin-block-end: var(--space-2);
-  }
-  .cx__layers {
-    list-style: none;
-    margin: 0;
-    padding: 0;
+  .cx__pager button {
     display: grid;
-    gap: var(--space-2);
-  }
-  .cx__layer {
-    display: grid;
-    grid-template-columns: 8.6em minmax(0, 1fr);
-    gap: var(--space-2);
-    align-items: center;
-    font-size: var(--fs-xs);
-  }
-  .cx__layer-name {
-    white-space: nowrap;
-    color: var(--c-fg-muted);
-    border-inline-start: 3px solid var(--lc);
-    padding-inline-start: var(--space-2);
-    line-height: 1.3;
-  }
-  .cx__layer-segs {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-  }
-  .cx__pick {
-    min-block-size: 32px;
-    padding: 2px var(--space-2);
-    border-radius: var(--radius-s);
-    border: 1px solid color-mix(in srgb, var(--sc) 40%, var(--c-border));
-    background: color-mix(in srgb, var(--sc) 8%, var(--c-bg-elev));
+    place-items: center;
+    inline-size: var(--tap);
+    block-size: var(--tap);
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: var(--c-chip);
     color: var(--c-fg);
-    font: inherit;
-    font-size: var(--fs-xs);
     cursor: pointer;
   }
-  @media (pointer: coarse) {
-    .cx__pick,
-    .cx__cos-list a {
-      min-block-size: var(--tap);
-    }
-  }
-  .cx__pick:hover {
-    background: color-mix(in srgb, var(--sc) 18%, var(--c-bg-elev));
-  }
-  .cx__pick[aria-pressed='true'] {
-    background: color-mix(in srgb, var(--sc) 62%, var(--c-fg));
-    border-color: color-mix(in srgb, var(--sc) 62%, var(--c-fg));
-    color: var(--c-bg);
-    font-weight: var(--fw-semibold);
+  .cx__pager button:hover {
+    background: var(--c-accent);
+    color: var(--c-accent-fg);
   }
 </style>

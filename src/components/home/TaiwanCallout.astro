@@ -1,12 +1,14 @@
 ---
 /**
- * Home callout for the Taiwan supply chain: company count, the segments with the most Taiwanese
- * companies (mini bars), the largest companies by TTM revenue and a link to /taiwan/.
+ * Taiwan band of the home page: text, company counts per segment and the largest companies by TTM revenue on the left, the
+ * island with its clusters (taiwan-shape.ts, places from src/data/taiwan/sites.yaml) in the sea on the right. Full bleed.
  *   <TaiwanCallout summary={await getTaiwanSummary()} />
  */
 import Button from '../ui/Button.astro';
+import { TW_ART, TW_H, TW_LABELS, TW_W } from './taiwan-shape';
 import { companyHref, sectionHref, segmentHref } from '../../lib/paths';
 import type { TaiwanSummary } from './home-data';
+import '../plates/plates.css';
 
 interface Props {
   summary: TaiwanSummary;
@@ -16,196 +18,202 @@ const bars = summary.bySegment.slice(0, 5);
 const max = Math.max(1, ...bars.map((b) => b.count));
 ---
 
-<section class="callout-tw" aria-labelledby="home-taiwan">
-  <p class="co__kicker">台灣供應鏈</p>
-  <h2 id="home-taiwan" class="co__title">從晶圓、封裝到整櫃伺服器，台灣站在 AI 算力的中心</h2>
-  <p class="co__text">
-    最先進的 AI 晶片幾乎都在台灣製造與封裝，AI 伺服器也大多由台灣廠商組裝出貨。看看台灣公司分布在哪些環節、各自扮演什麼角色。
-  </p>
-  <div class="co__stats">
-    <p class="co__stat">
-      <strong>{summary.count}</strong>
-      <span>家台灣公司</span>
-    </p>
-    {
-      summary.sites != null && (
-        <p class="co__stat">
-          <strong>{summary.sites}</strong>
-          <span>個園區與產業聚落</span>
-        </p>
-      )
-    }
-  </div>
-  <div class="co__bars">
-    <p class="co__sub" id="home-tw-bars">台灣公司最多的環節</p>
-    <ol class="co__barlist" role="list" aria-labelledby="home-tw-bars">
-      {
-        bars.map((b) => (
-          <li style={`--w: ${(b.count / max) * 100}%; --bc: var(--seg-${b.id})`}>
-            <a href={segmentHref(b.id)} class="co__bar-label">
-              {b.title}
-            </a>
-            <span class="co__bar-track" aria-hidden="true">
-              <span class="co__bar" />
+<section class="tw" aria-labelledby="home-taiwan">
+  <div class="container tw__grid">
+    <div class="tw__text">
+      <h2 id="home-taiwan">從晶圓、封裝到整櫃伺服器，台灣站在 AI 算力的中心</h2>
+      <p class="tw__lede">
+        最先進的 AI 晶片幾乎都在台灣製造與封裝，AI 伺服器也大多由台灣廠商組裝出貨。看看台灣公司分布在哪些環節、各自扮演什麼角色。
+      </p>
+      <p class="tw__stats">
+        <span>
+          <strong>{summary.count}</strong> 家台灣公司
+        </span>
+        {
+          summary.sites != null && (
+            <span>
+              <strong>{summary.sites}</strong> 個園區與產業聚落
             </span>
-            <span class="co__bar-n">{b.count} 家</span>
-          </li>
+          )
+        }
+      </p>
+      <h3 class="tw__sub" id="home-tw-bars">台灣公司最多的環節</h3>
+      <ol class="tw__bars" role="list" aria-labelledby="home-tw-bars">
+        {
+          bars.map((b) => (
+            <li style={`--w: ${(b.count / max) * 100}%; --bc: var(--hue-${b.id})`}>
+              <a href={segmentHref(b.id)}>{b.title}</a>
+              <span class="tw__track">
+                <span class="tw__bar" aria-hidden="true" />
+                <span class="tw__n">{b.count} 家</span>
+              </span>
+            </li>
+          ))
+        }
+      </ol>
+      {
+        summary.top.length > 0 && (
+          <>
+            <h3 class="tw__sub">近四季營收最大的台灣公司</h3>
+            <ul class="tw__top" role="list">
+              {summary.top.slice(0, 8).map((c) => (
+                <li>
+                  <a href={companyHref(c.id)}>{c.nameZh}</a>
+                </li>
+              ))}
+            </ul>
+          </>
+        )
+      }
+      <Button href={sectionHref('taiwan')} variant="primary" icon="arrow-right" iconPosition="end">台灣 AI 供應鏈</Button>
+    </div>
+    <svg
+      class="art tw__map"
+      viewBox={`0 0 ${TW_W} ${TW_H}`}
+      style="--k: var(--hue-foundation-models)"
+      role="img"
+      aria-label={`台灣地圖，標出主要的 AI 供應鏈聚落：${TW_LABELS.map((l) => `${l.name}（${l.sub}）`).join('、')}。`}
+    >
+      <g set:html={TW_ART} />
+      {
+        TW_LABELS.map((l) => (
+          <g>
+            <path class="sn" d={`M${l.x + 7} ${l.y}L${l.to[0] - 7} ${l.to[1]}`} />
+            <text x={l.x} y={l.y + 1}>
+              {l.name}
+            </text>
+            <text class="tw__what" x={l.x} y={l.y + 22}>
+              {l.sub}
+            </text>
+          </g>
         ))
       }
-    </ol>
-  </div>
-  {
-    summary.top.length > 0 && (
-      <div>
-        <p class="co__sub">近四季營收最大的台灣公司</p>
-        <ul class="co__chips" role="list">
-          {summary.top.slice(0, 8).map((c) => (
-            <li>
-              <a href={companyHref(c.id)} style={`--cc: var(--seg-${c.segment})`}>
-                {c.nameZh}
-              </a>
-            </li>
-          ))}
-        </ul>
-      </div>
-    )
-  }
-  <div class="co__cta">
-    <Button href={sectionHref('taiwan')} variant="primary" icon="arrow-right" iconPosition="end">台灣 AI 供應鏈</Button>
+    </svg>
   </div>
 </section>
 
 <style>
-  .callout-tw {
-    --co-c: var(--scene-tw-accent);
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-    padding: var(--space-6);
-    border-radius: var(--radius-l);
-    border: 1px solid color-mix(in srgb, var(--co-c) 25%, var(--c-border));
-    background:
-      radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--co-c) 12%, transparent), transparent 60%),
-      var(--c-bg-elev);
+  .tw {
+    background: var(--plate-bg);
+  }
+  .tw__grid {
+    display: grid;
+    gap: var(--space-6);
+    padding-block: clamp(var(--space-7), 6vw, var(--space-8));
+  }
+  .tw__text {
+    display: grid;
+    justify-items: start;
+    align-content: center;
     min-width: 0;
   }
-  .co__kicker {
-    font-size: var(--fs-xs);
-    font-weight: var(--fw-semibold);
-    letter-spacing: var(--tracking-wide);
-    color: color-mix(in srgb, var(--co-c) 80%, var(--c-fg));
-  }
-  .co__title {
-    font-size: var(--fs-xl);
-    line-height: 1.4;
-    text-wrap: balance;
-    margin-block-start: calc(-1 * var(--space-2));
-  }
-  .co__text {
-    color: var(--c-fg-muted);
+  .tw__lede {
+    margin-block-start: var(--space-3);
+    max-width: var(--measure);
     line-height: 1.75;
-    font-size: var(--fs-s);
+    color: var(--c-fg-muted);
   }
-  .co__stats {
+  .tw__stats {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-5);
+    gap: 0 var(--space-6);
+    margin-block-start: var(--space-4);
   }
-  .co__stat {
-    display: grid;
-  }
-  .co__stat strong {
-    font-size: var(--fs-2xl);
-    line-height: 1.1;
+  .tw__stats strong {
+    margin-inline-end: 0.1em;
+    font-size: clamp(3rem, 2.2rem + 2.4vw, 4.25rem);
+    line-height: 1.2;
+    letter-spacing: -0.03em;
     font-variant-numeric: tabular-nums;
   }
-  .co__stat span {
-    font-size: var(--fs-xs);
-    color: var(--c-fg-subtle);
+  .tw__sub {
+    margin-block: var(--space-5) var(--space-2);
+    font-size: var(--fs-m);
   }
-  .co__sub {
-    font-size: var(--fs-xs);
-    font-weight: var(--fw-semibold);
-    color: var(--c-fg-subtle);
-    margin-block-end: var(--space-2);
-  }
-  .co__barlist {
+  .tw__bars,
+  .tw__top {
     list-style: none;
     margin: 0;
     padding: 0;
-    display: grid;
-    gap: 6px;
+    justify-self: stretch;
   }
-  .co__barlist li {
+  .tw__bars {
     display: grid;
-    grid-template-columns: 6.5em minmax(0, 1fr) 3.2em;
+    gap: 0.3rem;
+  }
+  .tw__bars li {
+    display: grid;
+    grid-template-columns: 6.5em minmax(0, 1fr);
     align-items: center;
-    gap: var(--space-2);
     font-size: var(--fs-s);
   }
-  .co__bar-label {
+  .tw__bars a,
+  .tw__top a {
     color: var(--c-fg);
-    text-decoration: none;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    text-decoration-color: color-mix(in srgb, currentColor 30%, transparent);
   }
-  .co__bar-label:hover {
-    color: var(--c-link);
-    text-decoration: underline;
+  .tw__track {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding-inline-end: 3.5rem;
   }
-  .co__bar-track {
-    block-size: 10px;
-    border-radius: 5px;
-    background: var(--c-bg-sunken);
-    overflow: hidden;
-  }
-  .co__bar {
-    display: block;
-    block-size: 100%;
+  .tw__bar {
+    flex: none;
+    block-size: 1.35rem;
     inline-size: var(--w);
-    border-radius: 5px;
+    border-radius: 3px;
     background: var(--bc);
   }
-  .co__bar-n {
-    font-size: var(--fs-xs);
-    color: var(--c-fg-muted);
-    text-align: end;
+  .tw__n {
+    flex: none;
+    font-weight: var(--fw-bold);
     font-variant-numeric: tabular-nums;
   }
-  .co__chips {
-    list-style: none;
-    margin: 0;
-    padding: 0;
+  .tw__top {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-2);
+    gap: var(--space-1) var(--space-5);
+    margin-block-end: var(--space-5);
   }
-  .co__chips a {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4em;
-    min-block-size: 36px;
-    padding: 2px var(--space-3);
-    border-radius: var(--radius-pill);
-    border: 1px solid var(--c-border);
-    background: var(--c-bg);
-    color: var(--c-fg);
-    font-size: var(--fs-s);
-    text-decoration: none;
+  .tw__top a {
+    display: inline-block;
+    padding-block: 0.25rem;
+    font-weight: var(--fw-semibold);
   }
-  .co__chips a::before {
-    content: '';
-    inline-size: 0.5em;
-    block-size: 0.5em;
-    border-radius: 50%;
-    background: var(--cc);
+  .tw__map {
+    --art-ink: color-mix(in oklab, var(--art-metal) calc(var(--lamp-on) * 2), var(--art-night));
+    display: block;
+    inline-size: 100%;
+    max-inline-size: 38rem;
+    block-size: auto;
+    margin-inline: auto;
+    overflow: visible;
   }
-  .co__chips a:hover {
-    border-color: var(--c-border-strong);
+  .tw__map text {
+    fill: var(--c-fg);
+    font-size: 17px;
+    font-weight: var(--fw-bold);
+    text-anchor: end;
   }
-  .co__cta {
-    margin-block-start: auto;
-    padding-block-start: var(--space-2);
+  .tw__map .tw__what {
+    fill: var(--c-fg-muted);
+    font-size: 13.5px;
+    font-weight: var(--fw-regular);
+  }
+  @media (max-width: 640px) {
+    .tw__map text {
+      font-size: 24px;
+    }
+    .tw__map .tw__what {
+      display: none;
+    }
+  }
+  @media (min-width: 960px) {
+    .tw__grid {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: var(--space-7);
+      align-items: center;
+    }
   }
 </style>

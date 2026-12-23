@@ -5,7 +5,6 @@
  *   <SourcesList sources={entry.data.sources} />
  */
 import type { SourceT } from '../../schemas/common';
-import Icon from '../ui/Icon.astro';
 import { registerSources, sourceAnchor } from './page-state';
 
 interface Props {
@@ -86,7 +85,6 @@ const hostOf = (u: string) => {
                   <span class="sources__pub">{s.publisher}</span>
                   <a class="sources__link" href={s.url} rel="noopener noreferrer" lang={s.lang === 'other' ? undefined : s.lang}>
                     {s.title}
-                    <Icon name="external" size="0.85em" class="sources__ext" />
                   </a>
                 </p>
                 <p class="sources__meta">
@@ -94,11 +92,11 @@ const hostOf = (u: string) => {
                   {lang && <span>{lang}</span>}
                   {s.published && (
                     <span>
-                      發布 <time datetime={s.published}>{s.published}</time>
+                      發布 <time>{s.published}</time>
                     </span>
                   )}
                   <span>
-                    讀取 <time datetime={s.accessed}>{s.accessed}</time>
+                    讀取 <time>{s.accessed}</time>
                   </span>
                   {hostOf(s.url) && <span class="sources__host">{hostOf(s.url)}</span>}
                   {s.archiveUrl && (
@@ -117,24 +115,20 @@ const hostOf = (u: string) => {
   )
 }
 
-<style>
+{/* Up to ~300 items on one page: plain markup, no scoped attributes and no inline icon (they cost 4 KB gzip on /memory/). */}
+<style is:global>
   @layer components {
     .sources {
       margin-block-start: var(--space-8);
-      padding-block-start: var(--space-5);
-      border-block-start: 1px solid var(--c-border);
     }
     .sources__title {
       font-size: var(--fs-xl);
       margin: 0 0 var(--space-1);
       padding: 0;
     }
-    .sources__title::before {
-      display: none;
-    }
     .sources__note {
-      font-size: var(--fs-xs);
-      color: var(--c-fg-subtle);
+      font-size: var(--fs-s);
+      color: var(--c-fg-muted);
       margin-block-end: var(--space-4);
     }
     .sources__list {
@@ -156,8 +150,7 @@ const hostOf = (u: string) => {
       scroll-margin-top: calc(var(--header-h) + var(--space-5));
     }
     .sources__item:target {
-      background: color-mix(in srgb, var(--c-accent) 10%, transparent);
-      box-shadow: inset 3px 0 0 var(--c-accent);
+      background: var(--c-accent-soft);
     }
     .sources__n {
       justify-self: end;
@@ -183,11 +176,16 @@ const hostOf = (u: string) => {
       color: var(--c-fg);
       margin-inline-end: 0.5em;
     }
-    .sources__link :global(.sources__ext) {
-      display: inline;
+    .sources__link::after {
+      content: '';
+      display: inline-block;
+      inline-size: 0.85em;
+      block-size: 0.85em;
       margin-inline-start: 0.2em;
       vertical-align: -0.05em;
+      background: currentColor;
       opacity: 0.7;
+      mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5'/%3E%3C/svg%3E") center / contain no-repeat;
     }
     .sources__meta {
       display: flex;

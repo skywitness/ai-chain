@@ -9,13 +9,12 @@
 // `positioning` block (capability 0–100, costIndex 0–100 log-scaled, openness 0–1). Families
 // still being written are left out rather than placed at invented coordinates.
 //
-// Optional extension read by the scene (src/three/scenes/model-galaxy/data.ts): `history`, the
-// family's earlier versions on the same scale, which drive the star trails, the time slider and
-// the moving efficient frontier. It is only derived where it can be computed honestly: language
+// Optional extension read by the drawing (src/components/plates/model-galaxy.ts): `history`, the
+// family's earlier versions on the same scale, which drive the old-to-new version arrows. It is only derived where it can be computed honestly: language
 // families whose capability IS the Artificial Analysis Intelligence Index v5 score of the flagship,
 // using each earlier version's own third-party v5 score and official price. Rows of the retired v4
 // index (benchmark id 'aa-intelligence-index', until 2026-10-27) are on another scale and are never
-// mixed in: a version without a v5 score simply leaves no point on the trail.
+// mixed in: a version without a v5 score simply is left out.
 import { getModelsIndex, safeEntry } from '../collections';
 
 export interface ModelGalaxyPoint {

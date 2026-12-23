@@ -5,10 +5,10 @@
  *    row-end CDUs, overhead busways) with the electrical room, cooling plant and outdoor yard.
  *  - liquid: three lanes side by side — air (raised floor + CRAH + chiller), direct-to-chip
  *    (cold plates → manifold → CDU → facility water) and immersion — each ending at a cooling
- *    tower; illustrative PUE bars in front.
+ *    tower; illustrative PUE bars in front (PUE step only).
  *  - power-chain: grid → substation → MV switchgear → transformer → UPS → busway → rack PSU →
- *    VRM → GPU (AC lane) and the 800 V DC lane; energy particles thin out and conversion losses
- *    rise as heat. On portrait stages the chain is turned to run top → bottom.
+ *    VRM → GPU (AC lane) and the 800 V DC lane; dashes run along every cable and conversion losses
+ *    rise as heat. On portrait stages the lanes are turned to run top → bottom.
  *
  * Steps (由淺入深): 總覽 → 冷熱通道 → 電力與冷卻 → 三種散熱 → 液冷迴路 → PUE → 供電鏈 → 800V 直流.
  * Each variant is a separate build (the host remounts on variant change). Static parts are merged
@@ -33,26 +33,26 @@ export interface VariantBuild {
 
 const CAM = {
   overview: {
-    position: [8.48, 14.65, 13.61],
-    target: [-0.67, 0.3, -1.37],
-    fov: 34,
-    portrait: { position: [5.94, 17.74, 12.51], target: [-0.37, 0.3, -2.04], fov: 40 },
+    position: [7.97, 17.47, 23.39],
+    target: [-0.31, 0.51, 0.63],
+    fov: 24,
+    portrait: { position: [27.93, 36.31, 14.08], target: [1.8, 1.05, 0.19], fov: 26 },
   },
   liquid: {
-    position: [7.0, 9.0, 15.1],
-    target: [-0.1, 0.35, 0.55],
-    fov: 34,
-    portrait: { position: [-0.75, 17.75, 14.05], target: [0.3, 0.3, 0.35], fov: 40 },
+    position: [5.5, 12.05, 17.23],
+    target: [-0.69, -0.3, -0.75],
+    fov: 24,
+    portrait: { position: [-12.48, 23.38, 20.9], target: [0.41, -0.11, 0.27], fov: 26 },
   },
   'power-chain': {
-    position: [8.3, 10.7, 13.9],
-    target: [0.5, 0.7, 0.3],
-    fov: 34,
-    portrait: { position: [-5.4, 22.35, 14.65], target: [0.0, 0.6, 0.4], fov: 40 },
+    position: [4.92, 15.55, 21.22],
+    target: [-0.63, -0.51, -1.04],
+    fov: 24,
+    portrait: { position: [-9.69, 32.18, 25.51], target: [0.68, -0.81, -0.16], fov: 26 },
   },
 } satisfies Record<string, CameraPose & { portrait: CameraPose }>;
 
-const limits = { minDistance: 4, maxDistance: 34, minPolar: 0.25, maxPolar: 1.38 };
+const limits = { minDistance: 4, maxDistance: 52, minPolar: 0.25, maxPolar: 1.38 };
 /** Phones (and other narrow stages): fewer, shorter labels per step (see Kit.compact). */
 const isCompact = (size: { width: number }) => size.width > 0 && size.width < 640;
 
@@ -62,10 +62,11 @@ export default defineScene({
     camera: { ...CAM.overview, ...limits },
     controls: 'orbit',
     loop: 'continuous',
-    budget: { calls: 64, tris: 50_000 },
+    studio: { floorY: -0.36 },
+    budget: { calls: 110, tris: 190_000 },
     variants: {
-      liquid: { camera: { ...CAM.liquid, ...limits } },
-      'power-chain': { camera: { ...CAM['power-chain'], ...limits } },
+      liquid: { camera: { ...CAM.liquid, ...limits }, studio: { floorY: -0.3 } },
+      'power-chain': { camera: { ...CAM['power-chain'], ...limits }, studio: { floorY: -0.3 } },
     },
   },
 

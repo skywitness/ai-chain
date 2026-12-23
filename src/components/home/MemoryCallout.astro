@@ -1,0 +1,147 @@
+---
+/**
+ * Link to the 記憶體與儲存專題 (/memory/) on the home page: the four product families stand on a shelf, each with its current
+ * supply–demand light below (computed from src/data/memory/*.yaml). Renders nothing when the data is missing.
+ *   <MemoryCallout />
+ */
+import BalanceMeter from '../memory/BalanceMeter.astro';
+import StatusTag from '../memory/StatusTag.astro';
+import Button from '../ui/Button.astro';
+import HomeArt from './HomeArt.astro';
+import type { HomeArtId } from './home-art';
+import { BALANCE_META, CATEGORY_META, balanceNow, getMemoryData, type MemoryCategory } from '../../lib/memory-data';
+import type { SegmentId } from '../../lib/collections';
+import { sectionHref } from '../../lib/paths';
+
+const ART: Record<MemoryCategory, { id: HomeArtId; hue: SegmentId }> = {
+  hbm: { id: 'hbm', hue: 'memory-storage' },
+  dram: { id: 'dram', hue: 'servers-systems' },
+  nand: { id: 'nand', hue: 'cloud-neocloud' },
+  storage: { id: 'storage', hue: 'energy-power' },
+};
+const data = getMemoryData();
+const rows = data.markets.flatMap((m) => {
+  const now = balanceNow(m, data.asOf).current;
+  return now ? [{ category: m.category, now }] : [];
+});
+const href = sectionHref('memory');
+---
+
+{
+  rows.length > 0 && (
+    <section class="mm" aria-labelledby="home-memory" data-pagefind-ignore>
+      <div class="mm__text">
+        <h2 id="home-memory">記憶體與儲存專題：供需、市占、產能與擴產</h2>
+        <p>AI 讓記憶體從景氣循環變成算力瓶頸。一頁看懂 HBM、DRAM、NAND 與硬碟的供需燈號、市占、全球產能地圖與擴產時程。</p>
+        <Button href={href} variant="primary" icon="arrow-right" iconPosition="end">
+          前往專題
+        </Button>
+        <p class="mm__asof">資料截至 {data.asOf}</p>
+      </div>
+      <ul class="mm__shelf" role="list" aria-label="目前供需燈號">
+        {rows.map(({ category, now }) => (
+          <li>
+            <HomeArt {...ART[category]} class="mm__art" />
+            <div class="mm__label">
+              <a href={`${href}#${category}`}>{CATEGORY_META[category].short}</a>
+              <span class="mm__state">
+                <BalanceMeter state={now.state} bare />
+                <strong>{BALANCE_META[now.state].label}</strong>
+              </span>
+              <span class="mm__period">
+                {now.period}
+                <StatusTag status={now.status} />
+              </span>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+<style>
+  .mm {
+    display: grid;
+    gap: var(--space-5) var(--space-6);
+    padding: var(--space-6) var(--space-6) var(--space-5);
+    border-radius: var(--radius-l);
+    background: color-mix(in oklab, var(--hue-memory-storage) var(--room-tint), var(--room-base));
+  }
+  .mm__text {
+    display: grid;
+    align-content: center;
+    justify-items: start;
+    gap: var(--space-3);
+    line-height: 1.75;
+  }
+  .mm__text h2 {
+    font-size: var(--fs-xl);
+  }
+  .mm__text p {
+    color: var(--c-fg-muted);
+  }
+  .mm__text .mm__asof {
+    font-size: var(--fs-s);
+  }
+  .mm__shelf {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: var(--space-4);
+  }
+  .mm__shelf li {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    min-width: 0;
+  }
+  .mm__shelf :global(.mm__art) {
+    padding-inline: 6%;
+    border-block-end: 0.45rem solid color-mix(in oklab, var(--art-ink) 86%, var(--art-paper));
+  }
+  .mm__label {
+    display: grid;
+    justify-items: center;
+    align-content: start;
+    gap: 0.2rem;
+    padding: var(--space-3) var(--space-1) 0;
+    font-size: var(--fs-s);
+    text-align: center;
+  }
+  .mm__label a {
+    font-size: var(--fs-m);
+    font-weight: var(--fw-bold);
+    color: var(--c-fg);
+  }
+  .mm__state {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .mm__period {
+    color: var(--c-fg-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  @media (max-width: 480px) {
+    .mm {
+      padding-inline: var(--space-4);
+    }
+    .mm__state {
+      display: grid;
+      justify-items: center;
+      gap: 0.2rem;
+    }
+  }
+  @media (min-width: 640px) {
+    .mm__shelf {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  @media (min-width: 1000px) {
+    .mm {
+      grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+    }
+  }
+</style>

@@ -9,8 +9,11 @@
  */
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import DataAsOf from '../../components/ui/DataAsOf.astro';
+import PageHero from '../../components/ui/PageHero.astro';
+import ModelArt from '../../components/forecast/ModelArt.astro';
 import Icon from '../../components/ui/Icon.astro';
 import NextSteps from '../../components/content/NextSteps.astro';
+import '../../components/memory/memory-core.css';
 import '../../components/memory/memory.css';
 import '../../components/memory/forecast/forecast.css';
 import '../../components/forecast/forecast-topic.css';
@@ -51,6 +54,7 @@ const cards = forecastCompaniesWithPages().flatMap((c) => {
   return [
     {
       c,
+      b,
       meta,
       seg: segmentMeta(meta.segment),
       href: forecastHref(c),
@@ -66,6 +70,8 @@ const cards = forecastCompaniesWithPages().flatMap((c) => {
     },
   ];
 });
+/** With two cards left over in rows of three, the first card of the layer takes two columns. */
+const leads = (list: readonly unknown[], i: number) => i === 0 && list.length % 3 === 2 && list.length > 2;
 const layers = LAYERS.map((l) => ({ l, cards: cards.filter((x) => x.seg?.layer === l.id) })).filter((x) => x.cards.length > 0);
 const asOf = cards.map((x) => x.asOf).sort().at(-1) ?? '2026-11-17';
 const title = '財報模型';
@@ -98,34 +104,30 @@ const jsonLd = [
   <span hidden data-pagefind-filter="類型:專題"></span>
   <span hidden data-pagefind-sort={`updated:${asOf}`}></span>
 
-  <div class="fct" style="--seg-memory-storage: var(--c-accent)">
-    <div class="mem-hero fc-hero">
-      <div class="container">
-        <header class="page-head mem-head fc-head">
-          <p class="page-head__kicker mem-head__kicker">
-            <span class="mem-head__badge">專題</span>
-            財報模型 · 驅動因子、回測與情境
-          </p>
-          <h1 data-pagefind-weight="10">{h1}</h1>
-          <p class="page-head__lede mem-head__lede">
-            每一頁拆解一家公司：哪些可觀察的數字推動它的營收與毛利率，用過去的財報檢驗幾個模型誤差多大，再用選定的模型推估接下來幾季與全年，並和公司自己的財測對照。
-          </p>
-          <div class="mem-head__meta">
-            <DataAsOf date={asOf} note="各頁的財報與驅動因子截至該頁標示的日期" />
-          </div>
-          <div class="fc-notice" role="note" aria-label="重要提醒">
-            <Icon name="warn" size="1.25em" />
-            <p>
-              <strong>模型推估，不是投資建議；本專題不提供目標價、評價或買賣建議。</strong>
-              <span>數字是依公開財報、公司說法與假設的情境推算的教學模型，誤差區間大；公司實際的財報以公告為準。</span>
-            </p>
-          </div>
-          <ul class="mem-head__facts" role="list" aria-label="本專題收錄範圍">
-            <li><strong>{cards.length}</strong> 家公司</li>
-            <li><strong>{cards.reduce((n, x) => n + x.nModels, 0)}</strong> 個候選模型</li>
-            <li><strong>3</strong> 種情境</li>
-          </ul>
-        </header>
+  <div class="fct" style="--seg-memory-storage: var(--c-accent); --fc-hue: var(--hue-networking-optics)">
+    <PageHero
+      title={h1}
+      lede="每一頁拆解一家公司：哪些可觀察的數字推動它的營收與毛利率，用過去的財報檢驗幾個模型誤差多大，再用選定的模型推估接下來幾季與全年，並和公司自己的財測對照。"
+      accent="var(--hue-networking-optics)"
+      class="mem-hero"
+    >
+      <span slot="title" data-pagefind-weight="10">財報模型：<wbr />用驅動因子推估<wbr />公司的營收與獲利</span>
+      <ModelArt hub slot="art" />
+      <ul class="mem-facts" role="list" aria-label="本專題收錄範圍">
+        <li><strong>{cards.length}</strong> 家公司</li>
+        <li><strong>{cards.reduce((n, x) => n + x.nModels, 0)}</strong> 個候選模型</li>
+        <li><strong>3</strong> 種情境</li>
+      </ul>
+      <DataAsOf date={asOf} note="各頁的財報與驅動因子截至該頁標示的日期" />
+    </PageHero>
+
+    <div class="container fc-brief">
+      <div class="fc-notice" role="note" aria-label="重要提醒">
+        <Icon name="warn" size="1.25em" />
+        <p>
+          <strong>模型推估，不是投資建議；本專題不提供目標價、評價或買賣建議。</strong>
+          <span>數字是依公開財報、公司說法與假設的情境推算的教學模型，誤差區間大；公司實際的財報以公告為準。</span>
+        </p>
       </div>
     </div>
 
@@ -181,19 +183,24 @@ const jsonLd = [
         <h2 id="models-h">各公司的財報模型</h2>
         <p class="sec-head__lede">依產業鏈由下而上排列。卡片上是下一季的基準情境推估與保守到樂觀的區間、選定模型與它在回測期的平均誤差；點進去看完整的驅動因子、回測與情境。</p>
       </div>
+      <div class="fct-layers">
       {
         layers.map(({ l, cards: list }) => (
-          <section class="fct-layer" aria-labelledby={`layer-${l.id}`}>
+          <section class="fct-layer" data-n={list.length} aria-labelledby={`layer-${l.id}`}>
             <h3 class="fct-layer__h" id={`layer-${l.id}`}>
               {l.title}
               <small>{list.length} 個模型</small>
             </h3>
             <ul class="fct-cards" role="list">
-              {list.map((x) => (
-                <li class="fct-card" style={`--fc-seg: var(--seg-${x.meta.segment})`}>
+              {list.map((x, i, all) => (
+                <li class:list={['fct-card', leads(all, i) && 'fct-card--wide']} style={`--fc-hue: var(--hue-${x.meta.segment})`}>
+                  <div class="fct-card__room" aria-hidden="true">
+                    {leads(all, i) ? <ModelArt b={x.b} /> : <ModelArt company={x.c} />}
+                  </div>
+                  <div class="fct-card__body">
                   <p class="fct-card__kicker">
-                    <span class="fct-card__seg">{x.seg?.short ?? ''}</span>
-                    {x.meta.topic === 'memory' && <span>記憶體與儲存專題</span>}
+                    {x.seg?.short ?? ''}
+                    {x.meta.topic === 'memory' && '（記憶體與儲存專題）'}
                   </p>
                   <h4 class="fct-card__title">
                     <a href={x.href}>{x.meta.title}</a>
@@ -250,12 +257,14 @@ const jsonLd = [
                     {zhConcat('看', x.meta.name, '的驅動因子、回測與情境')}
                     <Icon name="arrow-right" />
                   </a>
+                  </div>
                 </li>
               ))}
             </ul>
           </section>
         ))
       }
+      </div>
       <p class="mem-fine fct-hub-foot">
         <Icon name="info" size="1em" />
         <span>卡片上的數字是各頁選定模型的推估，假設與出處在各公司頁面；「財測」是公司在法說會公布的預估，不是本站的模型。</span>
@@ -275,18 +284,3 @@ const jsonLd = [
   </div>
 </BaseLayout>
 
-<style>
-  .sec-head {
-    display: grid;
-    gap: var(--space-2);
-    margin-block-end: var(--space-5);
-  }
-  .sec-head h2 {
-    font-size: var(--fs-2xl);
-  }
-  .sec-head__lede {
-    margin: 0;
-    max-width: 46em;
-    color: var(--c-fg-muted);
-  }
-</style>

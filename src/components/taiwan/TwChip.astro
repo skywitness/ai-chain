@@ -1,10 +1,11 @@
 ---
 /**
- * Compact Taiwan-company link chip (roster data only, no async lookups) for dense grids such as the
- * segment × company matrix. Tier 1 chips are emphasised; `muted` renders a secondary-segment chip.
+ * Compact Taiwan-company link (roster data only, no async lookups) for dense lists such as the segment × company matrix.
+ * The tint is the colour of the company's own segment; tier 1 is stronger and bold, tier 3 is plain text, `muted` (a
+ * secondary role) has a dashed underline.
  *   <TwChip company={rosterEntry} />   <TwChip company={c} muted />
  */
-import { segmentMeta, TIER_LABELS, type RosterCompany } from '../../lib/collections';
+import { TIER_LABELS, type RosterCompany } from '../../lib/collections';
 import { companyHref } from '../../lib/paths';
 
 interface Props {
@@ -13,69 +14,43 @@ interface Props {
   class?: string | undefined;
 }
 const { company: c, muted = false, class: className } = Astro.props;
-const seg = segmentMeta(c.segment);
 const title = `${c.nameZh}${c.name && c.name !== c.nameZh ? `（${c.name}）` : ''} · ${TIER_LABELS[c.tier as 1 | 2 | 3]} · ${c.role}`;
 ---
 
-<a
-  class:list={['twc', `twc--t${c.tier}`, { 'twc--muted': muted }, className]}
-  href={companyHref(c.id)}
-  title={title}
-  style={seg ? `--twc: ${seg.color}` : undefined}
-  ><span class="twc__dot" aria-hidden="true"></span>{c.nameZh}</a
->
+<a class:list={['twc', muted ? 'twc--muted' : `twc--t${c.tier}`, className]} href={companyHref(c.id)} title={title} style={`--twc: var(--hue-${c.segment})`}>{c.nameZh}</a>
 
 <style>
   .twc {
-    --twc: var(--c-accent);
     display: inline-flex;
     align-items: center;
-    gap: 0.4em;
-    min-block-size: 1.9rem;
+    min-block-size: 1.85rem;
     padding: 0.1em 0.6em;
-    border: 1px solid var(--c-border);
-    border-radius: var(--radius-s);
-    background: var(--c-bg-elev);
+    border-radius: 6px;
+    background: color-mix(in oklab, var(--twc) 11%, var(--c-bg));
     color: var(--c-fg);
     font-size: var(--fs-s);
     line-height: 1.35;
     text-decoration: none;
     white-space: nowrap;
-    transition:
-      border-color var(--dur-1) ease,
-      background-color var(--dur-1) ease;
   }
   .twc:hover {
-    border-color: color-mix(in srgb, var(--twc) 60%, var(--c-border));
-    background: color-mix(in srgb, var(--twc) 9%, var(--c-bg-elev));
+    background: color-mix(in oklab, var(--twc) 42%, var(--c-bg));
     color: var(--c-fg);
   }
-  .twc__dot {
-    flex: none;
-    inline-size: 0.5em;
-    block-size: 0.5em;
-    border-radius: 50%;
-    background: var(--twc);
-  }
   .twc--t1 {
-    border-color: color-mix(in srgb, var(--twc) 45%, var(--c-border));
-    background: color-mix(in srgb, var(--twc) 7%, var(--c-bg-elev));
-    font-weight: var(--fw-semibold);
+    background: color-mix(in oklab, var(--twc) 30%, var(--c-bg));
+    font-weight: var(--fw-bold);
   }
-  .twc--t3 {
-    background: transparent;
+  .twc--t3,
+  .twc--muted {
+    margin-inline-end: 0.55em;
+    padding-inline: 0;
+    background: none;
     color: var(--c-fg-muted);
   }
   .twc--muted {
-    border-style: dashed;
-    border-color: color-mix(in srgb, var(--twc) 35%, var(--c-border-strong));
-    background: transparent;
-    color: var(--c-fg-muted);
-    font-weight: var(--fw-regular);
-  }
-  @media (forced-colors: active) {
-    .twc__dot {
-      background: CanvasText;
-    }
+    text-decoration: underline dashed;
+    text-decoration-color: color-mix(in oklab, var(--twc) 75%, var(--c-fg));
+    text-underline-offset: 0.3em;
   }
 </style>

@@ -1,12 +1,13 @@
 ---
 /**
  * /chain/ — 產業鏈總覽：五層十四環節.
- * Panorama (explore) + synced side panel → five layer explainers → 14-segment table → profit pools
+ * PageHero → cut-away building + synced side panel → intro with the bottleneck map → five layers → 14-segment table → profit pools
  * (MarginLadder: median latest gross margin of tier-1 listed companies per segment) → money flow.
  * Intro text comes from the `pages` entry "chain" when it exists.
  */
 import { render } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import PageHero from '../../components/ui/PageHero.astro';
 import DataAsOf from '../../components/ui/DataAsOf.astro';
 import Button from '../../components/ui/Button.astro';
 import MarginLadder from '../../components/charts/MarginLadder.astro';
@@ -19,6 +20,8 @@ import SectionHead from '../../components/chain/SectionHead.astro';
 import ChainExplorer, { type ExplorerCard } from '../../components/chain/ChainExplorer.astro';
 import LayerExplainers from '../../components/chain/LayerExplainers.astro';
 import SegmentTable, { type SegmentTableRow } from '../../components/chain/SegmentTable.astro';
+import SegmentArtDefs from '../../components/chain/SegmentArtDefs.astro';
+import { CHAIN_LINE } from '../../components/chain/vignettes';
 import ChainAtAGlance, { type GlanceRow } from '../../components/chain/ChainAtAGlance.astro';
 import { CONCENTRATION, firstSentence, getAllSegmentViews, taiwanCompaniesIn } from '../../components/chain/chain-data';
 import { getCurriculumArticle, getRoster, safeEntry, segmentMeta } from '../../lib/collections';
@@ -136,24 +139,25 @@ const description =
   section="chain"
 >
   <span hidden data-pagefind-filter="類型:產業鏈"></span>
-  <header class="container page-head chain-head">
-    <p class="page-head__kicker">產業鏈總覽</p>
-    <h1 data-pagefind-weight="10">AI 產業鏈：五層十四環節</h1>
-    <p class="page-head__lede">
-      一個 AI 回答的背後，是一座由下往上的依存塔：電力餵給晶圓廠與機房，晶片組成伺服器與叢集，雲端把算力租給模型實驗室，模型再變成應用與 Agent。
-    </p>
-    <div class="chain-head__meta">
+  <PageHero
+    title="AI 產業鏈：五層十四環節"
+    lede="一個 AI 回答的背後，是一座由下往上的依存塔：電力餵給晶圓廠與機房，晶片組成伺服器與叢集，雲端把算力租給模型實驗室，模型再變成應用與 Agent。"
+    class="chain-hero"
+  >
+    <span slot="title" data-pagefind-weight="10">AI 產業鏈：五層十四環節</span>
+    <svg slot="art" class="art" viewBox={`0 0 ${CHAIN_LINE.w} 122`} aria-hidden="true" focusable="false" set:html={CHAIN_LINE.svg} />
+    <div class="chain-hero__meta">
       <DataAsOf date={lastVerified} />
-      <span class="chain-head__count">收錄 {roster.length} 家公司</span>
+      <span>收錄 {roster.length} 家公司</span>
     </div>
-  </header>
+  </PageHero>
+  <SegmentArtDefs ids={views.map((v) => v.id)} />
 
-  <section class="container chain-section chain-section--first" aria-labelledby="explore">
+  <section class="container" aria-labelledby="explore">
     <SectionHead
       id="explore"
-      kicker="互動全景"
       title="由下往上，逐層探索"
-      lede="滑過或點選場景中的環節，右側會顯示它的角色、瓶頸與代表公司；也可以用右側的環節按鈕或場景下方的「導覽」逐步看。"
+      lede="滑過任何一間房，旁邊會顯示它的角色、瓶頸與代表公司；點進去就是完整介紹。也可以用圖下方的按鈕逐層看。"
     />
     <ChainExplorer data={sceneData} cards={cards} caption={`AI 產業鏈五層十四環節（代表公司為各環節的一線業者，資料截至 ${lastVerified}）`} />
   </section>
@@ -167,9 +171,9 @@ const description =
           </div>
         ) : (
           <>
-            <SectionHead id="intro-title" kicker="導讀" title="怎麼讀這條產業鏈" />
+            <SectionHead id="intro-title" title="怎麼讀這條產業鏈" />
             <p class="chain-pending">
-              導讀文章整理中。先從上方的互動全景開始：每一層、每一環都可以點選，右側會顯示角色、瓶頸與代表公司。
+              導讀文章整理中。先從上方的大樓開始：每一層、每一環都可以點選，旁邊會顯示角色、瓶頸與代表公司。
             </p>
           </>
         )
@@ -185,9 +189,8 @@ const description =
   <section class="container chain-section" aria-labelledby="layers">
     <SectionHead
       id="layers"
-      kicker="五層結構"
       title="五層各做什麼"
-      lede="每一層都依賴下面那一層：沒有電就沒有晶片，沒有晶片就沒有算力，沒有算力就沒有模型與應用。"
+      lede="從一樓往上讀。每一層都依賴下面那一層：沒有電就沒有晶片，沒有晶片就沒有算力，沒有算力就沒有模型與應用。"
     />
     <LayerExplainers counts={counts} />
   </section>
@@ -195,7 +198,6 @@ const description =
   <section class="container chain-section" aria-labelledby="segments">
     <SectionHead
       id="segments"
-      kicker="十四環節一覽"
       title="每一環的結構、瓶頸與台灣角色"
       lede="「市場結構」看少數業者是否主導；「瓶頸程度」1–5 表示供給吃緊、最可能卡住 AI 擴張的程度，由本站依各環節資料整理。"
     />
@@ -205,7 +207,6 @@ const description =
   <section class="container chain-section" aria-labelledby="profit-pools">
     <SectionHead
       id="profit-pools"
-      kicker="誰賺得最多"
       title="利潤池：各環節的毛利率"
       lede="毛利率愈高，代表技術門檻或議價能力愈強。下圖取各環節一線上市公司最新一季已公布的毛利率，再取中位數；細線是同環節公司的最低到最高。"
     />
@@ -233,7 +234,6 @@ const description =
       <section class="container chain-section" aria-labelledby="money-flow">
         <SectionHead
           id="money-flow"
-          kicker="錢怎麼流動"
           title="從使用者付費，一路流到晶片與電力"
           lede="價值由下往上堆疊，錢則由上往下流：終端使用者與企業付給應用，應用付給模型與雲端，雲端再買伺服器、晶片、機房與電力。"
         />
@@ -254,8 +254,8 @@ const description =
   }
 
   <section class="container chain-section" aria-labelledby="next-steps">
-    <SectionHead id="next-steps" kicker="繼續探索" title="下一步看什麼" />
-    <div class="chain-cta chain-cta--first">
+    <SectionHead id="next-steps" title="下一步看什麼" />
+    <div class="chain-cta">
       <Button href={mapArticle ? learnHref(mapArticle.slug) : sectionHref('learn')} variant="primary" icon="book">
         {mapArticle ? `${mapArticle.title}（入門文章）` : '從學習路徑開始'}
       </Button>
@@ -275,33 +275,25 @@ const description =
 
 <style>
   /* Short CJK titles break only at punctuation and spaces (overflow-wrap still rescues long runs). */
-  .chain-head h1,
   .chain-section :global(:is(h2, h3, h4)) {
     word-break: keep-all;
     overflow-wrap: anywhere;
   }
-  .chain-head {
-    padding-block-end: var(--space-4);
-  }
-  .chain-head h1 {
-    font-size: var(--fs-3xl);
-    line-height: 1.2;
-    text-wrap: balance;
-  }
-  .chain-head__meta {
+  .chain-hero__meta {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2) var(--space-5);
     font-size: var(--fs-s);
+    font-variant-numeric: tabular-nums;
     color: var(--c-fg-muted);
   }
-  .chain-head__count {
-    font-variant-numeric: tabular-nums;
+  .chain-section {
+    padding-block-start: clamp(var(--space-7), 7vw, var(--space-9));
   }
   .chain-intro {
     display: grid;
-    gap: var(--space-6);
+    gap: var(--space-7);
   }
   .chain-intro__main {
     min-width: 0;
@@ -311,41 +303,30 @@ const description =
     margin-block-start: 0;
   }
   /* The intro's money-flow diagram reads top → bottom (錢由上往下流) and sits in a narrow column next
-     to the sticky card: opt out of FlowSteps' container query so it always uses its vertical layout. */
+     to the sticky map: opt out of FlowSteps' container query so it always uses its vertical layout. */
   .chain-intro__prose :global(.flow) {
     container-type: normal;
   }
   @media (min-width: 1100px) {
     .chain-intro {
-      grid-template-columns: minmax(0, 48rem) minmax(18rem, 22rem);
+      grid-template-columns: minmax(0, 44rem) minmax(20rem, 26rem);
       justify-content: space-between;
-      column-gap: var(--space-8);
     }
     .chain-intro__sticky {
       position: sticky;
       top: calc(var(--header-h) + var(--space-5));
     }
   }
-  .chain-section {
-    padding-block-start: var(--space-8);
-  }
-  .chain-section--first {
-    padding-block-start: var(--space-5);
-  }
   .chain-pending {
     padding: var(--space-5);
-    border: 1px dashed var(--c-border-strong);
     border-radius: var(--radius-l);
+    background: var(--c-bg-elev);
     color: var(--c-fg-muted);
-  }
-  .chain-cta--first {
-    margin-block-start: 0 !important;
   }
   .chain-cta {
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-3);
-    margin-block-start: var(--space-6);
   }
   .chain-sources > :global(.sources) {
     max-width: 52rem;

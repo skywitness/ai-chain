@@ -1,0 +1,496 @@
+---
+/**
+ * 實體 AI. robot: a humanoid at a workbench, cut open; autonomy: a street with the car, what it detects and the path it plans.
+ * One main picture plus a panel that changes per step. Both variants use the same three colours: teal 感知, violet 模型, pink 動作.
+ * Steps (meta.json): 0 總覽; robot 1 感知, 2 VLA 模型, 3 致動與控制, 4 模擬到現實; autonomy 5 自駕感知, 6 預測與規劃, 7 端到端模型.
+ * Drawings and geometry: ../physical-ai.ts.
+ */
+import type { PlateArtProps } from '../registry';
+import * as A from '../physical-ai';
+
+type Props = PlateArtProps;
+const { variant } = Astro.props;
+const bot = `pa-${variant}-bot`;
+const R = A.robot;
+const icons = A.icons(bot), mini = A.mini(bot), seen = A.seen(bot);
+
+/** `more` and `wide` drop out on phones; `to` is the leader line. */
+interface Tag { t: string; more?: string; x: number; y: number; on: string; no?: number; wide?: boolean; to?: string }
+const STAGE = ['', 'pa-t', 'pa-v', 'pa-o'];
+const robotTags: Tag[] = [
+  { t: '感知', no: 1, x: 346, y: 52, on: '0', to: 'M292 62L316 56' },
+  { t: '模型', no: 2, x: 74, y: 104, on: '0', to: 'M204 166L110 112' },
+  { t: '動作', no: 3, x: 400, y: 158, on: '0', to: 'M380 218L392 174' },
+  { t: '電池', x: 346, y: 286, on: '0', wide: true, to: 'M278 228L334 276' },
+  { t: '頭部雙目相機', x: 366, y: 46, on: '1', to: 'M292 60L316 52' },
+  { t: '力／力矩感測器', x: 584, y: 194, on: '1', to: 'M492 216L536 200' },
+  { t: '手腕相機', x: 596, y: 238, on: '1', to: 'M527 238L562 238' },
+  { t: '指尖觸覺', x: 402, y: 296, on: '1', to: 'M454 288L434 294' },
+  { t: '慣性測量單元', x: 350, y: 372, on: '1', wide: true, to: 'M250 310L322 360' },
+  { t: '關節編碼器', x: 54, y: 214, on: '1', wide: true, to: 'M112 240L88 224' },
+  { t: '邊緣 AI 電腦', x: 84, y: 104, on: '2', to: 'M204 166L126 112' },
+  { t: '未來夾爪位置', x: 584, y: 144, on: '2' },
+  { t: '肩關節', x: 372, y: 106, on: '3' },
+  { t: '肘關節', x: 398, y: 282, on: '3' },
+  { t: '腕關節', x: 474, y: 160, on: '3' },
+  { t: '夾爪', x: 548, y: 270, on: '3', to: 'M508 266L526 268' },
+  { t: '滾柱螺桿推動膝蓋', x: 352, y: 392, on: '3', wide: true, to: 'M280 392L292 392' },
+];
+const streetTags: Tag[] = [
+  { t: '感知', no: 1, x: 196, y: 330, on: '0', to: 'M136 384L166 344' },
+  { t: '模型', no: 2, x: 318, y: 272, on: '0' },
+  { t: '動作', no: 3, x: 282, y: 496, on: '0', to: 'M250 428L272 482' },
+  ...A.boxTags.map((b) => ({ t: b.name, x: b.x, y: b.y, on: '5' })),
+  { t: '光達', x: 200, y: 344, on: '5', to: 'M138 382L182 350' },
+  { t: '環景相機', x: 132, y: 500, on: '5', to: 'M166 424L144 489' },
+  { t: '毫米波雷達', x: 290, y: 500, on: '5', to: 'M197 436L270 489' },
+  { t: '預測', more: '：直行', x: 318, y: 272, on: '6' },
+  { t: '預測：穿越斑馬線', x: 608, y: 250, on: '6', wide: true },
+  { t: '換車道', more: '，繞過貨車', x: 296, y: 498, on: '6', to: 'M250 428L280 488' },
+  { t: '停止線', more: '前停下', x: 512, y: 498, on: '6', to: 'M549 452L526 488' },
+  { t: '輸入', more: '：感測器資料', x: 262, y: 288, on: '7' },
+  { t: '輸出', more: '：軌跡', x: 296, y: 498, on: '7', to: 'M250 428L280 488' },
+];
+const LOOP = {
+  robot: { again: ['手一動，世界就變', '馬上再看一次'], lines: ['相機看，手腕與指尖感覺力道', '機身上的 AI 電腦決定怎麼動', '關節馬達出力，夾爪跟著移動'] },
+  autonomy: { again: ['車一動，路況就變', '馬上再看一次'], lines: ['光達、相機與雷達找出人和車', '預測別人要去哪、自己怎麼走', '轉方向盤，加速或煞車'] },
+} as const;
+const NAMES = ['感知', '模型', '動作'];
+const NODE = [[160, 56], [256, 208], [64, 208]] as const;
+const hue = (wall: string, cube = 'semi-equipment-materials') => `--k:var(--hue-${wall});--cube:var(--hue-${cube})`;
+const WORLDS = [
+  { t: '綠色方塊', x: '', c: hue('cloud-neocloud', 'foundation-models') },
+  { t: '紫色方塊', x: '', c: hue('apps-agents', 'eda-ip-design') },
+  { t: '強光', x: 'light', c: hue('energy-power') },
+  { t: '昏暗', x: 'dark', c: hue('networking-optics') },
+  { t: '桌面滑', x: 'slip', c: hue('servers-systems') },
+  { t: '桌面粗糙', x: 'grip', c: hue('devtools-data-mlops') },
+] as const;
+const SENSES = [
+  { t: '手腕相機', n: '近看抓取點', d: A.wristView, v: 1 },
+  { t: '指尖觸覺', n: '有沒有夾穩', d: A.touch },
+  { t: '力／力矩', n: '三個方向的力與扭矩', d: A.wrench },
+  { t: '關節與平衡', n: '自己的姿勢', d: A.dial },
+];
+const SENSORS = [
+  { t: '光達', n: '發射雷射量距離，掃出周遭的 3D 點雲', d: seen.lidar },
+  { t: '相機', n: '看得到顏色、號誌、車道線與文字', d: seen.camera },
+  { t: '毫米波雷達', n: '量距離與相對速度，雨霧與夜間仍能運作', d: seen.radar },
+];
+---
+
+{
+  (['robot', 'autonomy'] as const).map((v) => (
+    <div class="pa" data-variant={v}>
+      <div class="pa__m"><div class="pa__pic">
+        {v === 'robot' ? (
+          <svg class="art" viewBox={`0 0 ${A.W} ${A.H}`} role="img" aria-label="剖開的人形機器人站在工作桌旁，一隻手夾著橘色方塊，正要放進藍色托盤；看得到頭部相機、胸口的 AI 電腦與電池，以及各關節的致動器">
+            <defs set:html={A.defs(bot)} />
+            <Fragment set:html={A.workshop} />
+            <g class="pa-t" data-show="0 1" set:html={A.cone} />
+            <g class="pa-t" data-show="1" set:html={A.wristCone} />
+            <g id={`${bot}-b`} class="art" set:html={R.bench} />
+            <g id={bot} class="art">
+              <Fragment set:html={R.shells + R.window} />
+              <g data-on="2 3 4" set:html={R.cables} />
+              <g class="pa-v" data-on="2 4"><g id={`${bot}-c`} class="art" set:html={R.compute} /></g>
+              <g data-on="3 4" set:html={R.battery} />
+              <Fragment set:html={R.linear + R.joints(bot) + R.idleHand + R.cube + R.hand(bot)} />
+              <g class="pa-t" set:html={R.eyes} />
+              <g class="pa-t" data-on="1 4" style="--dim:.45" set:html={R.imu + R.wristSensors} />
+            </g>
+            <g class="pa-v" data-show="2" set:html={A.chunk} />
+            <g data-show="3" set:html={A.turns} />
+            <g data-show="4" set:html={A.blueprint(bot)} />
+            {robotTags.map((t) => t.to && <path class:list={['pa-lead', t.wide && 'pa__wide']} data-show={t.on} d={t.to} />)}
+          </svg>
+        ) : (
+          <svg class="art" viewBox={`0 0 ${A.W} ${A.H}`} role="img" aria-label="斜俯視的街道：自駕車在外側車道，前方停著一輛貨車；規劃的路徑先換到內側車道，再停在斑馬線前，讓行人先過">
+            <defs set:html={A.streetDefs(bot)} />
+            <Fragment set:html={A.town} />
+            <g class="pa-t" data-show="5" set:html={A.views} />
+            <g data-show="0 6 7" set:html={A.plan} />
+            <Fragment set:html={A.others} />
+            <g id={`${bot}-t`} class="art" set:html={A.vanArt} />
+            <Fragment set:html={A.ego + A.pedestrian} />
+            <g class="pa-t" data-show="0 5 7" set:html={A.cloud} />
+            <g class="pa-t" data-show="0 5 6" set:html={A.boxes} />
+            <g class="pa-v" data-show="0 6" set:html={A.forecast} />
+            {['pa-lead pa-lead--u', 'pa-lead'].map((c) => streetTags.map((t) => t.to && <path class={c} data-show={t.on} d={t.to} />))}
+          </svg>
+        )}
+        {(v === 'robot' ? robotTags : streetTags).map((t) => (
+          <span class:list={['pa__tag', t.no && `pa__no ${STAGE[t.no]}`, t.wide && 'pa__wide']} style={A.at(t.x, t.y)} data-show={t.on}>
+            {t.no && <i>{t.no}</i>}
+            {t.no ? <span class="pa__more">{t.t}</span> : t.t}
+            {t.more && <span class="pa__more">{t.more}</span>}
+          </span>
+        ))}
+        {v === 'robot' && (
+          <Fragment>
+            <p class="pa__say" data-show="0 2">
+              <span>指令</span>把方塊放進藍色托盤
+            </p>
+            <span class="pa__tag pa__big pa__sim" style={A.at(64, 34)} data-show="4">模擬</span>
+            <span class="pa__tag pa__big" style={A.at(330, 34)} data-show="4">真實</span>
+            <span class="pa__tag" style={A.at(238, 545)} data-show="4">現實落差</span>
+          </Fragment>
+        )}
+      </div></div>
+
+      <div class="pa__side">
+        <div class="pa__p" data-show="0">
+          <p class="pa__h">看、想、動，一直重複</p>
+          <svg class="art pa__loop" viewBox="0 0 320 292" aria-hidden="true">
+            <path class="pa-ring" d="M219 70A108 108 0 0 1 262 146m-9 -9l9 10l7 -11M196 256A108 108 0 0 1 124 256m13 -3l-13 3l5 12M58 146A108 108 0 0 1 101 70m-12 0l12 0l-2 12" />
+            {NODE.map(([x, y], i) => (
+              <g class={STAGE[i + 1]} transform={`translate(${x} ${y})`}>
+                <circle r="50" class="c" />
+                <g set:html={icons[v][i]} />
+              </g>
+            ))}
+            <text x="160" y="136" class="pa-tx">{LOOP[v].again[0]}</text>
+            <text x="160" y="157" class="pa-tx">{LOOP[v].again[1]}</text>
+          </svg>
+          <ol class="pa__list" role="list">
+            {NAMES.map((n, i) => (
+              <li class={STAGE[i + 1]}>
+                <i>{i + 1}</i>
+                <strong>{n}</strong>
+                <span>{LOOP[v].lines[i]}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+
+        {v === 'robot' ? (
+          <Fragment>
+            <div class="pa__p" data-show="1">
+              <p class="pa__h">此刻傳回來的資料</p>
+              <div class="pa__tiles">
+                {A.stereo(bot).map((d, i) => (
+                  <div>
+                    <svg class="art" viewBox="0 0 150 104" aria-hidden="true" set:html={d} />
+                    <strong>{['左眼', '右眼'][i]}</strong>
+                  </div>
+                ))}
+                <p class="pa__note">同一個方塊，左右影像的位置差一點；差得越多，離得越近。</p>
+                {SENSES.map((s) => (
+                  <div>
+                    <svg class="art pa-t" viewBox="0 0 150 104" aria-hidden="true" set:html={s.d} />
+                    <strong>{s.t}</strong>
+                    <span>{s.n}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div class="pa__p" data-show="2">
+              <p class="pa__h">從「看到」到「怎麼動」</p>
+              <svg class="art" viewBox="0 0 320 424" role="img" aria-label="影像、指令與關節狀態先轉成 Token，經過 Transformer，輸出一段連續動作：夾取、提起、搬運、放下">
+                <Fragment set:html={A.vla(bot)} />
+                {['影像', '指令', '關節狀態'].map((t, i) => <text x={50 + i * 110} y="88" class="pa-tx">{t}</text>)}
+                <text x="12" y="172" class="pa-tx pa-tx--w">Transformer</text>
+                <text x="0" y="326" class="pa-tx pa-tx--s">動作區塊：接下來一小段動作</text>
+                {['夾取', '提起', '搬運', '放下'].map((t, i) => <text x={37 + i * 82} y="420" class="pa-tx">{t}</text>)}
+              </svg>
+              <p class="pa__sum pa-v">在機身上的電腦執行，不必等資料往返雲端</p>
+            </div>
+            <div class="pa__p" data-show="3">
+              <p class="pa__h">一個關節拆開來看</p>
+              <svg class="art" viewBox="0 0 320 132" aria-hidden="true" set:html={A.exploded} />
+              <ul class="pa__parts" role="list">
+                <li><strong>編碼器</strong><span>回報角度</span></li>
+                <li><strong>伺服馬達</strong><span>轉得快</span></li>
+                <li><strong>諧波減速機</strong><span>放大扭矩</span></li>
+                <li><strong>輸出端</strong><span>帶動手臂</span></li>
+              </ul>
+              <p class="pa__h pa__h2">控制器在中間不停修正</p>
+              <ol class="pa__chain" role="list"><li>讀角度</li><li>算誤差</li><li>調馬達</li></ol>
+              <svg class="art" viewBox="0 0 320 118" aria-hidden="true" set:html={A.track} />
+              <ul class="pa__key" role="list">
+                <li class="pa-v"><i />模型給的目標</li>
+                <li class="pa-o"><i />關節實際角度</li>
+              </ul>
+              <p class="pa__cap">控制器的頻率比模型高，兩個目標之間會跑很多圈。</p>
+            </div>
+            <div class="pa__p" data-show="4">
+              <p class="pa__h">先在許多平行世界裡練</p>
+              <div class="pa__worlds">
+                {WORLDS.map((w) => (
+                  <div>
+                    <svg class="art" viewBox="150 22 546 364" style={w.c} aria-hidden="true" set:html={A.world(bot, w.x)} />
+                    <span>{w.t}</span>
+                  </div>
+                ))}
+              </div>
+              <p class="pa__cap">每個世界隨機換顏色、光線與摩擦，逼模型學會任務本身，不去死記這些細節。</p>
+              <p class="pa__go"><svg class="art" viewBox="0 0 40 24" aria-hidden="true"><path d="M38 12H4m9 -9l-9 9l9 9" class="pa-turn" /></svg>學會後，部署到真實機器人</p>
+            </div>
+          </Fragment>
+        ) : (
+          <Fragment>
+            <div class="pa__p" data-show="5">
+              <p class="pa__h">三種感測器，各看各的</p>
+              <ul class="pa__sensors" role="list">
+                {SENSORS.map((s) => (
+                  <li>
+                    <svg class="art" viewBox="0 0 150 96" aria-hidden="true" set:html={s.d} />
+                    <p><strong>{s.t}</strong><span>{s.n}</span></p>
+                  </li>
+                ))}
+              </ul>
+              <p class="pa__sum pa-t">合起來：每個人、每輛車都框出位置、大小與朝向</p>
+            </div>
+            <div class="pa__p" data-show="6">
+              <p class="pa__h">先猜別人，再決定自己</p>
+              <ul class="pa__sensors" role="list">
+                <li>
+                  <svg class="art" viewBox="0 0 150 96" aria-hidden="true" set:html={mini.truck} />
+                  <p><strong>貨車停著不動</strong><span>換到內側車道繞過去</span></p>
+                </li>
+                <li>
+                  <svg class="art" viewBox="0 0 150 96" aria-hidden="true" set:html={mini.walker} />
+                  <p><strong>行人要過馬路</strong><span>減速，停在停止線前</span></p>
+                </li>
+              </ul>
+              <p class="pa__h pa__h2">車速：箭頭越密，開得越慢</p>
+              <svg class="art" viewBox="0 0 320 122" aria-hidden="true" set:html={A.speed} />
+            </div>
+            <div class="pa__p pa__p--even" data-show="7">
+              <p class="pa__h">兩種做法，同一個目的</p>
+              <div class="pa__duo"><strong>模組化</strong><strong>端到端</strong></div>
+              <svg class="art" viewBox="0 0 320 350" role="img" aria-label="模組化：感測器輸入依序經過感知、預測、規劃、控制四個模組，誤差逐層增加；端到端：感測器輸入進入一個神經網路，直接輸出軌跡">
+                <Fragment set:html={A.stacks} />
+                <text x="160" y="24" class="pa-tx pa-tx--w pa-tx--m">感測器輸入</text>
+                {['感知', '預測', '規劃', '控制'].map((t, i) => <text x="73" y={94 + i * 78} class="pa-tx pa-tx--k">{t}</text>)}
+                <text x="247" y="334" class="pa-tx pa-tx--k">軌跡</text>
+              </svg>
+              <div class="pa__duo">
+                <p><i class="pa__err" />誤差會逐層累積</p>
+                <p>一個神經網路整體訓練，但較難解釋它為什麼這樣開</p>
+              </div>
+            </div>
+          </Fragment>
+        )}
+      </div>
+    </div>
+  ))
+}
+
+<style is:inline>
+  @layer components {
+  .pa { --k: var(--hue-physical-ai); --wall: color-mix(in oklab, var(--art-ink) 86%, var(--art-paper)); --soft: color-mix(in oklab, var(--room-base) 62%, var(--plate-bg)); display: grid; grid-template-columns: minmax(0, 1fr) minmax(20.5rem, 0.5fr); gap: 1rem; padding: clamp(0.6rem, 2cqi, 1.25rem); font-size: var(--fs-s); line-height: 1.45; color: var(--c-fg); }
+  .pa :where(svg) { display: block; inline-size: 100%; block-size: auto; }
+  .pa :is(p, ul, ol, li, dl, dd) { max-inline-size: none; margin: 0; padding: 0; line-height: inherit; list-style: none; }
+  .pa :is(i, strong, span) { font-style: normal; text-emphasis: none; -webkit-text-emphasis: none; }
+  /* the picture stands on the floor of its frame; a taller panel only adds wall (or sky) above it */
+  .pa__pic { position: relative; }
+  .pa__m { display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; border: 0.5rem solid var(--wall); border-block-end-width: 0.7rem; background: color-mix(in oklab, var(--k) var(--room-tint), var(--room-base)); }
+  .pa[data-variant='autonomy'] .pa__m { background: color-mix(in oklab, var(--art-cold) 16%, var(--room-base)); }
+  .pa__pic > svg { overflow: visible; }
+  .pa__side { padding: 1rem 1.1rem; border-radius: var(--radius-m); background: var(--soft); }
+  .pa__p { display: flex; flex-direction: column; block-size: 100%; }
+  .pa__p--even { justify-content: space-between; }
+  .pa__h { margin-block-end: 0.6rem !important; font-size: 1.05rem; font-weight: var(--fw-bold); }
+  .pa__h2 { margin-block-start: auto !important; padding-block-start: 0.8rem !important; }
+  .pa__cap { margin-block-start: 0.6rem !important; color: var(--c-fg-muted); }
+
+  .pa__tag { position: absolute; z-index: 1; translate: -50% -50%; display: flex; align-items: center; padding: 0.05rem 0.5rem; border-radius: 4px; background: var(--art-paper); color: var(--art-night); font-size: 0.8125rem; font-weight: var(--fw-medium); white-space: nowrap; }
+  .pa__no { gap: 0.35rem; padding: 0.15rem 0.6rem 0.15rem 0.2rem; border-radius: var(--radius-pill); font-size: 0.9375rem; font-weight: var(--fw-bold); }
+  .pa :is(.pa__no, .pa__list) i { display: grid; place-items: center; flex: none; inline-size: 1.4rem; block-size: 1.4rem; border-radius: 50%; background: color-mix(in oklab, var(--k) 76%, var(--art-paper)); color: var(--art-night); font-size: 0.8125rem; font-weight: var(--fw-bold); }
+  .pa__big { padding: 0.15rem 0.8rem; font-size: 1rem; font-weight: var(--fw-bold); }
+  .pa__sim { background: var(--art-cold); }
+  .pa__say { position: absolute; inset-inline-end: 3%; inset-block-start: 6%; padding: 0.55rem 0.9rem 0.6rem !important; border-radius: 8px; background: var(--art-night); color: var(--art-paper); font-size: 0.9375rem; font-weight: var(--fw-bold); }
+  .pa__say span { display: block; color: var(--art-glow); font-size: 0.8125rem; font-weight: var(--fw-medium); }
+
+  .pa__list { display: grid; align-content: space-evenly; flex: 1; }
+  .pa__list li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 0.7rem; }
+  .pa__list span { grid-column: 2; }
+  .pa__list strong { font-size: 1rem; }
+  .pa__list span { color: var(--c-fg-muted); }
+  .pa .pa-tx { fill: var(--c-fg); font-size: 14px; font-weight: 600; text-anchor: middle; }
+  .pa .pa-tx--w { fill: var(--art-paper); text-anchor: start; }
+  .pa .pa-tx--s { text-anchor: start; }
+  .pa .pa-tx--m { text-anchor: middle; }
+  .pa .pa-tx--k { fill: var(--art-night); font-size: 15px; font-weight: 700; }
+  .pa__tiles { display: grid; grid-template-columns: 1fr 1fr; align-content: space-between; flex: 1; gap: 0.6rem 0.8rem; }
+  .pa__tiles svg { border-radius: 6px; background: var(--art-night); }
+  .pa__tiles div { display: grid; }
+  .pa__tiles strong { margin-block-start: 0.25rem; }
+  .pa__tiles :is(span, .pa__note) { color: var(--c-fg-muted); }
+  .pa__note { grid-column: 1 / -1; margin-block-start: -0.5rem !important; }
+  .pa__parts { display: grid; grid-template-columns: 74fr 76fr 98fr 72fr; margin-block-start: 0.5rem !important; text-align: center; }
+  .pa__parts strong, .pa__parts span { display: block; font-size: 0.8125rem; }
+  .pa__parts span { color: var(--c-fg-muted); }
+  .pa__key { display: flex; gap: 1.2rem; margin-block-start: 0.5rem !important; }
+  .pa__key li { display: flex; align-items: center; gap: 0.4rem; }
+  .pa__key i { inline-size: 0.8rem; block-size: 0.8rem; border-radius: 50%; background: var(--k); }
+  .pa__worlds { display: grid; grid-template-columns: 1fr 1fr; gap: 0.55rem 0.7rem; }
+  .pa__worlds svg { border-radius: 6px; background: var(--art-night); }
+  .pa__worlds span { display: block; margin-block-start: 0.15rem; font-weight: var(--fw-semibold); }
+  .pa__go { display: flex; align-items: center; gap: 0.7rem; margin-block-start: auto !important; padding: 0.55rem 0.8rem !important; border-radius: 8px; background: color-mix(in oklab, var(--k) 24%, var(--room-base)); font-size: 1rem; font-weight: var(--fw-bold); }
+  .pa__go svg { inline-size: 2.2rem; }
+  .pa__sensors { display: grid; align-content: space-evenly; flex: 1; gap: 0.9rem; }
+  .pa__sensors li { display: grid; grid-template-columns: 9.4rem minmax(0, 1fr); align-items: center; gap: 0.9rem; }
+  .pa__sensors svg { border-radius: 6px; background: var(--art-night); }
+  .pa__sensors :is(strong, span) { display: block; }
+  .pa__sensors strong { font-size: 1rem; }
+  .pa__sensors span { color: var(--c-fg-muted); }
+  .pa__sum { margin-block-start: auto !important; padding: 0.55rem 0.8rem !important; border-radius: 8px; background: color-mix(in oklab, var(--k) 24%, var(--room-base)); font-weight: var(--fw-bold); }
+  .pa__chain { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; margin-block-end: 0.6rem !important; }
+  .pa__chain li { position: relative; padding-block: 0.3rem; border-radius: 6px; background: color-mix(in oklab, var(--k) 24%, var(--room-base)); font-weight: var(--fw-semibold); text-align: center; }
+  .pa__chain li + li::before { content: '→'; position: absolute; inset-inline-start: -1.25rem; }
+
+  .pa__duo { display: grid; grid-template-columns: 146fr 146fr; gap: 8.5%; margin-block: 0 0.5rem !important; }
+  .pa__duo strong { font-size: 1rem; }
+  .pa svg + .pa__duo { margin-block: 0.6rem 0 !important; color: var(--c-fg-muted); }
+  .pa .pa__err { display: inline-block; inline-size: 0.65rem; block-size: 0.65rem; margin-inline-end: 0.35rem; border-radius: 50%; background: var(--art-hot); }
+
+  :where(.art [class^='pa-']) { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .pa-t { --k: var(--hue-cloud-neocloud); }
+  .pa-v { --k: var(--hue-ai-accelerators); }
+  .pa-o { --k: var(--hue-physical-ai); }
+  .pa-y { --k: var(--hue-energy-power); }
+  .pa-hb { --k: var(--hue-servers-systems); }
+  .pa-hc { --k: var(--cube, var(--hue-semi-equipment-materials)); }
+  :is(.pa-t, .pa-v, .pa-o, .pa-y, .pa-hb, .pa-hc) { --ka: var(--k); --kb: color-mix(in oklab, var(--k) 58%, var(--art-paper)); --kc: color-mix(in oklab, var(--k) 26%, var(--art-paper)); --kd: color-mix(in oklab, var(--k) 62%, var(--art-ink)); }
+  .pa-cube { fill: var(--ka); }
+  .pa-cubet { fill: var(--kb); }
+  .pa-sh { fill: var(--sh, color-mix(in oklab, var(--art-metal) 42%, var(--art-paper))); }
+  .art .pa-gear { stroke: var(--art-ink); stroke-width: 3; stroke-dasharray: 2 2.6; stroke-linecap: butt; }
+  .pa-rib, .pa-rib2, .pa-axisl { stroke: var(--art-metal); stroke-width: 2; }
+  .pa-win { fill: var(--art-night); stroke: var(--sh, color-mix(in oklab, var(--art-metal) 42%, var(--art-paper))); stroke-width: 5; }
+  .pa-cyl { stroke: var(--art-metal); stroke-width: 9; }
+  .art .pa-screw { stroke: var(--art-glow); stroke-width: 6; stroke-dasharray: 2 1.6; stroke-linecap: butt; }
+  .pa-tape { stroke: var(--art-paper); stroke-width: 3; opacity: 0.7; }
+  .pa-cord { stroke: var(--art-ink); stroke-width: 4; }
+  .pa-cone { fill: var(--kb); opacity: 0.42; }
+  .pa-way { stroke: var(--ka); stroke-width: 2.5; stroke-dasharray: 6 5; }
+  .art .pa-ghost * { fill: var(--kb); }
+  .pa-ghost { opacity: 0.85; }
+  .pa-turn { stroke: var(--ka); stroke-width: 4.5; }
+  .pa-lead { stroke: var(--c-fg); stroke-width: 1.6; }
+  .pa[data-variant='autonomy'] .pa-lead { stroke: var(--art-paper); stroke-width: 2; }
+  .pa[data-variant='autonomy'] .pa-lead--u { stroke: var(--art-night); stroke-width: 5; }
+  .pa-grid { stroke: var(--art-cold); stroke-width: 1; opacity: 0.3; }
+  .pa-cut { stroke: var(--art-glow); stroke-width: 4; stroke-dasharray: 10 8; }
+  .pa-blue { --k: color-mix(in oklab, var(--art-cold) 34%, var(--art-night)); --art-paper: color-mix(in oklab, var(--art-cold) 17%, var(--art-night)); --art-ink: var(--art-night); --art-metal: color-mix(in oklab, var(--art-cold) 40%, var(--art-night)); --art-leaf: var(--k); stroke: var(--art-cold); stroke-width: 1.4; }
+  .pa-lamp { fill: var(--art-lamp); opacity: 0.45; }
+  .pa-shade { fill: var(--art-night); opacity: 0.62; }
+  .pa-slip { stroke: var(--art-ink); stroke-width: 6; }
+  .pa-ice { fill: var(--art-cold); opacity: 0.55; }
+  .pa-wheel { stroke: var(--art-ink); stroke-width: 7; }
+  .pa-ringd { stroke: var(--ka); stroke-width: 3; }
+  .pa-lane { stroke: var(--art-paper); stroke-width: 2; stroke-dasharray: 8 6; }
+  .pa-ahead { stroke: var(--art-beam); stroke-width: 4; stroke-dasharray: 9 7; }
+  .art .pa-solid { stroke-dasharray: none; }
+  .pa-frame { stroke: var(--ka); stroke-width: 3; }
+  .pa-axis { stroke: var(--art-paper); stroke-width: 3; }
+  .pa-twist { stroke: var(--art-glow); stroke-width: 2.4; }
+  .pa-dial { stroke: var(--ka); stroke-width: 7; }
+  .pa-hand { stroke: var(--art-glow); stroke-width: 5; }
+  .pa-down { stroke: var(--c-fg-muted); stroke-width: 2.2; }
+  .pa-att { stroke: var(--hue-ai-accelerators); stroke-width: 1.1; opacity: 0.75; }
+  .pa-axle { stroke: var(--c-fg-muted); stroke-width: 2; stroke-dasharray: 6 5; }
+  .pa-s-n { stroke: var(--art-ink); }
+  .pa-s-c { stroke: var(--hue-semi-equipment-materials); }
+  .pa-s-a { stroke: var(--ka); }
+  .art :is(.pa-s-n, .pa-s-c, .pa-s-a) { stroke-linecap: butt; }
+  .pa-real { stroke: var(--hue-physical-ai); stroke-width: 3; }
+  .art .pa-tick { stroke: var(--hue-physical-ai); stroke-width: 6; stroke-dasharray: 1.6 3.4; stroke-linecap: butt; }
+  .pa-ring { stroke: var(--c-fg); stroke-width: 4; }
+  .pa-lit { --art-ink: var(--art-paper); }
+  .pa-sb { stroke: var(--kb); }
+  .pa-sc { stroke: var(--kc); }
+  .pa-sl { stroke: var(--art-leaf); }
+  .pa-sl2 { stroke: color-mix(in oklab, var(--art-leaf) 70%, var(--art-paper)); }
+
+  .pa-sky { fill: color-mix(in oklab, var(--art-cold) 16%, var(--room-base)); }
+  .pa-road { fill: color-mix(in oklab, var(--art-ink) 78%, var(--art-metal)); }
+  .pa-walk { fill: color-mix(in oklab, var(--art-metal) 45%, var(--room-base)); }
+  .pa-glass { fill: color-mix(in oklab, var(--art-cold) 40%, var(--art-paper)); }
+  .pa-trunk { fill: color-mix(in oklab, var(--hue-energy-power) 50%, var(--art-ink)); }
+  .pa-leaf2 { fill: color-mix(in oklab, var(--art-leaf) 70%, var(--art-paper)); }
+  .pa-zebra { fill: color-mix(in oklab, var(--art-paper) 88%, var(--art-ink)); }
+  .pa-mid { stroke: var(--art-glow); stroke-width: 4; }
+  .pa-dash { stroke: var(--art-paper); stroke-width: 3; stroke-dasharray: 22 20; opacity: 0.7; }
+  .pa-joint { stroke: var(--room-base); stroke-width: 2; opacity: 0.6; }
+  .pa-shadow { fill: var(--art-night); opacity: 0.45; }
+  .pa-car { fill: color-mix(in oklab, var(--art-metal) 62%, var(--art-paper)); }
+  .hotf { fill: var(--art-hot); }
+  .pa-tyre { stroke: var(--art-paper); stroke-width: 2.4; }
+  .pa-body { stroke: var(--ka); stroke-width: 6; }
+  .pa-legs { stroke: var(--art-metal); stroke-width: 4; }
+  .pa-pts { stroke: var(--ka); stroke-width: 3; }
+  .pa-pts--l { stroke: var(--kb); }
+  .pa-sweep { stroke: var(--ka); stroke-width: 1.6; stroke-dasharray: 1 5; }
+  .pa-net { stroke: var(--kb); stroke-width: 1.4; opacity: 0.6; }
+  .pa-box { stroke: var(--ka); stroke-width: 2.6; }
+  .pa-box2 { stroke: var(--ka); stroke-width: 1.2; opacity: 0.7; }
+  .pa-plan { fill: var(--hue-physical-ai); }
+  .pa-chev { stroke: var(--art-paper); stroke-width: 3; }
+  .pa-wave { stroke: var(--ka); stroke-width: 3; }
+  .pa-fast { stroke: var(--art-hot); stroke-width: 3.5; }
+  .pa-off { fill: var(--art-metal); opacity: 0.5; }
+  .pa-area { fill: var(--hue-physical-ai); opacity: 0.35; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .pa-ahead:not(.pa-solid) { animation: pa-go 1.4s linear infinite; }
+    .pa-way { animation: pa-way 1.4s linear infinite; }
+    .pa-ghost, .pa__m .pa-turn { animation: plate-pulse 2.4s ease-in-out infinite; }
+  }
+  @keyframes pa-go { to { stroke-dashoffset: -32; } }
+  @keyframes pa-way { to { stroke-dashoffset: -33; } }
+
+  @container plate (max-width: 56rem) {
+    .pa { grid-template-columns: minmax(0, 1fr) 19.5rem; min-block-size: 35.2rem; }
+    .pa__tag { font-size: 0.75rem; padding-inline: 0.35rem; }
+    .pa__no { padding-inline: 0.15rem 0.5rem; font-size: 0.875rem; }
+    .pa__say { padding: 0.4rem 0.6rem !important; font-size: 0.8125rem; }
+    .pa__say span { font-size: 0.75rem; }
+    .pa .pa__wide { display: none; }
+  }
+  @container plate (max-width: 51rem) {
+    .pa { grid-template-columns: minmax(0, 1fr); min-block-size: 0; }
+    .pa__p { inline-size: 100%; }
+    .pa__h2, .pa__list, .pa__go, .pa__sum { margin-block-start: 0.9rem !important; }
+  }
+  /* tablets and narrow article columns: the panel lies under the picture, so its parts sit side by side */
+  @container plate (min-width: 44.01rem) and (max-width: 51rem) {
+    .pa__side { display: grid; min-block-size: 23rem; }
+    .pa__p:is([data-show='0'], [data-show='2'], [data-show='3'], [data-show='6']) { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto; column-gap: 1.8rem; align-content: start; }
+    .pa__p[data-show='0'] { grid-template-rows: auto 1fr; }
+    .pa__p:is([data-show='0'], [data-show='2']) > .pa__h { grid-column: 1 / -1; }
+    .pa__p[data-show='0'] > svg { align-self: center; }
+    .pa__p[data-show='0'] > .pa__list { gap: 1.2rem; align-content: center; margin: 0 !important; }
+    .pa__tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); align-content: space-evenly; }
+    .pa__note { grid-column: span 2; align-self: center; margin: 0 0 1.6rem !important; padding-inline-start: 0.4rem !important; }
+    .pa__p[data-show='2'] { grid-template-columns: 19.5rem minmax(0, 1fr); }
+    .pa__p[data-show='2'] > .pa__sum { align-self: center; margin: 0 !important; }
+    .pa__p[data-show='3'] > :nth-child(n + 4) { grid-column: 2; }
+    .pa__p[data-show='3'] > :nth-child(2) { grid-area: 2 / 1 / span 2 / auto; }
+    .pa__p[data-show='3'] > :nth-child(3) { grid-area: 4 / 1 / span 2 / auto; }
+    .pa__p[data-show='3'] > :nth-child(4) { grid-row: 1; }
+    .pa__p[data-show='3'] > :nth-child(5) { grid-row: 2; }
+    .pa__p[data-show='3'] > .pa__key { margin-block-end: 0.3rem !important; }
+    .pa__p > .pa__h2 { margin-block-start: 0 !important; padding-block-start: 0 !important; }
+    .pa__worlds { grid-template-columns: repeat(3, 1fr); }
+    .pa__p[data-show='5'] .pa__sensors { grid-template-columns: repeat(3, 1fr); }
+    .pa__p[data-show='5'] .pa__sensors li { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 0.6rem; }
+    .pa__p[data-show='6'] > :nth-child(3) { grid-area: 1 / 2; }
+    .pa__p[data-show='6'] :is(ul, li) { gap: 1.2rem; }
+    .pa__p[data-show='6'] > svg { align-self: center; }
+    .pa__p[data-show='7'] { max-inline-size: 20rem; margin-inline: auto; }
+  }
+  @container plate (max-width: 44rem) {
+    .pa__p { max-inline-size: 27rem; margin-inline: auto; }
+    .pa__tag { padding-inline: 0.3rem; font-size: 0.72rem; }
+    .pa__no { padding: 0.12rem; }
+    .pa .pa__more { display: none; }
+    .pa__say { padding: 0.3rem 0.5rem !important; font-size: 0.72rem; }
+    .pa__say span { font-size: 0.7rem; }
+    .pa__side { padding: 0.8rem 0.9rem; }
+    .pa__list { gap: 0.6rem; }
+  }
+  }
+</style>

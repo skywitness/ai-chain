@@ -1,13 +1,18 @@
 ---
 /**
- * /updates/ 最近更新: the site's change log, recent industry events collected from the company pages
- * (filter by kind with CSS only) and the companies checked most recently. Data: src/lib/updates.ts.
+ * /updates/ 最近更新: the site's change log as a timeline (the newest entry large), recent industry events
+ * collected from the company pages (stacks per day, then a timeline; filter by kind with CSS only) and the
+ * companies checked most recently. Data: src/lib/updates.ts.
  */
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import Badge from '../../components/ui/Badge.astro';
 import Button from '../../components/ui/Button.astro';
 import DataAsOf from '../../components/ui/DataAsOf.astro';
+import Icon from '../../components/ui/Icon.astro';
+import PageHero from '../../components/ui/PageHero.astro';
 import CompanyChip from '../../components/content/CompanyChip.astro';
+import HeroFacts from '../../components/reference/HeroFacts.astro';
+import Vignette from '../../components/reference/Vignette.astro';
+import EventDays from '../../components/updates/EventDays.astro';
 import EventList from '../../components/updates/EventList.astro';
 import { TIMELINE_KIND, partialDateZh } from '../../components/company/labels';
 import { sectionHref, withBase } from '../../lib/paths';
@@ -31,11 +36,14 @@ const kinds = Object.keys(TIMELINE_KIND)
   .map((k) => ({ id: k, label: TIMELINE_KIND[k] ?? k, n: events.filter((e) => e.kind === k).length }))
   .filter((k) => k.n > 0)
   .sort((a, b) => b.n - a.n);
-// one rule pair per kind: hide the other events, and the days left without any
+// one rule set per kind: hide the other events and the days left without any, fade the other sheets,
+// and switch off the links to hidden days (their sheets stay visible, see EventDays)
 const filterCss = kinds
   .map(
     ({ id }) =>
-      `.up-events:has(#ev-${id}:checked) .evl__item:not([data-kind='${id}']),.up-events:has(#ev-${id}:checked) .evl__day:not(:has([data-kind='${id}'])){display:none}`,
+      `.up-events:has(#ev-${id}:checked) .evl__item:not([data-kind='${id}']),.up-events:has(#ev-${id}:checked) .evl__day:not(:has([data-kind='${id}'])){display:none}` +
+      `.up-events:has(#ev-${id}:checked) .evd a i:not([data-kind='${id}']){opacity:.16}` +
+      `.up-events:has(#ev-${id}:checked) .evd a:not(:has([data-kind='${id}'])){visibility:hidden;pointer-events:none}`,
   )
   .join('');
 
@@ -54,38 +62,51 @@ const description = `AI 產業鏈全景的更新紀錄與近期產業大事：�
   pagefind={false}
 >
   <style is:inline slot="head" set:html={filterCss}></style>
-  <div class="container up">
-    <header class="page-head">
-      <p class="page-head__kicker">更新紀錄與產業大事</p>
-      <h1>最近更新</h1>
-      <p class="page-head__lede">本站最近改了什麼、產業最近發生了什麼。產業大事取自各公司頁的大事記，每則都附來源。</p>
-      <DataAsOf date={updated} label="最近一次更新" />
-      <p class="up-rss">
-        <Button href={withBase(RSS_PATH)} icon="rss">用 RSS 訂閱</Button>
-      </p>
-    </header>
+  <PageHero
+    title="最近更新"
 
+    lede="本站最近改了什麼、產業最近發生了什麼。產業大事取自各公司頁的大事記，每則都附來源。"
+    accent="var(--hue-physical-ai)"
+  >
+    <HeroFacts
+      items={[
+        { label: '本站更新', value: updates.length, unit: '則', href: '#site-updates' },
+        ...(events.length ? [{ label: '近期產業大事', value: events.length, unit: '則', href: '#industry-events' }] : []),
+        { label: '最近查核的公司', value: verified.length, unit: '家', href: '#recently-verified' },
+      ]}
+    />
+    <Button href={withBase(RSS_PATH)} icon="rss">用 RSS 訂閱</Button>
+    <DataAsOf date={updated} label="最近一次更新" />
+    <Vignette slot="art" id="kiosk" />
+  </PageHero>
+
+  <div class="container up">
     <section class="up-section" aria-labelledby="site-updates">
       <h2 id="site-updates">本站更新</h2>
       <ol class="up-log" role="list">
         {
           updates.map((u) => (
-            <li id={u.id} class="up-log__item">
+            <li id={u.id} class:list={['up-log__item', `up-log__item--${u.kind}`]}>
               <p class="up-log__meta">
                 <time datetime={u.date}>{partialDateZh(u.date)}</time>
-                <Badge tone={u.kind === 'feature' ? 'accent' : 'neutral'}>{UPDATE_KIND_LABELS[u.kind]}</Badge>
+                <span>{UPDATE_KIND_LABELS[u.kind]}</span>
               </p>
-              <h3 class="up-log__title">{u.title}</h3>
-              <p class="up-log__text">{u.summary}</p>
-              {u.links.length > 0 && (
-                <ul class="up-log__links" role="list">
-                  {u.links.map((l) => (
-                    <li>
-                      <a href={withBase(l.path)}>{l.label}</a>
-                    </li>
-                  ))}
-                </ul>
-              )}
+              <span class="up-log__node" aria-hidden="true">
+                <Icon name={u.kind === 'feature' ? 'plus' : 'data'} strokeWidth={2.25} />
+              </span>
+              <div class="up-log__body">
+                <h3 class="up-log__title">{u.title}</h3>
+                <p class="up-log__text">{u.summary}</p>
+                {u.links.length > 0 && (
+                  <ul class="up-log__links" role="list">
+                    {u.links.map((l) => (
+                      <li>
+                        <a href={withBase(l.path)}>{l.label}</a>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
             </li>
           ))
         }
@@ -114,7 +135,8 @@ const description = `AI 產業鏈全景的更新紀錄與近期產業大事：�
               </label>
             ))}
           </fieldset>
-          <EventList events={events} />
+          <EventDays events={events} />
+          <EventList events={events} anchors />
         </section>
       )
     }
@@ -127,7 +149,8 @@ const description = `AI 產業鏈全景的更新紀錄與近期產業大事：�
           [...verifiedDays].map(([date, ids]) => (
             <div>
               <dt>
-                <time datetime={date}>{partialDateZh(date)}</time>（{ids.length} 家）
+                <time datetime={date}>{partialDateZh(date)}</time>
+                <b>{ids.length} 家</b>
               </dt>
               <dd>
                 {ids.map((id) => (
@@ -143,69 +166,89 @@ const description = `AI 產業鏈全景的更新紀錄與近期產業大事：�
 </BaseLayout>
 
 <style>
-  .up {
-    padding-block-end: var(--space-8);
-  }
-  .up-rss {
-    margin: 0;
-  }
-  .up-section {
-    padding-block-start: var(--space-7);
+  .up-section + .up-section {
+    padding-block-start: var(--space-9);
   }
   .up-section > h2 {
-    margin-block: 0 var(--space-4);
+    margin-block-end: var(--space-4);
   }
   .up-note {
     max-width: var(--measure);
-    margin-block: 0 var(--space-4);
+    margin-block-end: var(--space-5);
     color: var(--c-fg-muted);
   }
+
+  /* change log: date | rail with a mark for the kind | entry */
   .up-log {
-    display: grid;
-    gap: var(--space-4);
+    --node: 2.5rem;
     margin: 0;
     padding: 0;
     list-style: none;
   }
-  @media (min-width: 800px) {
-    .up-log {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
   .up-log__item {
+    --k: var(--hue-physical-ai);
+    position: relative;
     display: grid;
-    align-content: start;
-    gap: var(--space-2);
-    padding: var(--space-5);
-    border: 1px solid var(--c-border);
-    border-radius: var(--radius-l);
-    background: var(--c-bg-elev);
-    scroll-margin-block-start: 6rem;
+    grid-template-columns: var(--node) minmax(0, 1fr);
+    column-gap: var(--space-4);
+    padding-block-end: var(--space-6);
+    scroll-margin-block-start: 1rem;
   }
-  .up-log__item:target {
-    border-color: var(--c-accent);
+  .up-log__item--data {
+    --k: var(--hue-servers-systems);
+  }
+  .up-log__item:not(:last-child)::before {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: calc(var(--node) / 2 - 1.5px);
+    inline-size: 3px;
+    background: color-mix(in oklab, var(--c-border-strong) 35%, var(--c-bg));
+  }
+  .up-log__node {
+    position: relative;
+    grid-area: 1 / 1 / span 2;
+    display: grid;
+    place-items: center;
+    inline-size: var(--node);
+    block-size: var(--node);
+    border-radius: 50%;
+    background: color-mix(in oklab, var(--k) 30%, var(--room-base));
+    box-shadow: 0 0 0 5px var(--c-bg);
+    font-size: 1.15rem;
+    color: var(--c-fg);
   }
   .up-log__meta {
+    grid-column: 2;
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-3);
-    margin: 0;
+    gap: 0 var(--space-4);
     font-size: var(--fs-s);
+    line-height: 1.6;
     color: var(--c-fg-muted);
   }
+  .up-log__meta time {
+    font-weight: var(--fw-semibold);
+    color: var(--c-fg);
+  }
+  .up-log__body {
+    grid-column: 2;
+    display: grid;
+    align-content: start;
+    gap: var(--space-2) var(--space-6);
+  }
   .up-log__title {
-    margin: 0;
     font-size: var(--fs-l);
   }
   .up-log__text {
-    margin: 0;
+    max-width: var(--measure);
     line-height: 1.75;
+    color: var(--c-fg-muted);
   }
   .up-log__links {
     display: flex;
     flex-wrap: wrap;
-    gap: 0 var(--space-4);
+    gap: 0 var(--space-5);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -214,8 +257,23 @@ const description = `AI 產業鏈全景的更新紀錄與近期產業大事：�
   .up-log__links a {
     display: inline-flex;
     align-items: center;
-    min-block-size: var(--tap);
+    min-block-size: 2.5rem;
   }
+  /* the newest entry (or the one a feed links to) stands on its own band */
+  .up-log__item:first-child .up-log__body,
+  .up-log__item:target .up-log__body {
+    margin-block-start: var(--space-2);
+    padding: var(--space-5);
+    border-radius: var(--radius-l);
+    background: color-mix(in oklab, var(--k) var(--room-tint), var(--room-base));
+  }
+  .up-log__item:first-child .up-log__title {
+    font-size: var(--fs-2xl);
+  }
+  .up-log__item:is(:first-child, :target) .up-log__text {
+    color: var(--c-fg);
+  }
+
   .up-filter {
     display: flex;
     flex-wrap: wrap;
@@ -228,11 +286,10 @@ const description = `AI 產業鏈全景的更新紀錄與近期產業大事：�
     margin-block-end: var(--space-2);
     padding: 0;
     font-size: var(--fs-s);
-    color: var(--c-fg-muted);
+    font-weight: var(--fw-semibold);
   }
   .up-filter label {
     position: relative;
-    cursor: pointer;
   }
   .up-filter input {
     position: absolute;
@@ -246,12 +303,16 @@ const description = `AI 產業鏈全景的更新紀錄與近期產業大事：�
     align-items: center;
     min-block-size: var(--tap);
     padding-inline: var(--space-4);
-    border: 1px solid var(--c-border-strong);
     border-radius: var(--radius-pill);
+    background: var(--c-chip);
     font-size: var(--fs-s);
+    font-weight: var(--fw-medium);
+    font-variant-numeric: tabular-nums;
+  }
+  .up-filter label:hover span {
+    background: var(--c-chip-hover);
   }
   .up-filter input:checked + span {
-    border-color: var(--c-accent);
     background: var(--c-accent);
     color: var(--c-accent-fg);
   }
@@ -259,20 +320,83 @@ const description = `AI 產業鏈全景的更新紀錄與近期產業大事：�
     outline: 2px solid var(--c-focus);
     outline-offset: 2px;
   }
+  .up-events > :global(.evl) {
+    margin-block-start: var(--space-5);
+  }
+  .up-events > :global(.evl > :first-child) {
+    border-block-start: 0;
+  }
+
   .up-verified {
-    display: grid;
-    gap: var(--space-4);
     margin: 0;
   }
+  .up-verified > div {
+    display: grid;
+    gap: var(--space-2) var(--space-6);
+    padding-block: var(--space-4);
+    border-block-start: 1px solid var(--c-border);
+  }
   .up-verified dt {
-    margin-block-end: var(--space-2);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-3);
+    align-content: start;
     font-size: var(--fs-s);
+    line-height: 2rem;
     color: var(--c-fg-muted);
+  }
+  .up-verified b {
+    color: var(--c-fg);
   }
   .up-verified dd {
     display: flex;
     flex-wrap: wrap;
+    align-items: start;
+    align-content: start;
     gap: var(--space-2);
     margin: 0;
+  }
+
+  @media (min-width: 800px) {
+    .up-log__item {
+      grid-template-columns: 9rem var(--node) minmax(0, 1fr);
+      column-gap: var(--space-5);
+    }
+    .up-log__item:not(:last-child)::before {
+      inset-inline-start: calc(9rem + var(--space-5) + var(--node) / 2 - 1.5px);
+    }
+    .up-log__meta {
+      grid-area: 1 / 1;
+      display: grid;
+      align-content: start;
+      padding-block-start: 0.5rem;
+    }
+    .up-log__node {
+      grid-area: 1 / 2;
+    }
+    .up-log__body {
+      grid-area: 1 / 3;
+      padding-block-start: 0.4rem;
+    }
+    .up-log__item:first-child .up-log__body,
+    .up-log__item:target .up-log__body {
+      margin-block: calc(-1 * var(--space-2)) 0;
+    }
+    .up-verified > div {
+      grid-template-columns: 10rem minmax(0, 1fr);
+    }
+  }
+  /* the links stand beside the entry, one per line */
+  @media (min-width: 1000px) {
+    .up-log__body {
+      grid-template-columns: minmax(0, 1fr) 13rem;
+    }
+    .up-log__links {
+      grid-area: 1 / 2 / span 2;
+      flex-direction: column;
+    }
+    .up-log__links a {
+      min-block-size: 2rem;
+    }
   }
 </style>

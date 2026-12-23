@@ -15,6 +15,7 @@ import { dayNumber } from '../../lib/fiscal';
 import { formatNumber } from '../../lib/format';
 import { modelHref } from '../../lib/paths';
 import type { SourceT } from '../../schemas/common';
+import { hueAt, type Exhibit } from './family-art';
 
 export type ModelData = CollectionEntry<'models'>['data'];
 export type ModelVersion = ModelData['versions'][number];
@@ -43,18 +44,6 @@ export const KIND_SHORT: Record<string, string> = {
   embedding: '嵌入',
 };
 export const KIND_ORDER = ['llm', 'image', 'video', 'audio', 'world', 'robotics', 'embedding'] as const;
-/** Categorical colour per kind (CSS expression) */
-export const KIND_COLORS: Record<string, string> = {
-  llm: 'var(--chart-1)',
-  image: 'var(--chart-2)',
-  video: 'var(--chart-5)',
-  audio: 'var(--chart-4)',
-  world: 'var(--chart-3)',
-  robotics: 'var(--chart-7)',
-  embedding: 'var(--chart-6)',
-};
-export const kindColor = (kind: string): string => KIND_COLORS[kind] ?? 'var(--c-accent)';
-
 export const ORIGIN_LABELS: Record<string, string> = {
   US: '美國',
   CN: '中國',
@@ -216,6 +205,11 @@ export function formatPricePair(p: Pick<ModelPricing, 'inputPerMTok' | 'outputPe
 export function blendedPrice(p: Pick<ModelPricing, 'inputPerMTok' | 'outputPerMTok'>): number {
   return (3 * p.inputPerMTok + p.outputPerMTok) / 4;
 }
+/** 0.05 美元 → 0, 100 美元 → 100 on a logarithmic scale: the formula of `positioning.costIndex` (undefined without a price above zero). */
+export function costIndexOf(p: Pick<ModelPricing, 'inputPerMTok' | 'outputPerMTok'> | undefined): number | undefined {
+  const usd = p ? blendedPrice(p) : 0;
+  return usd > 0 ? Math.min(100, Math.max(0, (Math.log10(usd / 0.05) / Math.log10(2000)) * 100)) : undefined;
+}
 export function formatParams(v: ModelVersion): string {
   const p = v.params;
   if (!p || !p.disclosed || (!p.totalB && !p.activeB)) return '未公開';
@@ -311,6 +305,9 @@ export interface FamilyView {
   /** flagship's latest standard price */
   price?: ModelPricing | undefined;
   lastVerified?: string | undefined;
+  /** identity colour of the family (CSS value, fills only) and its drawing (family-art.ts) */
+  hue: string;
+  exhibit: Exhibit;
 }
 
 function labNameOf(f: ModelFamilyIndex, data?: ModelData): string {
@@ -336,15 +333,18 @@ export function sortVersions(versions: readonly ModelVersion[]): ModelVersion[] 
   return [...versions].sort((a, b) => b.released.localeCompare(a.released) || a.name.localeCompare(b.name));
 }
 
-function buildFamily(f: ModelFamilyIndex, entry: CollectionEntry<'models'> | undefined): FamilyView {
+function buildFamily(f: ModelFamilyIndex, entry: CollectionEntry<'models'> | undefined, index: number): FamilyView {
   const data = entry?.data;
   const versions = data ? sortVersions(data.versions) : [];
   const flagship = data ? (data.versions.find((v) => v.id === data.flagshipVersion) ?? versions[0]) : undefined;
   const labId = (data?.lab as { id: string } | undefined)?.id ?? f.lab;
+  const kind = data?.kind ?? f.kind ?? 'llm';
+  const openness = data ? opennessClass(data.positioning.openness) : 'unknown';
+  const price = latestPrice(flagship);
   return {
     id: f.id,
     title: data?.title ?? f.title,
-    kind: data?.kind ?? f.kind ?? 'llm',
+    kind,
     origin: data?.origin ?? f.origin ?? 'other',
     labId,
     labUnit: data?.labUnit ?? f.labUnit,
@@ -354,9 +354,12 @@ function buildFamily(f: ModelFamilyIndex, entry: CollectionEntry<'models'> | und
     data,
     versions,
     flagship,
-    opennessClass: data ? opennessClass(data.positioning.openness) : 'unknown',
-    price: latestPrice(flagship),
+    opennessClass: openness,
+    price,
     lastVerified: data?.lastVerified,
+    hue: hueAt(index),
+    // only language models share one capability scale; the others are drawn at one size
+    exhibit: { id: f.id, kind, openness, capability: kind === 'llm' ? data?.positioning.capability : undefined, costIndex: costIndexOf(price) },
   };
 }
 
@@ -370,7 +373,7 @@ export function getFamilies(): Promise<FamilyView[]> {
     familiesAt = now;
     familiesPromise = (async () => {
       const out: FamilyView[] = [];
-      for (const f of getModelsIndex()) out.push(buildFamily(f, await safeEntry('models', f.id)));
+      for (const [i, f] of getModelsIndex().entries()) out.push(buildFamily(f, await safeEntry('models', f.id), i));
       return out;
     })();
   }

@@ -113,6 +113,8 @@ for (const id of sceneIds) {
 
   test.describe(`scene ${id}`, () => {
     test('renders, switches every variant and step without errors', async ({ page }, info) => {
+      // SwiftShader draws every step on the CPU, so the time needed grows with the number of steps (gpu-scale has 12).
+      test.setTimeout(120_000 + steps.length * 20_000);
       const theme = info.project.name.includes('dark') ? 'dark' : 'light';
       const errors = watchErrors(page);
       await open(page, id, `?theme=${theme}&quality=high`);

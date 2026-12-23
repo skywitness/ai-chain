@@ -52,7 +52,7 @@ sources:
 | `<DeepDive title="深入一點：…">…</DeepDive>` | 可展開的進階內容 | |
 | `<LevelSection level={1} title="這一環在做什麼">…</LevelSection>` | 分級段落（環節頁使用；1 入門／2 進階／3 深入） | |
 | `<MathTeX tex="R = k_1 \frac{\lambda}{NA}" display />` | 數學公式（建置時轉 MathML） | |
-| `<Scene3D id="cowos" variant="exploded" caption="…" />` | 嵌入 3D 場景；id 必須是 `SCENE_IDS` 之一 | |
+| `<Scene3D id="cowos" variant="exploded" caption="…" />` | 嵌入 2D 圖解或 3D 場景（依 id 自動判斷，清單與變體見 `docs/SCENES.md`）；id 必須是 `SCENE_IDS` 之一。caption 不要寫操作方式（例如「拖曳旋轉」） | |
 | `<FlowSteps steps={["設計","光罩","晶圓製造","封裝","測試"]} title="…" />` | 流程步驟圖；容器夠寬時才橫排，所需寬度依步驟數、標題長度與是否有 `detail` 而定。有 `detail` 時：3 步以下 36rem、4 步 44rem、5 步 52rem、6 步 62rem 以上才橫排，7 步以上一律直排；文章欄寬約 48rem，所以 5 步以上會維持直排。所有步驟都沒有 `detail` 又維持直排時，改以編號串成的細線呈現（不加外框） | |
 | `<Compare title="…" left={{ title: "FinFET", items: ["…","…"] }} right={{ title: "GAA", items: ["…"] }} />` | 左右比較 | |
 | `<StatGrid items={[{ label: "全球 EUV 市占", value: "≈100%", note: "ASML，2026" }]} />` | 數字卡片 | |
@@ -116,7 +116,7 @@ Markdown 表格、清單、粗體都可以用。不要使用圖片檔、HTML `<d
   - Terminal-Bench 4.x（4.0、4.1）記在 `terminal-bench-4`；`terminal-bench` 只放 4.0 以前的版本（初版、1.0、2.0、2.1、3.0、AA 的 Hard 子集），`setting` 都要寫明版本。兩者難度差很多，不要放在同一條軸上比較（2026-11-13 拆分）。`/models/` 的跨系列表格與圖表不使用 `terminal-bench` 與 `hle`（後者混有含工具、不含工具、純文字子集與 HLE-Diamond 的分數）。
   - LMArena 文字競技場（`lmarena-text`）照舊，`setting` 寫明排行榜頁面日期、名稱中的設定（例如 High），以及是否標為 Preliminary。
   - 更新時先把排行榜讀成一份共用快照，所有系列用同一份數字（2026-11-13 這次為 `research/staging/models/leaderboards-2026-11-13.json`）。
-- `positioning`（3D 星系座標）：
+- `positioning`（模型定位圖的座標）：
   - **capability（0–100）**，語言模型：
     1. 取旗艦版本的 AA 綜合智慧指數 v5 分數，設定採 AA 為該模型列出的最高推理設定（max ＞ xhigh ＞ high ＞ medium ＞ low ＞ 不推理；AA 只列一個設定時就用該設定），取整數，`method: computed`。旗艦版本要有同一分數的 `aa-intelligence-index-v5` 列，星系的版本軌跡靠它比對。
     2. AA v5 沒有評測旗艦、但旗艦（或最接近的同級版本）有 v4.3.x 分數：用下列對照點線性內插，換算成 v5 尺度的估計值，`method: editorial`，note 寫明「估計」、原始 v4 分數與換算結果。對照點由 2026-11-13 同時有 v4.3.x 與 v5.0.1 分數的 31 個模型整理，誤差多在 ±2 以內、最大約 4：v4 0 → v5 0、5 → 2、13 → 5、19 → 7、24 → 12、29 → 18、34 → 21、38 → 27、42 → 29.5、46 → 33、52 → 54、58 → 59。
@@ -129,7 +129,7 @@ Markdown 表格、清單、粗體都可以用。不要使用圖片檔、HTML `<d
 - 內文 H2：`## 系列概覽`、`## 特性分析`、`## 適合與不適合的用途`、`## 版本演進`、`## 評測解讀`（提醒評測日期與方法差異；說明 AA 指數在 2026-10-27 改版為 v5、v4 與 v5 的分數不能互比，引用 v4 分數時標明版本與日期）。1,200–2,500 字。
 
 ### 4.6 趨勢 `src/content/trends/<slug>.mdx`
-- `milestones`：2024–2031 的重要節點（done／expected／speculative），供 3D 時光隧道使用。
+- `milestones`：2024–2031 的重要節點（done／expected／speculative），供 `/trends/` 的路線圖使用。
 - `signals`：可觀察的指標（附日期與來源）；`counterpoints`：反方觀點。
 - 內文 H2：`## 趨勢摘要`、`## 為什麼重要`、`## 關鍵驅動力`、`## 時間表與里程碑`、`## 受影響的環節與公司`、`## 反方觀點與風險`、`## 觀察指標`。1,500–3,000 字。
 

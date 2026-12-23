@@ -10,6 +10,8 @@ import BalanceMeter from './BalanceMeter.astro';
 import CiteText from './CiteText.astro';
 import StatusTag from './StatusTag.astro';
 import Icon from '../ui/Icon.astro';
+import MemoryArt from './MemoryArt.astro';
+import { PART_HUE } from './memory-art';
 import {
   BALANCE_META,
   CATEGORY_META,
@@ -53,55 +55,61 @@ const moveWord = (v: number) => (v > 0 ? '漲' : v < 0 ? '跌' : '持平');
 const absPct = (v: number) => `${formatNumber(Math.abs(v), { digits: Number.isInteger(v) ? 0 : 1, trim: true })}%`;
 ---
 
-<article class="mem-dash" style={`--cat: ${meta.color}`} data-state={current?.state} aria-labelledby={`dash-${m.category}`}>
+<article class="mem-dash" style={`--hue: ${PART_HUE[m.category]}`} data-state={current?.state} aria-labelledby={`dash-${m.category}`}>
   <header class="mem-dash__head">
     <H class="mem-dash__title" id={`dash-${m.category}`}>
       <a href={`#${m.category}`}>{meta.short}</a>
     </H>
     <p class="mem-dash__role">{meta.role}</p>
+    <MemoryArt id={m.category} />
   </header>
 
-  {
-    current ? (
-      <div class="mem-dash__state">
-        <BalanceMeter state={current.state} scale />
-        <p class="mem-dash__now">
-          <span class="mem-dash__word" style={`--k: ${BALANCE_META[current.state].color}`}>
-            {BALANCE_META[current.state].label}
-          </span>
-          <span class="mem-dash__period">
-            {current.period}
-            <StatusTag status={current.status} />
-          </span>
-        </p>
-        <p class="mem-dash__note">
-          <CiteText text={current.note} src={current.src} />
-        </p>
-      </div>
-    ) : (
-      <p class="mem-dash__note">供需狀態資料整理中。</p>
-    )
-  }
-
-  {
-    outlook.length > 0 && (
-      <div class="mem-dash__outlook">
-        <p class="mem-dash__label">展望</p>
-        <ul role="list">
-          {outlook.slice(0, 3).map((o) => (
-            <li>
-              <span class="mem-dash__op">{o.period}</span>
-              <span class="mem-state" style={`--k: ${BALANCE_META[o.state].color}`}>
-                {BALANCE_META[o.state].label}
-              </span>
-              <StatusTag status={o.status} />
-              <CiteText src={o.src} />
-            </li>
-          ))}
-        </ul>
-      </div>
-    )
-  }
+  <div class="mem-dash__state">
+    {
+      current ? (
+        <>
+          <BalanceMeter state={current.state} scale />
+          <p class="mem-dash__now">
+            <span class="mem-dash__word">
+              {BALANCE_META[current.state].label}
+            </span>
+            <span class="mem-dash__period">
+              {current.period}
+              <StatusTag status={current.status} />
+            </span>
+          </p>
+          <p class="mem-dash__note">
+            <CiteText text={current.note} src={current.src} />
+          </p>
+        </>
+      ) : (
+        <p class="mem-dash__note">供需狀態資料整理中。</p>
+      )
+    }
+    {
+      outlook.length > 0 && (
+        <div class="mem-dash__outlook">
+          <p class="mem-dash__label">展望</p>
+          <ul role="list">
+            {outlook.slice(0, 3).map((o) => (
+              <li>
+                <span class="mem-dash__op">{o.period}</span>
+                <span class="mem-state" style={`--k: ${BALANCE_META[o.state].color}`}>
+                  {BALANCE_META[o.state].label}
+                </span>
+                <StatusTag status={o.status} />
+                <CiteText src={o.src} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )
+    }
+    <a class="mem-dash__more" href={`#${m.category}`}>
+      {zhConcat('看', meta.short, '的供需、市占與擴產')}
+      <Icon name="arrow-right" />
+    </a>
+  </div>
 
   <dl class="mem-dash__facts">
     {
@@ -191,9 +199,4 @@ const absPct = (v: number) => `${formatNumber(Math.abs(v), { digits: Number.isIn
       )
     }
   </dl>
-
-  <a class="mem-dash__more" href={`#${m.category}`}>
-    {zhConcat('看', meta.short, '的供需、市占與擴產')}
-    <Icon name="arrow-right" />
-  </a>
 </article>

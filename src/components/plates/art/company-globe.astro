@@ -1,0 +1,85 @@
+---
+/**
+ * 全球 AI 企業總部地圖 (scene id company-globe): one dot per company, packed into a disc per metro area.
+ * Steps follow meta.json: 總覽, 城市聚落, 晶片重鎮, 矽谷, 雲端與模型, 營收規模 (step 5 swaps dots for revenue circles).
+ * Geometry: ../world-map.ts (build time, d3-geo + Natural Earth via world-atlas).
+ */
+import { LAYERS } from '../../../lib/collections';
+import { buildWorldMap, fitLabel, H, landPath, r1, revenueTitle, W } from '../world-map';
+
+const { rows, discs, labelled, rev, dots, onSteps } = await buildWorldMap();
+---
+
+<svg class="wm" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`世界地圖：${rows.length} 家 AI 產業鏈公司的總部位置，一個點是一家公司`}>
+  <path class="wm__land" d={landPath}></path>
+  <g data-show="0 1 2 3 4">
+    {discs.filter((d) => Math.hypot(d.x - d.x0, d.y - d.y0) > d.r + 4).map((d) => <path class="wm__lead" d={`M${r1(d.x0)} ${r1(d.y0)}L${r1(d.x)} ${r1(d.y)}`} />)}
+    {
+      discs.map((d) => (
+        <g>
+          <title set:text={`${d.c.name}：${d.c.count} 家`} />
+          <circle class="wm__disc" cx={r1(d.x)} cy={r1(d.y)} r={r1(d.r + 2)} />
+          {LAYERS.map((l) => {
+            const p = dots(d.c, d.x, d.y, l.id);
+            return p && <path class="wm__dots" style={`stroke:var(--hue-${l.id})`} d={p} data-on={onSteps(d.c, l.id)} />;
+          })}
+        </g>
+      ))
+    }
+    {
+      labelled.map(({ d, minor, x, y, anchor }) => (
+        <text class:list={['wm__label', { 'wm__label--minor': minor }]} x={x} y={y} style={`text-anchor:${anchor}`}>
+          {d.c.name}
+          <tspan class="wm__n">{` ${d.c.count}`}</tspan>
+        </text>
+      ))
+    }
+  </g>
+  <g data-show="5">
+    {
+      rev.map((d) => (
+        <g>
+          <title set:text={revenueTitle(d.c)} />
+          <circle class="wm__rev" style={`--k:var(--hue-${d.c.layer})`} cx={r1(d.x)} cy={r1(d.y)} r={r1(d.r)} />
+          {fitLabel(d.c, d.r).map((line, i, all) => (
+            <text class:list={['wm__rlabel', { 'wm__rlabel--top': ['amazon', 'tsmc', 'samsung-electronics'].includes(d.c.id) }]} x={r1(d.x)} y={r1(d.y + 5 + (i - (all.length - 1) / 2) * 15)}>
+              {line}
+            </text>
+          ))}
+        </g>
+      ))
+    }
+  </g>
+</svg>
+<ul class="wm__legend" role="list" aria-label="顏色代表產業鏈層">
+  {
+    LAYERS.map((l) => (
+      <li>
+        <i style={`background:var(--hue-${l.id})`} />
+        {l.title}
+      </li>
+    ))
+  }
+</ul>
+
+<style is:inline>
+  .wm { display: block; inline-size: 100%; block-size: auto; }
+  .wm__land { fill: var(--map-land); }
+  .wm__disc { fill: var(--plate-bg); opacity: 0.85; }
+  .wm__dots { fill: none; stroke-width: 7; stroke-linecap: round; }
+  .wm__lead { stroke: var(--c-border-strong); stroke-width: 1; }
+  .wm__label { fill: var(--c-fg); font-size: 17px; font-weight: 700; paint-order: stroke; stroke: var(--plate-bg); stroke-width: 5px; stroke-linejoin: round; }
+  .wm__n { font-weight: 500; }
+  .wm__rev { fill: color-mix(in oklab, var(--k) 82%, var(--plate-bg)); }
+  .wm__rlabel { fill: #10172b; font-size: 14px; font-weight: 700; text-anchor: middle; }
+  .wm__legend { display: flex; flex-wrap: wrap; gap: 0.35rem 1.1rem; margin: 0; padding: 0 1.25rem 1rem; list-style: none; font-size: var(--fs-s); }
+  .wm__legend li { display: inline-flex; align-items: center; gap: 0.45rem; }
+  .wm__legend i { inline-size: 0.75rem; block-size: 0.75rem; border-radius: 50%; }
+  @container plate (max-width: 44rem) {
+    .wm__label { font-size: 38px; stroke-width: 10px; }
+    .wm__label--minor { display: none; }
+    .wm__rlabel { display: none; }
+    .wm__rlabel--top { display: inline; font-size: 38px; paint-order: stroke; stroke: var(--plate-bg); stroke-width: 9px; fill: var(--c-fg); }
+    .wm__legend { padding: 0.25rem 0.75rem 0.75rem; }
+  }
+</style>

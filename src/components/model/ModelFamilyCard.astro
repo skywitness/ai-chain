@@ -1,13 +1,16 @@
 ---
 /**
- * Card for one model family (directory on /models/). The whole card links to the family page;
- * data-* attributes drive the client-side filters (ModelFilters).
+ * Card for one model family (directory on /models/): its drawing on a tinted wall above a museum-label text. The whole
+ * card links to the family page; data-* attributes drive the client-side filters (ModelFilters).
  *
  *   <ModelFamilyCard family={f} />
+ *   <ModelFamilyCard family={f} size="wide" />     two columns, with the summary
+ *   <ModelFamilyCard family={f} size="big" />      two columns and two rows, with the summary
  *
  * Without a content entry it shows the registry title and lab with a calm 「內容整理中」 note.
  */
 import Icon from '../ui/Icon.astro';
+import FamilyArt from './FamilyArt.astro';
 import { formatDate } from '../../lib/format';
 import { CAPABILITY_BENCHMARK, LEGACY_CAPABILITY_BENCHMARK } from '../../lib/scene-data/models';
 import {
@@ -21,7 +24,6 @@ import {
   formatPricePair,
   formatScore,
   formatTokens,
-  kindColor,
   noBreakParts,
   opennessBucket,
   originGroupOf,
@@ -35,10 +37,9 @@ interface Props {
   /** benchmark ids to try for the key score (first hit wins) */
   benchmarks?: readonly string[] | undefined;
   as?: 'li' | 'div' | undefined;
-  /** hide the summary (used where the same card appears twice on a page) */
-  compact?: boolean | undefined;
+  size?: 'wide' | 'big' | undefined;
 }
-const { family: f, headingLevel = 3, as = 'li', compact = false } = Astro.props;
+const { family: f, headingLevel = 3, as = 'li', size } = Astro.props;
 const H = `h${headingLevel}` as 'h3' | 'h4';
 const Wrapper = as;
 const bmap = benchmarkMap();
@@ -55,16 +56,15 @@ for (const id of tryBench) {
   const b = pickBenchmark(f.flagship, id);
   if (b) {
     const info = benchmarkInfo(id, bmap);
-    key = { label: info.zh.replace(/（.*?）/g, ''), value: formatScore(b.score, info), date: b.date };
+    key = { label: id === CAPABILITY_BENCHMARK ? 'AA 指數 v5' : info.zh.replace(/（.*?）/g, ''), value: formatScore(b.score, info), date: b.date };
     break;
   }
 }
 const d = f.data;
-/** Short badge text (the card's top row has little room): 「開放權重（限制授權）」→「有條件開放」 */
+/** Short text: 「開放權重（限制授權）」→「有條件開放」 */
 const OPENNESS_SHORT: Record<string, string> = { closed: '封閉', restricted: '有條件開放', open: '開放權重', source: '完全開源', unknown: '整理中' };
 const group = originGroupOf(f.origin);
 const open = opennessBucket(f.opennessClass);
-const kindLabel = KIND_LABELS[f.kind] ?? f.kind;
 const ctx = f.flagship?.contextTokens;
 const fv = f.flagship;
 const facts: Array<{ label: string; value: string; note?: string | undefined }> = [];
@@ -73,141 +73,96 @@ if (f.price) facts.push({ label: '價格（入／出）', value: formatPricePair
 if (ctx) facts.push({ label: '上下文', value: formatTokens(ctx), note: 'tokens' });
 if (fv) facts.push({ label: '狀態', value: STATUS_LABELS[fv.status] ?? fv.status, note: `發表於 ${fv.released}` });
 if (fv) facts.push({ label: '取用方式', value: fv.availability.map((a) => AVAILABILITY_LABELS[a] ?? a).join('、') });
-facts.splice(2);
+facts.splice(size === 'big' ? 3 : 2);
 ---
 
-<Wrapper
-  class:list={['mfc', { 'is-pending': !d }]}
-  data-model-card
-  data-kind={f.kind}
-  data-origin={group.id}
-  data-open={open}
-  style={`--kind-c: ${kindColor(f.kind)}`}
->
-  <div class="mfc__top">
-    <span class="mfc__kind"><span class="mfc__dot" aria-hidden="true"></span>{kindLabel}</span>
-    <span class="mfc__origin">{ORIGIN_LABELS[f.origin] ?? f.origin}</span>
-    {d && <span class:list={['mfc__open', `is-${f.opennessClass}`]} title={OPENNESS_LABELS[f.opennessClass]}>{OPENNESS_SHORT[f.opennessClass]}</span>}
-  </div>
-  <H class="mfc__title"><a class="mfc__link" href={f.href}>{noBreakParts(f.title).map((p) => (p.keep ? <span class="mfc__nb">{p.text}</span> : p.text))}</a></H>
-  <p class="mfc__lab">{f.labName}</p>
-  {
-    d && f.flagship ? (
-      <>
-        <p class="mfc__flag">
-          <span class="mfc__flag-label">旗艦</span>
-          <strong>{f.flagship.name}</strong>
-          <span class="mfc__flag-date">{formatDate(f.flagship.released, 'ym-short')}</span>
-        </p>
-        {!compact && <p class="mfc__sum">{d.summary}</p>}
-        {facts.length > 0 && (
+<Wrapper class:list={['mfc', size && `mfc--${size}`]} data-model-card data-kind={f.kind} data-origin={group.id} data-open={open} style={`--k: ${f.hue}`}>
+  <FamilyArt family={f} visitor={size === 'big'} tight={size === 'wide'} class="mfc__art" />
+  <div class="mfc__body">
+    <p class="mfc__top">
+      {KIND_LABELS[f.kind] ?? f.kind}・{ORIGIN_LABELS[f.origin] ?? f.origin}{d && <>・<span class:list={{ 'is-open': open !== 'closed' }} title={OPENNESS_LABELS[f.opennessClass]}>{OPENNESS_SHORT[f.opennessClass]}</span></>}
+    </p>
+    <H class="mfc__title"><a class="mfc__link" href={f.href}>{noBreakParts(f.title).map((p) => (p.keep ? <span class="mfc__nb">{p.text}</span> : p.text))}</a></H>
+    <p class="mfc__lab">{f.labName}</p>
+    {
+      d && fv ? (
+        <>
+          <p class="mfc__flag">
+            旗艦 <strong>{fv.name}</strong> <span class="mfc__nb">{formatDate(fv.released, 'ym-short')}</span>
+          </p>
+          {size && <p class="mfc__sum">{d.summary}</p>}
           <dl class="mfc__facts">
             {facts.map((x) => (
               <div>
                 <dt>{x.label}</dt>
                 <dd>
                   {x.value}
-                  {x.note && <small>{x.note.split(/(\d{4}-\d{2}-\d{2})/).map((t, i) => (i % 2 ? <span class="mfc__nw">{t}</span> : t))}</small>}
+                  {x.note && <small>{x.note.split(/(\d{4}-\d{2}-\d{2})/).map((t, i) => (i % 2 ? <span class="mfc__nb">{t}</span> : t))}</small>}
                 </dd>
               </div>
             ))}
           </dl>
-        )}
-      </>
-    ) : (
-      <>
-        <p class="mfc__sum mfc__sum--pending">特性分析、版本演進、價格與評測正在查證與撰寫，完成後會在這裡列出旗艦版本與關鍵指標。</p>
-        <p class="mfc__pending">
-          <Icon name="clock" />
-          <span>內容整理中</span>
+        </>
+      ) : (
+        <p class="mfc__sum">
+          <Icon name="clock" /> 內容整理中：特性分析、版本演進、價格與評測正在查證與撰寫，完成後會在這裡列出旗艦版本與關鍵指標。
         </p>
-      </>
-    )
-  }
+      )
+    }
+  </div>
 </Wrapper>
 
 <style>
   @layer components {
     .mfc {
       position: relative;
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-2);
+      display: grid;
+      grid-template-rows: auto 1fr;
       min-width: 0;
-      padding: var(--space-5) var(--space-5) var(--space-4);
-      border: 1px solid var(--c-border);
       border-radius: var(--radius-l);
       background: var(--c-bg-elev);
-      box-shadow: var(--shadow-1);
       list-style: none;
       overflow: hidden;
-      transition:
-        border-color var(--dur-2) ease,
-        box-shadow var(--dur-2) ease,
-        transform var(--dur-2) var(--ease-out);
+      transition: background-color var(--dur-2) ease;
     }
-    .mfc::before {
-      content: '';
-      position: absolute;
-      inset-inline: 0;
-      inset-block-start: 0;
-      block-size: 3px;
-      background: var(--kind-c);
+    .mfc[hidden] {
+      display: none;
     }
     .mfc:hover {
-      border-color: var(--c-border-strong);
-      box-shadow: var(--shadow-2);
+      background: color-mix(in oklab, var(--k) 12%, var(--c-bg-elev));
     }
-    @media (prefers-reduced-motion: no-preference) {
-      .mfc:hover {
-        transform: translateY(-2px);
-      }
+    .mfc:hover .mfc__link {
+      text-decoration: underline;
+      text-decoration-thickness: 2px;
+      text-underline-offset: 0.2em;
     }
     .mfc:has(.mfc__link:focus-visible) {
       outline: 2px solid var(--c-focus);
       outline-offset: 2px;
     }
-    .mfc__top {
+    .mfc__art {
+      padding-block-start: 0.6rem;
+    }
+    .mfc__body {
       display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--space-1) var(--space-3);
-      font-size: var(--fs-xs);
-      color: var(--c-fg-subtle);
-      font-weight: var(--fw-semibold);
-      letter-spacing: 0.02em;
+      flex-direction: column;
+      gap: 0.15rem;
+      min-width: 0;
+      padding: var(--space-4);
+      font-size: var(--fs-s);
+      line-height: 1.55;
     }
-    .mfc__kind {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.4em;
+    .mfc__top,
+    .mfc__lab {
       color: var(--c-fg-muted);
     }
-    .mfc__dot {
-      inline-size: 0.6em;
-      block-size: 0.6em;
-      border-radius: 50%;
-      background: var(--kind-c);
-    }
-    .mfc__open {
-      margin-inline-start: auto;
-      padding: 0.05em 0.55em;
-      border-radius: var(--radius-s);
-      border: 1px solid var(--c-border);
-      background: var(--c-bg-sunken);
-      color: var(--c-fg-muted);
-      white-space: nowrap;
-    }
-    .mfc__open.is-open,
-    .mfc__open.is-restricted,
-    .mfc__open.is-source {
+    .is-open {
       color: var(--c-pos);
-      border-color: color-mix(in srgb, var(--c-pos) 35%, transparent);
-      background: color-mix(in srgb, var(--c-pos) 8%, transparent);
+      font-weight: var(--fw-semibold);
     }
     .mfc__title {
-      font-size: var(--fs-l);
-      line-height: 1.4;
+      font-size: 1.12rem;
+      line-height: 1.35;
       word-break: keep-all;
       overflow-wrap: anywhere;
     }
@@ -218,9 +173,6 @@ facts.splice(2);
       color: var(--c-fg);
       text-decoration: none;
     }
-    .mfc__link:hover {
-      color: var(--c-link-hover);
-    }
     .mfc__link:focus-visible {
       outline: none;
     }
@@ -229,111 +181,95 @@ facts.splice(2);
       position: absolute;
       inset: 0;
     }
-    .mfc__lab {
-      margin-block-start: calc(-1 * var(--space-1));
-      font-size: var(--fs-s);
+    .mfc__flag {
+      margin-block-start: var(--space-2);
       color: var(--c-fg-muted);
     }
-    .mfc__flag {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: baseline;
-      gap: 0.2em 0.5em;
-      font-size: var(--fs-s);
-    }
-    .mfc__flag-label {
-      font-size: var(--fs-xs);
-      font-weight: var(--fw-semibold);
-      /* the categorical colour pulled toward the text colour so the small label stays legible */
-      color: color-mix(in srgb, var(--kind-c) 50%, var(--c-fg));
-      letter-spacing: 0.04em;
-    }
-    .mfc__flag-date {
-      color: var(--c-fg-subtle);
-      font-size: var(--fs-xs);
-      font-variant-numeric: tabular-nums;
+    .mfc__flag strong {
+      color: var(--c-fg);
     }
     .mfc__sum {
-      font-size: var(--fs-s);
-      line-height: 1.7;
+      margin-block: var(--space-2);
+      line-height: 1.75;
       color: var(--c-fg-muted);
-      display: -webkit-box;
-      -webkit-line-clamp: 3;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
-    }
-    /* Phones: the directory is a scan list; summaries live on the family pages. */
-    @media (max-width: 639px) {
-      .mfc__sum:not(.mfc__sum--pending) {
-        display: none;
-      }
-      /* 47 cards in one column: keep each one short */
-      .mfc {
-        gap: var(--space-1);
-        padding: var(--space-4) var(--space-4) var(--space-3);
-      }
-      .mfc__title {
-        margin-block-start: var(--space-1);
-      }
-      .mfc__lab {
-        margin-block-start: 0;
-      }
-      .mfc__facts {
-        margin-block-start: var(--space-2);
-        padding-block-start: var(--space-2);
-      }
-    }
-    .mfc__sum--pending {
-      color: var(--c-fg-subtle);
     }
     .mfc__facts {
-      margin: auto 0 0;
-      padding-block-start: var(--space-3);
-      border-block-start: 1px solid var(--c-border);
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: var(--space-3);
+      grid-template-columns: repeat(auto-fit, minmax(6.6rem, 1fr));
+      gap: var(--space-2) var(--space-4);
+      margin: auto 0 0;
+      padding-block-start: var(--space-2);
     }
-    .mfc__facts dt {
+    .mfc__facts dt,
+    .mfc__facts small {
+      display: block;
       font-size: var(--fs-xs);
+      font-weight: var(--fw-regular);
+      line-height: 1.45;
       color: var(--c-fg-subtle);
-      line-height: 1.4;
     }
     .mfc__facts dd {
       margin: 0;
-      font-weight: var(--fw-semibold);
+      font-size: var(--fs-m);
+      font-weight: var(--fw-bold);
       font-variant-numeric: tabular-nums;
       line-height: 1.4;
-      overflow-wrap: anywhere;
     }
-    .mfc__facts small {
-      display: block;
-      overflow-wrap: normal;
-      font-weight: var(--fw-regular);
-      font-size: var(--fs-xs);
-      color: var(--c-fg-subtle);
+    /* the strongest language models of a region are larger, with their summary */
+    @media (min-width: 700px) {
+      .mfc--wide,
+      .mfc--big {
+        grid-column: span 2;
+      }
+      .mfc--wide {
+        grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr);
+      }
+      .mfc--big {
+        grid-row: span 2;
+        grid-template-rows: minmax(12rem, 1fr) auto;
+      }
+      .mfc--big .mfc__art :global(svg) {
+        max-block-size: 25rem;
+      }
+      .mfc--big .mfc__body {
+        padding: var(--space-5);
+      }
+      .mfc--big .mfc__title {
+        font-size: var(--fs-xl);
+      }
+      .mfc--big .mfc__facts dd {
+        font-size: var(--fs-l);
+      }
+      .mfc--wide .mfc__sum,
+      .mfc--big .mfc__sum {
+        display: -webkit-box;
+        -webkit-line-clamp: 4;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
     }
-    .mfc__nw {
-      white-space: nowrap;
-    }
-    .mfc__pending {
-      margin-block-start: auto;
-      display: inline-flex;
-      align-self: flex-start;
-      align-items: center;
-      gap: 0.4em;
-      padding: 0.2em 0.7em;
-      border: 1px dashed var(--c-border-strong);
-      border-radius: var(--radius-pill);
-      font-size: var(--fs-xs);
-      color: var(--c-fg-subtle);
-    }
-    .mfc.is-pending {
-      background: color-mix(in srgb, var(--c-bg-elev) 60%, var(--c-bg));
-      box-shadow: none;
-    }
-    .mfc.is-pending::before {
-      opacity: 0.45;
+    /* phones: a scan list with the picture on the left; summaries live on the family pages */
+    @media (max-width: 699px) {
+      .mfc {
+        grid-template: minmax(0, 1fr) / 6.5rem minmax(0, 1fr);
+      }
+      .mfc__body {
+        padding: var(--space-3) var(--space-4);
+      }
+      .mfc__flag {
+        margin-block-start: var(--space-1);
+      }
+      .mfc__facts {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        column-gap: var(--space-2);
+      }
+      .mfc__facts dd {
+        font-size: 0.95rem;
+      }
+      .mfc:is(.mfc--wide, .mfc--big) .mfc__sum,
+      .mfc__facts > :nth-child(n + 3) {
+        display: none;
+      }
     }
   }
 </style>

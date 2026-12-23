@@ -41,7 +41,10 @@ const rows = families
 const cols = benchmarks.filter((id) => id !== LEGACY_CAPABILITY_BENCHMARK).map((id) => {
   const info = benchmarkInfo(id, bmap);
   const dates = rows.map((f) => pickBenchmark(f.flagship, id)?.date);
-  return { id, info, spread: dateSpread(dates) };
+  // Bars only where the scale starts at zero (0–100 indexes and percentages); an Elo bar would exaggerate the gaps.
+  const zeroBased = /%|0–100/.test(info.scale);
+  const top = Math.max(...rows.map((f) => pickBenchmark(f.flagship, id)?.score ?? 0));
+  return { id, info, spread: dateSpread(dates), bar: zeroBased ? top : 0 };
 });
 const wideSpread = cols.filter((c) => c.spread > 90);
 /** 「SpaceXAI（原 xAI，SpaceX 旗下）」→「SpaceXAI」: the table has no room for parentheticals. */
@@ -59,29 +62,29 @@ const REPORTER_SHORT: Record<string, string> = { lab: '自評', 'third-party': '
   ) : (
     <div class="ft">
       <p class="ft__hint" aria-hidden="true">
-        表格可左右滑動，查看價格與評測分數 <Icon name="arrow-right" />
+        表格可左右滑動，查看價格與規格 <Icon name="arrow-right" />
       </p>
       <div class="ft__scroll scroll-x" role="region" aria-label={`${caption}（可左右捲動）`} data-pagefind-ignore>
         <table class="ft__table">
           <caption class="sr-only">{caption}：每列為一個模型系列的旗艦版本，價格與分數皆附日期。</caption>
           <thead>
             <tr>
-              <th scope="col" class="ft__sticky">旗艦版本<span class="ft__unit">實驗室・來源地</span></th>
-              <th scope="col">發表日</th>
-              <th scope="col">權重／授權</th>
-              <th scope="col" class="num">上下文</th>
-              <th scope="col" class="num">
-                API 價格
-                <span class="ft__unit">輸入／輸出</span>
-                <span class="ft__unit">每百萬 tokens</span>
-              </th>
-              <th scope="col">推理</th>
+              <th scope="col" class="ft__sticky">旗艦版本<span class="ft__sub">實驗室・來源地</span></th>
               {cols.map((c) => (
-                <th scope="col" class="num ft__bh">
+                <th scope="col" class="ft__bh">
                   <abbr title={`${c.info.name}：${c.info.measures}`}>{c.info.zh}</abbr>
-                  <span class="ft__unit">{c.info.scale}</span>
+                  <span class="ft__sub">{c.info.scale}</span>
                 </th>
               ))}
+              <th scope="col" class="num">
+                API 價格
+                <span class="ft__sub">輸入／輸出</span>
+                <span class="ft__sub">每百萬 tokens</span>
+              </th>
+              <th scope="col" class="num">上下文<span class="ft__sub">tokens</span></th>
+              <th scope="col">權重／授權</th>
+              <th scope="col">推理</th>
+              <th scope="col">發表日</th>
             </tr>
           </thead>
           <tbody>
@@ -94,37 +97,22 @@ const REPORTER_SHORT: Record<string, string> = { lab: '自評', 'third-party': '
                     <a href={f.href} class="ft__name">
                       {v.name}
                     </a>
-                    <span class="ft__sub ft__lab">
+                    <span class="ft__sub">
                       {shortLab(f.labName)}・{ORIGIN_LABELS[f.origin] ?? f.origin}
                     </span>
                   </th>
-                  <td class="nw ft__date">{formatDate(v.released, 'iso')}</td>
-                  <td class="ft__lic">
-                    <span class:list={['ft__w', `is-${v.weights}`]}>{WEIGHTS_LABELS[v.weights] ?? v.weights}</span>
-                    <span class="ft__sub ft__wrap">{licenseText(v.license)}</span>
-                  </td>
-                  <td class="num">{formatTokens(v.contextTokens)}</td>
-                  <td class="num">
-                    {p ? (
-                      <>
-                        {formatUsd(p.inputPerMTok)}／{formatUsd(p.outputPerMTok)}
-                        <span class="ft__sub">{p.asOf}</span>
-                      </>
-                    ) : (
-                      <span class="ft__na">無官方 API 定價</span>
-                    )}
-                  </td>
-                  <td class="nw">{REASONING_LABELS[v.reasoning] ?? v.reasoning}</td>
                   {cols.map((c) => {
                     const b = pickBenchmark(v, c.id);
                     return (
-                      <td class="num">
+                      <td class="ft__bench">
                         {b ? (
                           <>
-                            <span class:list={['ft__score', { 'is-lab': b.reportedBy === 'lab' }]}>{formatScore(b.score, c.info)}</span>
+                            <span class:list={['ft__score', { 'is-lab': b.reportedBy === 'lab' }]}>
+                              {formatScore(b.score, c.info)}
+                              {c.bar > 0 && <i style={`--w: ${Math.round((b.score / c.bar) * 100)}%`} />}
+                            </span>
                             <span class="ft__sub">
-                              {b.date}
-                              <span class:list={['ft__rep', { 'is-lab': b.reportedBy === 'lab' }]}>{REPORTER_SHORT[b.reportedBy] ?? REPORTER_LABELS[b.reportedBy] ?? b.reportedBy}</span>
+                              {b.date}・{REPORTER_SHORT[b.reportedBy] ?? REPORTER_LABELS[b.reportedBy] ?? b.reportedBy}
                             </span>
                           </>
                         ) : (
@@ -133,6 +121,25 @@ const REPORTER_SHORT: Record<string, string> = { lab: '自評', 'third-party': '
                       </td>
                     );
                   })}
+                  <td class="num">
+                    {p ? (
+                      <>
+                        <strong>
+                          {formatUsd(p.inputPerMTok)}／{formatUsd(p.outputPerMTok)}
+                        </strong>
+                        <span class="ft__sub">{p.asOf}</span>
+                      </>
+                    ) : (
+                      <span class="ft__na">無官方 API 定價</span>
+                    )}
+                  </td>
+                  <td class="num">{formatTokens(v.contextTokens)}</td>
+                  <td class="ft__lic">
+                    <span class:list={{ 'ft__open': v.weights !== 'closed' }}>{WEIGHTS_LABELS[v.weights] ?? v.weights}</span>
+                    <span class="ft__sub">{licenseText(v.license)}</span>
+                  </td>
+                  <td class="nw">{REASONING_LABELS[v.reasoning] ?? v.reasoning}</td>
+                  <td class="nw">{formatDate(v.released, 'iso')}</td>
                 </tr>
               );
             })}
@@ -142,7 +149,7 @@ const REPORTER_SHORT: Record<string, string> = { lab: '自評', 'third-party': '
       <div class="ft__notes">
         <p>
           <Icon name="info" />
-          排序依編輯整理的綜合能力座標：多數取自 Artificial Analysis 綜合智慧指數 v5，AA 尚未以 v5 評測的系列為編輯估計（各系列頁說明換算方式）。分數優先採用第三方或排行榜的獨立量測，灰色數字為實驗室自評，兩者的測試設定不一定相同。價格為官方標準價，不含批次、快取等折扣；「—」表示尚無可引用的分數。
+          排序依編輯整理的綜合能力座標：多數取自 Artificial Analysis 綜合智慧指數 v5，AA 尚未以 v5 評測的系列為編輯估計（各系列頁說明換算方式）。分數優先採用第三方或排行榜的獨立量測，淡色數字與淡色長條為實驗室自評，兩者的測試設定不一定相同。價格為官方標準價，不含批次、快取等折扣；「—」表示尚無可引用的分數。
         </p>
         {cols.some((c) => c.id === CAPABILITY_BENCHMARK) && (
           <p>
@@ -175,100 +182,79 @@ const REPORTER_SHORT: Record<string, string> = { lab: '自評', 'third-party': '
       grid-template-columns: minmax(0, 1fr);
       gap: var(--space-3);
     }
-    .ft__scroll {
-      border: 1px solid var(--c-border);
-      border-radius: var(--radius-l);
-      background: var(--c-bg-elev);
+    .ft__hint {
+      display: flex;
+      align-items: center;
+      gap: 0.35em;
+      font-size: var(--fs-s);
+      color: var(--c-fg-muted);
     }
     .ft__table {
       width: 100%;
+      min-width: 62rem;
       border-collapse: separate;
       border-spacing: 0;
       font-size: var(--fs-s);
       line-height: 1.5;
-      min-width: 56rem;
     }
     .ft__table th,
     .ft__table td {
-      padding: var(--space-2) var(--space-3);
+      padding: 0.6rem var(--space-3);
       text-align: start;
       vertical-align: top;
       border-block-end: 1px solid var(--c-border);
     }
-    .ft__table tbody tr:last-child > * {
-      border-block-end: 0;
-    }
     .ft__table thead th {
-      position: sticky;
-      inset-block-start: 0;
-      background: var(--c-bg-sunken);
-      font-size: var(--fs-xs);
-      font-weight: var(--fw-semibold);
-      color: var(--c-fg-muted);
       vertical-align: bottom;
-      white-space: nowrap;
+      background: var(--c-bg);
+      font-weight: var(--fw-bold);
+      border-block-end: 2px solid var(--c-fg);
     }
-    .ft__table thead abbr {
+    .ft__table tbody th {
+      font-weight: var(--fw-regular);
+    }
+    .ft__table abbr {
       text-decoration: none;
-    }
-    /* benchmark headers may wrap (「Terminal-Bench 終端機任務」), keeping the score columns narrow */
-    .ft__table thead th.ft__bh {
-      white-space: normal;
-      word-break: keep-all;
-      min-width: 6.5em;
-      max-width: 8.5em;
     }
     .ft__table .num {
       text-align: end;
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
     }
-    .ft__table td {
-      min-width: 5.5em;
-    }
-    .ft__table td.ft__lic {
-      min-width: 8em;
-      max-width: 13em;
-    }
-    .ft__date {
-      color: var(--c-fg-muted);
-    }
-    .ft__table td.nw {
+    .ft__table .nw {
       white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+      color: var(--c-fg-muted);
     }
     .ft__sticky {
       position: sticky;
       inset-inline-start: 0;
       z-index: 1;
-      background: var(--c-bg-elev);
       min-width: 12rem;
-      max-width: 16rem;
-      box-shadow: 1px 0 0 var(--c-border);
+      max-width: 14.5rem;
+      padding-inline-start: 0 !important;
+      background: var(--c-bg);
+    }
+    .ft__table thead .ft__sticky {
+      z-index: 2;
+    }
+    .ft__bh {
+      max-width: 11em;
+      word-break: keep-all;
+    }
+    .ft__lic {
+      min-width: 10em;
+      max-width: 13em;
     }
     @media (max-width: 639px) {
       .ft__sticky {
         min-width: 8.5rem;
         max-width: 9.5rem;
       }
-      .ft__table th.ft__sticky {
-        white-space: normal;
-      }
-    }
-    .ft__table thead .ft__sticky {
-      z-index: 2;
-      background: var(--c-bg-sunken);
-    }
-    .ft__hint {
-      display: flex;
-      align-items: center;
-      gap: 0.35em;
-      font-size: var(--fs-xs);
-      color: var(--c-fg-subtle);
-      margin-block-end: calc(-1 * var(--space-1));
     }
     /* Wide screens: the table fits, so the header can stick under the site header while the
        30 rows scroll (inside a scroll container it would stick to nothing). */
-    @media (min-width: 1000px) {
+    @media (min-width: 1080px) {
       .ft__hint {
         display: none;
       }
@@ -276,67 +262,60 @@ const REPORTER_SHORT: Record<string, string> = { lab: '自評', 'third-party': '
         overflow: visible;
       }
       .ft__table thead th {
+        position: sticky;
         inset-block-start: var(--header-h);
         z-index: 2;
       }
-      .ft__table thead th:first-child {
-        border-start-start-radius: calc(var(--radius-l) - 1px);
-      }
-      .ft__table thead th:last-child {
-        border-start-end-radius: calc(var(--radius-l) - 1px);
-      }
     }
     .ft__table tbody tr:hover > * {
-      background: color-mix(in srgb, var(--c-accent) 4%, var(--c-bg-elev));
-    }
-    .ft__table tbody th {
-      font-weight: var(--fw-regular);
+      background: var(--c-bg-elev);
     }
     .ft__name {
-      font-weight: var(--fw-semibold);
+      font-size: var(--fs-m);
+      font-weight: var(--fw-bold);
       color: var(--c-fg);
       text-decoration: none;
     }
     .ft__name:hover {
-      color: var(--c-link-hover);
       text-decoration: underline;
-    }
-    .ft__unit {
-      display: block;
-      font-weight: var(--fw-regular);
-      color: var(--c-fg-subtle);
-      font-size: 0.92em;
+      text-decoration-thickness: 2px;
+      text-underline-offset: 0.2em;
     }
     .ft__sub {
       display: block;
       font-size: var(--fs-xs);
+      font-weight: var(--fw-regular);
       color: var(--c-fg-subtle);
+    }
+    .ft__bench {
+      min-width: 10.5em;
+      font-variant-numeric: tabular-nums;
       white-space: nowrap;
     }
-    .ft__table tbody th .ft__sub,
-    .ft__table .ft__sub.ft__wrap {
-      white-space: normal;
-    }
     .ft__score {
-      font-weight: var(--fw-semibold);
+      display: grid;
+      grid-template-columns: 3em minmax(0, 1fr);
+      align-items: center;
+      gap: 0.4em;
       font-size: var(--fs-m);
+      font-weight: var(--fw-bold);
+    }
+    .ft__score i {
+      block-size: 0.6em;
+      inline-size: var(--w);
+      border-radius: 2px;
+      background: var(--hue-foundation-models);
     }
     .ft__score.is-lab {
       font-weight: var(--fw-regular);
       color: var(--c-fg-muted);
     }
-    .ft__rep::before {
-      content: '・';
+    .ft__score.is-lab i {
+      background: color-mix(in oklab, var(--hue-foundation-models) 45%, var(--c-bg));
     }
-    .ft__rep.is-lab {
-      color: var(--c-warn);
-    }
-    .ft__w {
-      font-weight: var(--fw-semibold);
-    }
-    .ft__w.is-open-weights,
-    .ft__w.is-open-source {
+    .ft__open {
       color: var(--c-pos);
+      font-weight: var(--fw-semibold);
     }
     .ft__na {
       color: var(--c-fg-subtle);
@@ -344,7 +323,9 @@ const REPORTER_SHORT: Record<string, string> = { lab: '自評', 'third-party': '
     .ft__notes {
       display: grid;
       gap: var(--space-2);
+      max-width: 60em;
       font-size: var(--fs-s);
+      line-height: 1.75;
       color: var(--c-fg-muted);
     }
     .ft__notes p {
@@ -368,8 +349,8 @@ const REPORTER_SHORT: Record<string, string> = { lab: '自評', 'third-party': '
     }
     .ft-empty {
       padding: var(--space-6);
-      border: 1px dashed var(--c-border-strong);
       border-radius: var(--radius-l);
+      background: var(--c-bg-elev);
       color: var(--c-fg-muted);
       text-align: center;
     }

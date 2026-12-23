@@ -1,24 +1,28 @@
 ---
 /**
- * /models/[slug]/ — one page per family in src/data/models-index.yaml.
- * With a content entry: lab chip, summary, strengths／weaknesses／best-for, version timeline, spec
- * table, pricing history, benchmark dot plots (dated sources, date-spread warnings), the MDX
- * 特性分析 body, related learning and sources. Without one: registry facts and a calm
- * 「內容整理中」 state that links to related families.
+ * /models/[slug]/ — one page per family in src/data/models-index.yaml, with the family's own drawing (family-art.ts)
+ * in its header. With a content entry: summary, key facts, position among its peers, strengths／weaknesses／best-for,
+ * version timeline, spec table, pricing history, benchmark dot plots (dated sources, date-spread warnings), the MDX
+ * 特性分析 body, related learning and sources. Without one: registry facts and a calm 「內容整理中」 state that links
+ * to related families.
  */
 import type { MarkdownHeading } from 'astro';
 import { render } from 'astro:content';
-import ProfileLayout, { type Fact } from '../../layouts/ProfileLayout.astro';
-import Badge from '../../components/ui/Badge.astro';
+import '../../components/plates/plates.css';
+import '../../components/model/family-art.css';
+import BaseLayout from '../../layouts/BaseLayout.astro';
 import Button from '../../components/ui/Button.astro';
 import Card from '../../components/ui/Card.astro';
+import DataAsOf from '../../components/ui/DataAsOf.astro';
 import Icon from '../../components/ui/Icon.astro';
+import PageHero from '../../components/ui/PageHero.astro';
 import TOC from '../../components/layout/TOC.astro';
 import CompanyChip from '../../components/content/CompanyChip.astro';
-import ModelChip from '../../components/content/ModelChip.astro';
+import SourcesList from '../../components/content/SourcesList.astro';
 import { mdxComponents } from '../../components/content/mdx-components';
 import BenchmarkDots from '../../components/model/BenchmarkDots.astro';
-import ModelFamilyCard from '../../components/model/ModelFamilyCard.astro';
+import FamilyArt from '../../components/model/FamilyArt.astro';
+import { FAMILY_BOX, familyHero } from '../../components/model/family-art';
 import PositioningPanel from '../../components/model/PositioningPanel.astro';
 import PricingHistory from '../../components/model/PricingHistory.astro';
 import SpecTable from '../../components/model/SpecTable.astro';
@@ -39,12 +43,11 @@ import {
   formatTokens,
   getFamilies,
   getLearnLinks,
-  kindColor,
   zh,
 } from '../../components/model/model-data';
-import { getModelsIndex, getRosterCompany, levelMeta } from '../../lib/collections';
+import { getModelsIndex, getRosterCompany, levelMeta, segmentMeta } from '../../lib/collections';
 import { formatDate } from '../../lib/format';
-import { companyHref, learnHref, modelsCompareHref, sectionHref } from '../../lib/paths';
+import { learnHref, modelsCompareHref, sectionHref } from '../../lib/paths';
 import { articleJsonLd } from '../../lib/seo';
 
 export function getStaticPaths() {
@@ -62,28 +65,29 @@ const mdxHeadings: MarkdownHeading[] = rendered?.headings ?? [];
 
 const kindLabel = KIND_LABELS[family.kind] ?? family.kind;
 const originLabel = ORIGIN_LABELS[family.origin] ?? family.origin;
-const accent = kindColor(family.kind);
-const segment = family.kind === 'robotics' ? 'physical-ai' : 'foundation-models';
+const segmentTitle = segmentMeta(family.kind === 'robotics' ? 'physical-ai' : 'foundation-models')?.title;
 const labRoster = family.labId ? getRosterCompany(family.labId) : undefined;
 // 「旗下 Google DeepMind」 only when the lab name says more than the company chip already does
 // (「NVIDIA（輝達）」 and 「DeepSeek（深度求索）」 just restate the company).
 const labNames = labRoster ? [labRoster.name, labRoster.nameZh].filter(Boolean).map((n) => n.toLowerCase()) : [];
 const labParts = family.labName.split(/[（()）]/).map((x) => x.trim().toLowerCase()).filter(Boolean);
 const showUnit = !!labRoster && !labParts.every((x) => labNames.includes(x));
+/** 「SpaceXAI（原 xAI，SpaceX 旗下）」→「SpaceXAI」 in the picture lists */
+const shortLab = (name: string) => name.replace(/\s*[（(][^）)]*[）)]/g, '').trim() || name;
 const pageTitleText = `${family.title}：特性、版本與評測`;
 const description = d
   ? d.summary
   : `${family.title}（${family.labName}）的特性分析、版本演進與評測整理中；可先比較其他${kindLabel}系列。`;
 
-// ── facts ──
+// ── key facts under the header (lab, origin and kind stand in the header itself) ──
+interface Fact {
+  label: string;
+  value: string;
+  note?: string | undefined;
+}
 const facts: Fact[] = [];
-facts.push({ label: '實驗室', value: family.labName, href: labRoster ? companyHref(labRoster.id) : undefined });
-facts.push({ label: '來源地', value: originLabel });
-facts.push({ label: '類型', value: kindLabel });
 if (fv) {
   facts.push({ label: '旗艦版本', value: fv.name, note: `${formatDate(fv.released, 'iso')}・${STATUS_LABELS[fv.status] ?? fv.status}` });
-  facts.push({ label: '權重', value: WEIGHTS_LABELS[fv.weights] ?? fv.weights, note: fv.license === 'proprietary' ? '專有授權' : fv.license });
-  if (fv.contextTokens) facts.push({ label: '上下文', value: `${formatTokens(fv.contextTokens)} tokens` });
   // The page already shows 「資料截至 {lastVerified}」; repeat the price date only when it is older.
   if (family.price)
     facts.push({
@@ -91,9 +95,11 @@ if (fv) {
       value: formatPricePair(family.price),
       note: `輸入／輸出，每百萬 tokens${family.price.asOf !== d?.lastVerified ? `・${family.price.asOf}` : ''}`,
     });
-  if (fv.reasoning !== 'none') facts.push({ label: '推理', value: REASONING_LABELS[fv.reasoning] ?? fv.reasoning });
+  if (fv.contextTokens) facts.push({ label: '上下文', value: `${formatTokens(fv.contextTokens)} tokens`, note: fv.reasoning !== 'none' ? (REASONING_LABELS[fv.reasoning] ?? fv.reasoning) : undefined });
+  facts.push({ label: '權重', value: WEIGHTS_LABELS[fv.weights] ?? fv.weights, note: fv.license === 'proprietary' ? '專有授權' : fv.license });
   facts.push({ label: '版本數', value: `${family.versions.length} 個`, note: '近 18 個月的重要版本' });
 }
+const kicker = [kindLabel, originLabel, d ? OPENNESS_LABELS[family.opennessClass] : '內容整理中'].join('・');
 
 const aliases = d
   ? [...new Set([d.family, family.labName, ...family.versions.slice(0, 10).map((v) => v.name)].filter(Boolean))]
@@ -114,6 +120,7 @@ const chartMore = charted.slice(4);
 const singles = benchGroups.filter((g) => g.entries.length === 1);
 const allBenchDates = family.versions.flatMap((v) => v.benchmarks.map((b) => b.date));
 const benchSpread = dateSpread(allBenchDates);
+const benchDates = [...allBenchDates].sort();
 const benchItems = family.versions.map((v) => ({ version: v, label: v.name, highlight: v.id === fv?.id }));
 
 // ── compare link: flagship vs the strongest flagships of other families of the same kind ──
@@ -130,9 +137,15 @@ const sameKind = families
   .sort((a, b) => Number(!!b.data) - Number(!!a.data))
   .slice(0, 8);
 
+const related = [
+  { label: zh(family.labName, '的其他系列'), list: sameLab },
+  { label: `其他${kindLabel}系列`, list: sameKind },
+].filter((g) => g.list.length > 0);
+
 // ── table of contents ──
 const toc: MarkdownHeading[] = d
   ? [
+      { depth: 2, slug: 'pos-title', text: '在定位圖中的位置' },
       { depth: 2, slug: 'traits', text: '優勢與限制' },
       { depth: 2, slug: 'versions', text: '版本時間軸' },
       { depth: 2, slug: 'specs', text: '規格比較' },
@@ -158,65 +171,80 @@ const jsonLd = d
   : undefined;
 ---
 
-<ProfileLayout
+<BaseLayout
   title={pageTitleText}
   description={description}
-  name={family.title}
-  kicker={`大模型・${kindLabel}・${originLabel}`}
-  summary={d?.summary}
-  segment={segment}
-  accent={accent}
-  aliases={aliases}
-  facts={facts}
-  factsTitle="系列資料"
-  lastVerified={d?.lastVerified}
-  sources={d?.sources ?? []}
-  breadcrumbs={[{ label: '大模型', href: sectionHref('models') }, { label: family.title }]}
+  type="profile"
   jsonLd={jsonLd}
+  breadcrumbs={[{ label: '大模型', href: sectionHref('models') }, { label: family.title }]}
   section="models"
-  searchType="模型"
-  searchFilters={{ 地區: originLabel }}
+  sources={d?.sources ?? []}
+  modifiedTime={d?.lastVerified}
   noindex={!d}
 >
-  <Fragment slot="badges">
-    <Badge>{kindLabel}</Badge>
-    {d && <Badge tone={family.opennessClass === 'closed' ? 'neutral' : 'pos'}>{OPENNESS_LABELS[family.opennessClass]}</Badge>}
-    {fv && fv.reasoning !== 'none' && <Badge tone="info">{REASONING_LABELS[fv.reasoning]}</Badge>}
-    {!d && <Badge tone="warn">內容整理中</Badge>}
-  </Fragment>
-
-  <Fragment slot="header">
-    <span class="lab-line">
-      <span class="lab-line__label">實驗室</span>
-      {family.labId && labRoster ? <CompanyChip id={family.labId} /> : <span class="lab-line__name">{family.labName}</span>}
-      {showUnit && <span class="lab-line__unit">旗下 {family.labName}</span>}
-    </span>
-    {
-      compareIds.length >= 2 && (
-        <Button href={modelsCompareHref(compareIds)} size="s" icon="compare">
-          與其他旗艦並排比較
-        </Button>
-      )
-    }
-  </Fragment>
-
-  {
-    toc.length > 0 && (
-      <div slot="sidebar" class="mp-toc-wide">
-        <TOC headings={toc} title="本頁內容" />
+  <div class="mf" style={`--k: ${family.hue}; --profile-accent: ${family.hue}`}>
+    <PageHero title={family.title} kicker={kicker} accent={family.hue}>
+      <span slot="title" data-pagefind-weight="10">{family.title}</span>
+      <svg slot="art" class="art" viewBox={FAMILY_BOX} style={`--k: ${family.hue}`} focusable="false" set:html={familyHero(family.exhibit, family.versions.length)} />
+      {d && <p class="mf__summary">{d.summary}</p>}
+      <div class="mf__row">
+        <span class="mf__lab">
+          <span class="mf__label">實驗室</span>
+          {family.labId && labRoster ? <CompanyChip id={family.labId} /> : <strong>{family.labName}</strong>}
+          {showUnit && <span>旗下 {family.labName}</span>}
+        </span>
+        {
+          compareIds.length >= 2 && (
+            <Button href={modelsCompareHref(compareIds)} size="s" icon="compare">
+              與其他旗艦並排比較
+            </Button>
+          )
+        }
       </div>
-    )
-  }
+      {(aliases.length > 0 || d) && (
+        <div class="mf__small">
+          {aliases.length > 0 && (
+            <p data-pagefind-weight="8">
+              <span class="mf__label">別名／代號</span>
+              {aliases.join('、')}
+            </p>
+          )}
+          {d?.lastVerified && <DataAsOf date={d.lastVerified} />}
+        </div>
+      )}
+      <span hidden data-pagefind-filter="類型:模型" />
+      {segmentTitle && <span hidden data-pagefind-filter={`環節:${segmentTitle}`} />}
+      <span hidden data-pagefind-filter={`地區:${originLabel}`} />
+    </PageHero>
 
+    <div class="container">
+      {
+        facts.length > 0 && (
+          <section aria-label="系列資料">
+            <dl class="mf__facts">
+              {facts.map((f) => (
+                <div>
+                  <dt>{f.label}</dt>
+                  <dd>
+                    {f.value}
+                    {f.note && <small>{f.note}</small>}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        )
+      }
+      <div class:list={['mf__grid', { 'mf__grid--toc': toc.length > 0 }]}>
   {
     d ? (
       <div class="mp">
         {toc.length > 0 && (
           <div class="mp-toc-narrow">
-            <TOC headings={toc} title="本頁內容" variant="disclosure" />
+            <TOC headings={toc} variant="disclosure" />
           </div>
         )}
-        <PositioningPanel positioning={d.positioning} kind={family.kind} layout="row" galaxyHref={`${sectionHref('models')}#galaxy`} />
+        <PositioningPanel family={family} families={families} mapHref={`${sectionHref('models')}#galaxy`} />
         <section class="mp-sec" aria-labelledby="traits">
           <h2 id="traits">優勢與限制</h2>
           <div class="traits">
@@ -224,7 +252,7 @@ const jsonLd = d
               <h3 class="trait__title">
                 <Icon name="check" /> 優勢
               </h3>
-              <ul>
+              <ul role="list">
                 {d.strengths.map((s) => (
                   <li>{s}</li>
                 ))}
@@ -234,31 +262,29 @@ const jsonLd = d
               <h3 class="trait__title">
                 <Icon name="warn" /> 限制
               </h3>
-              <ul>
+              <ul role="list">
                 {d.weaknesses.map((s) => (
                   <li>{s}</li>
                 ))}
               </ul>
             </div>
-            <div class="trait trait--fit">
-              <h3 class="trait__title">
-                <Icon name="tip" /> 適合用途
-              </h3>
-              <ul>
-                {d.bestFor.map((s) => (
-                  <li>{s}</li>
-                ))}
-              </ul>
-            </div>
+          </div>
+          <div class="fit">
+            <h3>適合用途</h3>
+            <ul>
+              {d.bestFor.map((s) => (
+                <li>{s}</li>
+              ))}
+            </ul>
           </div>
         </section>
 
         <section class="mp-sec" aria-labelledby="versions">
           <h2 id="versions">版本時間軸</h2>
           <p class="mp-lede">
-            共 {family.versions.length} 個版本，由新到舊排列；實心圓點為目前旗艦 {fv?.name}。
+            共 {family.versions.length} 個版本，由新到舊排列；有底色的一列是目前旗艦 {fv?.name}。
           </p>
-          <VersionTimeline versions={family.versions} flagship={fv?.id} />
+          <VersionTimeline family={family} />
         </section>
 
         <section class="mp-sec" aria-labelledby="specs">
@@ -282,7 +308,7 @@ const jsonLd = d
               <p class="mp-warn">
                 <Icon name="warn" />
                 <span>
-                  本頁評測日期從 {allBenchDates.sort()[0]} 到 {allBenchDates.sort().at(-1)}，相差 {benchSpread} 天。日期不同的分數可能來自不同的測試版本，請以各列日期為準。
+                  本頁評測日期從 {benchDates[0]} 到 {benchDates.at(-1)}，相差 {benchSpread} 天。日期不同的分數可能來自不同的測試版本，請以各列日期為準。
                 </span>
               </p>
             )}
@@ -349,10 +375,8 @@ const jsonLd = d
         )}
 
         {Content && (
-          <section class="mp-analysis" id="analysis" aria-label="特性分析全文">
-            <p class="mp-analysis__kicker">
-              <Icon name="book" /> 特性分析全文
-            </p>
+          <section class="mp-sec mp-analysis" id="analysis" aria-labelledby="analysis-title">
+            <h2 id="analysis-title">特性分析全文</h2>
             <div class="prose">
               <Content components={mdxComponents} />
             </div>
@@ -369,35 +393,26 @@ const jsonLd = d
                 ))}
               </ul>
             )}
-            {sameLab.length > 0 && (
-              <div class="related-row">
-                <p class="related-row__label">{zh(family.labName, '的其他系列')}</p>
-                <p class="related-row__chips">
-                  {sameLab.map((f) => (
-                    <ModelChip id={f.id} />
+            {related.map((g) => (
+              <div>
+                <h3 class="near__title">{g.label}</h3>
+                <ul class="near" role="list">
+                  {g.list.map((f) => (
+                    <li>
+                      <FamilyArt family={f} class="near__art" />
+                      <a href={f.href}>{f.title}</a>
+                      <span>{shortLab(f.labName)}</span>
+                    </li>
                   ))}
-                </p>
+                </ul>
               </div>
-            )}
-            {sameKind.length > 0 && (
-              <div class="related-row">
-                <p class="related-row__label">其他{kindLabel}系列</p>
-                <p class="related-row__chips">
-                  {sameKind.map((f) => (
-                    <ModelChip id={f.id} />
-                  ))}
-                </p>
-              </div>
-            )}
+            ))}
           </section>
         )}
       </div>
     ) : (
       <div class="mp">
         <section class="pending" aria-labelledby="pending-title">
-          <span class="pending__icon" aria-hidden="true">
-            <Icon name="clock" size="1.5em" />
-          </span>
           <div>
             <h2 id="pending-title" class="pending__title">
               內容整理中
@@ -418,9 +433,13 @@ const jsonLd = d
         {(sameLab.length > 0 || sameKind.length > 0) && (
           <section class="mp-sec" aria-labelledby="related" data-pagefind-ignore>
             <h2 id="related">相關模型系列</h2>
-            <ul class="related-cards" role="list">
+            <ul class="near" role="list">
               {[...sameLab, ...sameKind].slice(0, 6).map((f) => (
-                <ModelFamilyCard family={f} headingLevel={3} compact />
+                <li>
+                  <FamilyArt family={f} class="near__art" />
+                  <a href={f.href}>{f.title}</a>
+                  <span>{shortLab(f.labName)}</span>
+                </li>
               ))}
             </ul>
           </section>
@@ -428,63 +447,137 @@ const jsonLd = d
       </div>
     )
   }
-</ProfileLayout>
+        {
+          toc.length > 0 && (
+            <aside class="mf__toc" aria-label="本頁內容">
+              <TOC headings={toc} />
+            </aside>
+          )
+        }
+        {d && d.sources.length > 0 && (
+          <div class="mf__sources">
+            <SourcesList sources={d.sources} />
+          </div>
+        )}
+      </div>
+    </div>
+  </div>
+</BaseLayout>
 
 <style>
-  .lab-line {
-    display: inline-flex;
+  .mf {
+    padding-block-end: var(--space-8);
+  }
+  .mf__summary {
+    max-width: 40em;
+    line-height: 1.8;
+  }
+  .mf__row,
+  .mf__lab {
+    display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-2);
-    margin-inline-end: var(--space-3);
+    gap: var(--space-2) var(--space-5);
     font-size: var(--fs-s);
   }
-  .lab-line__label {
-    font-weight: var(--fw-semibold);
-    color: var(--c-fg-subtle);
+  .mf__lab {
+    column-gap: var(--space-2);
+    color: var(--c-fg-muted);
   }
-  .lab-line__name {
+  .mf__label {
+    margin-inline-end: 0.5em;
     font-weight: var(--fw-semibold);
+    color: var(--c-fg-muted);
   }
-  .lab-line__unit {
+  .mf__small {
+    display: grid;
+    gap: var(--space-1);
+    max-width: 46em;
+    font-size: var(--fs-s);
+    line-height: 1.7;
     color: var(--c-fg-muted);
   }
 
+  /* key facts: big figures on the page ground, no boxes */
+  .mf__facts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-5);
+    margin: 0 0 var(--space-7);
+  }
+  .mf__facts > div:first-child {
+    grid-column: 1 / -1;
+  }
+  .mf__facts dt {
+    font-size: var(--fs-s);
+    font-weight: var(--fw-semibold);
+    color: var(--c-fg-muted);
+  }
+  .mf__facts dd {
+    margin: 0;
+    font-size: var(--fs-xl);
+    font-weight: var(--fw-bold);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+  .mf__facts small {
+    display: block;
+    font-size: var(--fs-s);
+    font-weight: var(--fw-regular);
+    line-height: 1.6;
+    color: var(--c-fg-muted);
+  }
+  @media (min-width: 800px) {
+    .mf__facts {
+      grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+      gap: var(--space-6);
+      margin-block: var(--space-7) var(--space-8);
+    }
+    .mf__facts > div:first-child {
+      grid-column: auto;
+    }
+  }
+
+  /* content, then sources, with the table of contents in a sticky column next to both */
+  .mf__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    column-gap: var(--space-8);
+  }
+  .mf__toc {
+    display: none;
+  }
+  .mf__sources {
+    min-width: 0;
+  }
   .mp {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-8);
-    padding-block-end: var(--space-6);
+    gap: var(--space-9);
+    min-width: 0;
   }
-  .mp-toc-wide {
-    display: none;
+  .mp-toc-narrow {
+    margin-block-end: calc(-1 * var(--space-7));
   }
-  /* Sidebar: the facts box (as on company pages) scrolls away with the page and only the TOC sticks. Together
-     they are taller than a 900px viewport, so a sticky sidebar holding both had to clip one of them behind an
-     inner scrollbar. The sidebar column stretches over the whole profile grid (ProfileLayout), and its last row
-     takes the remaining height, so the sticky TOC travels the full length of the page. */
   @media (min-width: 1000px) {
-    :global(.profile__side .profile__side-sticky:has(.mp-toc-wide)) {
-      position: static;
-      block-size: 100%;
+    .mf__grid--toc {
+      grid-template-columns: minmax(0, 1fr) minmax(12rem, 15rem);
       grid-template-rows: auto 1fr;
     }
-    .mp-toc-wide {
+    .mf__grid--toc > :is(.mp, .mf__sources) {
+      grid-column: 1;
+    }
+    .mf__toc {
+      display: block;
+      grid-column: 2;
+      grid-row: 1 / span 2;
       position: sticky;
       inset-block-start: calc(var(--header-h) + var(--space-5));
       align-self: start;
-      max-block-size: calc(100vh - var(--header-h) - 2 * var(--space-5));
+      max-block-size: calc(100dvh - var(--header-h) - var(--space-7));
       overflow-y: auto;
-      overscroll-behavior: contain;
       scrollbar-width: thin;
-    }
-  }
-  .mp-toc-narrow {
-    margin-block-end: calc(-1 * var(--space-5));
-  }
-  @media (min-width: 1000px) {
-    .mp-toc-wide {
-      display: block;
     }
     .mp-toc-narrow {
       display: none;
@@ -493,7 +586,7 @@ const jsonLd = d
   .mp-sec {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-4);
+    gap: var(--space-5);
     scroll-margin-block-start: calc(var(--header-h) + var(--space-4));
   }
   .mp-sec > h2 {
@@ -502,23 +595,19 @@ const jsonLd = d
     scroll-margin-block-start: calc(var(--header-h) + var(--space-4));
   }
   .mp-lede {
-    max-width: var(--measure);
-    color: var(--c-fg-muted);
-    font-size: var(--fs-s);
+    max-width: 46em;
+    margin-block-start: calc(-1 * var(--space-3));
     line-height: 1.75;
-    margin-block-start: calc(-1 * var(--space-2));
+    color: var(--c-fg-muted);
   }
   .mp-warn {
     display: flex;
     gap: 0.5em;
     align-items: baseline;
-    padding: var(--space-3) var(--space-4);
-    border-radius: var(--radius-m);
-    border: 1px solid color-mix(in srgb, var(--c-warn) 35%, transparent);
-    background: color-mix(in srgb, var(--c-warn) 8%, transparent);
-    color: var(--c-fg);
+    max-width: 60em;
     font-size: var(--fs-s);
-    line-height: 1.7;
+    line-height: 1.75;
+    color: var(--c-fg-muted);
   }
   .mp-warn :global(svg) {
     flex: none;
@@ -526,124 +615,127 @@ const jsonLd = d
     transform: translateY(0.15em);
   }
 
-  /* strengths / weaknesses / best for */
+  /* strengths and limits side by side, uses below them on the family's wall */
   .traits {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
-    gap: var(--space-4);
-  }
-  .trait--fit {
-    grid-column: 1 / -1;
-  }
-  .trait.trait--fit ul {
-    display: block;
-    columns: 2 18rem;
-    column-gap: var(--space-7);
-  }
-  .trait.trait--fit li {
-    break-inside: avoid;
-    margin-block-end: var(--space-2);
-  }
-  .trait {
-    --t: var(--c-fg-muted);
-    padding: var(--space-4) var(--space-5);
-    border: 1px solid var(--c-border);
-    border-block-start: 3px solid var(--t);
-    border-radius: var(--radius-l);
-    background: var(--c-bg-elev);
-  }
-  .trait--pos {
-    --t: var(--c-pos);
-  }
-  .trait--neg {
-    --t: var(--c-warn);
-  }
-  .trait--fit {
-    --t: var(--c-accent);
+    gap: var(--space-6);
   }
   .trait__title {
     display: flex;
     align-items: center;
     gap: 0.4em;
-    font-size: var(--fs-m);
-    margin-block-end: var(--space-2);
+    padding-block-end: var(--space-2);
+    border-block-end: 2px solid var(--c-fg);
+    font-size: var(--fs-l);
   }
-  .trait__title :global(svg) {
-    color: var(--t);
+  .trait--pos :global(svg) {
+    color: var(--c-pos);
+  }
+  .trait--neg :global(svg) {
+    color: var(--c-warn);
   }
   .trait ul {
     margin: 0;
-    padding-inline-start: 1.1em;
-    display: grid;
-    gap: var(--space-2);
-    font-size: var(--fs-s);
-    line-height: 1.75;
-    color: var(--c-fg);
+    padding: 0;
+    list-style: none;
   }
-  .trait li::marker {
-    color: var(--t);
+  .trait li {
+    padding-block: var(--space-3);
+    border-block-end: 1px solid var(--c-border);
+    line-height: 1.75;
+  }
+  .trait li:last-child {
+    border-block-end: 0;
+  }
+  .fit {
+    padding: var(--space-5);
+    border-radius: var(--radius-l);
+    background: color-mix(in oklab, var(--k) var(--room-tint), var(--room-base));
+  }
+  .fit h3 {
+    margin-block-end: var(--space-2);
+    font-size: var(--fs-l);
+  }
+  .fit ul {
+    margin: 0;
+    padding-inline-start: 1.2em;
+    columns: 2 18rem;
+    column-gap: var(--space-7);
+    line-height: 1.75;
+  }
+  .fit li {
+    break-inside: avoid;
+    margin-block-end: var(--space-2);
   }
 
   /* benchmarks */
   .bench-list {
     display: grid;
-    gap: var(--space-5);
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-6);
   }
   .bench-more > summary {
     display: inline-flex;
     align-items: center;
     min-block-size: 2.75rem;
-    padding-inline: var(--space-4);
-    border: 1px solid var(--c-border);
+    padding-inline: var(--space-5);
     border-radius: var(--radius-pill);
-    background: var(--c-bg-elev);
+    background: var(--c-chip);
     color: var(--c-link);
     font-size: var(--fs-s);
+    font-weight: var(--fw-semibold);
     cursor: pointer;
   }
+  .bench-more > summary:hover {
+    background: var(--c-chip-hover);
+  }
   .bench-more[open] > summary {
-    margin-block-end: var(--space-4);
+    margin-block-end: var(--space-5);
   }
   .bench-single {
     display: grid;
-    gap: var(--space-2);
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
   }
   .bench-single__title {
-    font-size: var(--fs-m);
-  }
-  .bench-single .scroll-x {
-    border: 1px solid var(--c-border);
-    border-radius: var(--radius-l);
-    background: var(--c-bg-elev);
+    font-size: var(--fs-l);
   }
   .bench-single__table {
     width: 100%;
     min-width: 36rem;
     border-collapse: collapse;
     font-size: var(--fs-s);
+    line-height: 1.5;
   }
   .bench-single__table th,
   .bench-single__table td {
-    padding: var(--space-2) var(--space-3);
+    padding: 0.65rem var(--space-3);
     text-align: start;
     vertical-align: top;
     border-block-end: 1px solid var(--c-border);
   }
-  .bench-single__table tbody tr:last-child > * {
-    border-block-end: 0;
+  .bench-single__table th:first-child {
+    padding-inline-start: 0;
   }
   .bench-single__table thead th {
-    background: var(--c-bg-sunken);
-    font-size: var(--fs-xs);
-    color: var(--c-fg-muted);
+    font-weight: var(--fw-bold);
+    border-block-end: 2px solid var(--c-fg);
+  }
+  .bench-single__table tbody tr:last-child > * {
+    border-block-end: 0;
   }
   .bench-single__table tbody th {
     font-weight: var(--fw-semibold);
   }
   .bench-single__table .num {
     text-align: end;
+    font-size: var(--fs-m);
     font-variant-numeric: tabular-nums;
-    font-weight: var(--fw-semibold);
+    font-weight: var(--fw-bold);
+  }
+  .bench-single__table thead .num {
+    font-size: inherit;
   }
   .bench-single__table .nw {
     white-space: nowrap;
@@ -656,24 +748,13 @@ const jsonLd = d
     color: var(--c-fg-subtle);
   }
 
-  /* MDX analysis */
-  .mp-analysis {
-    scroll-margin-block-start: calc(var(--header-h) + var(--space-4));
-    padding-block-start: var(--space-6);
-    border-block-start: 1px solid var(--c-border);
-  }
-  .mp-analysis__kicker {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4em;
-    font-size: var(--fs-xs);
-    font-weight: var(--fw-semibold);
-    letter-spacing: var(--tracking-wide);
-    color: color-mix(in srgb, var(--profile-accent, var(--c-accent)) 50%, var(--c-fg));
-    margin-block-end: var(--space-3);
-  }
+  /* the article's own h2 headings sit one step below the section titles of the page */
   .mp-analysis :global(.prose h2) {
+    font-size: var(--fs-xl);
     scroll-margin-block-start: calc(var(--header-h) + var(--space-4));
+  }
+  .mp-analysis :global(.prose > h2:first-child) {
+    margin-block-start: 0;
   }
 
   /* related */
@@ -684,51 +765,66 @@ const jsonLd = d
     margin: 0;
     padding: 0;
   }
-  .related-cards {
+  .near__title {
+    margin-block-end: var(--space-3);
+    font-size: var(--fs-l);
+  }
+  .near {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
-    gap: var(--space-4);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-5) var(--space-4);
     margin: 0;
     padding: 0;
+    list-style: none;
   }
-  .related-row {
+  @media (min-width: 640px) {
+    .near {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  .near li {
+    position: relative;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-2);
-  }
-  .related-row__chips :global(.chip) {
-    max-width: 100%;
-    white-space: normal;
-  }
-  .related-row__label {
+    align-content: start;
     font-size: var(--fs-s);
-    font-weight: var(--fw-semibold);
+    line-height: 1.6;
     color: var(--c-fg-muted);
   }
-  .related-row__chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
+  .near__art {
+    margin-block-end: var(--space-2);
+    padding-block-start: var(--space-2);
+  }
+  .near a {
+    font-size: var(--fs-m);
+    font-weight: var(--fw-bold);
+    line-height: 1.45;
+    color: var(--c-fg);
+    text-decoration: none;
+  }
+  .near a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .near li:hover a {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.2em;
+  }
+  .near a:focus-visible {
+    outline: none;
+  }
+  .near li:has(a:focus-visible) {
+    outline: 2px solid var(--c-focus);
+    outline-offset: 4px;
   }
 
   /* pending state */
   .pending {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: var(--space-4);
     padding: var(--space-6);
-    border: 1px dashed var(--c-border-strong);
     border-radius: var(--radius-l);
     background: var(--c-bg-elev);
-  }
-  .pending__icon {
-    display: grid;
-    place-items: center;
-    inline-size: 3rem;
-    block-size: 3rem;
-    border-radius: 50%;
-    background: var(--c-bg-sunken);
-    color: var(--c-fg-muted);
   }
   .pending__title {
     font-size: var(--fs-xl);
@@ -751,11 +847,5 @@ const jsonLd = d
     gap: 0.35em;
     min-block-size: 2.75rem;
     font-weight: var(--fw-semibold);
-  }
-  @media (max-width: 479px) {
-    .pending {
-      grid-template-columns: minmax(0, 1fr);
-      padding: var(--space-5);
-    }
   }
 </style>

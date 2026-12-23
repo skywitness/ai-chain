@@ -126,13 +126,21 @@ export function readPalette(el: HTMLElement): Palette {
     css[token] = `rgb(${bytes[0]} ${bytes[1]} ${bytes[2]})`;
     return colorFrom(bytes);
   };
+  /** Fill colour from the illustration hue (--hue-*), else the text-safe token; css[token] follows it. */
+  const vivid = (token: string, hue: string): Color => {
+    probe.style.color = `var(--${hue}, var(--${token}, ${SENTINEL}))`;
+    const bytes = toBytes(getComputedStyle(probe).color);
+    if (!bytes || (bytes[0] === 1 && bytes[1] === 2 && bytes[2] === 3)) return resolve(token);
+    css[token] = `rgb(${bytes[0]} ${bytes[1]} ${bytes[2]})`;
+    return colorFrom(bytes);
+  };
   try {
     const base = {} as Record<PaletteKey, Color>;
     for (const [k, token] of Object.entries(KEY_TOKENS) as [PaletteKey, string][]) base[k] = resolve(token);
     const seg = {} as Record<SegmentId, Color>;
-    for (const id of SEGMENT_IDS) seg[id] = resolve(`seg-${id}`);
+    for (const id of SEGMENT_IDS) seg[id] = vivid(`seg-${id}`, `hue-${id}`);
     const layer = {} as Record<LayerId, Color>;
-    for (const id of LAYER_IDS) layer[id] = resolve(`layer-${id}`);
+    for (const id of LAYER_IDS) layer[id] = vivid(`layer-${id}`, `hue-${id}`);
     const chart: Color[] = [];
     for (let i = 1; i <= 8; i++) chart.push(resolve(`chart-${i}`));
     return { ...base, theme, seg, layer, chart, css };

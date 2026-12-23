@@ -1,0 +1,164 @@
+---
+/**
+ * Events per calendar day as stacks of sheets: one sheet per event, coloured by the layer of the company.
+ * Every stack links to its day in <EventList anchors />. On narrow screens the strip scrolls sideways,
+ * starting at the newest day (rtl; the days are listed newest first, like the list below).
+ *   <EventDays events={events} />
+ */
+import { segmentMeta, LAYERS } from '../../lib/collections';
+import { isoDaysBefore, type IndustryEvent } from '../../lib/updates';
+
+interface Props {
+  events: readonly IndustryEvent[];
+}
+const { events } = Astro.props;
+const newest = events[0]!.date;
+const oldest = events.at(-1)!.date;
+const rank = (e: IndustryEvent) => LAYERS.findIndex((l) => l.id === segmentMeta(e.segment ?? '')?.layer);
+const days: Array<{ date: string; list: IndustryEvent[] }> = [];
+for (let i = 0, d = newest; d >= oldest; d = isoDaysBefore(newest, ++i))
+  days.push({ date: d, list: events.filter((e) => e.date === d).sort((a, b) => rank(a) - rank(b)) });
+const md = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8))}`;
+const mondays = (d: string) => new Date(`${d}T00:00:00Z`).getUTCDay() === 1;
+---
+
+<div class="evd">
+  <p class="evd__hint">往左捲動看更早的日期</p>
+  <ol class="evd__days" role="list" aria-label="每天的則數，點選可跳到那一天">
+    {
+      days.map(({ date, list }) => (
+        <li>
+          {list.length > 0 && (
+            <a href={`#day-${date}`} aria-label={`${md(date)}，${list.length} 則`}>
+              <b>{list.length}</b>
+              {list.map((e) => (
+                <i data-kind={e.kind} style={`--k: var(--hue-${segmentMeta(e.segment ?? '')?.layer ?? 'systems'})`} />
+              ))}
+            </a>
+          )}
+          <span class="evd__tick" aria-hidden="true">
+            {mondays(date) && md(date)}
+          </span>
+        </li>
+      ))
+    }
+  </ol>
+  <ul class="evd__key" role="list" aria-label="顏色代表公司所屬的產業鏈層">
+    {
+      LAYERS.map((l) => (
+        <li>
+          <i style={`--k: var(--hue-${l.id})`} aria-hidden="true" />
+          {l.title}
+        </li>
+      ))
+    }
+  </ul>
+</div>
+
+<style>
+  .evd {
+    padding: var(--space-5) var(--space-5) var(--space-4);
+    border-radius: var(--radius-l);
+    background: var(--plate-bg);
+  }
+  .evd ol,
+  .evd ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .evd i {
+    flex: none;
+    block-size: 0.5rem;
+    border-radius: 2px;
+    background: var(--k);
+    visibility: visible; /* also in a day the page's filter has switched off */
+  }
+  /* 45 days need about 1,100 px: below that the strip scrolls */
+  .evd__hint {
+    display: none;
+    margin: 0;
+    font-size: var(--fs-s);
+    color: var(--c-fg-muted);
+  }
+  @media (max-width: 1199px) {
+    .evd__hint {
+      display: block;
+    }
+  }
+  .evd__days {
+    direction: rtl;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(1.5rem, 1fr);
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  .evd__days > li {
+    direction: ltr;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    min-block-size: 15.5rem;
+  }
+  .evd a {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 2px;
+    flex: 1;
+    padding: var(--space-2) 2px 3px;
+    border-radius: var(--radius-s);
+    color: var(--c-fg);
+    text-align: center;
+    text-decoration: none;
+  }
+  .evd a:hover {
+    background: color-mix(in oklab, var(--art-paper) 45%, transparent);
+  }
+  .evd a:focus-visible {
+    outline-offset: -2px;
+  }
+  .evd b {
+    font-size: var(--fs-xs);
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+  }
+  .evd__tick {
+    block-size: 1.7rem;
+    border-block-start: 3px solid color-mix(in oklab, var(--art-ink) 86%, var(--art-paper));
+    padding-block-start: 0.2rem;
+    font-size: var(--fs-xs);
+    line-height: 1.5;
+    text-align: center;
+    white-space: nowrap;
+    color: var(--c-fg-muted);
+  }
+  .evd__key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-5);
+    padding-block-start: var(--space-3) !important;
+    font-size: var(--fs-s);
+    color: var(--c-fg-muted);
+  }
+  .evd__key li {
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+  }
+  .evd__key i {
+    inline-size: 1rem;
+  }
+  @media (max-width: 559px) {
+    .evd {
+      padding-inline: var(--space-3);
+    }
+    .evd__days > li {
+      min-block-size: 11.75rem;
+    }
+    .evd__days i {
+      block-size: 5px;
+    }
+  }
+</style>

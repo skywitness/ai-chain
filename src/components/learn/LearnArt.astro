@@ -1,0 +1,40 @@
+---
+/**
+ * Cover drawing of a learning article (learn-art.ts) or, for pages without their own cover, the room of a segment.
+ * Decorative: hidden from assistive technology. Everything stands on the lower edge, so put a floor line under it.
+ *   <LearnArt slug="what-is-llm" />            <LearnArt segment="memory-storage" />
+ */
+import type { SegmentId } from '../../lib/collections';
+import { ROOM_ART } from '../plates/room-art';
+import { LEARN_ART, LEARN_VIEWBOX } from './learn-art';
+import '../plates/plates.css';
+
+interface Props {
+  slug?: string | undefined;
+  segment?: SegmentId | undefined;
+  /** Part of a list: marks the drawing so that the list can switch its animation off */
+  still?: boolean | undefined;
+  class?: string | undefined;
+}
+const { slug, segment, still = false, class: className } = Astro.props;
+const cover = slug ? LEARN_ART[slug] : undefined;
+const room = !cover && segment ? ROOM_ART[segment] : undefined;
+const hue = cover?.hue ?? segment;
+// the energy room is 1000 wide: show its power plant and pylons only
+const box = cover ? LEARN_VIEWBOX : segment === 'energy-power' ? '232 0 260 122' : room ? `0 0 ${room.w} 122` : '';
+const svg = cover?.svg ?? room?.svg;
+---
+
+{
+  svg && (
+    <svg
+      class:list={['art learn-art', { 'learn-art--still': still }, className]}
+      viewBox={box}
+      preserveAspectRatio="xMidYMax meet"
+      style={`--k: var(--hue-${hue})`}
+      aria-hidden="true"
+      focusable="false"
+      set:html={svg}
+    />
+  )
+}

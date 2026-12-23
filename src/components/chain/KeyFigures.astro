@@ -1,0 +1,97 @@
+---
+/**
+ * 關鍵數字 of a segment: the first short figure large, the others in quiet columns. Every figure keeps its date and
+ * publisher; long values (market-share lists) are set smaller so they stay readable as a sentence.
+ *   <KeyFigures items={statItems} caption="來源：…" />
+ */
+import Stat from '../ui/Stat.astro';
+import type { ComponentProps } from 'astro/types';
+
+interface Props {
+  items: ReadonlyArray<ComponentProps<typeof Stat>>;
+  caption?: string | undefined;
+}
+const { items, caption } = Astro.props;
+const len = (v: string | number) => [...String(v)].length;
+const at = Math.max(0, items.findIndex((i) => len(i.value) <= 14));
+const lead = items[at];
+const rest = items.filter((_, i) => i !== at);
+// four columns: the lead takes 2 × 1 or 2 × 2 cells, whichever leaves the last row (nearly) full
+const rows = (items.length + 1) % 4 === 0 || (items.length + 1) % 4 === 3 ? 1 : 2;
+---
+
+<div class="kf">
+  <ul class="kf__list" role="list" style={`--rows: ${rows}`}>
+    {
+      lead && (
+        <li class="kf__lead">
+          <Stat {...lead} size="l" />
+        </li>
+      )
+    }
+    {
+      rest.map((it) => (
+        <li class:list={{ 'is-long': len(it.value) > 16 }}>
+          <Stat {...it} size="s" />
+        </li>
+      ))
+    }
+  </ul>
+  {caption && <p class="kf__caption">{caption}</p>}
+</div>
+
+<style>
+  .kf__list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+    gap: var(--space-6) var(--space-6);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .kf__lead {
+    grid-column: 1 / -1;
+  }
+  .kf__lead :global(.stat__label) {
+    font-size: var(--fs-l);
+    font-weight: var(--fw-semibold);
+    color: var(--c-fg);
+  }
+  .kf__lead :global(.stat__value) {
+    font-size: clamp(2.5rem, 1.6rem + 3.8vw, 4.75rem);
+    line-height: 1.15;
+  }
+  .kf__lead :global(:is(.stat__note, .stat__delta)) {
+    font-size: var(--fs-s);
+  }
+  .kf :global(.stat__num) {
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+  .is-long :global(.stat__value) {
+    font-size: var(--fs-l);
+    line-height: 1.45;
+  }
+  .kf :global(.stat__note) {
+    max-inline-size: 30em;
+    line-height: 1.65;
+    color: var(--c-fg-muted);
+  }
+  .kf :global(time) {
+    white-space: nowrap;
+  }
+  .kf__caption {
+    margin-block-start: var(--space-6);
+    font-size: var(--fs-xs);
+    color: var(--c-fg-muted);
+  }
+  @media (min-width: 1000px) {
+    .kf__list {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      column-gap: var(--space-7);
+    }
+    .kf__lead {
+      grid-area: 1 / 1 / span var(--rows) / span 2;
+    }
+  }
+</style>

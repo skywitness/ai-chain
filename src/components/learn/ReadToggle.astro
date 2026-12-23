@@ -2,13 +2,13 @@
 /**
  * 「標記為已讀」 toggle for a learning article. Hidden without JavaScript or when localStorage is
  * unavailable; every instance on the page stays in sync (src/client/progress.ts).
- * The button is a toggle (aria-pressed) with a constant accessible name 「標記為已讀」; only the visible
+ * The button is a toggle (aria-pressed, set by the script) with a constant accessible name 「標記為已讀」; only the visible
  * label changes to 「已讀」, so screen readers announce the state once (pressed / not pressed).
  *
  *   <ReadToggle slug="what-is-ai" />                       compact, for the article header
  *   <ReadToggle slug="what-is-ai" variant="panel" />       end-of-article prompt
  */
-import Icon from '../ui/Icon.astro';
+import Button from '../ui/Button.astro';
 import { sectionHref } from '../../lib/paths';
 
 interface Props {
@@ -28,17 +28,15 @@ const { slug, variant = 'inline', class: className } = Astro.props;
           標記後，<a href={sectionHref('learn')}>學習路徑</a>會在這篇打上勾，方便你接著往下讀。紀錄只存在這個瀏覽器裡。
         </p>
       </div>
-      <button type="button" class="rt" aria-pressed="false" aria-label="標記為已讀" data-read-button>
-        <Icon name="check" strokeWidth={2.25} class="rt__icon" />
+      <Button icon="check" variant="primary" aria-label="標記為已讀" data-read-button="">
         <span data-read-label>標記為已讀</span>
-      </button>
+      </Button>
     </div>
   ) : (
     <span class:list={['rt-wrap', className]} data-read-toggle={slug} hidden>
-      <button type="button" class="rt rt--s" aria-pressed="false" aria-label="標記為已讀" data-read-button>
-        <Icon name="check" strokeWidth={2.25} class="rt__icon" />
+      <Button size="s" icon="check" aria-label="標記為已讀" data-read-button="">
         <span data-read-label>標記為已讀</span>
-      </button>
+      </Button>
     </span>
   )
 }
@@ -77,68 +75,26 @@ const { slug, variant = 'inline', class: className } = Astro.props;
     .rt-panel[hidden] {
       display: none;
     }
-    .rt {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.45em;
-      min-height: var(--tap);
-      padding: 0 1em;
-      border: 1px solid var(--c-border-strong);
-      border-radius: var(--radius-pill);
-      background: var(--c-bg-elev);
-      color: var(--c-fg);
-      font: inherit;
-      font-size: var(--fs-s);
-      font-weight: var(--fw-semibold);
-      line-height: 1.2;
-      cursor: pointer;
-      white-space: nowrap;
-      transition:
-        background-color var(--dur-1) ease,
-        border-color var(--dur-1) ease,
-        color var(--dur-1) ease;
-    }
-    .rt--s {
-      min-height: 2.25rem;
-      padding: 0 0.85em;
-      font-size: var(--fs-xs);
-    }
     @media (pointer: coarse) {
-      .rt--s {
+      .rt-wrap :global(.btn) {
         min-height: var(--tap);
       }
     }
-    .rt:hover {
-      border-color: var(--c-pos);
-      color: var(--c-pos);
-    }
-    .rt :global(.rt__icon) {
-      opacity: 0.45;
-    }
-    .rt[aria-pressed='true'] {
-      border-color: var(--c-pos);
-      background: color-mix(in srgb, var(--c-pos) 14%, var(--c-bg-elev));
-      color: var(--c-pos);
-    }
-    .rt[aria-pressed='true'] :global(.rt__icon) {
-      opacity: 1;
+    .rt-wrap :global([aria-pressed='true']),
+    .rt-panel :global([aria-pressed='true']) {
+      background: var(--c-pos);
+      color: var(--c-bg);
     }
     .rt-panel {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: var(--space-3) var(--space-5);
-      max-width: calc(var(--measure) + 2.5rem);
-      margin-block-start: var(--space-6);
-      padding: var(--space-4) var(--space-5);
-      border: 1px solid var(--c-border);
-      border-radius: var(--radius-l);
-      background: var(--c-bg-sunken);
-    }
-    .rt-panel[data-read] {
-      border-color: color-mix(in srgb, var(--c-pos) 45%, var(--c-border));
-      background: color-mix(in srgb, var(--c-pos) 6%, var(--c-bg-sunken));
+      gap: var(--space-3) var(--space-6);
+      margin-block-start: var(--space-4);
+      padding: var(--space-5);
+      border-radius: var(--radius-m);
+      background: var(--c-bg-elev);
     }
     .rt-panel__text {
       display: grid;

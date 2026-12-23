@@ -17,17 +17,16 @@ interface Props {
 }
 const { href, segment, active = false, class: className, title } = Astro.props;
 const Tag = href ? 'a' : 'span';
-const style = segment ? `--tag-dot: var(--seg-${segment})` : undefined;
+const style = segment ? `--tag-k: var(--hue-${segment})` : undefined;
 ---
 
 <Tag
-  class:list={['tag', { 'tag--link': !!href, 'tag--active': active }, className]}
+  class:list={['tag', { 'tag--seg': !!segment, 'tag--link': !!href, 'tag--active': active }, className]}
   href={href}
   style={style}
   title={title}
   aria-current={href && active ? 'true' : undefined}
 >
-  {segment && <span class="tag__dot" aria-hidden="true" />}
   <slot />
 </Tag>
 
@@ -36,41 +35,38 @@ const style = segment ? `--tag-dot: var(--seg-${segment})` : undefined;
     .tag {
       display: inline-flex;
       align-items: center;
-      gap: 0.45em;
       min-height: 1.9rem;
-      padding: 0.15em 0.8em;
+      padding: 0.15em 0.9em;
       border-radius: var(--radius-pill);
-      border: 1px solid var(--c-border);
-      background: var(--c-bg-elev);
-      color: var(--c-fg-muted);
+      background: var(--tag-bg, var(--c-chip));
+      color: var(--c-fg);
       font-size: var(--fs-s);
       line-height: 1.4;
       text-decoration: none;
       white-space: nowrap;
     }
+    /* the paint of the segment's room */
+    .tag--seg {
+      --tag-bg: color-mix(in oklab, var(--tag-k) calc(var(--room-tint) + 6%), var(--room-base));
+    }
     .tag--link {
-      color: var(--c-fg);
-      transition:
-        border-color var(--dur-1) ease,
-        background-color var(--dur-1) ease;
+      transition: background-color var(--dur-1) ease;
     }
     .tag--link:hover {
-      border-color: var(--c-border-strong);
-      background: var(--c-hover);
+      background: var(--c-chip-hover);
       color: var(--c-fg);
+      text-decoration: underline;
+      text-underline-offset: 0.25em;
     }
     .tag--active {
-      border-color: var(--c-accent);
-      background: var(--c-accent-soft);
-      color: var(--c-fg);
+      background: var(--c-accent);
+      color: var(--c-accent-fg);
       font-weight: var(--fw-semibold);
     }
-    .tag__dot {
-      inline-size: 0.6em;
-      block-size: 0.6em;
-      border-radius: 50%;
-      background: var(--tag-dot);
-      flex: none;
+    @media (forced-colors: active) {
+      .tag {
+        border: 1px solid CanvasText;
+      }
     }
   }
 </style>

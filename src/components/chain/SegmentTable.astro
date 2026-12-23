@@ -1,15 +1,17 @@
 ---
 /**
- * The 14 segments at a glance: tagline, market structure, bottleneck 1–5, top companies and the
- * Taiwan role. A real table on wide screens; each row becomes a card under 960px (explicit ARIA
- * table roles keep the semantics when the display changes).
- *   <SegmentTable rows={rows} />
+ * The 14 segments at a glance, grouped by layer: picture, tagline, market structure, bottleneck 1–5, top companies and
+ * the Taiwan role. A real table on wide screens; each row becomes a block under 960px (explicit ARIA table roles keep
+ * the semantics when the display changes).
+ *   <SegmentTable rows={rows} />        needs <SegmentArtDefs> on the page
  */
 import BottleneckMeter from './BottleneckMeter.astro';
+import SegmentArt from './SegmentArt.astro';
+import type { SegmentId } from '../../lib/collections';
 import { companyHref, segmentHref } from '../../lib/paths';
 
 export interface SegmentTableRow {
-  id: string;
+  id: SegmentId;
   order: number;
   title: string;
   color: string;
@@ -27,6 +29,7 @@ interface Props {
   caption?: string | undefined;
 }
 const { rows, caption = 'AI 產業鏈 14 個環節一覽' } = Astro.props;
+const groups = [...new Set(rows.map((r) => r.layerTitle))].map((title) => ({ title, rows: rows.filter((r) => r.layerTitle === title) }));
 ---
 
 <div class="st">
@@ -35,29 +38,33 @@ const { rows, caption = 'AI 產業鏈 14 個環節一覽' } = Astro.props;
     <thead role="rowgroup">
       <tr role="row">
         <th scope="col" role="columnheader">環節</th>
-        <th scope="col" role="columnheader">一句話</th>
         <th scope="col" role="columnheader">市場結構</th>
         <th scope="col" role="columnheader">瓶頸程度</th>
         <th scope="col" role="columnheader">代表公司</th>
         <th scope="col" role="columnheader">台灣的角色</th>
       </tr>
     </thead>
-    <tbody role="rowgroup">
-      {
-        rows.map((r) => (
-          <tr role="row" style={`--sc: ${r.color}`}>
+    {
+      groups.map((g) => (
+        <tbody role="rowgroup">
+          <tr role="row" class="st__group">
+            <th scope="rowgroup" role="rowheader" colspan="5">
+              {g.title}
+            </th>
+          </tr>
+          {g.rows.map((r) => (
+          <tr role="row" style={`--k: var(--hue-${r.id})`}>
             <th scope="row" role="rowheader" class="st__seg">
               <span class="st__seg-in">
-                <span class="st__order">{String(r.order).padStart(2, '0')}</span>
+                <span class="st__art">
+                  <SegmentArt id={r.id} shared />
+                </span>
                 <span class="st__seg-text">
                   <a href={segmentHref(r.id)}>{r.title}</a>
-                  <span class="st__layer">{r.layerTitle}</span>
+                  <span class="st__tag">{r.tagline}</span>
                 </span>
               </span>
             </th>
-            <td role="cell" data-label="一句話" class="st__tag">
-              {r.tagline}
-            </td>
             <td role="cell" data-label="市場結構" class="st__conc">
               {r.concentration ?? '—'}
             </td>
@@ -83,91 +90,101 @@ const { rows, caption = 'AI 產業鏈 14 個環節一覽' } = Astro.props;
               {r.taiwanCount > 0 && <span class="st__tw-count">參與這一環的台灣公司 {r.taiwanCount} 家</span>}
             </td>
           </tr>
-        ))
-      }
-    </tbody>
+          ))}
+        </tbody>
+      ))
+    }
   </table>
 </div>
 
 <style>
   .st__table {
     inline-size: 100%;
-    border-collapse: separate;
-    border-spacing: 0;
+    border-collapse: collapse;
     font-size: var(--fs-s);
-    line-height: 1.6;
+    line-height: 1.65;
   }
   .st__table th,
   .st__table td {
     text-align: start;
     vertical-align: top;
-    padding: var(--space-3) var(--space-3);
-    border-block-end: 1px solid var(--c-border);
+    padding: var(--space-4) var(--space-5) var(--space-4) 0;
     overflow-wrap: anywhere;
   }
   .st__table thead th {
-    font-size: var(--fs-xs);
+    padding-block: var(--space-2);
     font-weight: var(--fw-semibold);
-    letter-spacing: 0.04em;
-    color: var(--c-fg-subtle);
-    border-block-end: 2px solid var(--c-border-strong);
+    color: var(--c-fg-muted);
     white-space: nowrap;
   }
-  .st__table tbody tr:hover {
-    background: var(--c-hover);
+  .st__table tbody tr {
+    border-block-start: 1px solid var(--c-border);
+  }
+  .st__table .st__group {
+    border-block-start: 2px solid var(--c-fg);
+  }
+  .st__table .st__group + tr {
+    border-block-start: 0;
+  }
+  .st__table .st__group th {
+    padding-block: var(--space-3) 0;
+    font-size: var(--fs-l);
+    font-weight: var(--fw-bold);
+  }
+  .st__table tbody:not(:last-child)::after {
+    content: '';
+    display: block;
+    block-size: var(--space-6);
   }
   .st__seg {
-    min-inline-size: 12rem;
-    border-inline-start: 4px solid var(--sc);
+    inline-size: 40%;
   }
   .st__seg-in {
-    display: flex;
-    gap: var(--space-3);
+    display: grid;
+    grid-template-columns: 8.5rem minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-4);
   }
-  .st__order {
-    flex: none;
-    white-space: nowrap;
-    min-inline-size: 2ch;
-    font-size: var(--fs-xs);
-    font-weight: var(--fw-bold);
-    font-variant-numeric: tabular-nums;
-    color: color-mix(in srgb, var(--sc) 75%, var(--c-fg));
-    padding-block-start: 0.2em;
+  .st__art {
+    display: grid;
+    align-items: end;
+    block-size: 5.2rem;
+    padding-inline: 0.4rem;
+    border-block-end: 0.22rem solid color-mix(in oklab, var(--art-ink) 86%, var(--art-paper));
+    background: color-mix(in oklab, var(--k) var(--room-tint), var(--room-base));
+  }
+  .st__art :global(.room-art) {
+    max-block-size: 4.6rem;
   }
   .st__seg-text {
     display: grid;
     gap: 2px;
-    min-inline-size: 0;
   }
   .st__seg a {
     word-break: keep-all;
     overflow-wrap: anywhere;
-    font-weight: var(--fw-semibold);
+    font-weight: var(--fw-bold);
     font-size: var(--fs-m);
+    line-height: 1.45;
     color: var(--c-fg);
     text-decoration: none;
-    line-height: 1.4;
   }
   .st__seg a:hover {
     color: var(--c-link);
     text-decoration: underline;
     text-underline-offset: 0.2em;
   }
-  .st__layer {
-    font-size: var(--fs-xs);
+  .st__tag,
+  .st__tw {
     font-weight: var(--fw-regular);
-    color: var(--c-fg-subtle);
-  }
-  .st__tag {
     color: var(--c-fg-muted);
-    min-inline-size: 12rem;
   }
-  .st__conc {
-    white-space: nowrap;
-    font-weight: var(--fw-semibold);
-  }
+  .st__conc,
   .st__bn {
     white-space: nowrap;
+  }
+  .st__conc {
+    font-weight: var(--fw-semibold);
   }
   .st__cos {
     min-inline-size: 9rem;
@@ -177,30 +194,26 @@ const { rows, caption = 'AI 產業鏈 14 個環節一覽' } = Astro.props;
     white-space: nowrap;
     color: var(--c-fg);
     text-decoration-color: var(--c-border-strong);
-    text-underline-offset: 0.2em;
+    text-underline-offset: 0.25em;
   }
   .st__cos a:hover {
     color: var(--c-link);
   }
-  .st__tw {
-    color: var(--c-fg-muted);
-    min-inline-size: 14rem;
+  .st__table .st__tw {
+    min-inline-size: 15rem;
+    padding-inline-end: 0;
   }
   .st__tw-count {
     display: block;
-    margin-block-start: var(--space-1);
-    font-size: var(--fs-xs);
-    color: var(--c-fg-subtle);
+    color: var(--c-fg);
   }
 
-  /* Narrow: each row becomes a card */
+  /* Narrow: each row becomes a block */
   @media (max-width: 959px) {
     .st__table,
-    .st__table tbody,
-    .st__table tr,
-    .st__table th,
-    .st__table td {
+    .st__table :is(tbody, tr, th, td) {
       display: block;
+      inline-size: auto;
     }
     .st__table thead {
       position: absolute;
@@ -210,45 +223,34 @@ const { rows, caption = 'AI 產業鏈 14 個環節一覽' } = Astro.props;
       clip-path: inset(50%);
       white-space: nowrap;
     }
-    .st__table tbody {
+    .st__table tbody tr:not(.st__group) {
       display: grid;
-      gap: var(--space-3);
-    }
-    .st__table tr {
-      border: 1px solid var(--c-border);
-      border-block-start: 4px solid var(--sc);
-      border-radius: var(--radius-l);
-      background: var(--c-bg-elev);
-      padding: var(--space-3) var(--space-4);
-    }
-    .st__table tbody tr:hover {
-      background: var(--c-bg-elev);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-3) var(--space-4);
+      padding-block: var(--space-5);
     }
     .st__table th,
     .st__table td {
-      padding: var(--space-2) 0;
-      border-block-end: 1px dashed var(--c-border);
+      padding: 0;
       min-inline-size: 0;
     }
-    .st__table td:last-child {
-      border-block-end: 0;
-    }
-    .st__seg {
-      border-inline-start: 0;
+    .st__seg,
+    .st__cos,
+    .st__tw {
+      grid-column: 1 / -1;
     }
     .st__table td::before {
       content: attr(data-label);
       display: block;
-      font-size: var(--fs-xs);
-      font-weight: var(--fw-semibold);
-      color: var(--c-fg-subtle);
-      margin-block-end: 2px;
+      color: var(--c-fg-muted);
     }
-    .st__conc,
-    .st__bn {
-      display: inline-block !important;
-      inline-size: 50%;
-      vertical-align: top;
+  }
+  @media (max-width: 479px) {
+    .st__seg-in {
+      grid-template-columns: 6.8rem minmax(0, 1fr);
+    }
+    .st__art {
+      block-size: 4.4rem;
     }
   }
 </style>

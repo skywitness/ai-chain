@@ -1,8 +1,8 @@
 ---
 /**
  * /trends/[slug]/ — one page per id in src/data/trends-index.yaml.
- * ArticleLayout: category badge → 「趨勢速覽」 (horizon bar, confidence with
- * its rationale, impact with the affected segments) → MDX body → 「追蹤重點」 (milestones, 觀察指標 with dates
+ * ArticleLayout (title band in the colour and with the drawing of the trend's kind): 「趨勢速覽」 (horizon bar, impact,
+ * confidence with its rationale, affected segments) → MDX body → 「追蹤重點」 (milestones, 觀察指標 with dates
  * and sources, 反方觀點, affected segments / companies / models / terms as chips) → 下一步 → 資料來源.
  * A registered trend whose article is not written yet renders a calm 「內容整理中」 page (noindex).
  */
@@ -13,6 +13,7 @@ import Badge from '../../components/ui/Badge.astro';
 import Icon from '../../components/ui/Icon.astro';
 import NextSteps, { type NextItem } from '../../components/content/NextSteps.astro';
 import { mdxComponents } from '../../components/content/mdx-components';
+import TrendArt from '../../components/trend/TrendArt.astro';
 import TrendSummary from '../../components/trend/TrendSummary.astro';
 import MilestoneList from '../../components/trend/MilestoneList.astro';
 import TrendSignals from '../../components/trend/TrendSignals.astro';
@@ -63,7 +64,10 @@ if (entry) {
   for (const l of (d?.relatedLearn ?? []).slice(0, 2)) nextItems.push({ learn: refId(l), kicker: '先補基礎' });
   const firstSeg = view.relatedSegments[0];
   if (firstSeg && segmentMeta(firstSeg)) nextItems.push({ segment: firstSeg, kicker: '相關環節' });
-  for (const t of suggestions) nextItems.push({ trend: t.id, kicker: `同類趨勢 · ${cat.label}` });
+  for (const t of suggestions) {
+    const seg = segmentMeta(t.relatedSegments[0] ?? '');
+    nextItems.push({ trend: t.id, kicker: `同類趨勢 · ${cat.label}`, art: seg && { segment: seg.id } });
+  }
 } else {
   // Pending page: the box above lists the articles that can be read now; here, the broader entry points.
   nextItems.push(
@@ -109,8 +113,9 @@ const trackParts = [
 <ArticleLayout
   title={title}
   description={description}
-  kicker={`未來趨勢 · ${cat.label}`}
+  kicker={`${cat.label}趨勢`}
   subtitle={d?.description}
+  accent={cat.color}
   headings={tocHeadings}
   sources={d?.sources ?? []}
   lastVerified={d?.lastVerified}
@@ -123,15 +128,8 @@ const trackParts = [
   noindex={!entry}
   toc={tocHeadings.filter((h) => h.depth === 2).length >= 3}
 >
-  <Fragment slot="header">
-    <span class="tr-badges">
-      <Badge class="tr-cat" title={`類別：${cat.label}`}>
-        <span class="tr-cat__dot" style={`--cc: ${cat.color}`} aria-hidden="true"></span>
-        {cat.label}
-      </Badge>
-      {!entry && <Badge tone="estimate">內容整理中</Badge>}
-    </span>
-  </Fragment>
+  <TrendArt slot="art" id={view.category} />
+  {!entry && <Badge slot="header" tone="estimate">內容整理中</Badge>}
 
   {d && <TrendSummary slot="hero" trend={view} rationale={d.confidenceRationale} />}
 
@@ -154,10 +152,7 @@ const trackParts = [
               {readyList.map((t) => (
                 <li>
                   <a href={t.href}>{t.title}</a>
-                  <span class="tr-pending__cat">
-                    <i style={`--cc: ${categoryMeta(t.category).color}`} aria-hidden="true" />
-                    {categoryMeta(t.category).label}
-                  </span>
+                  <span class="tr-pending__cat">{categoryMeta(t.category).label}</span>
                 </li>
               ))}
             </ul>
@@ -234,26 +229,12 @@ const trackParts = [
 </ArticleLayout>
 
 <style>
-  .tr-badges {
-    display: inline-flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2);
-  }
-  .tr-cat__dot {
-    inline-size: 0.55rem;
-    block-size: 0.55rem;
-    border-radius: 50%;
-    background: var(--cc);
-  }
   .tr-pending {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-3);
-    padding: var(--space-5) var(--space-6);
-    border: 1px dashed var(--c-border-strong);
+    padding: var(--space-5);
     border-radius: var(--radius-l);
-    background: color-mix(in srgb, var(--c-bg-elev) 60%, transparent);
+    background: var(--c-bg-elev);
     color: var(--c-fg-muted);
   }
   .tr-pending p {
@@ -267,10 +248,6 @@ const trackParts = [
     font-weight: var(--fw-bold);
     color: var(--c-fg);
   }
-  .tr-pending__title :global(svg) {
-    flex: none;
-    color: var(--c-fg-subtle);
-  }
   .tr-pending .tr-pending__sub {
     margin-block-start: var(--space-2);
     color: var(--c-fg);
@@ -283,29 +260,15 @@ const trackParts = [
     padding-inline-start: 1.2em;
   }
   .tr-pending__cat {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35em;
     margin-inline-start: 0.6em;
-    font-size: var(--fs-xs);
-    color: var(--c-fg-subtle);
+    font-size: var(--fs-s);
     white-space: nowrap;
-  }
-  .tr-pending__cat i {
-    inline-size: 0.5rem;
-    block-size: 0.5rem;
-    border-radius: 50%;
-    background: var(--cc);
   }
   .tr-pending__soon {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-2);
     margin-block-start: var(--space-2);
-    padding-block-start: var(--space-4);
-    border-block-start: 1px solid var(--c-border);
     font-size: var(--fs-s);
-    color: var(--c-fg-muted);
   }
   .tr-pending__soon ul {
     display: grid;
@@ -314,27 +277,6 @@ const trackParts = [
     margin: 0;
     padding: 0;
     list-style: none;
-    line-height: 1.7;
-    color: var(--c-fg-subtle);
-  }
-  .tr-pending__soon li {
-    display: flex;
-    gap: 0.5em;
-  }
-  .tr-pending__soon li::before {
-    content: '';
-    flex: none;
-    inline-size: 0.35rem;
-    block-size: 0.35rem;
-    margin-block-start: 0.7em;
-    border-radius: 50%;
-    background: currentColor;
-    opacity: 0.6;
-  }
-  @media (max-width: 479px) {
-    .tr-pending {
-      padding: var(--space-4);
-    }
   }
 
   /* 「相關專題」 card (memory trends), between the body and 追蹤重點 */
@@ -343,8 +285,6 @@ const trackParts = [
   }
   .tr-track {
     margin-block-start: var(--space-8);
-    padding-block-start: var(--space-6);
-    border-block-start: 1px solid var(--c-border);
   }
   .tr-track__head {
     display: grid;
@@ -352,13 +292,12 @@ const trackParts = [
     margin-block-end: var(--space-6);
   }
   .tr-track__h {
-    margin: 0;
     font-size: var(--fs-2xl);
     line-height: 1.3;
     scroll-margin-block-start: calc(var(--header-h) + var(--space-4));
   }
-  .tr-track__lede {
-    margin: 0;
+  .tr-track__lede,
+  .tr-sec__lede {
     color: var(--c-fg-muted);
     max-width: var(--measure);
   }
@@ -372,9 +311,6 @@ const trackParts = [
     scroll-margin-block-start: calc(var(--header-h) + var(--space-4));
   }
   .tr-sec__lede {
-    margin: 0 0 var(--space-5);
-    color: var(--c-fg-muted);
-    font-size: var(--fs-s);
-    max-width: var(--measure);
+    margin-block-end: var(--space-5);
   }
 </style>

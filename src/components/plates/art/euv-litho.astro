@@ -1,0 +1,463 @@
+---
+/**
+ * EUV 微影光路: a cut-away EUV scanner on the fab floor, its CO2 drive laser on the floor below, one station enlarged
+ * beside it. Steps (meta.json): 0 總覽, 1 光源, 2 反射鏡, 3 光罩, 4 投影; 5 解析度 and 6 變形光學 put NA 0.33 and
+ * High-NA side by side. Variant high-na swaps the projection optics. Drawings and optics: ../euv-litho.ts.
+ */
+import type { PlateArtProps } from '../registry';
+import * as E from '../euv-litho';
+
+type Props = PlateArtProps;
+const { variant } = Astro.props;
+const u = `eu-${variant}`;
+const VS = ['euv', 'high-na'] as const;
+const STATIONS = [
+  { name: '錫電漿光源', note: '雷射擊中錫滴，放出 13.5 nm 極紫外光', on: '1', at: [112, 205] },
+  { name: '集光鏡', note: '把四散的光聚到中間焦點', on: '1 2', at: [188, 419] },
+  { name: '照明系統', note: '把光整形得均勻，斜射到光罩', on: '2', at: [312, 384] },
+  { name: '反射式光罩', note: '圖形面朝下，反射光帶著電路圖形', on: '3', at: [604, 82] },
+  { name: '投影光學', note: '6 面反射鏡，把圖形縮小 4 倍', on: '4', at: [572, 190] },
+  { name: '晶圓', note: '光阻感光，留下縮小的電路', on: '4', at: [410, 412] },
+];
+const CHANGES = [
+  { name: '數值孔徑 NA', a: '0.33', b: '0.55' },
+  { name: '反射鏡', a: '', b: '大得多，末段開孔' },
+  { name: '縮小倍率', a: '4 × 4', b: '4 × 8' },
+  { name: '一次曝光（mm）', a: '26 × 33', b: '26 × 16.5' },
+  { name: '解析度', a: '13 nm', b: '8 nm' },
+];
+const FILM = [
+  { name: '射出錫滴', note: '直徑約 25 微米，每秒約 5 萬顆' },
+  { name: '預脈衝：打扁', note: '較弱的雷射把錫滴打成薄餅' },
+  { name: '主脈衝：變成電漿', note: '電漿往四面八方放出 13.5 nm 的光' },
+];
+const LEFT = [
+  { n: 1, p: 70 },
+  { n: 3, p: 34 },
+  { n: 6, p: 12 },
+  { n: 9, p: 4 },
+];
+const NA = [
+  { v: 'euv', name: '一般 EUV', na: '0.33', deg: 19, nm: 13, x: '4', y: '4', size: '26 × 33 mm', shot: '一次印出「全場」', mask: '光罩上的圖形比例不變' },
+  { v: 'high-na', name: 'High-NA EUV', na: '0.55', deg: 33, nm: 8, x: '4', y: '8', size: '26 × 16.5 mm', shot: '一次只印「半場」', mask: '光罩上的圖形先拉長一倍' },
+] as const;
+---
+
+<div class="eu">
+  <svg class="eu__defs art" aria-hidden="true"><defs set:html={E.sprites(u)} /></svg>
+
+  <div class="eu__main" data-show="0 1 2 3 4">
+    <div class="eu__m">
+      <svg class="art" viewBox={`0 0 ${E.W} ${E.H}`} role="img" aria-label="EUV 曝光機剖面：樓下的 CO₂ 雷射往上打中錫滴，產生的光由集光鏡聚焦，經照明系統、反射式光罩與投影反射鏡，最後落在晶圓上">
+        <g data-on="4" set:html={E.building()} />
+        <Fragment set:html={E.frame() + E.shell() + E.vessel('eu-md') + Object.values(E.zones).map((z) => z('eu-z')).join('')} />
+        <g data-show="1" set:html={E.zones.source('eu-lit')} />
+        <g data-show="2" set:html={E.zones.illum('eu-lit')} />
+        <g data-show="3" set:html={E.zones.reticle('eu-lit')} />
+        <g data-show="4" set:html={E.zones.proj('eu-lit') + E.zones.wafer('eu-lit')} />
+        <Fragment set:html={E.aperture()} />
+        <g data-on="1 2" set:html={E.collected()} />
+        <g data-on="1" set:html={E.laser(u) + E.laserUp()} />
+        <g data-on="1 2" set:html={E.collector()} />
+        <g data-on="1" set:html={E.droplets() + E.plasma()} />
+        <g data-on="4" set:html={E.waferStage()} />
+        <g data-on="2" set:html={E.illumBeam()} />
+        <g data-on="3" set:html={E.reticleStage()} />
+        {
+          VS.map((v) => (
+            <g data-variant={v}>
+              <g data-on="2 3" set:html={E.maskBeam(v)} />
+              <g data-on="2 4" set:html={E.projBeam(v) + E.projMirrors(v)} />
+            </g>
+          ))
+        }
+        <g data-on="2" set:html={E.illumMirrors(['ffm', 'pfm'])} />
+        <g data-on="2 3" set:html={E.illumMirrors(['fold'])} />
+        <path d="M206 162L236 190" class="eu-lead" data-show="1 2"></path>
+        <g data-on="1" set:html={E.subfab(u)} />
+      </svg>
+      {
+        STATIONS.map((s, i) =>
+          (i === 4 ? VS : [undefined]).map((v) => (
+            <b class="eu__tag eu__no" style={E.pos(...((v === 'high-na' ? [528, 232] : s.at) as [number, number]))} data-on={s.on} data-variant={v}>
+              <i>{i + 1}</i>
+              <span>{s.name}</span>
+            </b>
+          )),
+        )
+      }
+      <span class="eu__tag eu__plain" style={E.pos(186, 96)}>無塵室</span>
+      <span class="eu__tag eu__plain" style={E.pos(484, 488)} data-on="1">廠務層</span>
+      <span class="eu__tag eu__plain eu__wide" style={E.pos(608, 488)} data-on="1">真空泵</span>
+      <b class="eu__tag eu__plain eu__ink" style={E.pos(270, 589)} data-on="1"><span>CO₂ </span><span class="eu__wide">驅動</span><span>雷射</span></b>
+      <span class="eu__tag eu__wide" style={E.pos(290, 262)} data-show="0">真空腔體</span>
+      <span class="eu__tag eu__wide" style={E.pos(88, 237)} data-show="1">錫滴產生器</span>
+      <span class="eu__tag eu__wide" style={E.pos(66, 391)} data-show="1">導光鏡</span>
+      <span class="eu__tag" style={E.pos(186, 150)} data-show="1 2">中間焦點 IF</span>
+      <span class="eu__tag" style={E.pos(400, 118)} data-show="2">場琢面鏡</span>
+      <span class="eu__tag" style={E.pos(384, 350)} data-show="2">瞳琢面鏡</span>
+      {
+        VS.map((v) => (
+          <div data-variant={v}>
+            {['m1', 'm2', 'm3', 'm4', 'm5', 'm6'].map((id) => (
+              <span class="eu__tag eu__mx" style={E.beside(v, id)} data-show="4">
+                {id.toUpperCase()}
+              </span>
+            ))}
+          </div>
+        ))
+      }
+    </div>
+
+    <div class="eu__side">
+      <div class="eu__p" data-show="0" data-variant="euv">
+        <p class="eu__h">光走過的六站</p>
+        <ol class="eu__list" role="list">
+          {
+            STATIONS.map((s, i) => (
+              <li>
+                <svg class="art" viewBox="0 0 64 64" aria-hidden="true" set:html={E.ICONS[i]} />
+                <p>
+                  <strong>
+                    <i>{i + 1}</i>
+                    {s.name}
+                  </strong>
+                  <span>{s.note}</span>
+                </p>
+              </li>
+            ))
+          }
+        </ol>
+      </div>
+      <div class="eu__p" data-show="0" data-variant="high-na">
+        <p class="eu__h">High-NA 改了什麼</p>
+        <ul class="eu__list" role="list">
+          {
+            CHANGES.map((c, i) => (
+              <li>
+                <svg class="art" viewBox="0 0 64 64" aria-hidden="true" set:html={E.ICONS_HNA[i]} />
+                <p>
+                  <strong>{c.name}</strong>
+                  <span>
+                    {c.a && `${c.a} → `}
+                    <b>{c.b}</b>
+                  </span>
+                </p>
+              </li>
+            ))
+          }
+        </ul>
+      </div>
+
+      <div class="eu__p" data-show="1">
+        <p class="eu__h"><i>1</i>錫滴怎麼變成光</p>
+        <ol class="eu__film" role="list">
+          {
+            FILM.map((f, i) => (
+              <li>
+                <svg class="art eu__shot" viewBox="0 2 300 112" preserveAspectRatio="xMidYMax meet" aria-hidden="true" set:html={E.FILM[i]} />
+                <p>
+                  <strong>{f.name}</strong>
+                  <span>{f.note}</span>
+                </p>
+              </li>
+            ))
+          }
+        </ol>
+      </div>
+
+      <div class="eu__p" data-show="2">
+        <p class="eu__h">鏡面放大：鉬／矽多層膜</p>
+        <div class="eu__pic">
+          <svg class="art eu__shot" viewBox="0 0 300 244" role="img" aria-label="多層膜剖面：光穿過一層層鉬與矽，每個界面都反射一點，反射光彼此加強" set:html={E.multilayer()} />
+          <span class="eu__tag" style="left:88%;top:33.2%">鉬</span>
+          <span class="eu__tag" style="left:88%;top:50.4%">矽</span>
+        </div>
+        <p class="eu__cap">常見約 40 對，每層只有幾奈米厚。每個界面反射一點，加起來最多約七成。</p>
+        <p class="eu__h eu__h2">反射幾次，還剩多少光</p>
+        <dl class="eu__left">
+          {
+            LEFT.map((l) => (
+              <div>
+                <dt>{l.n} 次</dt>
+                <dd>
+                  <i style={`inline-size:${l.p}%`} />
+                  {l.p}%
+                </dd>
+              </div>
+            ))
+          }
+        </dl>
+      </div>
+
+      <div class="eu__p" data-show="3">
+        <p class="eu__h"><i>4</i>光罩剖面：是鏡子，不是底片</p>
+        <div class="eu__pic">
+          <svg class="art eu__shot eu__mask" viewBox="0 0 300 262" preserveAspectRatio="xMidYMin slice" role="img" aria-label="光罩剖面：光以約 6 度斜射，照到多層膜的地方反射，照到吸收層的地方被吃掉" set:html={E.maskSection()} />
+          <span class="eu__tag" style="left:50%;top:6%">靜電吸盤</span>
+          <span class="eu__tag" style="left:50%;top:21.2%">玻璃基板</span>
+          <span class="eu__tag" style="left:22%;top:74%">反射</span>
+          <span class="eu__tag" style="left:89%;top:74%">被吸收</span>
+          <span class="eu__tag eu__glow" style="left:44%;top:94%">6°</span>
+        </div>
+        <p class="eu__cap">多層膜負責反射，吸收層畫出電路。光斜著進來，入射光和反射光才錯得開。</p>
+        <p class="eu__h eu__h2">同步掃描</p>
+        {
+          VS.map((v) => (
+            <div data-variant={v}>
+              <div class="eu__pic">
+                <svg class="art" viewBox="0 0 300 154" aria-hidden="true" set:html={E.travel(u, v === 'euv' ? 4 : 8)} />
+                <span class="eu__tag eu__plain" style="left:5%;top:36%">光罩</span>
+                <span class="eu__tag eu__plain" style="left:5%;top:87%">晶圓</span>
+              </div>
+              <p class="eu__cap">晶圓走 1 格，光罩同時走 {v === 'euv' ? 4 : 8} 格。</p>
+            </div>
+          ))
+        }
+      </div>
+
+      <div class="eu__p" data-show="4">
+        {
+          VS.map((v) => (
+            <div data-variant={v}>
+              <p class="eu__h">
+                <i>5</i>
+                {v === 'euv' ? '縮小 4 倍' : '縮小 4 倍與 8 倍'}
+              </p>
+              <svg class="art eu__shot" viewBox="0 0 300 190" role="img" aria-label="光罩上的大圖形縮小成晶圓上的小圖形" set:html={E.shrink(u, v)} />
+              <p class="eu__h eu__h2">
+                <i>6</i>掃完一格，步進到下一格
+              </p>
+              <svg class="art eu__scan" viewBox="0 0 220 208" role="img" aria-label="從上方看晶圓：已曝光的格子、弧形狹縫正在掃描的格子與等待曝光的格子" set:html={E.stepScan(v)} />
+            </div>
+          ))
+        }
+        <ul class="eu__key" role="list">
+          <li><i class="a"></i>已曝光</li>
+          <li><i class="p"></i>掃描中</li>
+          <li><i class="w"></i>等待</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="eu__duo eu__duo--na" data-show="5">
+    {
+      NA.map((c) => (
+        <section>
+          <p class="eu__na">
+            <span>{c.name}</span>
+            <b>NA {c.na}</b>
+          </p>
+          <div class="eu__pic">
+            <svg class="art eu__shot" viewBox="0 0 500 290" role="img" aria-label={`${c.name}：最後一面鏡子把光聚到晶圓，光錐半張角約 ${c.deg} 度`} set:html={E.cone(c.v)} />
+            <span class="eu__tag eu__glow" style={c.v === 'euv' ? 'left:62%;top:58%' : 'left:62%;top:52%'}>約 {c.deg}°</span>
+          </div>
+          <svg class="art eu__lines" viewBox="0 0 500 104" aria-hidden="true" set:html={E.printed(c.nm)} />
+          <p class="eu__res">
+            <span>印出的線條</span><span class="eu__wide">（同比例放大）</span><span>：解析度 </span>
+            <b>{c.nm} nm</b>
+          </p>
+        </section>
+      ))
+    }
+    <p class="eu__eq">
+      <span>最小線寬</span>
+      <span class="eu__op"><i>＝</i><span>製程係數 k₁</span></span>
+      <span class="eu__op"><i>×</i><span>波長 <b>13.5 nm</b></span></span>
+      <span class="eu__op"><i>÷</i><span class="eu__up">數值孔徑 NA <b>越大，線越細</b></span></span>
+    </p>
+  </div>
+
+  <div class="eu__duo" data-show="6">
+    {
+      NA.map((c) => (
+        <section>
+          <div>
+            <p class="eu__na">
+              <span>{c.name}</span>
+              <b>{c.size}</b>
+            </p>
+            <p>
+              {c.mask}，<strong>{c.shot}</strong>
+            </p>
+          </div>
+          <div class="eu__pic">
+            <svg class="art" viewBox="0 0 500 350" role="img" aria-label={`${c.name}：同樣大小的光罩，${c.shot}，${c.size}`} set:html={E.field(u, c.v)} />
+            <span class="eu__tag" style="left:31.4%;top:3.5%">光罩</span>
+            <span class="eu__tag" style="left:93%;top:3.5%">晶圓</span>
+            <span class="eu__tag" style="left:31.4%;top:94.6%">狹縫方向縮 {c.x} 倍</span>
+            <span class="eu__tag eu__glow" style="left:67%;top:44.9%">掃描方向縮 {c.y} 倍</span>
+          </div>
+        </section>
+      ))
+    }
+    <div class="eu__eq eu__stitch">
+      <svg class="art" viewBox="0 0 300 86" aria-hidden="true" set:html={E.stitch(u)} />
+      <p>超過半場的大晶粒，要分兩次曝光再精準拼接。</p>
+    </div>
+  </div>
+</div>
+
+<style is:inline>
+  @layer components {
+  .eu { --k: var(--hue-semi-equipment-materials); --wall: color-mix(in oklab, var(--art-ink) 86%, var(--art-paper)); --soft: color-mix(in oklab, var(--room-base) 62%, var(--plate-bg)); padding: clamp(0.6rem, 2cqi, 1.25rem); font-size: var(--fs-s); line-height: 1.45; color: var(--c-fg); }
+  .eu .eu__defs { position: absolute; inline-size: 0; block-size: 0; }
+  .eu :where(svg) { display: block; inline-size: 100%; block-size: auto; }
+  .eu :is(p, ul, ol, li, dl, dd) { max-inline-size: none; margin: 0; padding: 0; line-height: inherit; list-style: none; }
+  .eu__main { display: grid; grid-template-columns: minmax(0, 69fr) minmax(0, 31fr); gap: 1rem; }
+  .eu :is(.eu__m, .eu__pic) { position: relative; }
+  .eu__m { align-self: start; background: linear-gradient(color-mix(in oklab, var(--k) var(--room-tint), var(--room-base)) 73%, color-mix(in oklab, var(--hue-servers-systems) var(--room-tint), var(--room-base)) 0); }
+
+  .eu__tag { position: absolute; translate: -50% -50%; display: flex; align-items: center; gap: 0.35rem; padding: 0.05rem 0.5rem; border-radius: 4px; background: var(--art-paper); color: var(--art-night); font-size: 0.8125rem; font-weight: var(--fw-medium); white-space: nowrap; }
+  .eu__no { padding: 0.15rem 0.55rem 0.15rem 0.2rem; border-radius: var(--radius-pill); font-size: 0.875rem; font-weight: var(--fw-bold); }
+  .eu i { font-style: normal; text-emphasis: none; -webkit-text-emphasis: none; } /* articles put emphasis dots under <i> */
+  :where(.eu) :is(b, strong) { color: inherit; } /* and give bold text the page colour, unreadable on light chips in dark theme */
+  .eu :is(.eu__no, .eu__h, strong) > i { display: grid; place-items: center; flex: none; inline-size: 1.35rem; block-size: 1.35rem; border-radius: 50%; background: var(--k); color: var(--art-ink); font-size: 0.8125rem; font-weight: var(--fw-bold); }
+  .eu__plain { padding: 0; background: none; color: var(--c-fg); font-weight: var(--fw-semibold); }
+  .eu .eu__ink { display: block; color: var(--art-night); font-weight: var(--fw-bold); }
+  .eu__mx { padding: 0 0.3rem; font-size: 0.75rem; font-weight: var(--fw-bold); }
+  .eu__glow { background: var(--art-glow); color: var(--art-ink); font-weight: var(--fw-bold); }
+
+  .eu__side { padding: 1rem 1.1rem; border-radius: var(--radius-m); background: var(--soft); }
+  .eu__h { display: flex; align-items: center; gap: 0.5rem; margin-block-end: 0.6rem !important; font-size: 1.05rem; font-weight: var(--fw-bold); }
+  .eu__h2 { margin-block-start: 1rem !important; }
+  .eu__cap { margin-block-start: 0.5rem !important; }
+  .eu__p { display: flex; flex-direction: column; block-size: 100%; }
+  .eu :is(.eu__list, .eu__film) { display: flex; flex-direction: column; justify-content: space-between; flex: 1; gap: 0.5rem; }
+  .eu__list li { display: grid; grid-template-columns: 4.4rem minmax(0, 1fr); align-items: center; gap: 0.8rem; }
+  .eu__list svg { border-radius: 10px; background: var(--art-night); }
+  .eu__list strong { display: flex; align-items: center; gap: 0.4rem; font-size: 1rem; }
+  .eu__list b { font-size: 1.15rem; color: var(--c-fg); }
+  .eu__list span, .eu__film span { color: var(--c-fg-muted); }
+  .eu__film svg { aspect-ratio: 300 / 124; }
+  .eu__film strong { display: block; font-size: 1rem; }
+  .eu__film p { margin-block-start: 0.35rem; }
+  .eu__shot { border-radius: 6px; background: var(--art-night); }
+  .eu__left { display: grid; flex: 1; gap: 0.5rem; }
+  .eu__left div { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr); align-items: center; min-block-size: 1.5rem; }
+  .eu__left dd { display: flex; align-items: center; block-size: 100%; gap: 0.5rem; overflow: hidden; border-radius: 5px; background: var(--art-night); color: var(--art-paper); font-weight: var(--fw-bold); }
+  .eu__left dd i { block-size: 100%; background: var(--art-beam); }
+  .eu__key { display: flex; gap: 1rem; justify-content: center; }
+  .eu__key li { display: flex; align-items: center; gap: 0.35rem; }
+  .eu__key i { inline-size: 0.8rem; block-size: 0.8rem; border-radius: 2px; background: var(--k); }
+
+  .eu__duo { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr auto; gap: 1rem; min-block-size: calc(60cqi - 2.2rem); }
+  .eu__duo section { display: flex; flex-direction: column; justify-content: space-between; padding: 0.8rem 1rem 0.9rem; border-radius: var(--radius-m); background: var(--soft); }
+  .eu__duo .eu__pic { margin-block: auto; }
+  .eu__na { display: flex; align-items: baseline; justify-content: space-between; margin-block-end: 0.5rem !important; font-size: 1.05rem; font-weight: var(--fw-semibold); }
+  .eu__na b { font-size: 1.5rem; line-height: 1.2; }
+  .eu__res { text-align: center; }
+  .eu__res b { font-size: 1.1rem; }
+  .eu__lines { margin-block-start: 0.5rem; }
+  .eu .eu__eq { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.4rem 0.9rem; padding: 0.7rem 1rem; border-radius: var(--radius-m); background: var(--art-night); color: var(--art-paper); font-size: 1.05rem; }
+  .eu__eq span { padding: 0.25rem 0.8rem; border-radius: 6px; background: var(--art-paper); color: var(--art-night); }
+  .eu__eq .eu__op { display: flex; align-items: center; gap: 0.9rem; padding: 0; background: none; color: inherit; }
+  .eu__eq .eu__up { background: var(--art-glow); }
+  .eu__stitch svg { inline-size: 17rem; max-inline-size: 100%; }
+
+  .eu-wall { fill: var(--wall); }
+  .eu-z { fill: color-mix(in oklab, var(--art-metal) 20%, var(--art-night)); }
+  .eu-lit { fill: color-mix(in oklab, var(--art-beam) 30%, var(--art-night)); }
+  .eu-m { fill: var(--art-metal); }
+  .eu-md { fill: color-mix(in oklab, var(--art-metal) 62%, var(--art-ink)); }
+  .eu-ml { fill: var(--art-beam); }
+  .eu-gl { fill: color-mix(in oklab, var(--art-cold) 26%, var(--art-paper)); }
+  .eu-si { fill: color-mix(in oklab, var(--art-beam) 45%, var(--art-paper)); }
+  .eu-tin { fill: color-mix(in oklab, var(--art-metal) 55%, var(--art-paper)); }
+  .eu-tubein { fill: color-mix(in oklab, var(--art-hot) 22%, var(--art-night)); }
+  .eu-shine { fill: var(--art-paper); opacity: 0.35; }
+  .eu-waf { fill: color-mix(in oklab, var(--hue-ai-accelerators) 70%, var(--art-ink)); }
+  .eu-die { fill: color-mix(in oklab, var(--hue-ai-accelerators) 45%, var(--art-paper)); }
+  .eu-s { fill: none; }
+  .eus-a { stroke: var(--ka); }
+  .eus-b { stroke: var(--kb); }
+  .eus-p { stroke: var(--art-paper); }
+  .eus-g { stroke: var(--art-glow); }
+  .eus-n { stroke: var(--art-ink); }
+  .eus-md { stroke: color-mix(in oklab, var(--art-metal) 62%, var(--art-ink)); }
+  .eus-die { stroke: color-mix(in oklab, var(--hue-ai-accelerators) 45%, var(--art-paper)); }
+  .eus-cell { stroke: color-mix(in oklab, var(--art-metal) 40%, var(--room-base)); }
+  .eu-pod { stroke: var(--kb); stroke-width: 2.4; }
+  .eu-b { fill: var(--art-beam); opacity: 0.32; }
+  .eu-l { fill: var(--art-hot); }
+  .eu-glow { opacity: 0.35; }
+  .eu :is(.eu-e, .eu-r, .eu-f, .eu-face, .eu-leg, .eu-tube, .eu-pipe, .eu-bulk, .eu-speed, .eu-aim, .eu-in, .eu-ray, .eu-norm, .eu-stop, .eu-start, .eu-slit, .eu-next, .eu-ang, .eu-lead, .eu-dim, .eu-plus, .eu-seam) { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .eu-e { stroke: var(--art-beam); stroke-width: 1.6; }
+  .eu .eu-e2 { stroke-width: 3; }
+  .eu-r { stroke: var(--art-beam); stroke-width: 0.9; }
+  .eu-f { stroke: var(--art-paper); stroke-width: 1.6; stroke-dasharray: 5 6; opacity: 0.8; }
+  .eu-face { stroke: var(--art-paper); stroke-width: 2.6; }
+  .eu-face--big { stroke-width: 3.4; }
+  .eu-leg { stroke: var(--art-metal); stroke-width: 3; }
+  .eu .eu-tube { stroke: var(--art-metal); stroke-width: 5; stroke-linecap: butt; }
+  .eu .eu-pipe { stroke: var(--art-metal); stroke-width: 12; stroke-linecap: butt; }
+  .eu .eu-bulk { stroke: var(--art-paper); stroke-width: 8; stroke-linecap: butt; }
+  .eu-speed { stroke: var(--art-metal); stroke-width: 2; }
+  .eu-aim { stroke: var(--art-hot); stroke-width: 2; stroke-dasharray: 5 4; }
+  .eu-in { stroke: var(--art-beam); stroke-width: 6; }
+  .eu-ray { stroke: var(--hue-ai-accelerators); }
+  .eu-tip { fill: var(--art-paper); stroke: var(--hue-ai-accelerators); stroke-width: 1.5; }
+  .eu-stop { stroke: var(--art-hot); stroke-width: 4; }
+  .eu-start { stroke: var(--c-fg-muted); stroke-width: 1.6; stroke-dasharray: 4 4; }
+  .eu-norm { stroke: var(--art-paper); stroke-width: 1.4; stroke-dasharray: 4 5; }
+  .eu-slit { stroke: var(--hue-ai-accelerators); stroke-width: 3; }
+  .eu-next { stroke: var(--art-glow); stroke-width: 2; stroke-dasharray: 4 3; }
+  .eu-ang { stroke: var(--art-glow); stroke-width: 4; }
+  .eu-lead { stroke: var(--c-fg); stroke-width: 1.8; }
+  .eu-dim { stroke: var(--c-fg); stroke-width: 2; }
+  .eu-plus { stroke: var(--art-paper); stroke-width: 3; }
+  .eu-seam { stroke: var(--art-glow); stroke-width: 2; stroke-dasharray: 5 4; }
+  .eu__key .p { background: var(--art-paper); box-shadow: inset 0 0 0 2.5px var(--hue-ai-accelerators); }
+  .eu__key .w { background: color-mix(in oklab, var(--hue-ai-accelerators) 45%, var(--art-paper)); }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .eu-f { animation: plate-flow 1.6s linear infinite; }
+    .eu-drop { animation: eu-drop 0.8s linear infinite; }
+    .eu-glow { animation: eu-glow 0.8s ease-out infinite; }
+    /* both stages scan together, the mask four (High-NA: eight) times as far */
+    .eu-scan, .eu-step { animation: eu-scan 5s ease-in-out infinite alternate; }
+    .eu-scan { --d: 16px; }
+    .eu-step { --d: 4px; }
+    [data-variant='high-na'] .eu-step { --d: 2px; }
+  }
+  @keyframes eu-drop { to { transform: translateX(13px); } }
+  @keyframes eu-glow { from { opacity: 0.6; } to { opacity: 0.15; } }
+  @keyframes eu-scan { from { transform: translateX(calc(var(--d) * -1)); } to { transform: translateX(var(--d)); } }
+
+  /* article column */
+  @container plate (max-width: 58rem) {
+    .eu__main { grid-template-columns: minmax(0, 66fr) minmax(0, 34fr); gap: 0.75rem; }
+    .eu__side { padding: 0.75rem 0.8rem; font-size: 0.8125rem; line-height: 1.4; }
+    .eu__side .eu__h { margin-block-end: 0.4rem !important; font-size: 0.95rem; }
+    .eu__side .eu__h2 { margin-block-start: 0.6rem !important; }
+    .eu__side strong { font-size: 0.9rem; }
+    .eu__list li { grid-template-columns: 3.1rem minmax(0, 1fr); gap: 0.6rem; }
+    .eu__list b { font-size: 1rem; }
+    .eu__no { font-size: 0.8125rem; }
+    .eu__scan { inline-size: 80%; margin-inline: auto; }
+    .eu__film svg { aspect-ratio: auto; }
+    .eu__mask { aspect-ratio: 300 / 222; }
+    .eu__duo { min-block-size: 0; }
+  }
+  @container plate (max-width: 44rem) {
+    .eu__main { grid-template-columns: minmax(0, 1fr); }
+    .eu__duo { grid-template-columns: minmax(0, 1fr); min-block-size: 0; }
+    .eu__tag { padding-inline: 0.3rem; font-size: 0.72rem; }
+    .eu__no { padding: 0.12rem; }
+    .eu :is(.eu__no span, .eu__wide, .eu__mx) { display: none; }
+    .eu__side { padding: 0.8rem 0.9rem; font-size: var(--fs-s); }
+    .eu__side .eu__h { font-size: 1.05rem; }
+    .eu__side strong { font-size: 1rem; }
+    .eu__list li { grid-template-columns: 4.4rem minmax(0, 1fr); gap: 0.8rem; }
+    .eu__film li { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); align-items: center; gap: 0.8rem; }
+    .eu__scan { inline-size: 78%; margin-inline: auto; }
+    .eu__mask { aspect-ratio: auto; }
+    .eu__duo--na { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.6rem; }
+    .eu__duo--na section { padding: 0.6rem; }
+    .eu__duo--na :is(.eu__na, .eu__res b) { display: grid; }
+    .eu__eq .eu__op { gap: 0.5rem; }
+    .eu .eu__eq { gap: 0.4rem 0.6rem; font-size: 0.9rem; }
+  }
+  }
+</style>

@@ -1,0 +1,367 @@
+---
+/**
+ * 嵌入向量空間: a map of meaning. Words with similar meanings lie close together.
+ * variant `semantic`: seven topic islands. Steps move the camera: 總覽, 詞即向量 (cat, tiger and happiness as 16 bars),
+ *   最近鄰 (the ring around GPU), 向量運算 (one arrow, used twice).
+ * variant `rag`: question and documents go through one embedding model onto the same map; the 4 closest slips move into
+ *   the context window and the LLM answers from them. Steps 4–6: 查詢向量, 相似搜尋, 組成上下文.
+ * Data, drawings and island positions: ../embedding-space.ts
+ */
+import {
+  arrow, asker, bars, CAT, docCoast, DOCS, ISLES, label, machine, NEAR, PLACE_CSS, Q, QUESTION, robot, shelf, slipLines, slipPath, SUMS, ticks, TOP, VECTORS,
+} from '../embedding-space';
+import type { PlateArtProps } from '../registry';
+
+type Props = PlateArtProps;
+const GPU = ISLES[0]!.words.slice(0, 5);
+---
+
+<div class="es">
+  <div class="es__map" data-variant="semantic">
+    <div class="es__atlas" role="img" aria-label="詞語地圖：七座島代表晶片、記憶體、食物、動物、國家與城市、人物、情緒，意思相近的詞落在同一座島上，位置也相近">
+      {
+        ISLES.map((s) => (
+          <div class={`es__isle es__isle--${s.id}`} style={`--k:var(--hue-${s.hue})`} data-hotspot={s.hotspot}>
+            <svg class="art" viewBox={`0 0 ${s.size[0]} ${s.size[1]}`}>
+              <path class="es__land" d={s.shape} />
+              {s.sea && <g data-on="0" set:html={s.sea} />}
+              <g data-on={s.id === 'people' || s.id === 'geo' || s.id === 'animals' || s.id === 'emotions' ? '0 1 3' : '0'} set:html={s.art} />
+              <text class="es__name" data-on="0" data-show="0 1 2" x={s.title[0]} y={s.title[1]}>{s.name}</text>
+              {s.id === 'chips' && (
+                <g data-show="2">
+                  <circle class="es__ring" cx={GPU[0]![1]} cy={GPU[0]![2]} r="85" />
+                  {GPU.slice(1).map((w) => <path class="es__tie" d={`M${GPU[0]![1]} ${GPU[0]![2]}L${w[1]} ${w[2]}`} />)}
+                </g>
+              )}
+              {SUMS.filter((m) => m.isle === s.id).map((m) => {
+                const [a, b] = m.v as [readonly [number, number], readonly [number, number]];
+                const c = m.w[0]!;
+                const end = [c[0] + b[0] - a[0], c[1] + b[1] - a[1]] as const;
+                const one = arrow(a, b);
+                const two = arrow(c, end, 2);
+                return (
+                  <g data-show="3">
+                    <circle class="es__ring" cx={(end[0] + m.w[1]![0]) / 2} cy={(end[1] + m.w[1]![1]) / 2} r="13.5" />
+                    <path class="es__shaft" d={one.shaft} />
+                    <path class="es__head" d={one.head} />
+                    <g class="es__move" style={`--dx:${a[0] - c[0]}px;--dy:${a[1] - c[1]}px`}>
+                      <path class="es__shaft es__shaft--copy" d={two.shaft} />
+                      <path class="es__head" d={two.head} />
+                    </g>
+                    <text class="es__note" x={m.notes[0][0]} y={m.notes[0][1]} text-anchor={m.notes[0][2]}>{m.to} − {m.from}</text>
+                    <text class="es__note" x={m.notes[1][0]} y={m.notes[1][1]} text-anchor={m.notes[1][2]}>同一支箭頭</text>
+                  </g>
+                );
+              })}
+              {(s.id === 'animals' || s.id === 'emotions') && (
+                <g data-show="1">{s.words.filter((w) => w[4] === 2).map((w) => <circle class="es__ring" cx={w[1]} cy={w[2]} r="9" />)}</g>
+              )}
+              <g class="es__words" data-on="0" data-show="0 1 2">
+                <path class="es__dot es__minor" d={s.dots.minor} />
+                <path class="es__dot" d={s.dots.rest} />
+                {s.words.filter((w) => w[4] !== 2).map((w) => <text class:list={[{ es__minor: !w[4] }]} {...label(w)}>{w[0]}</text>)}
+              </g>
+              <g class="es__words es__words--hi">
+                <path class="es__dot" d={s.dots.hi} />
+                {s.words.filter((w) => w[4] === 2).map((w) => <text {...label(w)}>{w[0]}</text>)}
+              </g>
+            </svg>
+          </div>
+        ))
+      }
+    </div>
+
+    <div class="es__side1" data-show="1">
+      <p class="es__h">每個詞都是一串數字<span>（16 維，示意）</span></p>
+      <ul role="list">
+        {
+          VECTORS.map((v) => (
+            <li style={`--k:var(--hue-${v.k})`}>
+              <svg class="art es__face" viewBox={v.word === '快樂' ? '-32 -62 64 66' : '-32 -88 72 90'} aria-hidden="true"><use href={v.art} /></svg>
+              <p><b>{v.word}</b>{v.sim ? <span>與「貓」的相似度 <strong>{v.sim.toFixed(2)}</strong></span> : <span>短橫線標出「貓」的數值</span>}</p>
+              <svg class="art es__bars" viewBox="0 -34 320 62" preserveAspectRatio="none" role="img" aria-label={`「${v.word}」的 16 個示意數值`}>
+                <path class="es__zero" d="M0 0h320" />
+                <path class="a" d={bars(v.v, 32)} />
+                <path class="es__tick" d={ticks(CAT, 32)} />
+              </svg>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+
+    <div class="es__side2" data-show="2">
+      <p class="es__h">離 GPU 最近的詞<span>（餘弦相似度，示意）</span></p>
+      <ol role="list">
+        {
+          NEAR.map((n) => (
+            <li class:list={[{ far: n.far }]} style={`--v:${n.sim * 100}%`}>
+              <b>{n.word}</b>
+              <i aria-hidden="true" />
+              <span>{n.sim.toFixed(2)}</span>
+            </li>
+          ))
+        }
+      </ol>
+    </div>
+
+    {
+      SUMS.map((m) => (
+        <p class={`es__sum es__sum--${m.isle}`} data-show="3">
+          <span>{m.a}</span> <span>− {m.minus}</span> <span>+ {m.plus}</span> <span>≈ <b>{m.eq}</b></span>
+          <small>相似度 {m.sim.toFixed(2)}（示意）</small>
+        </p>
+      ))
+    }
+  </div>
+
+  <div class="es__rag" data-variant="rag">
+    <div class="es__in" data-show="0 4">
+      <div class="es__top">
+        <div class="es__ask" style="--k:var(--hue-apps-agents)">
+          <svg class="art" viewBox="-13 -38 27 39" aria-hidden="true" set:html={asker()} />
+          <p><span class="sr-only">使用者的問題：</span>{QUESTION}</p>
+        </div>
+        <svg class="art es__pipe" viewBox="0 0 20 30" aria-hidden="true"><path class="flow" d="M10 0v30" /></svg>
+      </div>
+      <svg class="art es__model" style="--k:var(--hue-foundation-models)" viewBox="0 0 232 134" role="img" aria-label="嵌入模型：把文字轉成一串數字" data-hotspot="embedding-model">
+        <g set:html={machine()} />
+        <text class="es__plate" x="110" y="111">嵌入模型</text>
+      </svg>
+      <div class="es__docs">
+        <svg class="art es__pipe" viewBox="0 0 20 30" aria-hidden="true"><path class="flow" d="M10 30v-30" /></svg>
+        <svg class="art es__shelf" viewBox="0 0 172 76" aria-hidden="true" set:html={shelf()} />
+        <p class="es__tag">六份文件，<span>切成 48 個片段</span></p>
+      </div>
+    </div>
+
+    <div class="es__db" data-show="0 4 5" data-hotspot="vector-db">
+      <svg class="art" viewBox="0 -28 400 536" role="img" aria-label="向量資料庫裡的片段依主題聚成六區；問題落在 HBM 與先進封裝之間，最近的 4 個片段用線連起來">
+        <text class="es__topic" x="200" y="-8">向量資料庫</text>
+        {
+          DOCS.map((d, i) => (
+            <g style={`--k:var(--hue-${d.hue})`} data-on={i < 2 ? '4 5 6' : '4'}>
+              <path class="es__land" d={docCoast(d, i)} />
+              <text class="es__topic" x={d.name[0]} y={d.name[1]}>{d.tag}</text>
+              <g data-on={i < 2 ? '4' : '4 5 6'}>
+                <path class="b" d={slipPath(d.slips.slice(i < 2 ? 2 : 0))} />
+                <path class="sp" d={slipLines(d.slips.slice(i < 2 ? 2 : 0))} />
+              </g>
+              {i < 2 && <path class="a" d={slipPath(d.slips.slice(0, 2))} />}
+              {i < 2 && <path class="sp" d={slipLines(d.slips.slice(0, 2))} />}
+            </g>
+          ))
+        }
+        <path class="es__route" data-show="0" d={`M-42 240H${Q[0] - 14}`} />
+        <path class="es__route" data-show="4" d={`M-70 240H${Q[0] - 14}`} />
+        <path class="es__route es__route--phone" data-show="0 4" d={`M318 -58V-40C318 0 284 -10 284 40V${Q[1] - 33}Q284 ${Q[1]} ${Q[0] + 14} ${Q[1]}`} />
+        <g data-show="0 5">
+          <circle class="es__ring" cx={Q[0]} cy={Q[1]} r="78" />
+          {TOP.map((t) => <path class="es__tie" d={`M${Q.join(' ')}L${t.at.join(' ')}`} />)}
+          {TOP.map((t, i) => (
+            <g style={`--k:var(--hue-${DOCS[t.doc]!.hue})`} transform={`translate(${t.at.join(' ')})`}>
+              <rect class="a" x="-19" y="-13" width="38" height="26" rx="3" />
+              <text class="es__no">{i + 1}</text>
+            </g>
+          ))}
+        </g>
+        <circle class="es__q" cx={Q[0]} cy={Q[1]} r="10" />
+        <text class="es__qname" x={Q[0] + 18} y={Q[1]} data-show="4">查詢向量</text>
+      </svg>
+    </div>
+
+    <div class="es__out" data-show="0 5 6">
+      <div class="es__ctx" data-hotspot="context-window">
+        <p class="es__bar"><span data-show="0 6">上下文視窗</span><span data-show="5">最相似的 4 個片段（相似度，示意）</span></p>
+        <p class="es__slip es__slip--q" data-show="0 6"><i>問</i><span>{QUESTION}</span></p>
+        <ol role="list">
+          {
+            TOP.map((t, i) => (
+              <li class="es__slip" style={`--k:var(--hue-${DOCS[t.doc]!.hue})`}>
+                <i>{i + 1}</i>
+                <span class="es__full">{t.text}</span>
+                <span class="es__short">{t.short}</span>
+                <b data-show="5" style={`--v:${t.sim * 100}%`}>{t.sim.toFixed(2)}</b>
+              </li>
+            ))
+          }
+        </ol>
+      </div>
+      <div class="es__llm" data-show="0 6" data-hotspot="rag-answer">
+        <svg class="art" viewBox="-30 -60 60 69" style="--k:var(--hue-foundation-models)" aria-hidden="true" set:html={robot()} />
+        <p data-show="0"><span class="sr-only">LLM 的回答：</span>以 CoWoS 把兩者並排放在矽中介層上［1］［3］</p>
+        <p data-show="6"><span class="sr-only">LLM 的回答：</span>以 CoWoS 把 GPU 與 HBM 並排放在矽中介層上［1］，靠中介層內的細密線路相連［3］；兩者緊鄰，訊號傳輸距離短［2］。HBM 本身由多層 DRAM 晶粒堆疊而成［4］。</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style is:inline set:html={PLACE_CSS} />
+<style is:inline>
+  @layer components {
+  .es { --dim: 0.3; --t: clamp(0.875rem, 1.8cqi, 1.15rem); --t2: clamp(1rem, 2.1cqi, 1.35rem); font-variant-numeric: tabular-nums; }
+  .es :where(p, ul, ol, li) { margin: 0; padding: 0; max-inline-size: none; list-style: none; }
+  .es svg { display: block; }
+  .es__map { position: relative; aspect-ratio: 900 / 560; }
+  .es__isle { position: absolute; transition: opacity 0.45s ease, visibility 0.45s; }
+  .es__isle > svg { inline-size: 100%; block-size: auto; overflow: visible; }
+  .es .es__land { fill: color-mix(in oklab, var(--k) 30%, var(--room-base)); }
+  .es__isle .es__land { stroke: color-mix(in oklab, var(--k) 13%, var(--plate-bg)); stroke-width: 15; stroke-linejoin: round; paint-order: stroke; }
+  .es text { fill: var(--c-fg); font-size: var(--f); dominant-baseline: central; }
+  .es .es__name { font-size: calc(var(--f) * 1.4); font-weight: 800; letter-spacing: 0.06em; fill: color-mix(in oklab, var(--k) 55%, var(--c-fg)); }
+  .es__words--hi text { font-weight: 700; font-size: calc(var(--f) * 1.12); }
+  .es .es__dot { fill: none; stroke: color-mix(in oklab, var(--k) 72%, var(--c-fg)); stroke-width: 7; stroke-linecap: round; }
+  .es .es__ring { fill: color-mix(in oklab, var(--art-glow) 14%, var(--room-base)); stroke: var(--art-glow); stroke-width: 3; }
+  .es .es__tie { fill: none; stroke: var(--c-fg); stroke-width: 1.6; }
+  .es .es__shaft { fill: none; stroke: var(--c-fg); stroke-width: 4; }
+  .es .es__shaft--copy { stroke-dasharray: 7 4; }
+  .es .es__head { fill: var(--c-fg); }
+  .es :is(.es__name, .es__plate, .es__note) { dominant-baseline: auto; }
+  .es .es__note { font-size: calc(var(--f) * 0.9); fill: var(--c-fg); }
+  .es__h { font-size: var(--t2); font-weight: var(--fw-bold); }
+  .es__side2 .es__h span { display: block; }
+  .es__h span { font-size: var(--t); font-weight: 400; color: var(--c-fg-muted); }
+
+  .es__side1 { position: absolute; inset: 5% 3% 4% 39%; display: grid; grid-template-rows: auto 1fr; gap: 3%; }
+  .es__side1 ul { display: grid; grid-template-rows: repeat(3, 1fr); gap: 3%; }
+  .es__side1 li { display: grid; grid-template: auto 1fr / 15% 1fr; column-gap: 4%; min-block-size: 0; }
+  .es__face { grid-row: 1 / 3; align-self: end; inline-size: 100%; block-size: auto; }
+  .es__side1 li p { display: flex; justify-content: space-between; align-items: baseline; gap: 0.75rem; font-size: var(--t); color: var(--c-fg-muted); }
+  .es__side1 b { font-size: var(--t2); color: var(--c-fg); }
+  .es__side1 strong { font-size: var(--t2); color: var(--c-fg); }
+  .es__bars { inline-size: 100%; block-size: 100%; min-block-size: 0; }
+  .es .es__zero { stroke: var(--c-border-strong); stroke-width: 1; }
+  .es .es__tick { fill: none; stroke: var(--c-fg); stroke-width: 2; }
+
+  .es__side2 { position: absolute; inset: 0 3.5% 0 68%; display: grid; align-content: center; }
+  .es__side2 ol { display: grid; gap: 1rem; margin-block-start: 1rem; }
+  .es__side2 li { display: grid; grid-template-columns: 1fr auto; row-gap: 0.25rem; font-size: var(--t2); }
+  .es__side2 li i { grid-area: 2 / 1 / 3 / 3; block-size: 0.6rem; border-radius: 0.3rem; background: linear-gradient(90deg, var(--art-glow) var(--v), var(--c-bg-sunken) 0); }
+  .es__side2 .far { color: var(--c-fg-muted); }
+  .es__side2 .far i { background: linear-gradient(90deg, var(--art-metal) var(--v), var(--c-bg-sunken) 0); }
+  .es__side2 .far b { font-weight: 500; }
+
+  .es__sum { position: absolute; inset-block-end: 3%; inline-size: 46%; text-align: center; font-size: clamp(1.2rem, 2.6cqi, 1.6rem); font-weight: 700; }
+  .es__sum--people { inset-inline-start: 2%; }
+  .es__sum--geo { inset-inline-start: 52%; }
+  .es__sum b { padding: 0.1rem 0.6rem; border-radius: var(--radius-pill); background: var(--art-glow); color: var(--art-night); }
+  .es__sum small { display: block; font-size: var(--t); font-weight: 400; color: var(--c-fg-muted); }
+
+  .es__rag { display: grid; grid-template-columns: 23% minmax(0, 1fr) 30%; align-items: center; column-gap: 2.5%; aspect-ratio: 900 / 560; padding: 2%; }
+  ai-plate[data-step='4'] .es__rag { grid-template-columns: minmax(0, 1fr) 44%; column-gap: 5%; }
+  ai-plate[data-step='5'] .es__rag { grid-template-columns: 44% minmax(0, 1fr); column-gap: 4%; }
+  ai-plate[data-step='6'] .es__rag { grid-template-columns: minmax(0, 1fr); padding-inline: 4%; }
+  .es__tag { font-size: var(--t); font-weight: var(--fw-bold); text-align: center; white-space: nowrap; }
+  .es__in { display: grid; grid-template-rows: 1fr auto 1fr; justify-items: center; }
+  .es__in svg { block-size: auto; }
+  .es__top { align-self: end; display: grid; justify-items: center; }
+  .es__docs { display: grid; justify-items: center; inline-size: 100%; }
+  .es__model { inline-size: 100%; }
+  ai-plate[data-step='4'] .es__model { inline-size: 78%; justify-self: end; }
+  ai-plate[data-step='4'] :is(.es__top, .es__docs) { inline-size: 100%; translate: 9% 0; }
+  .es .es__plate { fill: var(--art-paper); font-size: 18px; font-weight: 700; text-anchor: middle; letter-spacing: 0.08em; }
+  ai-plate[data-step='4'] .es__plate { font-size: 14px; }
+  .es__ask { display: flex; align-items: end; gap: 0.4rem; }
+  .es__ask svg { flex: none; inline-size: 2.9rem; }
+  .es__ask p { padding: 0.45rem 0.7rem; border-radius: 0.9rem 0.9rem 0.9rem 0.2rem; background: var(--art-glow); color: var(--art-night); font-size: var(--t); font-weight: 700; line-height: 1.5; }
+  .es .es__pipe { inline-size: 1.4rem; margin-block: 0.3rem; }
+  .es .es__pipe .flow { stroke-width: 3; stroke-dasharray: 7 4; }
+  .es__shelf { inline-size: min(88%, 10.5rem); }
+  .es__db { display: grid; justify-items: center; padding: 0.6rem; border-radius: var(--radius-l); background: var(--room-base); }
+  .es__db svg { inline-size: 100%; block-size: auto; overflow: visible; }
+  .es .es__topic { font-size: 18px; font-weight: 700; text-anchor: middle; }
+  .es .es__q { fill: var(--art-glow); stroke: var(--art-night); stroke-width: 3; }
+  .es .es__qname { font-size: 18px; font-weight: 700; }
+  .es .es__no { fill: #fff; font-size: 18px; font-weight: 800; text-anchor: middle; }
+  .es .es__route { fill: none; stroke: var(--art-glow); stroke-width: 5; stroke-dasharray: 9 6; }
+  .es .es__route--phone { display: none; }
+  .es__out { display: grid; gap: 1.1rem; }
+  .es__ctx { overflow: hidden; border-radius: 0.75rem; background: var(--room-base); }
+  .es__ctx ol { display: grid; gap: 0.4rem; padding: 0.5rem 0.6rem 0.7rem; }
+  .es__ctx .es__bar { padding: 0.35rem 0.8rem; background: var(--art-night); color: #fff; font-size: var(--t); font-weight: 700; }
+  .es__slip { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.35rem 0.5rem; align-items: center; padding: 0.3rem 0.5rem; border-radius: 0.4rem; background: color-mix(in oklab, var(--k) 20%, var(--room-base)); font-size: var(--t); line-height: 1.45; }
+  .es__slip i { display: grid; place-items: center; align-self: start; inline-size: 1.5em; block-size: 1.5em; border-radius: 0.3em; background: var(--k); color: #fff; font-style: normal; font-weight: 800; font-size: max(0.75rem, 0.9em); text-emphasis: none; }
+  .es__slip span { text-wrap: pretty; }
+  .es__short { display: none; }
+  .es__ctx .es__slip--q { --k: var(--art-glow); margin: 0.6rem 0.6rem 0; padding: 0.3rem 0.5rem; font-weight: 700; }
+  .es__slip--q i { color: var(--art-night); }
+  .es__slip b { grid-column: 2; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.6rem; }
+  .es__slip b::before { content: ''; block-size: 0.5rem; border-radius: 0.25rem; background: linear-gradient(90deg, var(--k) var(--v), color-mix(in oklab, var(--k) 22%, var(--room-base)) 0); }
+  .es__llm { display: grid; grid-template-columns: 3.4rem minmax(0, 1fr); gap: 0.6rem; align-items: end; }
+  .es__llm p { padding: 0.5rem 0.75rem; border-radius: 0.9rem 0.9rem 0.9rem 0.2rem; background: color-mix(in oklab, var(--hue-foundation-models) 26%, var(--room-base)); font-size: var(--t); line-height: 1.55; }
+  ai-plate[data-step='5'] :is(.es__slip, .es__bar) { font-size: var(--t2); }
+  ai-plate[data-step='5'] .es__ctx ol { gap: 0.7rem; padding: 0.8rem; }
+  ai-plate[data-step='5'] .es__slip { padding: 0.55rem 0.7rem; }
+  ai-plate[data-step='6'] .es__out { grid-template-columns: minmax(0, 1fr) minmax(0, 0.92fr); align-items: center; column-gap: 4%; }
+  ai-plate[data-step='6'] :is(.es__slip, .es__bar) { font-size: var(--t2); }
+  ai-plate[data-step='6'] .es__ctx ol { gap: 0.6rem; padding: 0.6rem 0.8rem 0.9rem; }
+  ai-plate[data-step='6'] .es__ctx .es__slip { padding: 0.5rem 0.7rem; }
+  ai-plate[data-step='6'] .es__ctx .es__slip--q { margin: 0.8rem 0.8rem 0; }
+  ai-plate[data-step='6'] .es__llm { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 1.2rem; }
+  ai-plate[data-step='6'] .es__llm svg { inline-size: 9rem; order: 2; }
+  ai-plate[data-step='6'] .es__llm p { padding: 0.9rem 1.1rem; border-radius: 1.2rem; font-size: var(--t2); line-height: 1.8; }
+  ai-plate[data-step='6'] .es__llm p { position: relative; }
+  ai-plate[data-step='6'] .es__llm p::after { content: ''; position: absolute; inset: 100% auto auto calc(50% - 0.6rem); border: 0.6rem solid transparent; border-block-start-color: color-mix(in oklab, var(--hue-foundation-models) 26%, var(--room-base)); border-block-end: 0; }
+  ai-plate[data-step='6'] .es__llm { position: relative; }
+  ai-plate[data-step='6'] .es__llm::before { content: ''; position: absolute; inset: auto calc(50% + 5rem) 4rem -9%; block-size: 0.3rem; background: repeating-linear-gradient(90deg, var(--art-glow) 0 0.6rem, transparent 0 1rem); }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .es__isle { transition: left 0.6s ease, top 0.6s ease, width 0.6s ease, opacity 0.45s ease, visibility 0.45s; }
+    .es .es__route { animation: es-run 1.2s linear infinite; }
+    .es .es__ring { transform-box: fill-box; transform-origin: center; animation: es-grow 0.6s ease-out both; }
+    .es__move { animation: es-move 1.1s ease-in-out 0.5s both; }
+    :is(.es__side1, .es__side2, .es__sum) { animation: es-in 0.5s ease 0.25s both; }
+  }
+  @keyframes es-run { to { stroke-dashoffset: -45; } }
+  @keyframes es-grow { from { transform: scale(0.2); opacity: 0; } }
+  @keyframes es-move { from { transform: translate(var(--dx), var(--dy)); } }
+  @keyframes es-in { from { opacity: 0; } }
+  @container plate (max-width: 44rem) {
+    .es__map { aspect-ratio: 350 / 656; }
+    .es__map, .es__rag { max-inline-size: 28rem; margin-inline: auto; }
+    .es__minor { display: none; }
+    .es__side1 { inset: 28% 3% 2%; }
+    .es__side1 li { grid-template-columns: 17% 1fr; }
+    .es__side2 { inset: 49% 5% 0; }
+    .es__side2 .es__h span { display: inline; }
+    .es__side2 ol { gap: 0.5rem; margin-block-start: 0.5rem; }
+    .es__side2 li { font-size: var(--t); }
+    .es__sum { inset: 2% 1% auto 62%; inline-size: auto; display: grid; gap: 0.35rem; justify-items: start; font-size: 1.1rem; text-align: start; block-size: 46%; align-content: center; }
+    .es__sum--geo { inset-block-start: 51%; }
+    .es__sum span:first-child { padding-inline-start: 1.15em; }
+    .es__rag, ai-plate[data-step] .es__rag { aspect-ratio: auto; min-block-size: 40rem; grid-template-columns: minmax(0, 1fr); align-content: space-evenly; row-gap: 0.75rem; padding: 0.75rem; }
+    .es__in { grid-template: auto auto / 1fr auto 1.15fr; align-items: center; column-gap: 0.3rem; row-gap: 0.6rem; }
+    .es__top, .es__docs { display: contents; }
+    .es__ask { grid-column: 1 / -1; }
+    .es__ask svg { inline-size: 2.2rem; }
+    .es__top .es__pipe { display: none; }
+    .es__docs .es__pipe { grid-area: 2 / 2; rotate: 90deg; margin: 0; }
+    .es__model, ai-plate[data-step='4'] .es__model { grid-area: 2 / 3 / 4 / 4; inline-size: 100%; }
+        ai-plate[data-step] .es__plate { font-size: 19px; }
+    .es__shelf { grid-area: 2 / 1; inline-size: 100%; }
+    .es__in .es__tag { grid-area: 3 / 1; margin-block-start: -0.4rem; font-weight: 400; white-space: normal; }
+    .es__tag span { display: inline-block; }
+    .es__db svg { inline-size: min(100%, 17rem); }
+    .es .es__route { display: none; }
+    .es .es__topic, .es .es__qname { font-size: 19px; }
+    .es .es__qname { text-anchor: end; transform: translateX(-36px); }
+    ai-plate:is([data-step='0'], [data-step='4']) .es__route--phone { display: inline; }
+    ai-plate[data-step='0'] .es__ctx ol { grid-template-columns: 1fr 1fr; }
+    ai-plate[data-step='0'] .es__full { display: none; }
+    ai-plate[data-step='0'] .es__short { display: inline; }
+    ai-plate[data-step='5'] .es__slip { grid-template-columns: auto minmax(0, 1fr) auto; padding: 0.35rem 0.5rem; }
+    ai-plate[data-step='5'] .es__slip b { grid-column: 3; display: block; }
+    ai-plate[data-step='5'] .es__slip b::before { content: none; }
+    ai-plate[data-step='5'] .es__ctx ol { gap: 0.4rem; padding: 0.5rem; }
+    ai-plate[data-step] :is(.es__slip, .es__bar) { font-size: var(--t); }
+    ai-plate[data-step='6'] .es__out { grid-template-columns: minmax(0, 1fr); }
+    ai-plate[data-step='6'] .es__llm svg { inline-size: 6rem; }
+    ai-plate[data-step='6'] .es__llm p { font-size: var(--t2); line-height: 1.7; }
+    ai-plate[data-step='6'] .es__llm::before { content: none; }
+  }
+  @container plate (max-width: 21.5rem) {
+    .es text { font-size: calc(var(--f) * 1.04); }
+    .es .es__note { font-size: calc(var(--f) * 0.93); }
+  }
+  }
+</style>

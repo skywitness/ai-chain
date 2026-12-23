@@ -24,7 +24,7 @@ import {
   primaryPeriodType,
   summarizeFinancials,
 } from '../../lib/financial-metrics';
-import { currencyName, formatChange, formatDate, formatMoney, formatMoneyRange, formatPercent, formatPointChange } from '../../lib/format';
+import { formatChange, formatDate, formatMoney, formatMoneyRange, formatPercent, formatPointChange } from '../../lib/format';
 import { labelForPeriod } from '../../lib/fiscal';
 import { rateClause, rateInfo } from '../../lib/fx';
 
@@ -64,33 +64,19 @@ const ttmRate = sum.ttm && cur !== 'USD' ? rateInfo(cur, { start: sum.ttm.start,
 const latest = sum.latest;
 const guide = sum.guidance;
 const PERIOD_ZH = { quarter: '季', half: '半年度', year: '年度' } as const;
-const As = as;
-// titles of the switchable panels sit one level below the card title
-const sub = (as === 'p' ? 'p' : (`h${Math.min(6, Number(as.slice(1)) + 1)}` as 'h3' | 'h4' | 'h5' | 'h6'));
+// how the USD value of the trailing four quarters above the chart was converted
+const ttmNote =
+  ttmRate && sum.ttm
+    ? `${sum.ttm.label}美元換算：每期依其期間平均匯率換算後加總（例如最新一期${rateClause(rateInfo(cur, { start: sum.ttm.periods.at(-1)!.start, end: sum.ttm.periods.at(-1)!.end })!)}），僅供跨公司比較。`
+    : undefined;
+const panelNotes = ttmNote ? [ttmNote] : undefined;
+const extraCharts = (hasMargins ? 1 : 0) + groups.length;
 ---
 
 {
   profile === 'full' ? (
     <div class:list={['cf', className]} id={id}>
       <div class:list={['ch', 'cf__switch']}>
-        <div class="ch__head">
-          <As class="ch__title">{company}營收表現</As>
-          <p class="ch__meta">
-            <span>原幣：{currencyName(cur)}</span>
-            <span>資料截至 {fin.lastVerified}</span>
-          </p>
-        </div>
-        {tabs.length > 1 && (
-          <fieldset class="cf__tabs">
-            <legend>營收資料期間</legend>
-            {tabs.map((t) => (
-              <>
-                <input type="radio" name={name} id={`${name}-${t.v}`} value={t.v} checked={t.v === firstTab} />
-                <label for={`${name}-${t.v}`}>{t.label}</label>
-              </>
-            ))}
-          </fieldset>
-        )}
         {latest && (
           <dl class="ch-stats">
             <div>
@@ -131,23 +117,31 @@ const sub = (as === 'p' ? 'p' : (`h${Math.min(6, Number(as.slice(1)) + 1)}` as '
             )}
           </dl>
         )}
-        {tabs.map((t) => (
-          <div class="cf__panel" data-panel={t.v} data-default={t.v === firstTab ? '' : undefined}>
-            {t.v === 'm' ? (
-              <MonthlyRevenue financials={fin} company={company} months={24} bare as={sub} />
-            ) : (
-              <RevenueBars financials={fin} periodType={t.v === 'q' ? 'quarter' : t.v === 'h' ? 'half' : 'year'} company={company} bare as={sub} />
-            )}
-          </div>
-        ))}
-        {ttmRate && sum.ttm && (
-          <p class="cf__usd">
-            {sum.ttm.label}美元換算：每期依其期間平均匯率換算後加總（例如最新一期{rateClause(rateInfo(cur, { start: sum.ttm.periods.at(-1)!.start, end: sum.ttm.periods.at(-1)!.end })!)}），僅供跨公司比較。
-          </p>
-        )}
+        <div class="cf__body">
+          {tabs.length > 1 && (
+            <fieldset class="cf__tabs">
+              <legend>營收資料期間</legend>
+              {tabs.map((t) => (
+                <>
+                  <input type="radio" name={name} id={`${name}-${t.v}`} value={t.v} checked={t.v === firstTab} />
+                  <label for={`${name}-${t.v}`}>{t.label}</label>
+                </>
+              ))}
+            </fieldset>
+          )}
+          {tabs.map((t) => (
+            <div class="cf__panel" data-panel={t.v} data-default={t.v === firstTab ? '' : undefined}>
+              {t.v === 'm' ? (
+                <MonthlyRevenue financials={fin} company={company} months={24} notes={panelNotes} bare as={as} />
+              ) : (
+                <RevenueBars financials={fin} periodType={t.v === 'q' ? 'quarter' : t.v === 'h' ? 'half' : 'year'} company={company} notes={panelNotes} bare as={as} />
+              )}
+            </div>
+          ))}
+        </div>
       </div>
-      {(hasMargins || groups.length > 0) && (
-        <div class="cf__grid">
+      {extraCharts > 0 && (
+        <div class:list={['cf__grid', extraCharts === 3 && 'cf__grid--3']}>
           {hasMargins && <MarginLines financials={fin} company={company} as={as} />}
           {groups.map((g) => (
             <SegmentMix financials={fin} group={g.group} company={company} as={as} />

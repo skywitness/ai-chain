@@ -1,0 +1,175 @@
+---
+/**
+ * 「公司總部分布」 as a skyline: one building per city, one lit window per company (coloured by layer), with the count,
+ * share and leading companies below (tier 1 first). Cities with a single company fold into 「其他地區」.
+ *   <HqSkyline companies={twCompanies} />
+ */
+import TwChip from './TwChip.astro';
+import { LAYERS, segmentMeta, type RosterCompany } from '../../lib/collections';
+import { r, ci, pa, times, wafer } from '../plates/draw';
+import { cityGroups } from './taiwan-data';
+import '../plates/plates.css';
+
+interface Props {
+  companies: readonly RosterCompany[];
+  /** companies named per city before 「等 N 家」 (default 5) */
+  maxChips?: number | undefined;
+  class?: string | undefined;
+}
+const { companies, maxChips = 5, class: className } = Astro.props;
+
+type City = { label: string; sub?: string | undefined; list: RosterCompany[] };
+const all = cityGroups(companies);
+const tail = all.filter((g) => g.companies.length < 2);
+const named = tail.length > 1 ? all.filter((g) => g.companies.length >= 2) : all;
+const cities: City[] = named.map((g) => ({ label: g.city, sub: g.includes.length ? `含${g.includes.join('、')}` : undefined, list: g.companies }));
+if (tail.length > 1) cities.push({ label: '其他地區', sub: tail.map((g) => g.city).join('、'), list: tail.flatMap((g) => g.companies).sort((a, b) => a.tier - b.tier) });
+
+// Buildings stand on y = 160; five windows per floor, first floor at the bottom.
+const order = (c: RosterCompany) => segmentMeta(c.segment)?.order ?? 99;
+const ROOF: Record<string, (top: number) => string> = {
+  新竹: (t) => r(52, t - 6, 16, 6, 'm') + wafer(60, t - 21, 16),
+  台北: (t) => pa(`M44 ${t}l4 -12h24l4 12zM51 ${t - 12}l3 -10h12l3 10z`, 'd') + pa(`M60 ${t - 22}v-13`, 'sn'),
+  新北: (t) => r(26, t - 9, 24, 9, 'd', 1.5) + r(68, t - 15, 20, 11, 'm', 2) + pa(`M72 ${t - 4}v4M84 ${t - 4}v4`, 'sn'),
+  桃園: (t) => `<g transform="translate(64 ${t - 24}) rotate(-12)">${pa('M-28 -4c0 -4 4 -5 8 -5h38c6 0 10 4 12 8c-2 2 -6 3 -10 3h-44zM-28 -3l-5 -12h7l8 9z', 'p')}${pa('M-4 -1L-16 12h8L12 -1z', 'd')}${times(5, (i) => ci(-12 + i * 6, -4.500, 1.200, 'n'))}</g>`,
+  高雄: (t) => pa(`M34 ${t}v-34M34 ${t - 28}h56M34 ${t - 34}l40 6M34 ${t - 34}l-14 6h14M44 ${t}l-10 -14`, 'sn') + pa(`M80 ${t - 28}v10`, 'sm') + r(70, t - 18, 20, 9, 'a', 1),
+};
+const TOP = 160;
+const building = (c: City) => {
+  const n = c.list.length;
+  const floors = Math.ceil(n / 5);
+  const top = TOP - 14 - floors * 14 - 5;
+  const lit = [...c.list].sort((a, b) => order(a) - order(b));
+  return (
+    (ROOF[c.label]?.(top) ?? '') +
+    r(18, top, 84, TOP - top, 'n', 2) + r(14, top - 3, 92, 5, 'd', 1) +
+    lit.map((co, i) => `<rect x="${24 + (i % 5) * 15}" y="${TOP - 14 - 11 - Math.floor(i / 5) * 14}" width="11" height="9" rx="1" style="--k: var(--hue-${segmentMeta(co.segment)?.layer})" class="a"/>`).join('') +
+    r(52, TOP - 12, 16, 12, 'g', 1) + pa(`M60 ${TOP - 12}v12`, 'sn') + r(8, TOP, 104, 2, 'd')
+  );
+};
+const total = companies.length;
+const maxFloors = Math.max(...cities.map((c) => Math.ceil(c.list.length / 5)));
+const H = 14 * maxFloors + 58; // tallest building with its roof
+---
+
+<div class:list={['sky', className]} style={`--n: ${cities.length}`}>
+  <p class="sky__key" aria-hidden="true">
+    {LAYERS.map((l) => <span style={`--k: var(--hue-${l.id})`}>{l.title}</span>)}
+  </p>
+  <ol class="sky__list" role="list">
+    {
+      cities.map((c) => (
+        <li>
+          <svg class="art" viewBox={`0 ${TOP - H} 120 ${H + 2}`} style="--k: var(--hue-foundry-packaging)" aria-hidden="true" focusable="false" set:html={building(c)} />
+          <div class="sky__text">
+            <p class="sky__city">{c.label}</p>
+            <p class="sky__n">
+              <b>{c.list.length}</b> 家（{Math.round((c.list.length / total) * 100)}%）
+            </p>
+            {c.sub && <p class="sky__sub">{c.sub}</p>}
+            <p class="sky__chips">
+              {c.list.slice(0, maxChips).map((co) => (
+                <TwChip company={co} />
+              ))}
+              {c.list.length > maxChips && <span>等 {c.list.length} 家</span>}
+            </p>
+          </div>
+        </li>
+      ))
+    }
+  </ol>
+</div>
+
+<style>
+  .sky {
+    --wall: color-mix(in oklab, var(--art-ink) 86%, var(--art-paper));
+  }
+  .sky__key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2rem var(--space-4);
+    font-size: var(--fs-s);
+    color: var(--c-fg-muted);
+  }
+  .sky__key span::before {
+    content: '';
+    display: inline-block;
+    inline-size: 0.8rem;
+    block-size: 0.65rem;
+    margin-inline-end: 0.45em;
+    border-radius: 1px;
+    background: var(--k);
+  }
+  .sky__list {
+    display: grid;
+    gap: var(--space-5);
+    margin-block-start: var(--space-4);
+  }
+  .sky__list > li {
+    display: grid;
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+    align-items: start;
+    gap: var(--space-4);
+  }
+  .sky__list svg {
+    display: block;
+    inline-size: 100%;
+    padding: var(--space-2) 6% 0;
+    border-block-end: 0.4rem solid var(--wall);
+    border-radius: var(--radius-m) var(--radius-m) 0 0;
+    background: color-mix(in oklab, var(--hue-servers-systems) var(--room-tint), var(--room-base));
+  }
+  .sky__city {
+    font-size: var(--fs-l);
+    font-weight: var(--fw-bold);
+    line-height: 1.35;
+  }
+  .sky__n {
+    color: var(--c-fg-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .sky__n b {
+    font-size: var(--fs-xl);
+    color: var(--c-fg);
+  }
+  .sky__sub,
+  .sky__chips > span {
+    font-size: var(--fs-s);
+    color: var(--c-fg-muted);
+  }
+  .sky__chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem;
+    padding-block-start: var(--space-2);
+  }
+  /* wide: all buildings on one street, the text below it */
+  @media (min-width: 1000px) {
+    .sky__list {
+      grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+      grid-template-rows: auto auto;
+      gap: 0;
+    }
+    .sky__list > li {
+      grid-row: span 2;
+      grid-template: subgrid / minmax(0, 1fr);
+      gap: 0;
+    }
+    .sky__list svg {
+      padding-block-start: var(--space-4);
+      border-block-end-width: 0.5rem;
+      border-radius: 0;
+    }
+    .sky__list > li:first-child svg {
+      border-start-start-radius: var(--radius-l);
+    }
+    .sky__list > li:last-child svg {
+      border-start-end-radius: var(--radius-l);
+    }
+    .sky__text {
+      align-self: start;
+      padding: var(--space-3) var(--space-3) 0 0;
+    }
+  }
+</style>

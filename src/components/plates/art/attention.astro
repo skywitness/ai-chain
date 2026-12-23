@@ -1,0 +1,587 @@
+---
+/**
+ * Transformer 注意力劇場: one sentence as a cast of six characters; ribbons carry each token's share of attention.
+ * variant attention: steps 0 總覽, 1 切成 Token, 2 嵌入向量, 3 Q、K、V, 4 注意力權重, 5 多頭注意力, 8 KV 快取.
+ * variant layers (step 6): the stack of blocks as a building. variant moe (step 7): a street of expert workshops.
+ * Data and drawings: ../attention.ts. All numbers are illustrative.
+ */
+import type { PlateArtProps } from '../registry';
+import {
+  curtain, cutter, expertHue, EXPERTS, ffnRoom, FUNNELS, GATE, HALLS, HEADS, LOAD_AFTER, LOAD_BEFORE, NEXT, pct, PICK, PREFIX, press, QKV, rainbow, router, SCORES, shop, sprites, STRIP, TOKENS, use, vector, weights,
+} from '../attention';
+
+type Props = PlateArtProps;
+const { variant } = Astro.props;
+const u = `atn-${variant}`;
+const LAST = 5;
+const FOCUS = 3;
+const H = 170;
+const look = weights(0, LAST);
+const calc = weights(0, FOCUS);
+const all = TOKENS.map((_, i) => weights(0, i));
+const vectors = TOKENS.map((_, i) => vector(i));
+const floors = [
+  { name: '最後一層', note: '連到遠處', arcs: HALLS.deep },
+  { name: '第 1 層', note: '多看鄰近', arcs: HALLS.shallow },
+];
+const shops = Array.from({ length: EXPERTS }, (_, e) => ({ e, open: PICK.includes(e as 5 | 2) }));
+const says = (f: number, row: readonly number[]) => row.map((w, j) => `${j === f ? '自己' : TOKENS[j]!.text} ${pct(w)}`).join('、');
+---
+
+<div class="atn art">
+  <svg class="atn__defs" aria-hidden="true"><defs set:html={sprites(u)} /></svg>
+  <div class="atn__v" data-variant="attention">
+    <div class="atn__house">
+      <div class="atn__set">
+        {
+          [
+            { f: LAST, row: look, on: '0' },
+            { f: FOCUS, row: calc, on: '4' },
+          ].map(({ f, row, on }) => (
+            <div class="atn__panel atn__watch" data-show={on}>
+              <svg class="atn__spot" viewBox="0 0 100 100" preserveAspectRatio="none" style={`--col:${f}`} aria-hidden="true">
+                <path class="atn__cone" d="M42 0h16L100 100H0Z" />
+              </svg>
+              <p class="atn__ask">「{TOKENS[f]!.text}」在看誰？</p>
+              <svg class="atn__arcs" viewBox={`0 0 600 ${H}`} preserveAspectRatio="none" role="img" aria-label={`「${TOKENS[f]!.text}」的注意力（示意）：${says(f, row)}`}>
+                {rainbow(f, row, H).map((a) => (
+                  <g class={`t${a.j}`}>
+                    <path class="a" d={a.d} />
+                    {a.line && <path class="flow atn__pull" d={a.line} />}
+                  </g>
+                ))}
+              </svg>
+              <ul class="atn__cols atn__pcts" role="list" aria-hidden="true">
+                {row.map((w, j) => (
+                  <li class={`t${j}`}>
+                    <b>{j === f && <small>自己</small>}{pct(w)}</b>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))
+        }
+
+        <div class="atn__panel atn__cut" data-show="1" aria-hidden="true">
+          <svg viewBox="0 0 600 80" style="--k:var(--hue-networking-optics)" set:html={cutter(u)} />
+          <p class="atn__paper" style={`grid-template-columns:${STRIP.map((s) => `${s.fr}fr`).join(' ')}`}>
+            {STRIP.map((s, i) => <span class={`t${i}`}>{s.text}</span>)}
+          </p>
+          <svg class="atn__fall" viewBox="0 0 600 100" preserveAspectRatio="none">
+            {FUNNELS.map((d, i) => <path class={`b t${i}`} d={d} />)}
+          </svg>
+        </div>
+
+        <div class="atn__panel atn__vec" data-show="2">
+          <p class="atn__scale">負 {[0, 1, 2, 3, 4, 5, 6].map((v) => <i class={`v${v}`} />)} 正</p>
+          <ul class="atn__cols" role="list" aria-label="每個 Token 的嵌入向量，8 個數字為示意">
+            {vectors.map((v) => (
+              <li><div>{v.map((c) => <span class={c.level}>{c.text}</span>)}</div></li>
+            ))}
+          </ul>
+        </div>
+
+        <div class={`atn__panel atn__lab t${FOCUS}`} data-show="3">
+          <p class="atn__bar"><b>「生產」的向量</b>{vectors[FOCUS]!.map((c) => <i class={c.level}>{c.text}</i>)}</p>
+          <svg class="atn__split" viewBox="0 0 600 40" preserveAspectRatio="none" aria-hidden="true">
+            <path class="atn__pipe" d="M300 0V40M300 14H100V40M300 14H500V40" />
+            <path class="atn__drop" d="M300 0V40M300 14H100V40M300 14H500V40" />
+          </svg>
+          <ul class="atn__cards" role="list">
+            {QKV.map((c, n) => (
+              <li>
+                <svg class="atn__press" viewBox="0 0 120 50" aria-hidden="true" set:html={press(n)} />
+                <span>× 權重矩陣 W<sub>{c.key}</sub></span>
+                <div class={`atn__card atn__card--${c.key}`}>
+                  <b class={`atn__key atn__key--${c.key}`}>{c.key}</b>
+                  <p><strong>{c.name}（{c.card}）</strong><span>{c.ask}</span><q>{c.say}</q></p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div class="atn__panel atn__heads" data-show="5">
+          {
+            HEADS.map((h, n) => {
+              const row = h.rows[LAST]!;
+              return (
+                <div style={`--k:${h.hue}`}>
+                  <p class="atn__hd">頭 {n + 1}<b>{h.name}</b><span>{h.note}</span></p>
+                  <svg viewBox="0 0 600 230" preserveAspectRatio="none" role="img" aria-label={`頭 ${n + 1}（${h.name}，示意）：「晶片」看 ${says(LAST, row)}`}>
+                    {rainbow(LAST, row, 230, 80).map((a) => <path class={`a t${a.j}`} d={a.d} />)}
+                  </svg>
+                  <p class="atn__cols atn__row6" aria-hidden="true">{TOKENS.map((t, i) => <b class={`t${i}`}>{t.text}</b>)}</p>
+                </div>
+              );
+            })
+          }
+        </div>
+
+        <div class="atn__panel atn__cache" data-show="8" style="--k:var(--hue-memory-storage)">
+          <svg class="atn__spot" viewBox="0 0 100 100" preserveAspectRatio="none" style="--col:5" aria-hidden="true">
+            <path class="atn__cone" d="M42 0h16L100 100H0Z" />
+          </svg>
+          <div class="atn__cab">
+            <p><b>KV 快取</b><span>存在 GPU 的 HBM 記憶體</span><em>新存入</em></p>
+            <ul class="atn__cols" role="list">
+              {TOKENS.map((_, i) => (
+                <li class:list={[`t${i}`, { atn__slot: i === LAST }]}>
+                  <b class="atn__key atn__key--K">K</b>
+                  <b class="atn__key atn__key--V">V</b>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <svg class="atn__bus" viewBox="0 0 600 60" preserveAspectRatio="none" aria-hidden="true">
+            <path class="atn__pipe" d="M532 60V30H50V0M150 30V0M250 30V0M350 30V0M450 30V0" />
+            <path class="atn__drop" d="M532 60V30H50V0M150 30V0M250 30V0M350 30V0M450 30V0" />
+            <path class="atn__save" d="M566 60V0" />
+          </svg>
+          <p class="atn__say">「晶片」的 Q 直接比對存好的 K，前面的不必重算</p>
+        </div>
+      </div>
+
+      <ol class="atn__cols atn__cast" data-show="0 1 2 3 4 8">
+        {
+          TOKENS.map((t, i) => (
+            <li class={`t${i}`}>
+              <p class="atn__mini" data-show="3 8" aria-hidden="true">{QKV.map((c) => <b class={`atn__key atn__key--${c.key}`}>{c.key}</b>)}</p>
+              <svg class="atn__char" viewBox="0 0 100 66" aria-hidden="true" data-show="0 2 3 4 8" set:html={use(u, `c${i}`)} />
+              <span class="atn__tile">{t.text}</span>
+            </li>
+          ))
+        }
+      </ol>
+
+      <div class="atn__later" data-show="4" style="--k:var(--hue-networking-optics)">
+        <svg viewBox="0 0 200 104" preserveAspectRatio="none" aria-hidden="true" set:html={curtain} />
+        <div class="atn__grid" role="img" aria-label={`注意力權重表（示意）：每一列是一個 Token 看前面各個 Token 的比重。「生產」這一列是 ${says(FOCUS, calc)}`}>
+          <p>橫著讀：每一列加起來是 100%</p>
+          <span></span>
+          {TOKENS.map((_, j) => <i class={`t${j}`} />)}
+          {all.map((row, i) => (
+            <>
+              <b>{TOKENS[i]!.text}</b>
+              {TOKENS.map((_, j) => (
+                <span class:list={['atn__cell', j > i ? 'atn__cell--hid' : `t${j}`, { 'atn__cell--row': i === FOCUS && j <= i }]} style={j <= i ? `--w:${Math.round(12 + row[j]! * 88)}%` : undefined}>
+                  {i === FOCUS && j <= i ? Math.round(row[j]! * 100) : ''}
+                </span>
+              ))}
+            </>
+          ))}
+        </div>
+        <p>後面的 Token 還看不到</p>
+      </div>
+    </div>
+
+    <div class="atn__foot">
+      <p data-show="0">弧線越粗，代表「晶片」越注意那個 Token。六個比重加起來是 100%（示意）。</p>
+      <ul class="atn__cols atn__tags" data-show="1" role="list" aria-label="詞彙表編號（示意）">
+        {TOKENS.map((t) => <li><small>ID</small> <b>{t.id}</b></li>)}
+      </ul>
+      <ul class="atn__cols atn__tags" data-show="2" role="list" aria-label="句中位置">
+        {TOKENS.map((_, i) => <li>第 {i + 1} 個</li>)}
+      </ul>
+      <p data-show="3">六個 Token 用同樣的三個矩陣，各自算出一組 Q、K、V。</p>
+      <div class="atn__mix" data-show="4">
+        <b>新的「生產」＝</b>
+        <p>{calc.map((w, j) => <span class={`t${j}`} style={`flex:${Math.round(w * 100)}`}>{w > 0.1 && <>{j === FOCUS ? '自己' : TOKENS[j]!.text}的 V</>}</span>)}</p>
+      </div>
+      <div class="atn__mix" data-show="5">
+        <b>四個頭的結果接起來</b>
+        <p>{HEADS.map((h, n) => <span style={`--k:${h.hue};flex:1`}>頭 {n + 1}</span>)}</p>
+      </div>
+      <div class="atn__mix atn__grow" data-show="8">
+        <b>上下文越長，快取越大</b>
+        <p style="--k:var(--hue-memory-storage)" aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i style={`block-size:${Math.round(12 + (i / 13) * 88)}%`} />)}</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="atn__v atn__tower" data-variant="layers">
+    <div class="atn__roof">
+      <p class="atn__fname"><b>輸出層</b><span>下一個 Token 的機率（示意）</span></p>
+      <ul class="atn__odds" role="list">
+        {NEXT.map((c, i) => (
+          <li><span>{c.text}</span><i class={i ? undefined : 'atn__win'} style={`inline-size:calc((100% - 7.5em) * ${c.p / 0.62})`} /><b>{pct(c.p)}</b></li>
+        ))}
+      </ul>
+      <div class={`atn__next t${LAST}`}>
+        <svg class="atn__char" viewBox="0 0 100 66" aria-hidden="true" set:html={use(u, `c${LAST}`)} />
+        <span class="atn__tile">晶片</span>
+      </div>
+    </div>
+    {
+      floors.map((f, n) => (
+        <>
+          <div class="atn__row atn__ffn">
+            <p class="atn__fname"><b>前饋網路</b><span>各自加工</span></p>
+            <ul class="atn__five" role="list" aria-hidden="true">
+              {PREFIX.map((_, i) => (
+                <li class={`t${i}`}><i class="atn__riser" /><i class="atn__add" /><svg viewBox="0 0 120 56" preserveAspectRatio="xMidYMax meet" set:html={ffnRoom(u, i, n)} /></li>
+              ))}
+            </ul>
+          </div>
+          <div class="atn__row atn__hall">
+            <p class="atn__fname"><b>注意力</b><span>互相交換資訊</span></p>
+            <div>
+              <svg viewBox="0 0 500 60" preserveAspectRatio="none" aria-hidden="true">{f.arcs.map((a) => <path class={`a t${a.j}`} d={a.d} />)}</svg>
+              <ul class="atn__five" role="list" aria-hidden="true">{PREFIX.map(() => <li><i class="atn__riser" /><i class="atn__add" /></li>)}</ul>
+              <strong>{f.name}<small data-show="6">{f.note}</small></strong>
+              {n === 1 && <em data-show="6">加回主幹</em>}
+            </div>
+          </div>
+          {n === 0 && (
+            <div class="atn__row atn__many">
+              <p class="atn__fname"></p>
+              <div>
+                <ul class="atn__five" role="list" aria-hidden="true">{PREFIX.map(() => <li><i class="atn__riser" /></li>)}</ul>
+                <strong>中間還有許多相同的層</strong>
+              </div>
+            </div>
+          )}
+        </>
+      ))
+    }
+    <div class="atn__row atn__ground">
+      <p class="atn__fname"><b>輸入</b><span>5 個 Token</span></p>
+      <ol class="atn__five">
+        {PREFIX.map((t, i) => (
+          <li class={`t${i}`}><i class="atn__riser" /><svg class="atn__char" viewBox="0 0 100 66" aria-hidden="true" set:html={use(u, `c${i}`)} /><span class="atn__tile">{t.text}</span></li>
+        ))}
+      </ol>
+    </div>
+  </div>
+
+  <div class="atn__v atn__moe" data-variant="moe">
+    <div class="atn__house">
+      {[0, 4].map((from) => (
+        <>
+          <ul class="atn__shops" role="list">
+            {shops.slice(from, from + 4).map(({ e, open }) => (
+              <li class={open ? 'atn__open' : undefined} style={expertHue(e)}>
+                <p><b>專家 {e + 1}</b><span>{pct(SCORES[e]!)}</span></p>
+                <svg viewBox="0 0 200 100" preserveAspectRatio="xMidYMax slice" aria-hidden="true" set:html={shop(u, e, open)} />
+                <p class="atn__load" data-show="7"><i style={`--n:${LOAD_BEFORE[e]}`}>{LOAD_BEFORE[e]}</i><i style={`--n:${LOAD_AFTER[e]}`}>{LOAD_AFTER[e]}</i></p>
+              </li>
+            ))}
+          </ul>
+          {from === 0 && (
+            <div class={`atn__yard t${LAST}`}>
+              <svg class="atn__wires" viewBox="0 0 400 100" preserveAspectRatio="none" aria-hidden="true">
+                <path class="atn__off" d="M200 30V16H50V0M150 16V0M200 16H350V0M200 70V84H50V100M250 84V100M200 84H350V100" />
+                <path class="atn__pipe" d="M70 50H170M200 30V16H250V0M200 70V84H150V100M290 0V8H336V30M190 100V92H336V70" />
+                <path class="atn__drop" d="M70 50H170M200 30V16H250V0M200 70V84H150V100M290 0V8H336V30M190 100V92H336V70" />
+              </svg>
+              <div class="atn__in">
+                <svg class="atn__char" viewBox="0 0 100 66" aria-hidden="true" set:html={use(u, `c${LAST}`)} />
+                <span class="atn__tile">晶片</span>
+              </div>
+              <div class="atn__router">
+                <svg viewBox="0 0 200 100" aria-hidden="true" set:html={router(u)} />
+                <b>路由器：挑前 2 名</b>
+              </div>
+              <div class="atn__blend">
+                <p>{PICK.map((e, n) => <span style={`${expertHue(e)};flex:${GATE[n]}`}>專家 {e + 1}<b>{pct(GATE[n]!)}</b></span>)}</p>
+                <b>加權合併</b>
+              </div>
+            </div>
+          )}
+        </>
+      ))}
+    </div>
+    <div class="atn__foot">
+      <p data-show="0">8 間工坊只亮 2 間，其他專家這一步不運算。百分比是路由器給「晶片」的分數（示意）。</p>
+      <p data-show="7" class="atn__key2"><i></i>沒有負載平衡<i></i>有負載平衡<span>每 64 個 Token 的派工次數（示意）</span></p>
+    </div>
+  </div>
+</div>
+
+<style is:inline>
+@layer components {
+  .atn { --wall: color-mix(in oklab, var(--art-ink) 86%, var(--art-paper)); --name: clamp(0.9rem, 0.62rem + 1.35cqi, 1.45rem); --mid: clamp(0.75rem, 0.62rem + 0.65cqi, 1.05rem); padding: clamp(0.6rem, 2cqi, 1.5rem); color: var(--c-fg); line-height: 1.35; }
+  .atn__defs { position: absolute; inline-size: 0; block-size: 0; }
+  .atn .t0 { --k: var(--hue-foundry-packaging); }
+  .atn .t1 { --k: var(--art-metal); }
+  .atn .t2 { --k: var(--hue-ai-accelerators); }
+  .atn .t3 { --k: var(--hue-energy-power); }
+  .atn .t4 { --k: var(--hue-foundation-models); }
+  .atn .t5 { --k: var(--hue-servers-systems); }
+  .atn :is(.t0, .t1, .t2, .t3, .t4, .t5) { --ka: var(--k); --kb: color-mix(in oklab, var(--k) 58%, var(--art-paper)); --kc: color-mix(in oklab, var(--k) 26%, var(--art-paper)); --kd: color-mix(in oklab, var(--k) 62%, var(--art-ink)); }
+  .atn :is(p, ul, ol, li) { max-inline-size: none; margin: 0; padding: 0; line-height: inherit; list-style: none; }
+  :where(.atn) :is(b, strong, i, em, small, span, q, sub) { color: inherit; font-style: normal; text-emphasis: none; -webkit-text-emphasis: none; }
+  .atn .atn__ink { fill: none; stroke: var(--art-ink); stroke-width: 1.4; stroke-linecap: round; }
+  .atn .atn__limb { fill: none; stroke: var(--kd); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  .atn__v { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 0.7rem; block-size: 37rem; }
+  .atn__house { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto; overflow: hidden; border: 0.5rem solid var(--wall); border-block-end-width: 0.7rem; background: color-mix(in oklab, var(--hue-networking-optics) var(--room-tint), var(--room-base)); }
+  .atn__cols { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .atn__set { position: relative; min-block-size: 0; }
+  .atn__panel { position: absolute; inset: 0; display: grid; }
+  .atn__foot { display: grid; align-items: center; min-block-size: 2.6rem; font-size: var(--mid); }
+
+  .atn__watch { grid-template-rows: minmax(0, 1fr) auto; padding-block-start: 0.6rem; }
+  .atn__spot { position: absolute; inset-block-start: 0; inline-size: 26%; block-size: calc(100% + 11rem); inset-inline-start: calc((var(--col) + 0.5) * 16.667% - 13%); }
+  .atn .atn__cone { fill: color-mix(in oklab, var(--art-glow) 26%, var(--room-base)); fill: light-dark(color-mix(in oklab, var(--art-glow) 26%, var(--room-base)), color-mix(in oklab, var(--art-lamp) 17%, transparent)); }
+  .atn__arcs { position: relative; inline-size: 100%; block-size: 100%; min-block-size: 0; }
+  .atn__ask { position: absolute; inset: 0.6rem auto auto 0.8rem; font-size: var(--name); font-weight: 700; }
+  .atn .atn__pull { stroke: var(--art-paper); stroke-width: 2; stroke-dasharray: 1 10; opacity: 0.8; vector-effect: non-scaling-stroke; }
+  .atn__pcts { position: relative; padding-block: 0.15rem 0.35rem; }
+  .atn__pcts li { display: grid; place-content: start center; }
+  .atn__pcts b { padding: 0.05rem 0.5rem; border-radius: var(--radius-pill); background: var(--art-paper); color: var(--art-ink); font-size: clamp(0.78rem, 0.62rem + 0.75cqi, 1.1rem); white-space: nowrap; }
+  .atn__pcts small { margin-inline-end: 0.25em; font-size: 0.8em; font-weight: 500; }
+
+  .atn__cast { position: relative; }
+  .atn__cast li { display: grid; align-content: end; padding-inline: 4%; }
+  .atn__char { display: block; inline-size: 100%; block-size: auto; margin-block-end: -1px; }
+  .atn__tile { display: grid; place-items: center; block-size: 2.7em; padding-block-end: 0.3em; border: 0.28em solid var(--ka); border-block-end: 0; border-radius: 0.3em 0.3em 0 0; background: linear-gradient(var(--kd), var(--kd)) bottom / 100% 0.42em no-repeat var(--art-paper); color: var(--art-ink); font-size: var(--name); font-weight: 700; line-height: 1.1; white-space: nowrap; }
+  .atn .atn__eyes { transform: translateX(var(--look, 0)); }
+  ai-plate[data-step='0'] .atn__cast { --look: 1.6px; }
+  ai-plate[data-step='0'] .atn__cast .t5, ai-plate[data-step='4'] .atn__cast .t3, ai-plate[data-step='8'] .atn__cast .t5 { --look: -1.6px; }
+  ai-plate[data-step='4'] .atn__cast :is(.t0, .t1, .t2) { --look: 1.6px; }
+
+  .atn__cut { grid-template-rows: auto auto minmax(0, 1fr); }
+  .atn__cut svg { display: block; inline-size: 100%; }
+  .atn__paper { display: grid; background: var(--art-paper); }
+  .atn__paper span { display: grid; place-items: center; padding-block: 0.1em; border-block-end: 0.14em solid var(--ka); color: var(--art-ink); font-size: clamp(1.3rem, 5.2cqi, 3.4rem); font-weight: 700; line-height: 1.3; }
+  .atn__paper span + span { border-inline-start: 0.06em dashed var(--art-ink); }
+  .atn__fall { block-size: 100%; }
+
+  .atn__vec { grid-template-rows: auto minmax(0, 1fr); gap: 0.6rem; padding-block-start: 0.7rem; }
+  .atn__scale { display: flex; align-items: center; justify-content: center; gap: 0.3rem; font-size: var(--mid); }
+  .atn__scale i { inline-size: 1.5rem; block-size: 0.9rem; border-radius: 2px; }
+  .atn__vec li { display: grid; justify-items: center; min-block-size: 0; padding-block-end: 0.35rem; }
+  .atn__vec li > div { display: grid; grid-auto-rows: minmax(0, 1fr); gap: 2px; inline-size: min(5.2rem, 78%); padding: 3px; border-radius: 5px; background: var(--wall); }
+  .atn__vec span { display: grid; place-items: center; border-radius: 2px; color: var(--art-ink); font-size: clamp(0.72rem, 0.6rem + 0.5cqi, 0.95rem); font-variant-numeric: tabular-nums; }
+  .atn .v0 { background: var(--art-cold); }
+  .atn .v1 { background: color-mix(in oklab, var(--art-cold) 60%, var(--art-paper)); }
+  .atn .v2 { background: color-mix(in oklab, var(--art-cold) 28%, var(--art-paper)); }
+  .atn .v3 { background: var(--art-paper); }
+  .atn .v4 { background: color-mix(in oklab, var(--art-hot) 28%, var(--art-paper)); }
+  .atn .v5 { background: color-mix(in oklab, var(--art-hot) 60%, var(--art-paper)); }
+  .atn .v6 { background: var(--art-hot); }
+
+  .atn__key { display: grid; place-items: center; background: var(--ka); color: var(--art-ink); font-weight: 700; line-height: 1; }
+  .atn__key--Q { border-radius: 50% 50% 50% 12%; }
+  .atn__key--K { border-radius: 18%; box-shadow: inset 0 0.22em 0 var(--kd); }
+  .atn__key--V { clip-path: polygon(0 0, 72% 0, 100% 28%, 100% 100%, 0 100%); background: var(--kb); }
+  .atn__mini { display: flex; justify-content: center; gap: 6%; padding-block-end: 0.3rem !important; }
+  .atn__mini .atn__key { inline-size: 1.65em; block-size: 1.65em; font-size: clamp(0.7rem, 0.5rem + 0.75cqi, 1rem); }
+
+  .atn__lab { grid-template-rows: auto minmax(0.8rem, 1fr) auto; padding: 0.7rem 0.8rem 0.6rem; }
+  .atn__bar { justify-self: center; display: flex; gap: 2px; padding: 3px; border-radius: 5px; background: var(--wall); font-size: var(--mid); }
+  .atn__bar b { padding: 0.1rem 0.6rem; color: var(--art-paper); }
+  .atn__bar i { display: grid; place-items: center; inline-size: clamp(1.2rem, 4cqi, 2.6rem); border-radius: 2px; color: var(--art-ink); font-style: normal; font-size: 0.85em; }
+  .atn__split, .atn__bus { inline-size: 100%; block-size: 100%; min-block-size: 0; }
+  .atn :is(.atn__pipe, .atn__drop, .atn__save) { fill: none; vector-effect: non-scaling-stroke; }
+  .atn .atn__pipe { stroke: var(--wall); stroke-width: 7; }
+  .atn .atn__drop { stroke: var(--art-glow); stroke-width: 2.4; stroke-dasharray: 6 5; }
+  .atn__cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+  .atn__cards li { display: grid; grid-template-rows: auto auto minmax(0, 1fr); justify-items: center; }
+  .atn__press { display: block; inline-size: min(9rem, 80%); }
+  .atn__cards li > span { margin-block-end: 0.5rem; padding: 0 0.6rem 0.15rem; border-radius: 0 0 5px 5px; background: var(--art-ink); color: var(--art-paper); font-size: var(--mid); white-space: nowrap; }
+  .atn__cards sub { font-size: 0.75em; line-height: 0; }
+  .atn__card { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.8rem; inline-size: 100%; padding: 0.95rem 0.8rem 0.75rem; background: var(--art-paper); color: var(--art-ink); font-size: var(--mid); }
+  .atn__card--Q { border-radius: 1.6rem 1.6rem 1.6rem 0; }
+  .atn__card--K { border-radius: 0.6rem; box-shadow: inset 0 0.5rem 0 var(--ka); }
+  .atn__card--V { clip-path: polygon(0 0, calc(100% - 1.4rem) 0, 100% 1.4rem, 100% 100%, 0 100%); }
+  .atn__card .atn__key { inline-size: 1.7em; block-size: 1.7em; font-size: clamp(1.1rem, 0.6rem + 2cqi, 2rem); }
+  .atn__card :is(strong, span, q) { display: block; }
+  .atn__card q { quotes: '「' '」'; }
+
+  .atn__later { position: absolute; inset: 0 0 calc(var(--name) * 2.7) 66.667%; display: grid; align-content: center; justify-items: center; gap: 0.7rem; }
+  .atn__later > svg { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; }
+  .atn__grid { position: relative; display: grid; grid-template-columns: auto repeat(6, minmax(0, 2.15rem)); gap: 2px; max-inline-size: calc(100% - 0.8rem); align-items: center; padding: 0.6rem 0.7rem 0.7rem; border-radius: var(--radius-m); background: var(--art-paper); color: var(--art-ink); font-size: 0.8rem; }
+  .atn__grid > p { grid-column: 1 / -1; padding: 0 0 0.35rem !important; background: none; color: inherit; font-size: inherit; text-align: center; }
+  .atn__grid b { padding-inline-end: 0.4rem; font-weight: 600; text-align: end; white-space: nowrap; }
+  .atn__grid i { block-size: 0.6rem; background: var(--ka); }
+  .atn__cell { display: grid; place-items: center; block-size: 2rem; background: color-mix(in oklab, var(--k) var(--w), var(--art-paper)); font-weight: 700; }
+  .atn__cell--row { box-shadow: 0 -2px 0 var(--art-ink), 0 2px 0 var(--art-ink); }
+  .atn__cell--hid { background: color-mix(in oklab, var(--hue-networking-optics) 62%, var(--art-ink)); }
+  .atn__later > p { position: relative; padding: 0.15rem 0.8rem; border-radius: var(--radius-pill); background: var(--art-ink); color: var(--art-paper); font-size: var(--mid); font-weight: 700; }
+
+  .atn__heads { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.35rem; background: var(--wall); }
+  .atn__heads > div { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-block-size: 0; padding: 0.5rem 0.7rem 0; background: color-mix(in oklab, var(--k) var(--room-tint), var(--room-base)); }
+  .atn__hd { display: flex; gap: 0.6em; font-size: var(--mid); font-weight: 500; }
+  .atn__hd span { margin-inline-start: auto; }
+  .atn__heads svg { display: block; inline-size: 100%; block-size: 100%; min-block-size: 0; }
+  .atn__row6 b { display: grid; place-items: center; margin-inline: 5%; padding-block: 0.15rem; border-block-start: 0.3rem solid var(--ka); background: var(--art-paper); color: var(--art-ink); font-size: clamp(0.72rem, 0.6rem + 0.5cqi, 0.9rem); white-space: nowrap; }
+
+  .atn__cache { grid-template-rows: auto minmax(0, 1fr); padding-block-start: 0.7rem; }
+  .atn__bus { position: relative; }
+  .atn__cab { position: relative; z-index: 1; margin-inline: 0.6rem; border-radius: 6px; background: color-mix(in oklab, var(--k) 84%, var(--art-ink)); }
+  .atn__cab > p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.8rem; padding: 0.35rem 0.9rem; color: var(--art-paper); font-size: var(--mid); }
+  .atn__cab > p b { font-size: 1.15em; }
+  .atn__cab > p em { margin-inline-start: auto; padding-inline-end: calc(8.3% - 2.4em); color: var(--art-glow); font-style: normal; font-weight: 700; }
+  .atn__cab li { display: grid; justify-items: center; gap: 0.35rem; padding-block: 0.7rem; margin: 0 0.25rem 0.4rem; border-radius: 4px; background: var(--art-night); }
+  .atn__cab .atn__key { inline-size: 2.2em; block-size: 1.8em; font-size: clamp(0.9rem, 0.4rem + 2.2cqi, 1.9rem); }
+  .atn__cab .atn__slot { background: none; outline: 2px dashed var(--art-glow); outline-offset: -2px; }
+  .atn .atn__save { stroke: var(--art-glow); stroke-width: 7; }
+  .atn__say { position: absolute; inset: auto 18% -1.6rem 0; font-size: var(--mid); font-weight: 600; text-align: center; text-wrap: balance; }
+  ai-plate[data-step='8'] .atn__cast li:not(.t5) .atn__mini { visibility: hidden; }
+  ai-plate[data-step='8'] .atn__cast li:not(.t5) .atn__char { opacity: 0.45; }
+
+  .atn__tags { padding-inline: 0.5rem !important; }
+  .atn__tags li { text-align: center; font-variant-numeric: tabular-nums; }
+  .atn__tags b { font-size: 1.1em; }
+  .atn__mix { display: flex; align-items: center; gap: 0.8rem; }
+  .atn__mix p { flex: 1; display: flex; gap: 2px; block-size: 2.2rem; }
+  .atn__mix span { display: grid; place-items: center; background: var(--ka); color: var(--art-ink); font-weight: 700; white-space: nowrap; }
+  .atn__grow p { align-items: end; gap: 0.35rem; }
+  .atn__grow i { flex: 1; background: var(--ka); border-radius: 2px 2px 0 0; }
+
+  .atn .atn__hair { stroke-width: 0.6; }
+  .atn__tower { grid-template-rows: 7.2rem minmax(0, 1fr) minmax(0, 1fr) 2rem minmax(0, 1fr) minmax(0, 1fr) auto; gap: 0; }
+  .atn__row, .atn__roof { display: grid; grid-template-columns: 6.6rem minmax(0, 1fr); min-block-size: 0; }
+  .atn__roof { grid-template-columns: 6.6rem minmax(0, 4fr) minmax(0, 1fr); align-items: end; }
+  .atn__row > :last-child { position: relative; margin-block-start: -1px; min-block-size: 0; border: solid var(--wall); border-width: 0 0.45rem 0.35rem; }
+  .atn__ffn > :last-child { border-block-start-width: 0.35rem; }
+  .atn__ground > :last-child { border-block-end-width: 0.7rem; background: color-mix(in oklab, var(--hue-networking-optics) var(--room-tint), var(--room-base)); }
+  .atn__fname { align-self: center; padding-inline-end: 0.8rem !important; text-align: end; }
+  .atn__fname :is(b, span) { display: block; }
+  .atn__fname b { font-size: var(--mid); }
+  .atn__fname span { font-size: 0.8rem; }
+  .atn__five { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); block-size: 100%; }
+  .atn__five li { position: relative; min-block-size: 0; }
+  .atn__riser { position: absolute; inset: 0 auto 0 calc(14% - 0.35rem); inline-size: 0.7rem; background: linear-gradient(0deg, var(--art-glow) 7px, transparent 7px) 50% 0 / 3px 12px repeat-y var(--art-night); }
+  .atn__add { position: absolute; z-index: 1; inset: 0.3rem auto auto calc(14% - 0.65rem); inline-size: 1.3rem; block-size: 1.3rem; border-radius: 50%; background: linear-gradient(var(--art-ink), var(--art-ink)) center / 0.7rem 2px no-repeat, linear-gradient(var(--art-ink), var(--art-ink)) center / 2px 0.7rem no-repeat, var(--art-glow); }
+  .atn__ffn li { background: color-mix(in oklab, var(--k) calc(var(--room-tint) + 6%), var(--room-base)); }
+  .atn__ffn li + li { box-shadow: inset 0.22rem 0 0 var(--wall); }
+  .atn__ffn li > svg { display: block; position: absolute; inset: 0 0 0 24%; inline-size: 76%; block-size: 100%; }
+  .atn__hall > div { background: color-mix(in oklab, var(--hue-foundation-models) var(--room-tint), var(--room-base)); }
+  .atn__hall svg { position: absolute; inset: auto 0 0; inline-size: 100%; block-size: 92%; }
+  .atn__hall strong { position: absolute; inset: 0.4rem 0.6rem auto auto; display: grid; justify-items: end; font-size: var(--mid); }
+  .atn__hall small { font-size: 0.85em; font-weight: 500; }
+  .atn__hall em { position: absolute; inset: 0.35rem auto auto calc(2.8% + 0.8rem); padding: 0.05rem 0.6rem; border-radius: var(--radius-pill); background: var(--art-glow); color: var(--art-ink); font-size: var(--mid); font-style: normal; font-weight: 600; }
+  ai-plate[data-step='6'] .atn__tower { grid-template-rows: 7.2rem minmax(0, 8fr) minmax(0, 8fr) 1.6rem minmax(0, 10fr) minmax(0, 13fr) auto; }
+  ai-plate[data-step='6'] .atn__riser { background: linear-gradient(0deg, var(--art-ink) 7px, transparent 7px) 50% 0 / 3px 12px repeat-y var(--art-glow); }
+  .atn__many > div { background: repeating-linear-gradient(0deg, var(--wall) 0 0.15rem, transparent 0.15rem 0.5rem), color-mix(in oklab, var(--hue-foundation-models) 34%, var(--room-base)); }
+  .atn__many strong { position: absolute; inset: 0; margin: auto; inline-size: fit-content; block-size: fit-content; padding: 0.05rem 0.8rem; border-radius: var(--radius-pill); background: var(--art-paper); color: var(--art-ink); font-size: var(--mid); }
+  .atn__ground li { display: grid; justify-items: center; align-content: end; padding-inline: 4%; padding-block-start: 0.3rem; }
+  .atn__ground .atn__char, .atn__next .atn__char { inline-size: min(100%, 6.6rem); }
+  .atn__ground .atn__tile, .atn__next .atn__tile { position: relative; inline-size: 100%; block-size: 2.2em; }
+  .atn__odds { align-self: stretch; display: grid; align-content: center; gap: 0.25rem; margin-block-end: 0.6rem !important; padding: 0.4rem 1rem !important; border-radius: var(--radius-m); background: var(--art-night); color: var(--art-paper); font-size: var(--mid); }
+  .atn__odds li { display: flex; align-items: center; gap: 0.6em; }
+  .atn__odds span { inline-size: 3.6em; text-align: end; }
+  .atn__odds i { block-size: 0.95em; background: var(--art-metal); border-radius: 2px; }
+  .atn__odds .atn__win { background: var(--art-glow); }
+  .atn__next { display: grid; justify-items: center; padding-inline: 4%; }
+
+  .atn__moe .atn__house { grid-template-rows: minmax(0, 1fr) 11rem minmax(0, 1fr); }
+  .atn__shops { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.35rem; min-block-size: 0; background: var(--wall); border-block: 0 solid var(--wall); }
+  .atn__shops li { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-block-size: 0; }
+  .atn__shops p { display: flex; justify-content: space-between; padding: 0.15rem 0.6rem; color: var(--art-paper); font-size: var(--mid); }
+  .atn__shops svg { display: block; inline-size: 100%; block-size: 100%; }
+  .atn__open > p:first-child { background: var(--art-glow); color: var(--art-ink); font-weight: 700; }
+  .atn .atn__shut { fill: color-mix(in oklab, var(--art-metal) 62%, var(--art-ink)); }
+  .atn .atn__slat { fill: color-mix(in oklab, var(--art-metal) 36%, var(--art-ink)); }
+  .atn .atn__lamp { fill: color-mix(in oklab, var(--art-glow) 45%, var(--art-paper)); }
+  .atn__shops .atn__load { display: grid; grid-template-columns: 46fr 18fr; justify-content: stretch; gap: 4px; padding: 0.25rem 0.5rem; background: var(--art-night); }
+  .atn__load i { inline-size: calc(var(--n) / 46 * 100%); min-inline-size: 2em; background: var(--art-metal); color: var(--art-ink); font-style: normal; font-size: 0.8rem; line-height: 1.4; font-weight: 700; text-align: center; }
+  .atn__load i + i { inline-size: calc(var(--n) / 18 * 100%); background: var(--art-glow); }
+  ai-plate[data-step='7'] .atn__moe .atn__house { grid-template-rows: minmax(0, 1fr) 9.5rem minmax(0, 1fr); }
+  ai-plate[data-step='7'] .atn__router svg { inline-size: 11.5rem; }
+  .atn__key2 { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.45rem; }
+  .atn__key2 i { inline-size: 1.4rem; block-size: 0.9rem; background: var(--art-metal); border-radius: 2px; }
+  .atn__key2 i + i { margin-inline-start: 0.8rem; background: var(--art-glow); }
+  .atn__key2 span { margin-inline-start: auto; }
+  .atn__yard { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: center; }
+  .atn__wires { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; }
+  .atn .atn__off { fill: none; stroke: var(--art-metal); stroke-width: 3; vector-effect: non-scaling-stroke; }
+  .atn__in, .atn__router, .atn__blend { position: relative; display: grid; justify-items: center; }
+  .atn__in .atn__char { inline-size: 8rem; }
+  .atn__in .atn__tile { inline-size: 8.6rem; block-size: 2.2em; }
+  .atn__router svg { inline-size: 14.5rem; }
+  .atn__router b { padding: 0.1rem 0.7rem; border-radius: 0 0 6px 6px; background: var(--art-ink); color: var(--art-paper); font-size: var(--mid); }
+  .atn__blend p { display: flex; gap: 2px; inline-size: 84%; }
+  .atn__blend > b { padding: 0.1rem 0.7rem 0.15rem; border-radius: 0 0 6px 6px; background: var(--art-ink); color: var(--art-paper); font-size: var(--mid); }
+  .atn__blend span { display: grid; justify-items: center; padding-block: 0.5rem; background: var(--ka); color: var(--art-ink); font-size: var(--mid); }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .atn__drop { animation: plate-flow 1.6s linear infinite; }
+    .atn__riser { animation: atn-rise 1.4s linear infinite; }
+  }
+  @keyframes atn-rise { to { background-position: 50% -36px; } }
+
+  @container plate (max-width: 44rem) {
+    .atn__v { block-size: 33rem; gap: 0.5rem; }
+    .atn__house { border-width: 0.3rem; border-block-end-width: 0.45rem; }
+    .atn__foot { min-block-size: 3.2rem; font-size: 0.8rem; }
+    .atn__arcs { align-self: end; block-size: min(100%, 16.5rem); }
+    .atn__spot { inline-size: 34%; inset-inline-start: calc((var(--col) + 0.5) * 16.667% - 17%); }
+    .atn__pcts b { padding-inline: 0.3rem; }
+    .atn__pcts small { display: block; margin: 0; font-size: 0.7rem; line-height: 1.1; text-align: center; }
+    .atn__pcts b { border-radius: 0.7rem; }
+    .atn__tile { border-width: 0.2em; border-block-end: 0; padding-block-end: 0.35em; }
+    .atn__cast li { padding-inline: 3%; }
+    .atn__vec li > div { inline-size: 84%; }
+    .atn__lab { padding: 0.5rem 0.3rem 0.4rem; }
+    .atn__bar b { padding-inline: 0.35rem; }
+    .atn__bar i { inline-size: 1.4rem; font-size: 0.7rem; }
+    .atn__cards { gap: 0.3rem; }
+    .atn__cards li > span { padding-inline: 0.3rem; font-size: 0.7rem; }
+    .atn__cards sub { font-size: 1em; }
+    .atn__press { inline-size: 92%; }
+    .atn__card { grid-template-columns: 1fr; align-content: start; justify-items: center; gap: 0.35rem; min-block-size: 9.2rem; padding: 0.9rem 0.25rem 0.4rem; font-size: 0.77rem; text-align: center; }
+    .atn__card--Q { border-radius: 1rem 1rem 1rem 0; }
+    .atn__mini { gap: 1px; }
+    .atn__mini .atn__key { inline-size: 1.3em; }
+    .atn__later { inset-inline-start: 0; align-content: start; justify-items: stretch; }
+    .atn__later > svg { inset-inline-start: 66.667%; inline-size: 33.333%; }
+    .atn__grid { max-inline-size: none; grid-template-columns: auto repeat(6, minmax(0, 1fr)); margin: 2.1rem 0.4rem 0; padding: 0.35rem 0.4rem 0.4rem; font-size: 0.75rem; }
+    .atn__grid > p { padding-block-end: 0.15rem !important; }
+    .atn__grid i { block-size: 0.4rem; }
+    .atn__cell { block-size: 1.15rem; }
+    .atn__later > p { position: absolute; inset: auto 0.45rem 2.6rem auto; inline-size: 5.6em; padding-inline: 0.2rem; border-radius: 0.5rem; text-align: center; }
+    ai-plate[data-step='4'] .atn__arcs { block-size: calc(100% - 12.6rem); }
+    .atn__heads { grid-template-columns: minmax(0, 1fr); gap: 0.22rem; }
+    .atn__heads > div { padding: 0.2rem 0.4rem 0; }
+    .atn__row6 b { border-block-start-width: 0.2rem; padding-block: 0.05rem; }
+    .atn__mix { flex-direction: column; align-items: stretch; gap: 0.2rem; }
+    .atn__mix p { flex: none; block-size: 1.7rem; }
+    .atn__cab { margin-inline: 0.2rem; }
+    .atn__cab > p { padding-inline: 0.4rem; }
+    .atn__cab > p em { padding: 0; }
+    .atn__cab li { margin-inline: 0.1rem; }
+    .atn__cab .atn__key { inline-size: 2em; block-size: 2.1em; font-size: 1.3rem; }
+    .atn__tags small { display: block; font-size: 0.72rem; }
+
+    .atn__row, .atn__roof { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+    .atn__roof { grid-template-columns: minmax(0, 1fr) 5rem; align-items: end; }
+    .atn__roof .atn__fname { grid-column: 1 / -1; background: none; color: inherit; padding-block-end: 0.2rem !important; }
+    .atn__fname { display: flex; align-items: center; gap: 0.5rem; block-size: 1.25rem; padding: 0 0.5rem !important; background: var(--wall); color: var(--art-paper); text-align: start; }
+    .atn__fname span { font-size: 0.75rem; }
+    .atn__many .atn__fname { display: none; }
+    .atn__hall strong { inset: -1.25rem 0.4rem auto auto; display: flex; align-items: center; gap: 0.4rem; block-size: 1.25rem; color: var(--art-paper); }
+    .atn__hall strong small { font-size: 0.75rem; }
+    .atn__hall strong:has(+ em) small { display: none; }
+    .atn__hall em { inset: -1.15rem 4rem auto auto; padding-block: 0; font-size: 0.72rem; line-height: 1.45; }
+    .atn__tower { gap: 0; }
+    .atn__tower, ai-plate[data-step='6'] .atn__tower { grid-template-rows: 7rem minmax(0, 1fr) minmax(0, 1fr) 1.5rem minmax(0, 1fr) minmax(0, 1fr) auto; }
+    .atn__row > :last-child { border-inline-width: 0.3rem; border-block-end-width: 0; }
+    .atn__ffn > :last-child { border-block-start-width: 0; }
+    .atn__many { grid-template-rows: minmax(0, 1fr); }
+    .atn__ground > :last-child { border-block-end-width: 0.45rem; }
+    .atn__riser { inline-size: 0.5rem; inset-inline-start: calc(14% - 0.25rem); }
+    .atn__add { inline-size: 0.95rem; block-size: 0.95rem; inset-inline-start: calc(14% - 0.475rem); background-size: 0.55rem 2px, 2px 0.55rem, auto; }
+    .atn__ffn li { overflow: hidden; }
+    .atn__ffn li > svg { inset-inline-start: 22%; inline-size: 7rem; }
+    .atn__odds { margin-block-end: 0 !important; padding: 0.3rem 0.4rem !important; border-end-start-radius: 0; border-end-end-radius: 0; }
+    .atn__ground .atn__char, .atn__next .atn__char { inline-size: 4rem; }
+
+    .atn__moe .atn__house, ai-plate[data-step='7'] .atn__moe .atn__house { grid-template-rows: 8rem minmax(0, 1fr) 8rem; }
+    ai-plate[data-step='7'] .atn__moe .atn__house { grid-template-rows: 9.6rem minmax(0, 1fr) 9.6rem; }
+    .atn__shops { gap: 0.2rem; }
+    .atn__shops p { padding-inline: 0.25rem; font-size: 0.72rem; }
+    .atn__shops .atn__load { grid-template-columns: 1fr; gap: 2px; padding: 0.2rem; }
+    .atn__load i + i { inline-size: calc(var(--n) / 46 * 100%); }
+    .atn__yard { grid-template-columns: 5rem minmax(0, 1fr) 5.4rem; padding-inline: 0.3rem; }
+    .atn__in .atn__char { inline-size: 4.6rem; }
+    .atn__in .atn__tile { inline-size: 4.6rem; }
+    .atn__router svg, ai-plate[data-step='7'] .atn__router svg { inline-size: 8.4rem; }
+    .atn__blend p { flex-direction: column; inline-size: 100%; }
+    .atn__blend span { grid-auto-flow: column; justify-content: center; gap: 0.3rem; padding-block: 0.25rem; }
+    .atn__key2 span { margin: 0; }
+  }
+}
+</style>

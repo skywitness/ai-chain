@@ -1,0 +1,300 @@
+---
+/**
+ * 技術路線圖 2024–2031 (/trends/): a building under construction in section. The floors are the four kinds of trend, one
+ * block is one milestone. Up to the lift shaft (現在) it is built; beyond it the rooms are still a plan: hollow blocks are
+ * announced, dashed blocks are guesses. Flags name hand-picked milestones and link to their trends.
+ * Steps follow meta.json: 總覽, 四條軌道 (what each lane covers), 已發生 (count per quarter), 現在與預期, 遠期推測.
+ * Data: buildTrendsSceneData() from the page, or the trend articles themselves when it is missing.
+ * Geometry: ../roadmap-tunnel.ts. Phones get a tall version: time runs downwards, one storey per year.
+ */
+import { withBase } from '../../../lib/paths';
+import { cloud, crane, EMBLEM, H, roadmapData, tall, TW, W, wide, type Flag } from '../roadmap-tunnel';
+import { person, r } from '../draw';
+import type { PlateArtProps } from '../registry';
+
+type Props = PlateArtProps;
+const data = await roadmapData(Astro.props.data);
+const d = wide(data);
+const t = tall(data);
+const { now, counts } = data;
+const o = (n: number) => Math.round(n * 10) / 10;
+const LEGEND = [
+  { id: 'done', label: '已發生', n: counts.done, on: '1 2' },
+  { id: 'expected', label: '預期', n: counts.expected, on: '1 3' },
+  { id: 'speculative', label: '推測', n: counts.speculative, on: '1 4' },
+] as const;
+const right = d.fx;
+/** The lift stops at today; a site worker rides in it. */
+const CAB = r(-16, -50, 32, 50, 'g', 3) + r(-12, -45, 24, 41, 'p', 1.5) + person(0, -4, { top: 'a', skin: 2, hair: 2, arm: 'down' });
+const FOREMAN = person(0, 0, { top: 'a', skin: 1, hair: 1, arm: 'up' });
+/** Swallow-tailed flag at the top of its pole. */
+const cloth = (k: Flag) => (k.left ? 'M0 1h-17l5 5.500l-5 5.500h17z' : 'M0 1h17l-5 5.500l5 5.500h-17z');
+---
+
+<div class="rt">
+  <svg class="art rt__wide" viewBox={`0 0 ${W} ${H}`} style={`--k:var(--hue-servers-systems);--s:${o(d.u - 3)}`} role="group" aria-label={`2024 到 2031 年的路線圖：硬體、軟體、市場、政策四層樓，一塊磚是一個里程碑。已發生 ${counts.done} 則、預期 ${counts.expected} 則、推測 ${counts.speculative} 則`}>
+    <g aria-hidden="true">
+      <Fragment set:html={cloud(1068, 30, 1.25) + cloud(516, 40, 0.8)} />
+      <rect class="rt-ground" x="0" y={d.bottom} width={W} height={H - d.bottom}></rect>
+      {/* the part that stands */}
+      <rect class="wall" x="20" y={d.top - 8} width={d.fx - 20} height={d.bottom - d.top + 8} rx="2"></rect>
+      {/* the part on the drawing board */}
+      <g data-on="1 3 4">
+        {d.rows.map((l) => <rect class="rt-plan" style={`--k:${l.color}`} x={right} y={l.y0} width={1180 - right} height={d.laneH - 8} />)}
+        <path class="rt-grid" d={d.ahead.map((a) => `M${o(a.edge)} ${d.top}V${d.bottom - 8}`).join('')}></path>
+        <path class="rt-deck" d={d.rows.map((l) => `M${right} ${l.floor}H1180v8H${right}`).join('')}></path>
+        <g transform={`translate(${d.shaft - 13} ${d.top - 8}) scale(1.15)`} class="air" style="--k:var(--hue-foundry-packaging)" set:html={FOREMAN} />
+        <Fragment set:html={crane(d.shaft + 25, d.top - 8, 420, Math.round(d.ahead[2]?.edge ?? 980))} />
+      </g>
+      {/* lift shaft: now */}
+      <rect class="night" x={d.shaft + 6} y={d.top} width="38" height={d.bottom - d.top - 8}></rect>
+      <path class="flow rt-rail" d={`M${d.shaft + 25} ${d.top + 66}V${d.bottom - 10}`}></path>
+      <g transform={`translate(${d.shaft + 25} ${d.top + 2 * d.laneH - 8})`} style="--k:var(--hue-foundry-packaging)" set:html={CAB}></g>
+    </g>
+
+    {
+      d.rows.map((l) => (
+        <g style={`--k:${l.color}`}>
+          <a class="rt__lane" href={withBase(`/trends/#cat-${l.id}`)} data-hotspot={`lane-${l.id}`} aria-label={`${l.label}：${l.trends} 個趨勢、${l.total} 則里程碑`}>
+            <rect class="room" x="28" y={l.y0} width="122" height={d.laneH - 8} />
+            <text class="rt__name" x="40" y={l.y0 + 29}>{l.label}</text>
+            <g transform={`translate(89 ${l.floor})`} aria-hidden="true"><g id={`rt-${l.id}`} class="art" set:html={EMBLEM[l.id]} /></g>
+          </a>
+          <rect class="room" x="154" y={l.y0} width={d.pw} height={d.laneH - 8} aria-hidden="true" />
+          <g data-on="1 2" aria-hidden="true">
+            <path class="rt-done" style={`--u:${o(d.u - 1.5)}`} d={l.done} />
+            <path class="rt-done rt-lit" style={`--u:${o(d.u - 1.5)}`} d={l.lit} data-show="0 2 3 4" />
+            <g data-show="2">{l.numbers.map((n) => <text class="rt__n" x={n.x} y={n.y}>{n.n}</text>)}</g>
+          </g>
+          <path class="rt-new" d={l.expected} data-on="1 3" aria-hidden="true" />
+          <path class="rt-guess" d={l.guesses} data-on="1 4" aria-hidden="true" />
+          <g data-show="1">
+            <text class="rt__topics" x="168" y={l.y0 + 26}>{l.topics}</text>
+            <text class="rt__big" x={right + 14} y={l.y0 + 36}>{l.total}<tspan class="rt__unit" dx="6">則里程碑，來自 {l.trends} 個趨勢</tspan></text>
+          </g>
+          {l.flags.map((k) => (
+            <a class={`rt__flag is-${k.status}${k.left ? ' is-left' : ''}`} href={withBase(k.href)} data-show={k.show}>
+              <g transform={`translate(${o(k.x)} ${k.y})`}>
+                <rect class="hit" x={k.left ? -Math.round(k.w) : 0} y="-2" width={Math.round(k.w)} height="38" rx="4" />
+                <path class="pole" d={`M0 0V${o(k.top - k.y)}`} />
+                <path class="cloth" d={cloth(k)} />
+                <text x={k.left ? -22 : 22} y="13">{k.name}<tspan class="rt__when" x={k.left ? -22 : 22} dy="18">{k.when}</tspan></text>
+              </g>
+            </a>
+          ))}
+        </g>
+      ))
+    }
+
+    <g data-on="1 2">
+      {
+        d.signs.map((s) => (
+          <g>
+            <path class="sn" d={`M${o(s.x - 34)} ${d.top - 8}v-14M${o(s.x + 34)} ${d.top - 8}v-14`} />
+            <rect class="p" x={o(s.x - (s.wide ? 60 : 34))} y={d.top - 48} width={s.wide ? 120 : 68} height="30" rx="4" />
+            <text class="rt__year on-paper" x={o(s.x - (s.wide ? 49 : 0))} y={d.top - 26} style={s.wide ? undefined : 'text-anchor:middle'}>{s.y}{s.wide && <tspan class="rt__count" dx="9">{s.n} 則</tspan>}</text>
+          </g>
+        ))
+      }
+    </g>
+    <g data-on="1 3 4">
+      {
+        d.ahead.map((a) => (
+          <>
+            <text class="rt__year" x={o(a.x)} y={d.top - 26} style="text-anchor:middle">{a.y}</text>
+            <text class="rt__count" x={o(a.x)} y={d.top - 8} data-show="0 1 2">{a.n} 則</text>
+            <text class="rt__count" x={o(a.x)} y={d.top - 8} data-show="3">{a.e} 則</text>
+            <text class="rt__count" x={o(a.x)} y={d.top - 8} data-show="4">{a.s} 則</text>
+          </>
+        ))
+      }
+      <text class="rt__count" x={o(d.fx + d.rest / 2 + 3)} y={d.top - 8} data-show="0 1 2 3">年底前</text>
+    </g>
+
+    <g data-hotspot="now">
+      <rect class="g" x={d.shaft - 3} y={d.top - 12} width="56" height="26" rx="13"></rect>
+      <text class="rt__now" x={d.shaft + 25} y={d.top + 6}>現在</text>
+      <text class="rt__date" x={d.shaft + 25} y={d.top + 34}>{now.y}</text>
+      <text class="rt__date" x={d.shaft + 25} y={d.top + 52}>{now.m} 月</text>
+    </g>
+
+    {
+      LEGEND.map((s, i) => (
+        <g transform={`translate(${28 + [0, 150, 280][i]!} 18)`} data-on={s.on} data-hotspot={`status-${s.id}`}>
+          <rect class={{ done: 'a', expected: 'rt-new', speculative: 'rt-guess' }[s.id]} style="--k:var(--c-fg);--s:7.5" x="1" y="1" width="15" height="15" rx="1.5" />
+          <text class="rt__key" x="24" y="14">{s.label}<tspan class="rt__count" dx="6">{s.n} 則</tspan></text>
+        </g>
+      ))
+    }
+    <text class="rt__scale" x={o(154 + d.pw / 2)} y={d.bottom + 21} data-on="1 2">一欄是一季</text>
+    <text class="rt__scale" x={o((d.fx + 1180) / 2)} y={d.bottom + 21} data-on="1 3 4">一欄是一年</text>
+  </svg>
+
+  <div class="rt__tall">
+    <ul class="rt__legend" role="list">
+      {LEGEND.map((s) => (
+        <li data-on={s.on}>
+          <svg class="art" viewBox="0 0 17 17" aria-hidden="true" style="--k:var(--c-fg);--s:7"><rect class={{ done: 'a', expected: 'rt-new', speculative: 'rt-guess' }[s.id]} x="1.500" y="1.500" width="14" height="14" rx="1.500" /></svg>
+          {s.label} {s.n}
+        </li>
+      ))}
+    </ul>
+    <ol class="rt__years" role="list">
+      <li class="rt__heads">
+        <ul role="list">{data.lanes.map((l) => <li style={`--k:${l.color}`}><a href={withBase(`/trends/#cat-${l.id}`)}>{l.label}</a></li>)}</ul>
+        <span class="rt__hint">一塊磚是一個里程碑</span>
+      </li>
+      <li class="rt__cards" data-show="1">
+        <ul role="list">
+          {data.lanes.map((l) => (
+            <li style={`--k:${l.color}`}>
+              <svg class="art" viewBox="-56 -88 112 88" aria-hidden="true"><use href={`#rt-${l.id}`} /></svg>
+              <p><b>{l.label}</b> {l.total} 則</p>
+              <p>{l.topics}</p>
+            </li>
+          ))}
+        </ul>
+      </li>
+      {
+        t.years.map((y, i) => (
+          <>
+            {y.kind === 'next' && t.years[i - 1]?.kind === 'past' && (
+              <li class="rt__line"><b>現在</b><span>{now.y} 年 {now.m} 月</span></li>
+            )}
+            <li class:list={['rt__storey', `is-${y.kind}`]} data-on={y.kind === 'past' ? '1 2' : '1 3 4'}>
+              <div>
+                <p><b>{y.title}</b> {y.n} 則</p>
+                <svg class="art" viewBox={`0 0 ${TW} ${y.h}`} style={`--s:${o(t.u - 2.2)}`} aria-hidden="true">
+                  {data.lanes.map((l, j) => (
+                    <g style={`--k:${l.color}`}>
+                      <rect class={y.kind === 'past' ? 'room' : 'rt-plan'} x={j * t.lw} y="0" width={t.lw} height={y.h} />
+                      {y.paths[j]!.done && <path class="rt-done" style={`--u:${o(t.u - 1)};--gap:1`} d={y.paths[j]!.done} />}
+                      {y.paths[j]!.expected && <path class="rt-new" d={y.paths[j]!.expected} data-on="1 3" />}
+                      {y.paths[j]!.guesses && <path class="rt-guess" d={y.paths[j]!.guesses} data-on="1 4" />}
+                    </g>
+                  ))}
+                </svg>
+              </div>
+              <ul class="rt__list" role="list">
+                {y.flags.map((p) => (
+                  <li data-on={p.k.status === 'done' ? '1 2' : p.k.status === 'expected' ? '1 3' : '1 4'}>
+                    <a class={`is-${p.k.status}`} href={withBase(p.k.href)} style={`--k:${p.color}`}>
+                      <svg class="art" viewBox="0 0 18 20" aria-hidden="true"><path class="pole" d="M2 1V19" /><path class="cloth" d="M2 2h14l-4 4.500l4 4.500h-14z" /></svg>
+                      <span>{p.name}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </li>
+          </>
+        ))
+      }
+    </ol>
+  </div>
+</div>
+
+<style is:inline>
+  .rt { --wall: color-mix(in oklab, var(--art-ink) 86%, var(--art-paper)); overflow: hidden; border-radius: var(--radius-l); background: var(--plate-bg); }
+  .rt :is(.air .n, .rt-iron) { fill: color-mix(in oklab, var(--art-ink) calc((24% - var(--room-tint)) * 14), var(--art-metal)); } /* ink by day, metal against the night sky */
+  .rt__wide { display: block; inline-size: 100%; block-size: auto; }
+  .rt__tall { display: none; }
+  .rt .wall { fill: var(--wall); }
+  .rt .room { fill: color-mix(in oklab, var(--k) var(--room-tint), var(--room-base)); }
+  .rt .rt-ground { fill: var(--map-land); }
+  .rt .rt-plan { fill: color-mix(in oklab, var(--k) calc(var(--room-tint) * 0.42), var(--room-base)); }
+  .rt .rt-grid { fill: none; stroke: color-mix(in oklab, var(--art-metal) 70%, var(--plate-bg)); stroke-width: 1.2; stroke-dasharray: 3 5; }
+  .rt .rt-deck { fill: var(--plate-bg); stroke: var(--art-metal); stroke-width: 1.4; stroke-dasharray: 7 4; }
+  .rt .rt-rail { stroke-width: 5; stroke-linecap: butt; stroke-dasharray: 11 11; }
+  .rt .rt-done { fill: none; stroke: var(--ka); stroke-width: calc(var(--u) * 1px); stroke-dasharray: calc(var(--u) * 1px) calc(var(--gap, 1.5) * 1px); }
+  .rt .rt-lit { stroke: var(--art-glow); }
+  .rt .rt-new { fill: var(--room-base); stroke: var(--ka); stroke-width: 1.7; }
+  .rt .rt-guess { fill: none; stroke: var(--ka); stroke-width: 1.7; stroke-dasharray: calc(var(--s) * 0.56px) calc(var(--s) * 0.44px); stroke-dashoffset: calc(var(--s) * 0.28px); } /* only the corners of a block of side --s */
+  .rt .rt-beam { fill: none; stroke: var(--art-glow); stroke-width: 4; stroke-linejoin: round; }
+  .rt .rt-web { fill: none; stroke: color-mix(in oklab, var(--c-fg) 80%, var(--art-metal)); stroke-width: 1.4; stroke-linejoin: round; }
+
+  .rt text { fill: var(--c-fg); font-size: 15.5px; font-weight: 700; }
+  .rt .rt__name { font-size: 21px; }
+  .rt .rt__year { font-size: 19px; font-variant-numeric: tabular-nums; }
+  .rt :is(.rt__count, .rt__when, .rt__scale, .rt__unit) { font-size: 15px; font-weight: 500; }
+  .rt :is(.rt__when, .rt__count, .rt__scale) { fill: var(--c-fg-muted); }
+  .rt text:is(.rt__count, .rt__scale, .rt__n, .rt__now, .rt__date) { text-anchor: middle; }
+  .rt .on-paper, .rt .on-paper tspan, .rt .rt__now { fill: var(--art-ink); }
+  .rt .rt__date { fill: var(--art-paper); font-size: 15px; font-variant-numeric: tabular-nums; }
+  .rt .rt__n { font-size: 15px; }
+  .rt .rt__topics { font-size: 18px; }
+  .rt .rt__big { font-size: 32px; }
+  .rt .rt__unit { font-size: 15.5px; }
+  .rt .is-left text { text-anchor: end; }
+
+  .rt a { color: var(--c-fg); text-decoration: none; }
+  .rt .hit { fill: transparent; }
+  .rt__flag text { paint-order: stroke; stroke: var(--bg); stroke-width: 5px; stroke-linejoin: round; }
+  .rt__flag { --bg: color-mix(in oklab, var(--k) calc(var(--room-tint) * 0.42), var(--room-base)); }
+  .rt__flag.is-done { --bg: color-mix(in oklab, var(--k) var(--room-tint), var(--room-base)); }
+  .rt .pole { fill: none; stroke: var(--c-fg); stroke-width: 1.7; stroke-linecap: round; }
+  .rt .cloth { fill: var(--ka); stroke: var(--ka); stroke-width: 1.5; stroke-linejoin: round; }
+  .rt .is-expected .cloth { fill: var(--room-base); }
+  .rt .is-speculative .cloth { fill: none; stroke-dasharray: 2.600 2; }
+  .rt .is-speculative .pole { stroke-dasharray: 3 3; }
+  .rt__wide a:is(:hover, :focus-visible) text { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.2em; }
+  .rt__wide a:focus-visible { outline: none; }
+  .rt__flag:focus-visible text { stroke: none; }
+  .rt__wide a:focus-visible :is(.hit, .room) { stroke: var(--c-focus); stroke-width: 3; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .rt .rt-load { animation: rt-sway 5s ease-in-out infinite alternate; }
+  }
+  @keyframes rt-sway { from { transform: rotate(-4deg); } to { transform: rotate(4deg); } }
+
+  @container plate (max-width: 60rem) {
+    .rt__wide { display: none; }
+    .rt__tall { --col: clamp(8.4rem, 42.6cqi, 15rem); display: block; padding: 0.9rem 0.8rem 1.1rem; }
+    .rt__tall ul, .rt__tall ol { margin: 0; padding: 0; list-style: none; }
+    .rt__legend { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; font-size: 0.85rem; font-weight: 600; }
+    .rt__legend li { display: inline-flex; align-items: center; gap: 0.4rem; }
+    .rt__legend svg { inline-size: 1rem; }
+    .rt__years > li { display: grid; grid-template-columns: var(--col) minmax(0, 1fr); column-gap: 0.6rem; }
+    .rt__heads { align-items: end; padding-block: 0.8rem 0.35rem; }
+    .rt__heads ul { display: grid; grid-template-columns: repeat(4, 1fr); border-inline: 3px solid transparent; }
+    .rt__heads a { display: block; font-size: 0.85rem; font-weight: 700; text-align: center; }
+    .rt__hint { font-size: 0.78rem; color: var(--c-fg-muted); }
+    .rt__storey > div { border-inline: 3px solid var(--wall); }
+    .rt__storey svg { display: block; inline-size: 100%; block-size: auto; }
+    .rt__storey p { margin: 0; padding: 0.15rem 0.35rem; background: var(--wall); color: var(--art-paper); font-size: 0.76rem; line-height: 1.5; }
+    .rt__storey p b { font-size: 1rem; }
+    .rt__storey.is-next > div { border: 1.5px dashed var(--art-metal); border-block-start: 0; }
+    .rt__storey.is-next p { background: none; color: var(--c-fg); }
+    .rt__line { align-items: center; margin-block: 0.2rem; padding: 0.3rem 0.6rem; border-radius: var(--radius-pill); background: var(--art-night); color: var(--art-paper); font-size: 0.85rem; }
+    .rt__line b { justify-self: start; padding: 0.1rem 0.7rem; border-radius: var(--radius-pill); background: var(--art-glow); color: #201600; }
+    .rt__list { display: grid; align-content: start; gap: 0.45rem; padding-block: 0.25rem 0.7rem !important; }
+    .rt__list a { display: grid; grid-template-columns: 1.05rem minmax(0, 1fr); gap: 0.35rem; font-size: 0.85rem; font-weight: 600; line-height: 1.35; text-wrap: balance; }
+    ai-plate[data-step='1'] .rt__list { visibility: hidden; }
+    .rt__years { position: relative; }
+    .rt__years > .rt__cards { display: block; position: absolute; inset-block-start: 2.6rem; inset-inline: calc(var(--col) + 0.6rem) 0; }
+    ai-plate:not([data-step='1']) .rt__cards { display: none; }
+    .rt__cards ul { display: grid; gap: 0.5rem; }
+    .rt__cards li { display: grid; grid-template-columns: 4.2rem minmax(0, 1fr); column-gap: 0.6rem; align-items: center; min-block-size: 7rem; }
+    .rt__cards svg { grid-row: span 2; inline-size: 100%; }
+    .rt__cards p { margin: 0; font-size: 0.78rem; line-height: 1.5; }
+    .rt__cards p + p { align-self: start; }
+    .rt__cards p:first-of-type { align-self: end; color: var(--c-fg-muted); }
+    .rt__cards b { font-size: 1rem; color: var(--c-fg); }
+    .rt__list a:focus-visible, .rt__heads a:focus-visible { outline: 3px solid var(--c-focus); outline-offset: 2px; border-radius: 0.25rem; }
+  }
+  @container plate (min-width: 34rem) and (max-width: 60rem) {
+    .rt__legend, .rt__heads a, .rt__line, .rt__storey p { font-size: 1rem; }
+    .rt__hint { font-size: 0.9rem; }
+    .rt__storey p b { font-size: 1.35rem; }
+    .rt__years > li { column-gap: 1.5rem; }
+    .rt__list { gap: 0.7rem; }
+    .rt__list a { grid-template-columns: 1.4rem minmax(0, 1fr); gap: 0.6rem; font-size: 1.1rem; }
+    .rt__years > .rt__cards { inset-inline-start: calc(var(--col) + 1.5rem); }
+    .rt__cards li { grid-template-columns: 8rem minmax(0, 1fr); column-gap: 1.2rem; min-block-size: 9.5rem; }
+    .rt__cards p { font-size: 0.95rem; }
+    .rt__cards b { font-size: 1.3rem; }
+  }
+  @container plate (max-width: 20rem) {
+    .rt__hint, .rt__cards svg { display: none; }
+    .rt__cards li { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>

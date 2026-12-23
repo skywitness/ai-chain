@@ -1,0 +1,80 @@
+---
+/**
+ * Three-step gauge with its word: rising bars for 影響, a filling row of beads for 信心. The word is always there, so the
+ * gauge itself is decorative. The colour comes from --k of the surrounding trend.
+ *   <Meter kind="impact" level="high" />   <Meter kind="confidence" level="medium" size="l" />
+ */
+import { CONFIDENCE_META, IMPACT_META, type Level3 } from './trend-meta';
+
+interface Props {
+  kind: 'impact' | 'confidence';
+  level: Level3;
+  /** l = the large gauge of an article's 「趨勢速覽」, without the leading word */
+  size?: 'm' | 'l' | undefined;
+  class?: string | undefined;
+}
+const { kind, level, size = 'm', class: className } = Astro.props;
+const meta = kind === 'impact' ? IMPACT_META[level] : CONFIDENCE_META[level];
+const on = 4 - meta.order;
+---
+
+<span class:list={['mt', `mt--${kind}`, `mt--${size}`, className]} title={kind === 'confidence' ? CONFIDENCE_META[level].hint : undefined}>
+  {size === 'm' && <span class="mt__l">{kind === 'impact' ? '影響' : '信心'}</span>}
+  <span class="mt__g" aria-hidden="true">{[1, 2, 3].map((i) => <i class:list={{ on: i <= on }} />)}</span>
+  <b>{meta.label}</b>
+</span>
+
+<style>
+  .mt {
+    --u: 0.36rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5em;
+    font-size: var(--fs-s);
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+  .mt--l {
+    --u: 0.62rem;
+    gap: 0.45em;
+    font-size: var(--fs-2xl);
+    line-height: 1.15;
+  }
+  .mt__l {
+    color: var(--c-fg-muted);
+  }
+  .mt__g {
+    display: inline-flex;
+    align-items: flex-end;
+    gap: calc(var(--u) / 2);
+  }
+  .mt__g i {
+    inline-size: calc(var(--u) * 1.6);
+    block-size: calc(var(--u) * 1.6);
+    border-radius: 50%;
+    background: color-mix(in oklab, var(--c-fg) 16%, transparent);
+  }
+  .mt--impact .mt__g i {
+    inline-size: var(--u);
+    block-size: calc(var(--u) * 1.1);
+    border-radius: 1.5px;
+  }
+  .mt--impact .mt__g i:nth-child(2) {
+    block-size: calc(var(--u) * 2);
+  }
+  .mt--impact .mt__g i:nth-child(3) {
+    block-size: calc(var(--u) * 2.9);
+  }
+  .mt__g i.on {
+    background: var(--k, var(--c-accent));
+  }
+  @media (forced-colors: active) {
+    .mt__g i {
+      border: 1px solid CanvasText;
+    }
+    .mt__g i.on {
+      forced-color-adjust: none;
+      background: CanvasText;
+    }
+  }
+</style>

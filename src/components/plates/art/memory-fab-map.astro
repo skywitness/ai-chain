@@ -1,0 +1,340 @@
+---
+/**
+ * 全球記憶體產能地圖 (scene id memory-fab-map): one small building per fab, coloured by product, drawn by status.
+ * Steps follow meta.json: 總覽, 韓國重鎮 (close-up, storeys = capacity), HBM 擴產 (only the fabs that grow, HBM on yellow),
+ * NAND 版圖 (NAND fabs with their capacity), 中國自主 (two towers: 自主 and 外資). Data and geometry: ../memory-fab-map.ts
+ */
+import {
+  BRACKETS,
+  buildFabMap,
+  DEFS,
+  drawSite,
+  EAST,
+  FAMILIES,
+  H,
+  HAN,
+  HUE_CSS,
+  IH,
+  IW,
+  KR_LAND,
+  KR_VIEW,
+  SEA_LAND,
+  siteCaps,
+  siteCo,
+  STOREY,
+  TH,
+  TW,
+  UH,
+  UK_LAND,
+  US_LAND,
+  W,
+} from '../memory-fab-map';
+import type { PlateArtProps } from '../registry';
+
+type Props = PlateArtProps;
+const m = buildFabMap(Astro.props.data);
+const { count } = m;
+const NAMES: [string, string, number, number][] = [
+  ['KR', '韓國', 468, 32],
+  ['CN', '中國', 84, 168],
+  ['TW', '台灣', 350, 448],
+  ['JP', '日本', 716, 208],
+];
+const insets = [
+  { name: '美國', n: count.by('US'), land: US_LAND, sites: m.usa },
+  { name: '東南亞與印度', n: m.south.reduce((a, s) => a + s.fabs.length, 0), land: SEA_LAND, sites: m.south },
+  { name: '英國', n: count.by('GB'), land: UK_LAND, sites: m.britain, h: UH, y: 38 },
+].filter((p) => p.n);
+const share = Math.round((100 * count.east) / count.all);
+---
+
+<div class="mf">
+  <div class="mf__views">
+    <div class="mf__east">
+      <svg class="art mf__map" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`東亞地圖，一棟小廠房是一座記憶體廠：韓國 ${count.by('KR')} 座、中國 ${count.by('CN')} 座、台灣 ${count.by('TW')} 座、日本 ${count.by('JP')} 座`}>
+        <defs set:html={DEFS} />
+        <path class="mf-land mf-land--far" d={EAST.others}></path>
+        <path class="mf-land" d={EAST.makers} data-on="0 2 3"></path>
+        <path class="mf-land" d={EAST.china}></path>
+        <path class="mf-lead" d={BRACKETS} data-on="0 2 3"></path>
+        {m.sites.map((s) => s.lead && <path class="mf-lead" d={s.lead} data-on={s.on} />)}
+        <Fragment set:html={m.sites.map(drawSite).join('')} />
+        {
+          m.sites.map((s) => (
+            <g class:list={['mf-tag', { 'mf-tag--minor': !siteCaps(s).some((c) => /\d/.test(c.text)) }]} transform={`translate(${s.x + s.w / 2} ${s.y})`} data-on={s.on}>
+              <text class="mf-city" y="17">
+                {s.name}
+              </text>
+              {siteCaps(s).map(({ on, text, y }) => (
+                <text class:list={['mf-cap', { 'mf-cap--no': text === '未公開' }]} y={y} data-show={on}>
+                  {text}
+                </text>
+              ))}
+              {s.on.includes('4') && (
+                <text class="mf-co" y="32" data-show="4">
+                  {siteCo(s)}
+                </text>
+              )}
+            </g>
+          ))
+        }
+        {
+          NAMES.map(([c, name, x, y]) => (
+            <text class={`mf-country mf-${c}`} x={x} y={y} data-show="0 2">
+              {name}
+              <tspan class="mf-n" data-show="0" dx="5">{count.by(c)}</tspan>
+              <tspan class="mf-n" data-show="2" dx="5">{count.grow(c)}</tspan>
+              <tspan dx="4">座</tspan>
+            </text>
+          ))
+        }
+      </svg>
+      <div class="mf__say">
+        <p data-show="0"><span class="mf__line"><b>{count.east} 座</b><span>在東亞四地，<br />占全部 {count.all} 座廠區的 {share}%</span></span></p>
+        <p data-show="2"><span class="mf__line"><b>{count.growing} 座</b><span>正在擴產、興建或規劃，<br />黃底的 {count.growingHbm} 座和 HBM 有關</span></span></p>
+        <p data-show="3"><span class="mf__line"><b>{count.nand} 座</b><span>和 NAND Flash 有關，<br />數字是月產能（千片）</span></span></p>
+        <p data-show="4"><span class="mf__line"><b>{count.by('CN')} 座</b><span>在中國境內，<br />{m.towers.own.count} 座自主、{m.towers.foreign.count} 座外資（淡色）</span></span></p>
+      </div>
+      <div class="mf__side">
+        <div data-show="0 2 3">
+          <div class="mf__insets">
+            {
+              insets.map((p) => (
+                <svg class="art mf__inset" viewBox={`0 0 ${IW} ${p.h ?? IH}`} preserveAspectRatio="xMinYMid" role="img" aria-label={`${p.name}：${p.sites.map((s) => `${s.name} ${s.fabs.length} 座`).join('、')}`}>
+                  <path class="mf-land" d={p.land} />
+                  {p.sites.map((s) => s.lead && <path class="mf-lead" d={s.lead} />)}
+                  <Fragment set:html={p.sites.map(drawSite).join('')} />
+                  {p.sites.map((s) => (
+                    <g class="mf-tag" transform={`translate(${s.x + s.w / 2} ${s.y})`} data-on={s.on}>
+                      <text class="mf-city" y="17">
+                        {s.name}
+                      </text>
+                      {siteCaps(s).map(({ on, text, y }) => (
+                        <text class="mf-cap mf-cap--no" y={y} data-show={on}>
+                          {text}
+                        </text>
+                      ))}
+                    </g>
+                  ))}
+                  <text class="mf-country" x="12" y={p.y ?? 30}>
+                    {p.name}
+                    <tspan class="mf-n" data-show="0" dx="4">{p.n}</tspan>
+                    <tspan data-show="0" dx="3">座</tspan>
+                  </text>
+                </svg>
+              ))
+            }
+          </div>
+        </div>
+        <div data-show="4">
+          <p class="mf__storey">
+            <svg class="art" viewBox="0 0 46 13" style="--k:var(--art-metal)" aria-hidden="true">
+              <path d="M0 0h46v13h-46z" class="a"></path>
+              <path d="M4 6.5h39" class="mf-win"></path>
+            </svg>
+            <span>一層樓＝每月 {STOREY / 10} 萬片<br />數字是月產能（千片）</span>
+          </p>
+          <svg class="art mf__towers" viewBox={`0 0 ${TW} ${TH}`} role="img" aria-label={`中國境內已公開的月產能：自主 ${m.towers.own.now} 千片，外資 ${m.towers.foreign.now} 千片`} set:html={m.towers.own.svg + m.towers.foreign.svg} />
+          <dl class="mf__bars">
+            {
+              [
+                { name: '自主', t: m.towers.own },
+                { name: '外資', t: m.towers.foreign },
+              ].map(({ name, t }) => (
+                <div>
+                  <dt>
+                    <span>{name}</span>
+                    <b>{t.now}</b>
+                    <span>千片，新增 +{t.add}</span>
+                  </dt>
+                  <dd>
+                    {t.blocks.map((b) => b.now > 0 && (
+                      <span style={`--v:${b.now}`} class:list={['art', `mf-${b.k}`, { 'is-pale': name === '外資' }]}>
+                        {b.name}
+                      </span>
+                    ))}
+                    {t.add > 0 && <span class="is-plan" style={`--v:${t.add}`} />}
+                  </dd>
+                </div>
+              ))
+            }
+          </dl>
+        </div>
+      </div>
+    </div>
+    <div class="mf__korea" role="img" aria-label={`首爾以南的韓國記憶體聚落：${m.campuses.map((c) => `${c.name}（${c.co}）${c.label}`).join('、')}`}>
+      <div class="mf__krview"><svg class="art mf__krmap" viewBox={`0 0 ${KR_VIEW.w} ${KR_VIEW.h}`} aria-hidden="true">
+        <g transform="translate(0 -12)">
+          <path class="mf-land" d={KR_LAND}></path>
+          <path class="mf-river" d={HAN}></path>
+        </g>
+        <circle class="mf-ring" cx={KR_VIEW.cx} cy={KR_VIEW.cy} r={KR_VIEW.r}></circle>
+        {m.campuses.map((c) => <path class="mf-lead" d={c.lead} />)}
+        {
+          m.campuses.map((c) => (
+            <g>
+              <circle class="mf-dot" cx={c.at[0]} cy={c.at[1]} r="7" />
+              <text class="mf-spot mf-spot--near" x={c.at[0] + (c.left ? -13 : 13)} y={c.at[1] - 8} style={`text-anchor:${c.left ? 'end' : 'start'}`}>
+                {c.name}
+              </text>
+            </g>
+          ))
+        }
+        <circle class="mf-seoul" cx="429" cy="31" r="5"></circle>
+        <text class="mf-spot mf-spot--seoul" x="417" y="36" style="text-anchor:end">首爾</text>
+        <text class="mf-maker" x="24" y="40">三星電子<tspan class="mf-n" dx="6">{m.makers.samsung}</tspan><tspan dx="4">座</tspan></text>
+        <text class="mf-maker" x="738" y="40">SK 海力士<tspan class="mf-n" dx="6">{m.makers.hynix}</tspan><tspan dx="4">座</tspan></text>
+      </svg></div>
+      <p class="mf__storey">
+        <svg class="art" viewBox="0 0 46 13" style="--k:var(--art-metal)" aria-hidden="true">
+          <path d="M0 0h46v13h-46z" class="a"></path>
+          <path d="M4 6.5h39" class="mf-win"></path>
+        </svg>
+        <span>一層樓＝每月 {STOREY / 10} 萬片<br />數字是月產能（千片）</span>
+      </p>
+      <div class="mf__camps">
+        {
+          m.campuses.map((c) => (
+            <svg class="art mf__campus" viewBox={c.box} style={`--x:${c.x};--y:${c.y};--w:${c.w};--o:${c.order}`} aria-hidden="true">
+              <Fragment set:html={c.svg} />
+              <text class="mf-camp" x={c.w / 2} y={c.nameY}>
+                <tspan class="mf-who">{c.co} </tspan>
+                {c.name}
+              </text>
+            </svg>
+          ))
+        }
+      </div>
+      <p class="mf__say mf__say--kr"><span class="mf__line"><b>{count.by('KR')} 座</b><span>廠擠在直徑 100 公里的圈裡</span></span></p>
+    </div>
+  </div>
+  <ul class="mf__key" role="list" aria-label="圖例">
+    {
+      FAMILIES.map(([k, label]) => (
+        <li>
+          <i class={`mf-${k}`} />
+          {label}
+        </li>
+      ))
+    }
+    {
+      [
+        ['o', '營運中'],
+        ['e', '擴產中'],
+        ['c+', '興建中'],
+        ['c', '規劃中'],
+      ].map(([s, label]) => (
+        <li>
+          <svg class="art" viewBox="-13 -32 28 33" style="--k:var(--art-metal)" aria-hidden="true">
+            {s === 'c+' && <use href="#mf-k" />}
+            <use href={`#mf-${s![0]}`} />
+          </svg>
+          {label}
+        </li>
+      ))
+    }
+  </ul>
+</div>
+
+<style is:inline set:html={HUE_CSS} />
+<style is:inline>
+  .mf { --mf-cr: var(--art-glow); --mf-band: var(--c-bg-elev); }
+  .mf__views { display: grid; }
+  .mf__views > * { grid-area: 1 / 1; position: relative; min-inline-size: 0; }
+  ai-plate[data-step='1'] .mf__east, ai-plate:not([data-step='1']) .mf__korea { visibility: hidden; }
+  .mf__east { display: grid; grid-template-columns: 830fr 250fr; }
+  .mf svg { display: block; inline-size: 100%; block-size: auto; overflow: visible; }
+  .mf-land { fill: var(--map-land); stroke: var(--plate-bg); stroke-width: 1; }
+  .mf-land--far { fill: color-mix(in oklab, var(--map-land) 45%, var(--plate-bg)); }
+  .mf-lead { fill: none; stroke-linejoin: round; stroke: var(--c-fg-muted); stroke-width: 1.2; }
+  .mf-slab { fill: var(--c-fg); }
+  .mf-ghost { stroke: var(--ka); stroke-width: 1.3; stroke-dasharray: 3 2; }
+  .mf-crane { fill: none; stroke: var(--mf-cr); stroke-width: 1.7; stroke-linejoin: round; }
+  .mf-win { stroke: var(--kc); stroke-width: 4; stroke-dasharray: 5.6 2.2; }
+  .mf-win--l { stroke-width: 5; stroke-dasharray: 8 3.7; }
+  .mf-win--p { stroke: var(--art-paper); }
+  .mf-win--dash { stroke: var(--kb); }
+  .mf-stack { stroke: var(--art-paper); stroke-width: 2.8; }
+  .mf text { fill: var(--c-fg); text-anchor: middle; font-size: 13.5px; }
+  .mf .mf-city { font-weight: 600; }
+  .mf .mf-co, .mf .mf-none, .mf .mf-who { fill: var(--c-fg-muted); font-weight: 400; }
+  .mf .mf-cap { font-size: 16px; font-weight: 700; }
+  .mf .mf-country, .mf .mf-maker { font-size: 18px; font-weight: 700; text-anchor: start; }
+  .mf .mf-n { font-size: 27px; }
+  .mf .mf-val { font-size: 14px; font-weight: 700; }
+  .mf .mf-sign { fill: var(--art-ink); font-weight: 600; }
+  .mf .mf-camp { font-size: 16px; font-weight: 700; }
+  .mf .mf-spot--near, .mf .mf-who, .mf__bars { display: none; }
+  .mf-dot { fill: var(--c-fg); }
+  .mf-seoul { fill: none; stroke: var(--c-fg-muted); stroke-width: 2; }
+  .mf-river { fill: none; stroke: var(--plate-bg); stroke-width: 6; stroke-linejoin: round; }
+  .mf-ring { fill: color-mix(in oklab, var(--plate-bg) 65%, transparent); stroke: var(--art-glow); stroke-width: 5; }
+  ai-plate[data-step='2'] .mf-hbm { --mf-cr: var(--art-ink); }
+  ai-plate[data-step='4'] .mf-foreign { opacity: 0.5; }
+  .mf p { max-inline-size: none; margin: 0; }
+  .mf__say { position: absolute; inset-inline-start: 52%; inset-block-end: 5%; line-height: 1.55; font-size: var(--fs-m); }
+  .mf__line b, .mf__line span { display: block; }
+  .mf__line b { font-size: 3.4rem; line-height: 1.15; }
+  .mf__side { padding: 1rem 1rem 0 0; }
+  .mf__insets { display: grid; gap: 0.8rem; }
+  .mf svg.mf__inset { overflow: hidden; border-radius: var(--radius-m); background: var(--mf-band); }
+  .mf__storey { display: flex; align-items: center; gap: 0.6rem; font-size: var(--fs-s); line-height: 1.55; white-space: nowrap; }
+  .mf .mf__storey svg { inline-size: 2.6rem; }
+  .mf svg.mf__campus { position: absolute; inset-inline-start: calc(var(--x) / 1040 * 100%); inset-block-start: calc(var(--y) / 590 * 100%); inline-size: calc(var(--w) / 1040 * 100%); }
+  .mf__korea .mf__storey { position: absolute; inset-inline-start: 2.3%; inset-block-end: 4.5%; }
+  .mf__say--kr { inset-inline: 30%; inset-block-end: 2.5%; text-align: center; white-space: nowrap; }
+  .mf__say--kr .mf__line { display: flex; justify-content: center; align-items: baseline; gap: 0.5rem; }
+  .mf__say--kr b { font-size: 2.4rem; }
+  .mf__key { position: relative; display: flex; flex-wrap: wrap; align-items: end; gap: 0.4rem 1.4rem; margin: 0; padding: 0.7rem 1.25rem 0.9rem; list-style: none; font-size: var(--fs-s); background: var(--mf-band); }
+  .mf__key li { display: inline-flex; align-items: end; gap: 0.45rem; line-height: 1.3; }
+  .mf__key i { margin-block-end: 0.15rem; inline-size: 0.9rem; block-size: 0.9rem; border-radius: 2px; background: var(--k); }
+  .mf__key svg { inline-size: 1.6rem; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .mf-hook { animation: mf-hook 5s steps(20) infinite alternate; }
+  }
+  @keyframes mf-hook { to { transform: translateX(10px); } }
+
+  @container plate (max-width: 44rem) {
+    .mf__east { grid-template-columns: minmax(0, 1fr); align-content: space-between; }
+    .mf__side { position: relative; }
+    .mf__say, .mf__say--kr { position: relative; inset: auto; order: -1; z-index: 1; padding: 0.9rem 0.9rem 0.3rem; font-size: 0.95rem; line-height: 1.5; text-align: start; white-space: normal; }
+    .mf__line, .mf__say--kr .mf__line { display: flex; justify-content: start; align-items: center; gap: 0.7rem; min-block-size: 2.9rem; }
+    .mf__line b, .mf__say--kr b { font-size: 2.1rem; white-space: nowrap; }
+    .mf .mf__map .mf-city, .mf .mf__inset .mf-city, .mf .mf-co { display: none; }
+    .mf .mf__map .mf-country { font-size: 28px; }
+    .mf .mf__map .mf-n { font-size: 38px; }
+    .mf .mf__map .mf-cap { font-size: 28px; }
+    .mf .mf__map .mf-JP { translate: -34px 0; }
+    .mf .mf-cap--no { display: none; }
+    ai-plate[data-step='3'] .mf__map .mf-tag[data-on~='3'] .mf-city, ai-plate[data-step='4'] .mf__map .mf-tag[data-on~='4'] .mf-city { display: inline; font-size: 28px; translate: 0 10px; }
+    .mf .mf__map .mf-tag--minor { display: none; }
+    .mf .mf__inset .mf-country { font-size: 19px; }
+    .mf__side { padding: 0.6rem 0.75rem 0.75rem; }
+    .mf__insets { grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+    .mf svg.mf__inset:nth-child(3) { grid-column: 1 / -1; block-size: 4.4rem; }
+    .mf .mf__inset:nth-child(3) .mf-country { font-size: 12px; }
+    .mf .mf__inset:nth-child(3) .mf-n { font-size: 17px; }
+    .mf .mf__towers { display: none; }
+    .mf__bars { display: grid; gap: 1.1rem; margin: 0.9rem 0 0; }
+    .mf__bars b { font-size: 1.5rem; line-height: 1; }
+    .mf__bars dd { display: flex; margin: 0.3rem 0 0; }
+    .mf__bars dt { display: flex; align-items: baseline; gap: 0.35rem; }
+    .mf__bars dd span { flex: 0 0 calc(var(--v) / 6.6 * 1%); display: grid; place-items: center; block-size: 3.2rem; font-size: 0.72rem; font-weight: 600; line-height: 1.2; text-align: center; word-break: keep-all; color: var(--art-ink); background: var(--ka); }
+    .mf__bars .is-pale { background: var(--kb); }
+    .mf__bars .is-plan { border: 2px dashed var(--c-fg-muted); background: none; }
+    .mf__korea { display: grid; align-content: start; overflow: hidden; }
+    .mf__korea .mf__storey { inset-inline-start: 0.9rem; inset-block-end: 11rem; gap: 0.45rem; font-size: 0.74rem; line-height: 1.5; }
+    .mf .mf__storey svg { inline-size: 2rem; }
+    .mf__krview { overflow: hidden; block-size: 10.2rem; margin-inline: 0.75rem; border-radius: var(--radius-m); background: var(--plate-bg); }
+    .mf svg.mf__krmap { inline-size: 26rem; max-inline-size: none; margin: -2.1rem 0 0 calc(50% - 13rem); }
+    .mf__krmap .mf-lead, .mf .mf-maker, .mf .mf-spot--seoul, .mf-seoul, .mf__side .mf__storey { display: none; }
+    .mf .mf-spot--near { display: inline; font-size: 28px; font-weight: 600; translate: 0 17px; }
+    .mf__camps { display: flex; flex-wrap: wrap; justify-content: center; align-items: end; gap: 0.3rem 0.7rem; padding: 0.4rem 0.5rem; }
+    .mf svg.mf__campus { position: static; inline-size: calc(var(--w) * 0.82px); order: var(--o); }
+    .mf .mf-who { display: inline; }
+    .mf .mf-camp { font-size: 14.5px; }
+    .mf__key { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 0.4rem 0.5rem; padding: 0.7rem 0.9rem 0.8rem; }
+    .mf__key li:nth-child(-n + 4) { grid-column: span 2; }
+  }
+</style>

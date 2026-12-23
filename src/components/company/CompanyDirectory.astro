@@ -1,14 +1,16 @@
 ---
 /**
- * The /companies/ directory: filter form, live result count, and every company card rendered on the
- * server (owner: pages-companies). src/client/filters.ts adds filtering, search, sorting, URL sync
+ * The /companies/ directory: filter form, live result count, and every company rendered on the server
+ * as a row of a list (or a card; the 檢視方式 radio is CSS-only) (owner: pages-companies). src/client/filters.ts adds filtering, search, sorting, URL sync
  * and paging (the first PAGE matches, then 「再顯示」/「全部列出」); without JS the full list stays
- * visible. Grid/list switching is CSS-only (:has()).
+ * visible.
  *
  *   <CompanyDirectory rows={rows} />
  */
 import CompanyCard from './CompanyCard.astro';
+import Button from '../ui/Button.astro';
 import Icon from '../ui/Icon.astro';
+import { GLYPHS } from './company-art';
 import { LAYERS, segmentMeta } from '../../lib/collections';
 import type { CompanyRow } from '../../lib/scene-data/companies';
 import { REGION_LABELS, TIER_LABELS } from './labels';
@@ -19,7 +21,7 @@ interface Props {
 }
 const { rows, id = 'directory' } = Astro.props;
 const total = rows.length;
-/** cards listed before 「再顯示」 (with JS; divisible by 2–6 columns) */
+/** entries listed before 「再顯示」 (with JS; divisible by 2–6 columns) */
 const PAGE = 60;
 
 // ── sort positions (one per sort option, in option order) ──
@@ -61,9 +63,10 @@ const regions = [...regionCount.entries()].sort((a, b) => b[1] - a[1] || a[0].lo
 const tierCount = [1, 2, 3].map((t) => rows.filter((r) => r.tier === t).length);
 const listedCount = rows.filter((r) => r.listings.length > 0).length;
 const twCount = regionCount.get('TW') ?? 0;
+const symbols = Object.entries(GLYPHS).map(([k, svg]) => `<symbol id="cg-${k}" viewBox="0 0 24 24">${svg}</symbol>`).join('');
 ---
 
-<div class="dir" id={id} data-filter-root data-view="grid" data-page-size={String(PAGE)}>
+<div class="dir" id={id} data-filter-root data-view="list" data-page-size={String(PAGE)}>
   <form class="dir__form" data-filter-form method="get" action="" role="search" aria-label="篩選與搜尋公司">
     <div class="dir__row dir__row--main">
       <label class="fld fld--q">
@@ -89,15 +92,15 @@ const twCount = regionCount.get('TW') ?? 0;
       <div class="fld view" role="radiogroup" aria-labelledby={`${id}-view-label`}>
         <span class="fld__label" id={`${id}-view-label`}>檢視方式</span>
         <div class="view__opts">
-          <label class="view__opt" title="卡片">
-            <input type="radio" name="view" value="grid" checked />
-            <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="1.5" width="5.5" height="5.5" rx="1" /><rect x="9" y="1.5" width="5.5" height="5.5" rx="1" /><rect x="1.5" y="9" width="5.5" height="5.5" rx="1" /><rect x="9" y="9" width="5.5" height="5.5" rx="1" /></svg>
-            <span>卡片</span>
-          </label>
           <label class="view__opt" title="清單">
-            <input type="radio" name="view" value="list" />
+            <input type="radio" name="view" value="list" checked />
             <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2" width="13" height="2.5" rx="1" /><rect x="1.5" y="6.75" width="13" height="2.5" rx="1" /><rect x="1.5" y="11.5" width="13" height="2.5" rx="1" /></svg>
             <span>清單</span>
+          </label>
+          <label class="view__opt" title="卡片">
+            <input type="radio" name="view" value="grid" />
+            <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="1.5" width="5.5" height="5.5" rx="1" /><rect x="9" y="1.5" width="5.5" height="5.5" rx="1" /><rect x="1.5" y="9" width="5.5" height="5.5" rx="1" /><rect x="9" y="9" width="5.5" height="5.5" rx="1" /></svg>
+            <span>卡片</span>
           </label>
         </div>
       </div>
@@ -146,7 +149,7 @@ const twCount = regionCount.get('TW') ?? 0;
         <input type="checkbox" name="tw" value="1" />
         <span>只看台灣公司（{twCount}）</span>
       </label>
-      <button type="reset" class="dir__reset">清除篩選</button>
+      <Button type="reset" variant="ghost">清除篩選</Button>
     </div>
     <noscript><p class="dir__noscript">篩選、搜尋與排序需要啟用 JavaScript；下方列出全部 {total} 家公司。</p></noscript>
   </form>
@@ -156,6 +159,10 @@ const twCount = regionCount.get('TW') ?? 0;
     <p class="dir__note">營收為近四季合計（無季資料者用最近財年），各期依期間平均匯率換算為美元，僅供比較。</p>
   </div>
 
+  <svg style="display:none" aria-hidden="true" set:html={symbols} />
+  <p class="cols" aria-hidden="true">
+    <span>公司</span><span>環節</span><span>層級</span><span>總部與股票代號</span><span>近四季營收與年增率</span><span>走勢</span>
+  </p>
   <ul class="cards" data-filter-list role="list">
     {ordered.map((r) => <CompanyCard row={r} rank={ranks.get(r.id)!.join(' ')} />)}
   </ul>
@@ -163,15 +170,15 @@ const twCount = regionCount.get('TW') ?? 0;
   <div class="dir__more" data-filter-more hidden>
     <p class="dir__more-status" data-filter-shown>已列出 {Math.min(PAGE, total)}／{total} 家</p>
     <div class="dir__more-actions">
-      <button type="button" class="dir__more-btn" data-filter-next>再顯示 {PAGE} 家</button>
-      <button type="button" class="dir__reset" data-filter-all>全部列出</button>
+      <Button data-filter-next="">再顯示 {PAGE} 家</Button>
+      <Button variant="ghost" data-filter-all="">全部列出</Button>
     </div>
   </div>
 
   <div class="dir__empty" data-filter-empty hidden>
     <p class="dir__empty-title">沒有符合條件的公司</p>
     <p>試試縮短關鍵字、改用英文名稱或股票代號，或清除部分篩選條件。</p>
-    <button type="button" class="dir__reset" data-filter-reset>清除全部篩選</button>
+    <Button data-filter-reset="">清除全部篩選</Button>
   </div>
 </div>
 
@@ -188,16 +195,18 @@ const twCount = regionCount.get('TW') ?? 0;
   /* ── form ── */
   .dir__form {
     display: grid;
-    gap: var(--space-3);
+    gap: var(--space-4);
     padding: var(--space-4);
-    border: 1px solid var(--c-border);
     border-radius: var(--radius-l);
     background: var(--c-bg-elev);
-    box-shadow: var(--shadow-1);
+  }
+  /* without scripts the form only holds the note that says so */
+  :global(html:not(.js)) .dir__form > :not(noscript) {
+    display: none;
   }
   @media (min-width: 768px) {
     .dir__form {
-      padding: var(--space-4) var(--space-5) var(--space-5);
+      padding: var(--space-5);
     }
   }
   .dir__row {
@@ -206,16 +215,13 @@ const twCount = regionCount.get('TW') ?? 0;
     align-items: end;
   }
   .dir__row--main {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) auto;
   }
   .dir__row--filters {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   @media (max-width: 639.98px) {
     /* phones: search on its own line, then sort and view side by side (keeps the form short) */
-    .dir__row--main {
-      grid-template-columns: minmax(0, 1fr) auto;
-    }
     .fld--q {
       grid-column: 1 / -1;
     }
@@ -240,9 +246,8 @@ const twCount = regionCount.get('TW') ?? 0;
   }
   .fld__label {
     padding: 0;
-    font-size: var(--fs-xs);
+    font-size: var(--fs-s);
     font-weight: var(--fw-semibold);
-    letter-spacing: 0.04em;
     color: var(--c-fg-muted);
   }
   .fld select,
@@ -289,7 +294,7 @@ const twCount = regionCount.get('TW') ?? 0;
   }
   .fld--q input[type='search'] {
     padding-inline-start: 2.2rem;
-    font-size: var(--fs-base);
+    font-size: var(--fs-m);
   }
   .fld select:hover,
   .fld input[type='search']:hover {
@@ -374,25 +379,6 @@ const twCount = regionCount.get('TW') ?? 0;
     accent-color: var(--c-accent);
     margin: 0;
   }
-  .dir__reset {
-    min-block-size: var(--tap, 44px);
-    padding: 0 1rem;
-    border: 1px solid transparent;
-    border-radius: var(--radius-m);
-    background: transparent;
-    color: var(--c-link);
-    font: inherit;
-    font-size: var(--fs-s);
-    cursor: pointer;
-    white-space: nowrap;
-  }
-  .dir__reset:hover {
-    background: var(--c-hover);
-  }
-  .dir__reset:focus-visible {
-    outline: 2px solid var(--c-focus);
-    outline-offset: 1px;
-  }
   .dir__noscript {
     font-size: var(--fs-s);
     color: var(--c-fg-muted);
@@ -404,350 +390,36 @@ const twCount = regionCount.get('TW') ?? 0;
     flex-wrap: wrap;
     align-items: baseline;
     justify-content: space-between;
-    gap: var(--space-1) var(--space-4);
-    padding-inline: var(--space-1);
+    gap: var(--space-1) var(--space-5);
+    margin-block-start: var(--space-3);
   }
   .dir__count {
-    font-weight: var(--fw-semibold);
+    font-size: var(--fs-l);
+    font-weight: var(--fw-bold);
     font-variant-numeric: tabular-nums;
-    color: var(--c-fg);
   }
   .dir__note {
     font-size: var(--fs-xs);
     color: var(--c-fg-subtle);
-    max-width: 46em;
   }
 
-  /* ── cards (CompanyCard has no styles of its own) ── */
-  .cards {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 15.5rem), 1fr));
-    gap: var(--space-3);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .cards :global(.cc) {
-    position: relative;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      'seg tier'
-      'name name'
-      'meta meta'
-      'rev spark';
-    align-content: start;
-    gap: 0.3rem var(--space-2);
-    min-width: 0;
-    padding: 0.85rem 1rem 0.8rem;
-    border: 1px solid var(--c-border);
-    border-radius: var(--radius-m);
-    background: var(--c-bg-elev);
-    box-shadow: inset 3px 0 0 var(--seg);
-    transition:
-      border-color var(--dur-1) ease,
-      box-shadow var(--dur-1) ease,
-      transform var(--dur-2) var(--ease-out);
-  }
-  /* primary segment = first token of data-segs → colour (keeps 700+ cards free of inline styles) */
-  .cards :global(.cc[data-segs^='energy-power']) {
-    --seg: var(--seg-energy-power);
-  }
-  .cards :global(.cc[data-segs^='semi-equipment-materials']) {
-    --seg: var(--seg-semi-equipment-materials);
-  }
-  .cards :global(.cc[data-segs^='foundry-packaging']) {
-    --seg: var(--seg-foundry-packaging);
-  }
-  .cards :global(.cc[data-segs^='memory-storage']) {
-    --seg: var(--seg-memory-storage);
-  }
-  .cards :global(.cc[data-segs^='eda-ip-design']) {
-    --seg: var(--seg-eda-ip-design);
-  }
-  .cards :global(.cc[data-segs^='ai-accelerators']) {
-    --seg: var(--seg-ai-accelerators);
-  }
-  .cards :global(.cc[data-segs^='networking-optics']) {
-    --seg: var(--seg-networking-optics);
-  }
-  .cards :global(.cc[data-segs^='servers-systems']) {
-    --seg: var(--seg-servers-systems);
-  }
-  .cards :global(.cc[data-segs^='datacenter-infra']) {
-    --seg: var(--seg-datacenter-infra);
-  }
-  .cards :global(.cc[data-segs^='cloud-neocloud']) {
-    --seg: var(--seg-cloud-neocloud);
-  }
-  .cards :global(.cc[data-segs^='foundation-models']) {
-    --seg: var(--seg-foundation-models);
-  }
-  .cards :global(.cc[data-segs^='devtools-data-mlops']) {
-    --seg: var(--seg-devtools-data-mlops);
-  }
-  .cards :global(.cc[data-segs^='apps-agents']) {
-    --seg: var(--seg-apps-agents);
-  }
-  .cards :global(.cc[data-segs^='physical-ai']) {
-    --seg: var(--seg-physical-ai);
-  }
-  .cards :global(.cc__spark) {
-    --k: var(--seg);
-  }
-  .cards :global(.cc:hover) {
-    border-color: color-mix(in srgb, var(--seg) 55%, var(--c-border));
-    box-shadow:
-      inset 3px 0 0 var(--seg),
-      var(--shadow-1);
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    .cards :global(.cc:hover) {
-      transform: translateY(-1px);
-    }
-  }
-  .cards :global(.cc:has(.cc__link:focus-visible)) {
-    outline: 2px solid var(--c-focus);
-    outline-offset: 2px;
-  }
-  .cards :global(.cc__link) {
-    grid-area: name;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0 0.5em;
-    min-width: 0;
-    color: var(--c-fg);
-    text-decoration: none;
-    outline: none;
-  }
-  .cards :global(.cc__link::after) {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-  }
-  .cards :global(.cc__name) {
-    font-size: var(--fs-m);
-    font-weight: var(--fw-bold);
-    line-height: 1.35;
-  }
-  .cards :global(.cc__en) {
-    min-width: 0;
-    font-size: var(--fs-xs);
-    color: var(--c-fg-muted);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    max-width: 100%;
-  }
-  .cards :global(.cc:hover .cc__name) {
-    color: var(--c-link-hover);
-  }
-  .cards :global(.cc__seg) {
-    grid-area: seg;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4em;
-    min-width: 0;
-    font-size: var(--fs-xs);
-    font-weight: var(--fw-semibold);
-    color: var(--c-fg-muted);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .cards :global(.cc__dot) {
-    flex: none;
-    inline-size: 0.55rem;
-    block-size: 0.55rem;
-    border-radius: 50%;
-    background: var(--seg);
-  }
-  .cards :global(.cc__tier) {
-    grid-area: tier;
-    align-self: center;
-    justify-self: end;
-    padding: 0.05rem 0.5rem;
-    border: 1px solid var(--c-border);
-    border-radius: var(--radius-pill);
-    font-size: 0.72rem;
-    font-weight: var(--fw-semibold);
-    line-height: 1.6;
-    color: var(--c-fg-muted);
-    white-space: nowrap;
-  }
-  .cards :global(.cc__tier--1) {
-    border-color: transparent;
-    background: var(--c-accent-soft);
-    color: var(--c-accent);
-  }
-  .cards :global(.cc__tier--3) {
-    border-style: dashed;
-    color: var(--c-fg-subtle);
-  }
-  .cards :global(.cc__meta) {
-    grid-area: meta;
-    min-width: 0;
-    font-size: var(--fs-xs);
-    color: var(--c-fg-muted);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .cards :global(.cc__tk) {
-    font-family: var(--font-mono);
-    font-size: 0.95em;
-    color: var(--c-fg);
-  }
-  .cards :global(.cc__rev) {
-    grid-area: rev;
-    align-self: end;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0 0.45em;
-    min-width: 0;
-    margin-block-start: 0.35rem;
-    padding-block-start: 0.5rem;
-    border-block-start: 1px dashed var(--c-border);
-    font-size: var(--fs-xs);
-    font-variant-numeric: tabular-nums;
-    color: var(--c-fg-muted);
-  }
-  .cards :global(.cc__rev-label) {
-    flex-basis: 100%;
-    font-size: 0.7rem;
-    color: var(--c-fg-subtle);
-  }
-  .cards :global(.cc__rev-val) {
-    font-size: var(--fs-s);
-    font-weight: var(--fw-semibold);
-    color: var(--c-fg);
-  }
-  .cards :global(.cc__yoy.is-pos) {
-    color: var(--c-pos);
-  }
-  .cards :global(.cc__yoy.is-neg) {
-    color: var(--c-neg);
-  }
-  .cards :global(.cc__rev--none) {
-    color: var(--c-fg-subtle);
-  }
-  .cards :global(.cc__rev--none),
-  .cards :global(.cc__rev) {
-    grid-column: 1 / -1;
-  }
-  .cards :global(.cc:has(.cc__spark) .cc__rev) {
-    grid-column: rev;
-  }
-  .cards :global(.cc__spark) {
-    grid-area: spark;
-    align-self: end;
-    margin-block-end: 0.15rem;
-  }
-
-  @media (max-width: 559.98px) {
-    .cards :global(.cc) {
-      grid-template-columns: auto minmax(0, 1fr) auto;
-      grid-template-areas:
-        'name name tier'
-        'seg meta meta'
-        'rev rev spark';
-      gap: 0.2rem var(--space-2);
-      padding: 0.7rem 0.9rem 0.65rem 1rem;
-    }
-    .cards :global(.cc__meta::before) {
-      content: '·';
-      margin-inline-end: 0.4em;
-      color: var(--c-fg-subtle);
-    }
-    .cards :global(.cc__rev) {
-      margin-block-start: 0.2rem;
-      padding-block-start: 0.35rem;
-    }
-    .cards :global(.cc__rev-label) {
-      flex-basis: auto;
-    }
-  }
-
-  /* ── list view (CSS-only; the radio drives it with or without JS) ── */
-  .dir:has(input[name='view'][value='list']:checked) .cards {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-    border: 1px solid var(--c-border);
-    border-radius: var(--radius-l);
-    background: var(--c-bg-elev);
-    overflow: hidden;
-  }
-  .dir:has(input[name='view'][value='list']:checked) .cards :global(.cc) {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-areas:
-      'name name tier'
-      'seg meta meta'
-      'rev rev rev';
-    gap: 0.15rem var(--space-2);
-    padding: 0.65rem 1rem 0.65rem 1.1rem;
-    border: 0;
-    border-block-end: 1px solid var(--c-border);
-    border-radius: 0;
-    box-shadow: inset 3px 0 0 var(--seg);
-    transform: none;
-  }
-  .dir:has(input[name='view'][value='list']:checked) .cards :global(.cc:hover) {
-    background: var(--c-hover);
-  }
-  .dir:has(input[name='view'][value='list']:checked) .cards :global(.cc__rev) {
-    margin: 0;
-    padding: 0;
-    border: 0;
-  }
-  .dir:has(input[name='view'][value='list']:checked) .cards :global(.cc__rev-label),
-  .dir:has(input[name='view'][value='list']:checked) .cards :global(.cc__spark) {
-    display: none;
-  }
-  @media (max-width: 859.98px) {
-    .dir:has(input[name='view'][value='list']:checked) .cards :global(.cc__meta::before) {
-      content: '·';
-      margin-inline-end: 0.4em;
-      color: var(--c-fg-subtle);
-    }
-  }
-  @media (min-width: 860px) {
-    .dir:has(input[name='view'][value='list']:checked) .cards :global(.cc) {
-      grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.1fr) 6.5rem minmax(0, 1.5fr) minmax(0, 1.6fr) 4.5rem;
-      grid-template-areas: 'name seg tier meta rev spark';
-      align-items: center;
-      padding-block: 0.55rem;
-    }
-    .dir:has(input[name='view'][value='list']:checked) .cards :global(.cc__tier) {
-      justify-self: start;
-    }
-    .dir:has(input[name='view'][value='list']:checked) .cards :global(.cc__rev),
-    .dir:has(input[name='view'][value='list']:checked) .cards :global(.cc__rev--none) {
-      grid-column: auto;
-      grid-area: rev;
-      align-self: center;
-    }
-    .dir:has(input[name='view'][value='list']:checked) .cards :global(.cc__spark) {
-      display: block;
-      align-self: center;
-      margin: 0;
-    }
-  }
-
-  /* ── paging ── */
-  .dir__more {
+  /* ── paging and empty state ── */
+  .dir__more,
+  .dir__empty {
     display: grid;
     justify-items: center;
-    gap: var(--space-2);
-    padding-block: var(--space-3) var(--space-2);
+    gap: var(--space-3);
+    padding-block: var(--space-5);
     text-align: center;
+    color: var(--c-fg-muted);
+  }
+  .dir__more[hidden],
+  .dir__empty[hidden] {
+    display: none;
   }
   .dir__more-status {
     font-size: var(--fs-s);
     font-variant-numeric: tabular-nums;
-    color: var(--c-fg-muted);
   }
   .dir__more-actions {
     display: flex;
@@ -755,43 +427,281 @@ const twCount = regionCount.get('TW') ?? 0;
     justify-content: center;
     gap: var(--space-2);
   }
-  .dir__more-btn {
-    min-block-size: var(--tap, 44px);
-    min-inline-size: 12rem;
-    padding: 0 1.4rem;
-    border: 1px solid var(--c-border-strong);
-    border-radius: var(--radius-pill);
-    background: var(--c-bg-elev);
-    color: var(--c-fg);
-    font: inherit;
-    font-size: var(--fs-s);
-    font-weight: var(--fw-semibold);
-    cursor: pointer;
-    box-shadow: var(--shadow-1);
-  }
-  .dir__more-btn:hover {
-    border-color: var(--c-accent);
-    color: var(--c-accent);
-  }
-  .dir__more-btn:focus-visible {
-    outline: 2px solid var(--c-focus);
-    outline-offset: 2px;
-  }
-
-  /* ── empty state ── */
   .dir__empty {
-    display: grid;
-    justify-items: center;
-    gap: var(--space-2);
     padding: var(--space-7) var(--space-4);
-    border: 1px dashed var(--c-border-strong);
     border-radius: var(--radius-l);
-    text-align: center;
-    color: var(--c-fg-muted);
+    background: var(--c-bg-elev);
   }
   .dir__empty-title {
     font-size: var(--fs-l);
-    font-weight: var(--fw-semibold);
+    font-weight: var(--fw-bold);
     color: var(--c-fg);
+  }
+</style>
+
+{/* CompanyCard carries no styles of its own (700+ entries), so its classes are styled globally here. */}
+<style is:global>
+  /* hue and text colour of the primary segment = first token of data-segs */
+  .cc[data-segs^='energy-power'] { --h: var(--hue-energy-power); --s: var(--seg-energy-power); }
+  .cc[data-segs^='semi-equipment-materials'] { --h: var(--hue-semi-equipment-materials); --s: var(--seg-semi-equipment-materials); }
+  .cc[data-segs^='foundry-packaging'] { --h: var(--hue-foundry-packaging); --s: var(--seg-foundry-packaging); }
+  .cc[data-segs^='memory-storage'] { --h: var(--hue-memory-storage); --s: var(--seg-memory-storage); }
+  .cc[data-segs^='eda-ip-design'] { --h: var(--hue-eda-ip-design); --s: var(--seg-eda-ip-design); }
+  .cc[data-segs^='ai-accelerators'] { --h: var(--hue-ai-accelerators); --s: var(--seg-ai-accelerators); }
+  .cc[data-segs^='networking-optics'] { --h: var(--hue-networking-optics); --s: var(--seg-networking-optics); }
+  .cc[data-segs^='servers-systems'] { --h: var(--hue-servers-systems); --s: var(--seg-servers-systems); }
+  .cc[data-segs^='datacenter-infra'] { --h: var(--hue-datacenter-infra); --s: var(--seg-datacenter-infra); }
+  .cc[data-segs^='cloud-neocloud'] { --h: var(--hue-cloud-neocloud); --s: var(--seg-cloud-neocloud); }
+  .cc[data-segs^='foundation-models'] { --h: var(--hue-foundation-models); --s: var(--seg-foundation-models); }
+  .cc[data-segs^='devtools-data-mlops'] { --h: var(--hue-devtools-data-mlops); --s: var(--seg-devtools-data-mlops); }
+  .cc[data-segs^='apps-agents'] { --h: var(--hue-apps-agents); --s: var(--seg-apps-agents); }
+  .cc[data-segs^='physical-ai'] { --h: var(--hue-physical-ai); --s: var(--seg-physical-ai); }
+
+  .cards {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .cc {
+    position: relative;
+    display: grid;
+    grid-template-columns: 2.5rem minmax(0, 1fr) auto;
+    grid-template-areas: 'ic name rev' 'ic sub rev';
+    align-items: center;
+    gap: 0.1rem var(--space-3);
+    padding-block: 0.8rem;
+    border-block-end: 1px solid var(--c-border);
+  }
+  .cc[hidden] {
+    display: none;
+  }
+  /* the glyph names the segment; its tile is solid for tier 1, tinted for tier 2 and pale for tier 3 */
+  .cc__ic {
+    grid-area: ic;
+    inline-size: 2.5rem;
+    block-size: 2.5rem;
+    padding: 0.55rem;
+    border-radius: var(--radius-m);
+    background: color-mix(in oklab, var(--h) 24%, var(--room-base));
+    fill: currentColor;
+    color: var(--s);
+  }
+  .cc[data-tier='1'] .cc__ic {
+    background: var(--h);
+    color: var(--art-ink);
+  }
+  .cc[data-tier='3'] .cc__ic {
+    background: var(--c-bg-elev);
+  }
+  .cc__link {
+    grid-area: name;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 0.5em;
+    min-width: 0;
+    line-height: 1.4;
+    color: var(--c-fg);
+    text-decoration: none;
+    outline: none;
+  }
+  /* the whole entry is the link */
+  .cc__link::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius-m);
+  }
+  .cc__link:focus-visible::after {
+    outline: 2px solid var(--c-focus);
+    outline-offset: 2px;
+  }
+  .cc__name {
+    font-weight: var(--fw-bold);
+  }
+  .cc:hover .cc__name {
+    color: var(--c-link-hover);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .cc__en {
+    min-width: 0;
+    max-width: 100%;
+    font-size: var(--fs-s);
+    color: var(--c-fg-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .cc__sub {
+    grid-area: sub;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.75em;
+    min-width: 0;
+    font-size: var(--fs-s);
+    line-height: 1.6;
+    color: var(--c-fg-muted);
+  }
+  .cc__tk {
+    margin-inline-start: 0.4em;
+    font-weight: var(--fw-semibold);
+    font-variant-numeric: tabular-nums;
+    color: var(--c-fg);
+  }
+  .cc__rev {
+    grid-area: rev;
+    display: grid;
+    justify-items: end;
+    font-size: var(--fs-s);
+    line-height: 1.5;
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+    color: var(--c-fg-muted);
+  }
+  .cc__rev-val {
+    font-size: var(--fs-m);
+    font-weight: var(--fw-bold);
+    color: var(--c-fg);
+  }
+  .cc__rev-label {
+    order: 3;
+    font-size: var(--fs-xs);
+  }
+  .cc__yoy.is-pos {
+    color: var(--c-pos);
+  }
+  .cc__yoy.is-neg {
+    color: var(--c-neg);
+  }
+  .cc__spark {
+    grid-area: spark;
+    --k: var(--s);
+  }
+  .cols {
+    display: none;
+  }
+
+  /* rows; the column heads say 近四季, so only other periods keep their label */
+  .dir:has([name='view'][value='list']:checked) .cc__rev-label.is-usual {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  @media (max-width: 859.98px) {
+    .dir:has([name='view'][value='list']:checked) .cc__spark {
+      display: none;
+    }
+    .cc:has(.cc__rev--none) {
+      grid-template-areas: 'ic name name' 'ic sub sub' 'ic rev rev';
+    }
+    .cc__rev--none {
+      justify-items: start;
+      text-align: start;
+    }
+  }
+  @media (min-width: 860px) {
+    .dir:has([name='view'][value='list']:checked) .cc,
+    .dir:has([name='view'][value='list']:checked) .cols {
+      display: grid;
+      grid-template-columns: 2.5rem minmax(0, 2.1fr) minmax(0, 1fr) 6.2rem minmax(0, 1.55fr) minmax(0, 1.75fr) 4.25rem;
+      grid-template-areas: 'ic name seg tier meta rev spark';
+      column-gap: var(--space-4);
+    }
+    .dir:has([name='view'][value='list']:checked) .cc[hidden] {
+      display: none;
+    }
+    .cols {
+      padding-block-end: var(--space-2);
+      border-block-end: 1px solid var(--c-border-strong);
+      font-size: var(--fs-s);
+      font-weight: var(--fw-semibold);
+      color: var(--c-fg-muted);
+    }
+    .cols > :first-child {
+      grid-column: 1 / 3;
+    }
+    .cols > :nth-child(5) {
+      text-align: end;
+    }
+    .cols + .cards {
+      margin-block-start: calc(-1 * var(--space-4));
+    }
+    .dir:has([name='view'][value='list']:checked) .cc__sub {
+      display: contents;
+    }
+    .dir:has([name='view'][value='list']:checked) .cc__link {
+      display: grid;
+    }
+    .dir:has([name='view'][value='list']:checked) :is(.cc__seg, .cc__tier, .cc__meta) {
+      font-size: var(--fs-s);
+    }
+    .cc__seg {
+      grid-area: seg;
+    }
+    .cc__meta {
+      grid-area: meta;
+    }
+    .cc__tier {
+      grid-area: tier;
+    }
+    .dir:has([name='view'][value='list']:checked) .cc__rev:not(.cc__rev--none) {
+      grid-template-columns: 1fr 5.4em;
+      align-items: baseline;
+      column-gap: 0.75em;
+    }
+    .dir:has([name='view'][value='list']:checked) .cc__rev-label {
+      grid-column: 1;
+    }
+  }
+
+  /* cards */
+  .dir:has([name='view'][value='grid']:checked) .cols {
+    display: none;
+  }
+  .dir:has([name='view'][value='grid']:checked) .cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+    gap: var(--space-4);
+    margin: 0;
+  }
+  .dir:has([name='view'][value='grid']:checked) .cc {
+    grid-template-columns: 2.5rem minmax(0, 1fr) auto;
+    grid-template-areas: 'ic name name' 'sub sub sub' 'rev rev spark';
+    grid-template-rows: auto 1fr auto;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    border: 0;
+    border-radius: var(--radius-l);
+    background: var(--c-bg-elev);
+  }
+  .dir:has([name='view'][value='grid']:checked) .cc[hidden] {
+    display: none;
+  }
+  .dir:has([name='view'][value='grid']:checked) .cc[data-tier='3'] .cc__ic {
+    background: var(--c-bg-sunken);
+  }
+  .dir:has([name='view'][value='grid']:checked) .cc__sub {
+    align-self: start;
+  }
+  .dir:has([name='view'][value='grid']:checked) .cc__rev {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 0.6em;
+    text-align: start;
+  }
+  .dir:has([name='view'][value='grid']:checked) .cc__rev-label {
+    order: -1;
+    flex-basis: 100%;
+  }
+  .dir:has([name='view'][value='grid']:checked) .cc__yoy {
+    flex-basis: 100%;
+  }
+  .dir:has([name='view'][value='grid']:checked) .cc__spark {
+    align-self: end;
   }
 </style>

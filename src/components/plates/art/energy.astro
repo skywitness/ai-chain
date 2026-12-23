@@ -1,0 +1,265 @@
+---
+/**
+ * 電力與能源 (scene id energy): from the power plant to the rack.
+ */
+import { DAY, LEAD, scene, SWING, tags, tall, tallCss, wide } from '../energy';
+import type { PlateArtProps } from '../registry';
+
+type Props = PlateArtProps;
+const pc = (n: number, of: number) => Math.round((n / of) * 1000) / 10;
+const at = (w?: [number, number], v?: [number, number]) =>
+  (w ? `--x:${pc(w[0], wide.w)}%;--y:${pc(w[1], wide.h)}%;` : '') + (v ? `--u:${pc(v[0], tall.w)}%;--v:${pc(v[1], tall.h)}%` : '');
+---
+
+<div class="en" role="group" aria-label="電力從發電廠到機櫃的全景圖">
+  <svg class="art en__art" viewBox={`0 0 ${wide.w} ${wide.h}`} preserveAspectRatio="xMinYMin meet" style={`--k:var(--hue-energy-power);--tall:${tall.w}/${tall.h}`} aria-hidden="true" focusable="false" set:html={scene} />
+  {
+    tags.map((t) => (
+      <span class:list={['en__t', t.kind && `en__t--${t.kind}`, !t.w && 'only-tall', !t.v && 'only-wide']} style={at(t.w, t.v)} data-on={t.on} data-show={t.show} data-variant={t.variant} data-hotspot={t.hot}>
+        {t.t}
+      </span>
+    ))
+  }
+
+  <div class="en__b en__b--gw only-wide" data-show="1" data-variant="grid">
+    <p class="en__gw">1 GW</p>
+    <p>全年滿載約 87.6 億度電<small>1 GW × 8,760 小時</small></p>
+  </div>
+
+  <div class="en__b en__b--day" data-show="2" data-variant="grid" aria-label="四種電源一天 24 小時的出力（示意）">
+    <p class="en__h">一天 24 小時的出力（示意）</p>
+    <ul role="list">
+      {
+        DAY.map((s) => (
+          <li style={`--k:var(--hue-${s.id})`} data-hotspot={s.hot}>
+            <p>
+              <b>{s.name}</b>
+              <span>{s.note}</span>
+            </p>
+            <svg class="art" viewBox="0 0 240 40" preserveAspectRatio="none" aria-hidden="true">
+              <path class="dusk" d="M0 0h60v40h-60zM180 0h60v40h-60z" />
+              {[s.store, s.d].map((d) => d && <><path class="b" d={d + (s.cap ? 'V38H0z' : 'z')} /><path class="top" d={d} /></>)}
+              <path class="base" d={s.cap ? 'M0 38H240' : 'M0 20H240'} />
+              {s.cap && <path class="cap" d="M0 4H240" />}
+            </svg>
+          </li>
+        ))
+      }
+    </ul>
+    <p class="en__hours" aria-hidden="true"><i>0 時</i><i>6</i><i>12</i><i>18</i><i>24 時</i></p>
+    <p class="en__key"><span><i class="is-cap"></i>裝置容量</span><span><i class="is-fill"></i>實際出力</span><span><i class="is-dusk"></i>夜間</span></p>
+  </div>
+
+  <div class="en__b en__b--volt only-tall" data-show="3" data-variant="grid">
+    <p class="en__h">一路上的電壓高低</p>
+    <svg class="art" viewBox="0 0 320 78" aria-hidden="true">
+      <path class="under" d="M0 66H66L78 14H206L216 42H252L262 66H320V78H0z" />
+      <path class="volt" d="M0 66H66L78 14H206L216 42H252L262 66H320" />
+      <path class="live hv" d="M0 66H66L78 14H206L216 42H252L262 66H320" />
+    </svg>
+    <span style="--u:10%;--v:58%">發電</span><span style="--u:45%;--v:64%">數百 kV（示意）</span><span style="--u:87%;--v:58%">中壓</span>
+  </div>
+
+  <div class="en__b en__b--why" data-show="3" data-variant="grid">
+    <p class="en__h">為什麼要升壓？送一樣多的電：</p>
+    <ul role="list">
+      {
+        [
+          { t: '電壓低', n: 13, heat: 7, note: '電流大，線路發熱多' },
+          { t: '電壓高', n: 4, heat: 1, note: '電流小，損耗少' },
+        ].map((c) => (
+          <li>
+            <b>{c.t}</b>
+            <svg class="art" viewBox="0 0 200 38" aria-hidden="true">
+              <path class="waves" d={Array.from({ length: c.heat }, (_, i) => `M${100 - (c.heat - 1) * 12 + i * 24} 16c-4 -4 4 -7 0 -12`).join('')} />
+              <path class="wirebody" d="M7 28H193" />
+              <path class="amps" d={Array.from({ length: c.n }, (_, i) => `M${100 - (c.n - 1) * 7 + i * 14} 28h.01`).join('')} />
+            </svg>
+            <span>{c.note}</span>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+
+  <div class="en__b en__b--lead" data-show="5" data-variant="grid">
+    <p class="en__h">機房蓋得比電快</p>
+    <ul role="list">
+      {
+        LEAD.map((l) => (
+          <li style={`--k:var(--hue-${l.id});--a:${pc(l.min, 11.4)}%;--b:${pc(l.max, 11.4)}%`}>
+            <span>{l.name}</span>
+            <i><b>{l.text}</b></i>
+          </li>
+        ))
+      }
+    </ul>
+    <p class="en__src">淡色是最長的情況；機房為概略值。其餘資料：LBNL、NLR（美國）、IEA（先進經濟體）</p>
+  </div>
+
+  <div class="en__b en__b--swing" data-show="4" data-variant="onsite">
+    <p class="en__h">電池把訓練用電的擺盪填平（示意）</p>
+    <svg class="art" viewBox="0 0 480 100" preserveAspectRatio="none" style="--k:var(--hue-foundation-models)" aria-hidden="true">
+      <path class="a" d={SWING.out} />
+      <path class="c" d={SWING.in} />
+      <path class="load" d={SWING.line} />
+      <path class="gen" d={`M0 ${SWING.mid}H480`} />
+    </svg>
+    <p class="en__key"><span><i class="is-load"></i>園區用電</span><span><i class="is-gen"></i>發電機組</span><span><i class="is-out"></i>電池放電</span><span><i class="is-in"></i>充電</span></p>
+  </div>
+</div>
+
+<style is:inline set:html={`@container plate (max-width: 44rem){${tallCss}}`} />
+<style is:inline>
+  .en { position: relative; --dim: 0.16; }
+  .en > svg { display: block; inline-size: 100%; block-size: auto; }
+  /* no display values on parts with data-show / data-variant: the shared rules hide them from a lower layer */
+  @container plate (min-width: 44.01rem) { .en :is(.t, .only-tall) { display: none; } }
+  .en__t { position: absolute; left: var(--x); top: var(--y); translate: -50% -50%; font-size: clamp(0.75rem, 1.35cqi, 0.875rem); font-weight: 700; line-height: 1.3; white-space: nowrap; }
+  .en__t--pill { padding: 0.12rem 0.6rem; border-radius: var(--radius-pill); background: var(--art-glow); color: #201600; font-size: clamp(0.75rem, 1.25cqi, 0.8125rem); }
+  .en__t--band { color: #dfe8f7; font-size: clamp(0.75rem, 1.25cqi, 0.8125rem); font-weight: 500; }
+
+  .en { --board: color-mix(in oklab, var(--hue-servers-systems) calc(var(--room-tint) - 17%), var(--room-base)); /* white in light, a raised blue in dark */
+    --dusk: color-mix(in oklab, var(--art-night) calc(10% + (var(--room-tint) - 17%) * 7), var(--board)); --lat: color-mix(in oklab, var(--c-fg) 82%, var(--plate-bg)); }
+  .en .far1 { fill: color-mix(in oklab, var(--map-land) 38%, var(--plate-bg)); }
+  .en .far2 { fill: color-mix(in oklab, var(--map-land) 70%, var(--plate-bg)); }
+  .en .hill1 { fill: color-mix(in oklab, var(--art-leaf) 30%, var(--room-base)); }
+  .en .soil { fill: color-mix(in oklab, var(--hue-energy-power) 24%, var(--room-base)); }
+  .en .turf { fill: var(--art-leaf); }
+  .en .cloud, .en .st { fill: color-mix(in oklab, var(--art-paper) 88%, var(--plate-bg)); }
+  .en .leaf2 { fill: color-mix(in oklab, var(--art-leaf) 68%, var(--art-ink)); }
+  .en .trunk { fill: color-mix(in oklab, var(--hue-semi-equipment-materials) 55%, var(--art-ink)); }
+  .en .pool { fill: var(--art-cold); }
+  .en .dk { fill: color-mix(in oklab, var(--art-ink) 80%, var(--art-metal)); }
+  .en .wall { fill: color-mix(in oklab, var(--art-ink) 86%, var(--art-paper)); }
+  .en .room { fill: color-mix(in oklab, var(--k) var(--room-tint), var(--room-base)); }
+  .en .bk1 { fill: color-mix(in oklab, var(--k) 34%, var(--plate-bg)); }
+  .en .bk2 { fill: color-mix(in oklab, var(--k) 54%, var(--plate-bg)); }
+  .en .led, .en .stop { fill: var(--art-glow); }
+  .en .stop { fill: var(--art-hot); }
+  .en .valve { fill: var(--art-paper); stroke: var(--art-hot); stroke-width: 3; }
+  .en .beamc { fill: var(--lat); }
+  .en .under { fill: color-mix(in oklab, var(--art-cold) 22%, var(--art-night)); }
+  .en :is(.leg, .sb, .sbt, .post, .grid, .lat, .lat2, .lat3, .ins, .cable, .live, .bus, .fence, .pole, .rope, .buried, .gaspipe, .gasline, .volt, .tap, .backup, .riser) { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+  .en .leg { stroke: var(--art-paper); stroke-width: 3; }
+  .en .sb { stroke: var(--kb); stroke-width: 1.6; }
+  .en .sbt { stroke: var(--kb); stroke-width: 2.6; }
+  .en .post { stroke: var(--art-metal); stroke-width: 2; }
+  .en .grid { stroke: var(--art-paper); stroke-width: 0.8; }
+  .en .lat { stroke: var(--lat); stroke-width: 2.4; }
+  .en .lat2 { stroke: var(--lat); stroke-width: 1.1; }
+  .en .lat3 { stroke: var(--lat); stroke-width: 2; }
+  .en .ins { stroke: color-mix(in oklab, var(--hue-semi-equipment-materials) 60%, var(--lat)); stroke-width: 5; stroke-dasharray: 2 1.8; stroke-linecap: butt; }
+  .en .cable { stroke: var(--lat); stroke-width: 1.5; }
+  .en .live { stroke: var(--art-glow); stroke-width: 2.6; stroke-dasharray: 7 8; }
+  .en .bus { stroke: var(--lat); stroke-width: 2; }
+  .en .fence { stroke: color-mix(in oklab, var(--art-metal) 70%, var(--plate-bg)); stroke-width: 1.4; }
+  .en .pole { stroke: var(--lat); stroke-width: 2.2; }
+  .en .rope { stroke: var(--lat); stroke-width: 1.8; }
+  .en .buried { stroke: var(--art-ink); stroke-width: 5; }
+  .en .gaspipe, .en .gasline { stroke: var(--art-hot); stroke-width: 6; }
+  .en .volt { stroke: color-mix(in oklab, var(--art-glow) 45%, var(--art-night)); stroke-width: 6; }
+  .en .hv { stroke-width: 4; stroke-dasharray: 11 9; }
+  .en .tap { stroke: var(--art-glow); stroke-width: 2.4; }
+  .en .backup { stroke: var(--art-metal); stroke-width: 3; stroke-dasharray: 2 9; }
+  .en .riser { stroke: var(--art-glow); stroke-width: 6; stroke-dasharray: 10 8; stroke-linecap: butt; }
+  /* the campus goes dark while it waits for power; deferrable work pauses */
+  ai-plate[data-step='5'] .en .room { fill: var(--art-night); }
+  ai-plate[data-step='5'] .en .led { fill: var(--art-metal); opacity: 0.35; }
+  ai-plate[data-step='5'] .en .campus :is(.live, .cold, .hot) { stroke: var(--art-metal); opacity: 0.35; }
+  ai-plate[data-step='5'] .en .campus :is(.b, .c) { opacity: 0.3; }
+  ai-plate[data-step='4'] .en .flex .led { fill: var(--art-metal); }
+
+  ai-plate[data-step='5'] .en .campus .riser { stroke: var(--art-metal); opacity: 0.4; animation: none; }
+
+  .en__t--big { font-size: clamp(1rem, 1.9cqi, 1.25rem); }
+  .en__t.is-focus { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.25em; }
+  .en__t--tag { padding: 0.3rem 0.7rem; border-radius: var(--radius-pill); background: var(--board); }
+
+  /* boards: charts that take the place of the dimmed part of the picture */
+  .en__b { position: absolute; left: var(--l); top: var(--t); inline-size: var(--w); padding: clamp(0.7rem, 1.6cqi, 1rem) clamp(0.8rem, 1.9cqi, 1.25rem); border-radius: var(--radius-l); background: var(--board); font-size: 0.875rem; line-height: 1.5; }
+  .en__b :is(p, ul) { margin: 0; padding: 0; list-style: none; }
+  .en__b i { font-style: normal; text-emphasis: none; -webkit-text-emphasis: none; } /* articles put emphasis dots under <i> */
+  .en__b .en__h { font-size: 1rem; font-weight: 700; line-height: 1.4; }
+  .en__b svg { display: block; inline-size: 100%; block-size: auto; }
+  .en__key, .en__src { color: var(--c-fg-muted); font-size: 0.8125rem; }
+  .en__key { display: flex; flex-wrap: wrap; gap: 0 clamp(0.5rem, 1.3cqi, 0.9rem); }
+  .en__key span { white-space: nowrap; }
+  .en__key i { display: inline-block; inline-size: 1rem; block-size: 0.7rem; margin-inline-end: 0.35rem; border-radius: 2px; vertical-align: -0.05em; }
+
+  .en__b--gw { --l: 39.5%; --t: 33%; --w: 25%; text-align: center; }
+  .en__gw { font-size: clamp(2rem, 4.2cqi, 2.75rem); font-weight: 800; line-height: 1.15; }
+  .en__b small { display: block; color: var(--c-fg-muted); font-size: 0.8125rem; }
+
+  .en__b--day { --l: 51.5%; --t: 4%; --w: 46.5%; }
+  .en__b--day ul { display: grid; gap: 0.35rem; margin-block: 0.6rem 0.25rem; }
+  .en__b--day li { display: grid; grid-template-columns: 7.2rem minmax(0, 1fr); align-items: center; }
+  .en__b--day li b { display: block; font-size: 1rem; }
+  .en__b--day li span { color: var(--c-fg-muted); font-size: 0.8125rem; }
+  .en__b--day svg { block-size: clamp(2.2rem, 5.5cqi, 3.6rem); }
+  .en__hours { display: flex; justify-content: space-between; padding-inline-start: 7.2rem !important; margin-block-end: 0.4rem !important; color: var(--c-fg-muted); font-size: 0.8125rem; }
+  .en__hours i { font-style: normal; }
+  .en .dusk { fill: var(--dusk); }
+  .en :is(.top, .base, .cap, .load, .gen, .waves, .wirebody, .amps) { fill: none; }
+  .en :is(.top, .base, .cap, .load, .gen) { vector-effect: non-scaling-stroke; }
+  .en .top { stroke: var(--ka); stroke-width: 2.5; stroke-linejoin: round; }
+  .en .base { stroke: var(--c-border-strong); stroke-width: 1; }
+  .en .cap { stroke: var(--c-fg); stroke-width: 1.5; stroke-dasharray: 5 4; }
+  .en__key .is-cap { block-size: 0; border-block-start: 2px dashed var(--c-fg); border-radius: 0; vertical-align: 0.25em; }
+  .en__key .is-fill { background: color-mix(in oklab, var(--hue-servers-systems) 58%, var(--art-paper)); border-block-start: 2.5px solid var(--hue-servers-systems); }
+  .en__key .is-dusk { background: var(--dusk); }
+
+  .en__b--why { --l: 71.5%; --t: 4%; --w: 27%; }
+  .en__b--why ul { display: grid; gap: 0.5rem; margin-block-start: 0.5rem; }
+  .en__b--why li { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr); align-items: center; }
+  .en__b--why li span { grid-column: 2; color: var(--c-fg-muted); font-size: clamp(0.75rem, 1.25cqi, 0.8125rem); }
+  .en .waves { stroke: var(--art-hot); stroke-width: 2.4; stroke-linecap: round; }
+  .en .wirebody { stroke: color-mix(in oklab, var(--art-metal) 52%, var(--art-ink)); stroke-width: 13; stroke-linecap: round; }
+  .en .amps { stroke: var(--art-glow); stroke-width: 8; stroke-linecap: round; }
+
+  .en__b--lead { --l: 2.5%; --t: 4.5%; --w: 42%; }
+  .en__b--lead ul { display: grid; gap: 0.5rem; margin-block: 0.7rem; }
+  .en__b--lead li { display: grid; grid-template-columns: 6.2rem minmax(0, 1fr); align-items: center; }
+  .en__b--lead li i { display: block; padding-block: 0.3rem; border-radius: 4px; background: linear-gradient(90deg, var(--k) var(--a), color-mix(in oklab, var(--k) 40%, var(--board)) var(--a) var(--b), transparent var(--b)); font-style: normal; }
+  .en__b--lead li i b { white-space: nowrap; padding-inline-start: calc(var(--b) + 0.5rem); }
+
+  .en__b--swing { --l: 27%; --t: 3.5%; --w: 47%; }
+  .en__b--swing svg { block-size: clamp(3.4rem, 9.8cqi, 6.4rem); margin-block: 0.4rem 0.5rem; }
+  .en .load { stroke: var(--c-fg); stroke-width: 2; stroke-linejoin: round; }
+  .en .gen { stroke: var(--hue-semi-equipment-materials); stroke-width: 3.5; }
+  .en__key .is-load { block-size: 2px; background: var(--c-fg); vertical-align: 0.25em; }
+  .en__key .is-gen { block-size: 4px; background: var(--hue-semi-equipment-materials); vertical-align: 0.2em; }
+  .en__key .is-out { background: var(--hue-foundation-models); }
+  .en__key .is-in { background: color-mix(in oklab, var(--hue-foundation-models) 26%, var(--art-paper)); }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .en .live, .en .riser { animation: en-flow 1.5s linear infinite; }
+    @keyframes en-flow { to { stroke-dashoffset: -60; } }
+  }
+  @container plate (max-width: 44rem) {
+    .en { max-inline-size: 28rem; margin-inline: auto; }
+    .en :is(.w, .only-wide) { display: none; }
+    .en .en__art { aspect-ratio: var(--tall); overflow: visible; }
+    .en__t { left: var(--u); top: var(--v); font-size: 0.8125rem; }
+    .en__t--big { font-size: 1.25rem; }
+    .en__t--pill { padding-inline: 0.35rem; font-size: 0.75rem; }
+    .en__b { left: 2%; inline-size: 84.5%; padding: 0.75rem 0.85rem; font-size: 0.8125rem; }
+    ai-plate[data-step='1'] .en .lines { --dim: 0; }
+    .en__b--day { top: 32.3%; }
+    .en__b--day svg { block-size: 3.6rem; }
+    .en__b--day li { grid-template-columns: 6.4rem minmax(0, 1fr); }
+    .en__hours { padding-inline-start: 6.4rem !important; }
+    .en__b--volt { top: 3%; }
+    .en__b--volt span { position: absolute; left: var(--u); top: var(--v); translate: -50% -50%; }
+    .en__b--volt span:nth-of-type(2) { color: #dfe8f7; }
+    .en__b--why { top: 67%; }
+    .en__b--why li span { font-size: 0.8125rem; }
+    .en__b--lead { top: 2%; }
+    .en__b--lead li { grid-template-columns: 5.4rem minmax(0, 1fr); }
+    .en__b--swing { top: 32.4%; padding: 0.5rem 0.7rem; }
+    .en__b--swing svg { block-size: 2.9rem; margin-block: 0.25rem; }
+    .en__b--swing .en__h { font-size: 0.875rem; }
+    .en__b--swing .en__key { font-size: 0.75rem; }
+    .en__b--swing .en__key i { margin-inline-end: 0.25rem; inline-size: 0.8rem; }
+  }
+</style>
