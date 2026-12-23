@@ -49,6 +49,8 @@ test.describe('site search', () => {
           { message: `「${query}」 top 3`, timeout: 10_000 },
         )
         .toEqual(expect.arrayContaining([expect.stringMatching(want)]));
+      // data-pagefind-weight on an inline element leaks Pagefind's own marker into the result titles.
+      await expect(page.locator('pagefind-modal'), `「${query}」 results`).not.toContainText('PAGEFIND_');
     }
     expect(tracker.all(), 'console / network problems').toEqual([]);
     tracker.dispose();

@@ -39,6 +39,7 @@
 - **測試**：新增 `tests/e2e/plates.spec.ts`，逐步點過每張圖解，檢查文字太小、超出或重疊。
 - **測試抓到並修正**：320 px 手機上模型定位圖的名稱超出畫面；產業鏈說明卡的公司連結太密；網路與 Agent 圖解各一處對比不足；長公式無法用鍵盤捲動；`memory-core.css` 在 `/memory/` 重複載入；3D 沙盒頁缺少 `js` 標記而藏起按鈕。
 - **驗證**：結果見 `docs/QA-REPORT.md` 開頭的表格。
+- **上線後修正**：搜尋結果標題多出 `___END_PAGEFIND_WEIGHT___`，因為 `data-pagefind-weight` 放在行內的 `<span slot="title">` 上；已移回 `PageHero` 的 `<h1>`，並在 `tests/e2e/search.spec.ts` 檢查結果文字。
 
 ## ✅ 分享圖、最近更新、RSS 與美光模型更新（2026-12-23）
 
