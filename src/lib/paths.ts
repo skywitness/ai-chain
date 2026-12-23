@@ -71,6 +71,8 @@ export const ROUTES = {
   glossary: '/glossary/',
   sources: '/sources/',
   about: '/about/',
+  /** 最近更新: change log and recent industry events (also /rss.xml) */
+  updates: '/updates/',
 } as const;
 export type RouteKey = keyof typeof ROUTES;
 
@@ -117,5 +119,6 @@ export function sectionOf(pathname: string): RouteKey | null {
   for (const item of NAV_ITEMS) if (p === item.path || p.startsWith(item.path)) return item.key;
   if (p.startsWith(ROUTES.sources)) return 'sources';
   if (p.startsWith(ROUTES.about)) return 'about';
+  if (p.startsWith(ROUTES.updates)) return 'updates';
   return null;
 }

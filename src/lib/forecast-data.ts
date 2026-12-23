@@ -495,7 +495,7 @@ export interface LiveRow extends LiveCheck {
 
 /**
  * The model's forecast-vs-actual checks (model.liveChecks) with the bear–bull range of the same release from
- * inputs.pastForecasts, in metric order. Empty when the model has none (美光).
+ * inputs.pastForecasts, in metric order. Empty when the model has none.
  */
 export function liveRows(b: FcBundle): LiveRow[] {
   const pf = b.inputs.pastForecasts;
@@ -536,10 +536,10 @@ export function liveOffset(b: FcBundle, rows: LiveRow[] = liveRows(b)): boolean 
 /** 「高估」「低估」「幾乎沒有誤差」 for a signed error (forecast − actual). */
 export const overUnderOf = (e: number): string => (Math.abs(e) < 0.05 ? '幾乎沒有誤差' : e > 0 ? '高估' : '低估');
 
-/** The results event of a reported quarter: 「2026 年第三季營收 860.76 億元、毛利率 59.7%」 (date and source). */
+/** The results event of a reported quarter: 「2026 年第三季營收 860.76 億元、毛利率 59.7%」 (date and source); not the call date or the guidance given a quarter earlier (「FY2027 第一季財測」). */
 export function resultsEventOf(b: FcBundle, q: string) {
   const head = periodLabel(q, 'long');
-  return b.inputs.events.find((e) => e.title.startsWith(head) && !/法說會訂於/.test(e.title));
+  return b.inputs.events.find((e) => e.title.startsWith(head) && !/法說會訂於|財測$/.test(e.title));
 }
 
 /** 「2025 年至 2026 年上半年」「FY2025–FY2026」「2025 年第三季至 2026 年第二季」 */

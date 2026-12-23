@@ -17,6 +17,7 @@ import SectionHead from '../components/chain/SectionHead.astro';
 import SegmentStrip from '../components/chain/SegmentStrip.astro';
 import EntryCards from '../components/home/EntryCards.astro';
 import KeyNumbers from '../components/home/KeyNumbers.astro';
+import EventList from '../components/updates/EventList.astro';
 import FeaturedTrends from '../components/home/FeaturedTrends.astro';
 import TaiwanCallout from '../components/home/TaiwanCallout.astro';
 import ModelsCallout from '../components/home/ModelsCallout.astro';
@@ -32,6 +33,7 @@ import {
 import { getCurriculum, getRoster, safeEntry, SEGMENTS } from '../lib/collections';
 import { learnHref, sectionHref, segmentHref } from '../lib/paths';
 import { DATA_DATE, SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE, websiteJsonLd } from '../lib/seo';
+import { getRecentEvents, latestUpdateDate } from '../lib/updates';
 import { buildSegmentsSceneData } from '../lib/scene-data/segments';
 import type { SourceT } from '../schemas/common';
 
@@ -43,6 +45,9 @@ const [sceneData, tiles, capex, trends, taiwan, models] = await Promise.all([
   getTaiwanSummary(),
   getModelsSummary(),
 ]);
+// 近期大事: first-tier companies only, so a short list stays relevant
+const recentEvents = (await getRecentEvents(60)).filter((e) => e.tier === 1).slice(0, 5);
+const updated = latestUpdateDate();
 const roster = getRoster();
 const curriculum = getCurriculum();
 const firstArticle = curriculum.articles[0];
@@ -110,7 +115,10 @@ const facts = [
             </li>
           ))
         }
-        <li class="hero__asof">資料基準日 <time datetime={DATA_DATE}>{DATA_DATE}</time></li>
+        <li class="hero__asof">
+          資料基準日 <time datetime={DATA_DATE}>{DATA_DATE}</time>，<a href={sectionHref('updates')}>最近更新</a>{' '}
+          <time datetime={updated}>{updated}</time>
+        </li>
       </ul>
     </div>
     <div class="container container--wide hero__scene">
@@ -159,6 +167,23 @@ const facts = [
       </div>
     </div>
   </section>
+
+  {
+    recentEvents.length > 0 && (
+      <section class="container home-section" aria-labelledby="home-updates">
+        <SectionHead
+          id="home-updates"
+          kicker="最近更新"
+          title="近期產業大事"
+          lede="取自一線公司頁的大事記，每則都附來源。"
+          href={sectionHref('updates')}
+          linkLabel="看更多，或用 RSS 訂閱"
+          accent="var(--layer-systems)"
+        />
+        <EventList events={recentEvents} />
+      </section>
+    )
+  }
 
   <section class="home-band" aria-labelledby="home-chain">
     <div class="container">

@@ -149,6 +149,7 @@ export const TEMPLATES: TemplateDef[] = [
   { id: 'glossary', label: '名詞解釋', route: '/glossary/' },
   { id: 'sources', label: '資料來源', route: '/sources/' },
   { id: 'about', label: '關於本站', route: '/about/' },
+  { id: 'updates', label: '最近更新', route: '/updates/' },
   { id: 'not-found', label: '找不到頁面', route: '/qa-missing-page-404/', expectStatus: 404, requiresFile: 'src/pages/404.astro' },
 ];
 

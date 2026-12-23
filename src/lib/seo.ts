@@ -89,6 +89,8 @@ export function buildSeo(input: SeoInput): SeoMeta {
     ['og:url', canonical],
   ];
   if (image) og.push(['og:image', image]);
+  // every card under /og/ is 1200×630; the size lets a network show the large card on the first share
+  if (image?.includes('/og/')) og.push(['og:image:width', '1200'], ['og:image:height', '630']);
   if (image && input.imageAlt) og.push(['og:image:alt', input.imageAlt]);
   if (input.type === 'article') {
     if (input.publishedTime) og.push(['article:published_time', input.publishedTime]);
@@ -282,6 +284,11 @@ export function datasetJsonLd(d: DatasetLdInput): JsonLd {
         }
       : {}),
   };
+}
+
+/** Site-relative share image of a company, drawn at build time by src/pages/og/companies/[slug].jpg.ts. */
+export function companyOgImage(id: string): string {
+  return withBase(`/og/companies/${id}.jpg`);
 }
 
 /** Site-relative OG image for a section, e.g. ogImageFor('learn') → '/og/learn.png'. */

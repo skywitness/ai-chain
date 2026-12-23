@@ -206,6 +206,14 @@ node scripts/plan/make-update-args.mjs --type refresh --collection companies --a
 
 每個元件只收一個 prop `b`（`FcBundle`：`b.inputs`、`b.drivers`、`b.model`、`b.meta`、`b.sourceByKey`），標題從 h3 開始，引用用 `src/components/memory/forecast/FcCite.astro`，圖表用 `src/components/charts/` 與 `src/components/memory/forecast/QuarterBars.astro`；估計、預測與財測要標示清楚，不寫目標價或買賣建議。
 
+### 2.10 「最近更新」頁、RSS 與公司分享圖
+
+- **`/updates/` 與 `/rss.xml`**（`src/lib/updates.ts`）分兩部分：
+  - **本站更新**：手動寫在 `src/data/updates.yaml`（格式見 `src/schemas/updates.ts`）。**每次上線都在最上面加一筆**：`id`（上線後不要改，RSS 用它辨識）、上線日期、`kind`（`data` 資料更新／`feature` 新功能）、標題、摘要、相關頁面。格式錯誤會讓建置失敗。
+  - **近期產業大事**：自動取自各公司頁 `timeline` 裡有完整日期、有來源、而且日期不晚於該頁 `lastVerified` 的事件（以最新一則往前 45 天）。不用另外維護，更新公司頁就會出現；首頁另外列出一線公司的最新 5 則。
+- **公司分享圖** `/og/companies/<id>.jpg`：建置時由 `src/lib/og-card.ts` 依名冊資料產生（名稱、代號、環節、角色），不放進 repo。部署時由 `.github/workflows/deploy.yml` 安裝 `fonts-noto-cjk` 提供繁中字型；本機建置使用系統的 Noto Sans TC 或微軟正黑體。
+- 檢查：`tests/e2e/updates.spec.ts`。
+
 ---
 
 ## 3. 給新 session 的指令範本（直接貼上）

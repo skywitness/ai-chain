@@ -10,7 +10,7 @@ import ChartCites from '../ChartCites.astro';
 import FcCite from '../FcCite.astro';
 import FcText from '../FcText.astro';
 import ScenarioLines from '../ScenarioLines.astro';
-import { chartKey, derivedOf, paramStarting, periodLabel, priceKeys, qIndex, quartersFrom, type Derived, type FcBundle } from '../../../../lib/forecast-data';
+import { chartKey, derivedOf, forecastQuarters, paramStarting, periodLabel, priceKeys, qIndex, quartersFrom, scenarioOf, type Derived, type FcBundle } from '../../../../lib/forecast-data';
 import { formatNumber } from '../../../../lib/format';
 
 interface Props {
@@ -20,6 +20,7 @@ const { b } = Astro.props;
 const { model: m, inputs, meta } = b;
 const from = meta.historyFrom;
 const last = inputs.quarters.at(-1)!;
+const next = forecastQuarters(scenarioOf(m, 'base'))[0]!.period; // first forecast quarter, the one Micron guided
 const pts = (d: Derived | undefined) =>
   (d?.points ?? []).filter((p) => qIndex(p.period) >= qIndex(from)).map((p) => ({ x: chartKey(p.period), y: p.value, forecast: p.status === 'forecast' }));
 const dC = derivedOf(m, 'dram-contract-index');
@@ -60,7 +61,7 @@ const underSum = under.reduce((s, q) => s + (q.underutilization ?? 0), 0);
 <div class="mem-grid mem-grid--charts">
   <MultiLine
     title="DRAM：TrendForce 合約價與美光售價"
-    subtitle={`${periodLabel(from)} 起；FY2027 為基準情境（虛線）`}
+    subtitle={`${periodLabel(from)} 起；${periodLabel(next)} 起為基準情境（虛線）`}
     unit="指數（FY2016Q4＝100）"
     series={[
       { name: '合約價（含 HBM）', color: 'var(--chart-1)', points: pts(dC) },
@@ -75,7 +76,7 @@ const underSum = under.reduce((s, q) => s + (q.underutilization ?? 0), 0);
   />
   <MultiLine
     title="NAND：TrendForce 合約價與美光售價"
-    subtitle={`${periodLabel(from)} 起；FY2027 為基準情境（虛線）`}
+    subtitle={`${periodLabel(from)} 起；${periodLabel(next)} 起為基準情境（虛線）`}
     unit="指數（FY2016Q4＝100）"
     series={[
       { name: '合約價', color: 'var(--chart-1)', points: pts(nC) },
@@ -95,7 +96,7 @@ const underSum = under.reduce((s, q) => s + (q.underutilization ?? 0), 0);
 <div class="mem-grid mem-grid--charts">
   <MultiLine
     title="每位元成本指數"
-    subtitle="由非 GAAP 銷貨成本與位元出貨倒推；銷貨成本含折舊，現金成本扣除固定折舊、HBM 以晶圓當量計；FY2027 為基準情境（虛線）"
+    subtitle={`由非 GAAP 銷貨成本與位元出貨倒推；銷貨成本含折舊，現金成本扣除固定折舊、HBM 以晶圓當量計；${periodLabel(next)} 起為基準情境（虛線）`}
     unit="指數（FY2016Q4＝100）"
     badge="模型推估"
     series={[
@@ -123,10 +124,10 @@ const underSum = under.reduce((s, q) => s + (q.underutilization ?? 0), 0);
 
 {
   bump && (
-    <aside class="fc-rule fc-rule--warn" aria-label="FY2027 第一季的成本墊高">
-      <p class="fc-rule__h">為什麼 FY2027 第一季的每位元成本會跳升</p>
+    <aside class="fc-rule fc-rule--warn" aria-label={`${periodLabel(next, 'long')}的成本墊高`}>
+      <p class="fc-rule__h">為什麼模型在 {periodLabel(next, 'long')}再墊高每位元成本</p>
       <p>
-        只用歷史成本趨勢，模型算出的 FY2027 第一季毛利率{gmGap != null ? `比美光財測高 ${formatNumber(gmGap, { digits: 1 })} 個百分點` : '高於美光財測'}。美光說明第一季毛利率受 FY2026 第四季加發、計入存貨的獎金影響，是全年低點{has('rm-fy2026q4') && <FcCite k="rm-fy2026q4" />}。模型因此依財測隱含的銷貨成本反推，把每位元現金成本一次墊高 {formatNumber(bump.value, { digits: 1 })}%：<FcText b={b} text={bump.note} />
+        只用歷史成本趨勢，模型算出的 {periodLabel(next, 'long')}毛利率{gmGap != null ? `比美光財測高 ${formatNumber(gmGap, { digits: 1 })} 個百分點` : '高於美光財測'}。美光表示第二季展望已計入獎金，以及供應鏈限制造成的原物料成本上升{has('rm-fy2027q1') && <FcCite k="rm-fy2027q1" />}。模型因此依財測隱含的銷貨成本反推，把每位元現金成本一次墊高 {formatNumber(bump.value, { digits: 1 })}%：<FcText b={b} text={bump.note} />
       </p>
     </aside>
   )
@@ -152,7 +153,7 @@ const underSum = under.reduce((s, q) => s + (q.underutilization ?? 0), 0);
     <p class="fc-driver__k">折舊</p>
     <p class="fc-driver__v">θ {theta ? formatNumber(theta.value, { digits: 3 }) : '—'}／季</p>
     <p>
-      折舊每季向「前四季平均淨資本支出」靠近 {theta ? `${formatNumber(theta.value * 100, { digits: 1 })}%` : '—'}，約 5–6 年調整完；其中 {phi ? `${formatNumber(phi.value * 100, { digits: 0 })}%` : '—'} 視為不隨產量變動的固定成本。資本支出大增的 FY2027，折舊會一路墊高成本。
+      折舊每季向「前四季平均淨資本支出」靠近 {theta ? `${formatNumber(theta.value * 100, { digits: 1 })}%` : '—'}，約 {theta ? formatNumber(1 / theta.value / 4, { digits: 0 }) : '—'} 年調整完；其中 {phi ? `${formatNumber(phi.value * 100, { digits: 0 })}%` : '—'} 視為不隨產量變動的固定成本。資本支出大增的 FY2027，折舊會一路墊高成本。
     </p>
   </li>
   <li class="fc-driver">

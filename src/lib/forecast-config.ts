@@ -158,7 +158,7 @@ export const FC_META: Record<FcCompany, FcMeta> = {
       ...MEMORY_BACKTEST,
       known: '當季實際的合約價與美光公布的位元出貨',
       knownShort: '當季實際的合約價與位元出貨',
-      dynamic: '連續預測：從 {from} 出發推 8 季、不用實際值重設',
+      dynamic: '連續預測：從 {from} 出發推 9 季、不用實際值重設',
     },
     noticeInputs: '公開財報、TrendForce 合約價與假設的價格路徑',
     guidanceBasis: '（非 GAAP 毛利率與 EPS）',

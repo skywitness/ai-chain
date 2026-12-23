@@ -1,0 +1,121 @@
+---
+/**
+ * Industry events grouped by day, newest first; each links to its company's 大事記 and to the source.
+ *   <EventList events={await getRecentEvents(60)} />
+ */
+import { TIMELINE_KIND, partialDateZh } from '../company/labels';
+import { segmentMeta } from '../../lib/collections';
+import { companyHref } from '../../lib/paths';
+import type { IndustryEvent } from '../../lib/updates';
+
+interface Props {
+  events: readonly IndustryEvent[];
+  /** heading level of the dates (default h3) */
+  as?: 'h3' | 'h4' | undefined;
+}
+const { events, as: H = 'h3' } = Astro.props;
+const days = new Map<string, IndustryEvent[]>();
+for (const e of events) days.set(e.date, [...(days.get(e.date) ?? []), e]);
+---
+
+<div class="evl">
+  {
+    [...days].map(([date, list]) => (
+      <section class="evl__day">
+        <H class="evl__date">
+          <time datetime={date}>{partialDateZh(date)}</time>
+        </H>
+        <ul class="evl__list" role="list">
+          {list.map((e) => (
+            <li class="evl__item" data-kind={e.kind} style={`--ev-c: ${(e.segment && segmentMeta(e.segment)?.color) ?? 'var(--c-accent)'}`}>
+              <p class="evl__meta">
+                <a class="evl__company" href={`${companyHref(e.company)}#timeline`}>
+                  {e.nameZh}
+                </a>
+                <span class="evl__kind">{TIMELINE_KIND[e.kind] ?? e.kind}</span>
+              </p>
+              <p class="evl__title">{e.title}</p>
+              <a class="evl__src" href={e.source.url} rel="noopener noreferrer" target="_blank">
+                {e.source.publisher}
+                <span class="sr-only">：{e.source.title}（另開新視窗）</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))
+  }
+</div>
+
+<style>
+  .evl {
+    display: grid;
+    gap: var(--space-5);
+  }
+  .evl__day {
+    display: grid;
+    gap: var(--space-3);
+  }
+  @media (min-width: 800px) {
+    .evl__day {
+      grid-template-columns: 11rem minmax(0, 1fr);
+    }
+  }
+  .evl__date {
+    margin: 0;
+    padding-block-start: var(--space-3);
+    font-size: var(--fs-m);
+    font-weight: var(--fw-semibold);
+    color: var(--c-fg-muted);
+  }
+  .evl__list {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-block-start: 1px solid var(--c-border);
+  }
+  .evl__item {
+    display: grid;
+    gap: 0.15rem;
+    padding-block: var(--space-3);
+    border-block-end: 1px solid var(--c-border);
+  }
+  .evl__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--space-3);
+    margin: 0;
+    font-size: var(--fs-s);
+  }
+  .evl__company {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45em;
+    min-block-size: 1.75rem;
+    font-weight: var(--fw-semibold);
+  }
+  .evl__company::before {
+    content: '';
+    inline-size: 0.6em;
+    block-size: 0.6em;
+    border-radius: 50%;
+    background: var(--ev-c);
+  }
+  .evl__kind {
+    color: var(--c-fg-muted);
+  }
+  .evl__title {
+    margin: 0;
+    line-height: 1.7;
+  }
+  .evl__src {
+    justify-self: start;
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 1.75rem;
+    font-size: var(--fs-s);
+    color: var(--c-fg-muted);
+  }
+</style>

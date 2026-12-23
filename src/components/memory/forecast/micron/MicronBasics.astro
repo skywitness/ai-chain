@@ -25,8 +25,10 @@ interface Props {
 const { b } = Astro.props;
 const { inputs, model: m } = b;
 const last = inputs.quarters.at(-1)!;
-const fy = last.period.slice(0, 6);
-const fyQs = inputs.quarters.filter((q) => q.period.startsWith(fy));
+// the latest complete fiscal year (four reported quarters)
+const fyOf = (p: string) => p.slice(0, 6);
+const fy = [...new Set(inputs.quarters.map((q) => fyOf(q.period)))].filter((y) => inputs.quarters.filter((q) => fyOf(q.period) === y).length === 4).at(-1)!;
+const fyQs = inputs.quarters.filter((q) => fyOf(q.period) === fy);
 const capexFy = fyQs.reduce((s, q) => s + (q.capex ?? 0), 0);
 const dramShare = last.dramRevenue != null ? (last.dramRevenue / last.revenue) * 100 : null;
 const nandShare = last.nandRevenue != null ? (last.nandRevenue / last.revenue) * 100 : null;
@@ -34,6 +36,7 @@ const gm = actualGrossMargin('micron', last);
 const cpb = derivedOf(m, 'cost-per-bit');
 const cpbBase = cpb?.points.find((p) => p.value === 100)?.period;
 const cpbNow = cpb?.points.find((p) => p.period === last.period)?.value;
+const cpbPrev = cpb?.points[(cpb?.points.findIndex((p) => p.period === last.period) ?? 0) - 1];
 const depShare = derivedOf(m, 'depreciation-share')?.points.find((p) => p.period === last.period)?.value;
 const pass = paramStarting(m, 'DRAM 價格傳導斜率');
 // slope and intercept together: the parameter note states the effect of a 10% contract-price rise
@@ -51,10 +54,10 @@ const hbmEvent = inputs.events.find((e) => /3 倍/.test(e.title));
       美光（Micron Technology）是記憶體原廠，自己設計晶片，也在美國、新加坡、日本與台灣等地的晶圓廠生產 DRAM 與 NAND Flash。{periodLabel(last.period, 'long')}（{formatDateRange(last.start, last.end)}）營收 {fcMoney(last.revenue, 'USD')}，DRAM（含 HBM）占 {fcPct(dramShare, 0)}、NAND 占 {fcPct(nandShare, 0)}<FcCite k={last.src} />。
     </p>
     <p>
-      和群聯不同，美光的成本主要不是買來的料，而是<strong>晶圓廠</strong>：蓋廠、買設備的資本支出在之後幾年以折舊進入銷貨成本，再加上材料、電力與人工等現金成本。{periodLabel(last.period, 'long')}折舊攤銷約占非 GAAP 銷貨成本的 {fcPct(depShare, 0)}。製程每前進一代，一片晶圓能做出更多位元，所以<strong>每位元成本</strong>長期下降：模型由財報推算的混合每位元成本指數，從 {cpbBase ? periodLabel(cpbBase) : '基期'} 的 100 降到 {periodLabel(last.period)} 的 {cpbNow != null ? formatNumber(cpbNow, { digits: 1 }) : '—'}{trend ? `；扣除固定折舊後的每位元現金成本，最近 12 季約每年下降 ${formatNumber(Math.abs(trend.value), { digits: 1 })}%` : ''}。
+      和群聯不同，美光的成本主要不是買來的料，而是<strong>晶圓廠</strong>：蓋廠、買設備的資本支出在之後幾年以折舊進入銷貨成本，再加上材料、電力與人工等現金成本。{periodLabel(last.period, 'long')}折舊攤銷約占非 GAAP 銷貨成本的 {fcPct(depShare, 0)}。製程每前進一代，一片晶圓能做出更多位元，所以<strong>每位元成本</strong>長期下降：模型由財報推算的混合每位元成本指數，從 {cpbBase ? periodLabel(cpbBase) : '基期'} 的 100 降到 {periodLabel(last.period)} 的 {cpbNow != null ? formatNumber(cpbNow, { digits: 1 }) : '—'}{cpbNow != null && cpbPrev && cpbNow > cpbPrev.value ? `（上一季為 ${formatNumber(cpbPrev.value, { digits: 1 })}，這一季因獎金等成本回升）` : ''}{trend ? `；扣除固定折舊後的每位元現金成本，最近 12 季約每年下降 ${formatNumber(Math.abs(trend.value), { digits: 1 })}%` : ''}。
     </p>
     <p>
-      售價則大致跟著合約價：模型估計 TrendForce 的 DRAM 合約價（含 HBM）季增 10% 時，美光的 DRAM 平均售價約季增 {passPct ?? '—'}%。售價大漲、每位元成本大致持平，毛利率就擴大到 {fcPct(gm)}（非 GAAP）<FcCite k={last.src} />。
+      售價則大致跟著合約價：模型估計 TrendForce 的 DRAM 合約價（含 HBM）季增 10% 時，美光的 DRAM 平均售價約季增 {passPct ?? '—'}%。過去一年售價漲幅遠大於每位元成本，{periodLabel(last.period, 'long')}毛利率達 {fcPct(gm)}（非 GAAP）<FcCite k={last.src} />。
       HBM（高頻寬記憶體）是另一個變數：同樣的位元數，HBM3E 約要 DDR5 的 {trade ? formatNumber(trade.value) : '3'} 倍晶圓{hbmEvent && <FcCite k={hbmEvent.src} />}，HBM 比重越高，每位元成本越高，但售價也高得多。
     </p>
   </div>

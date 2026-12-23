@@ -1,11 +1,11 @@
 ---
 /**
- * 預測 vs 實際 (群聯 2026Q3): the site's earlier forecast for a quarter (model.liveChecks, made on the date of an
+ * 預測 vs 實際 (群聯 2026Q3, 美光 FY2027Q1): the site's earlier forecast for a quarter (model.liveChecks, made on the date of an
  * earlier release) against the reported figures — one card per forecast metric with the base forecast, the actual,
  * the error and where the actual fell against the bear–bull range of that release (inputs.pastForecasts); a plain
- * explanation of how the gross-margin and expense errors offset; the model's own review (model.liveCheckSummary);
+ * explanation of how the gross-margin and expense errors offset (only when they do: liveOffset); the model's own review (model.liveCheckSummary);
  * and how the base forecasts of the later periods changed from that release to this one. Renders nothing when the
- * model has no checks (美光).
+ * model has no checks.
  *   <LiveCheck b={bundle} />
  */
 import FcCite from './FcCite.astro';
@@ -19,6 +19,7 @@ import {
   liveOffset,
   liveRows,
   overUnderOf,
+  isYear,
   periodLabel,
   pricePoints,
   quarterOf,
@@ -105,6 +106,9 @@ const revised = madeOn
       .map((p) => ({ p, now: forecastOf(m, 'base', p.period) }))
       .filter((x) => !!x.now)
   : [];
+// the checked quarter opens a year (美光 FY2027Q1): that year was all forecast in the earlier release and now holds one
+// reported quarter
+const mixedYear = period?.endsWith('Q1') ? revised.find((x) => isYear(x.p.period) && period.startsWith(x.p.period))?.p.period : undefined;
 const REV_COLS: Target[] = ['revenue', 'grossMargin', 'eps'];
 const chg = (t: Target, old: number | undefined, now: number | undefined) => {
   if (old == null || now == null) return '';
@@ -170,7 +174,7 @@ const q4Rule = m.scenarios.find((s) => s.id === 'base')?.assumptions.find((a) =>
         <span><i class="fc-live__kdot" />實際</span>
       </p>
       <p class="mem-fine">
-        預測是本站 {madeOn} 發布的模型推估{pastSrc && <FcCite k={pastSrc} />}，實際是群聯{ev ? ` ${formatDate(ev.date)}` : ''}公布的財報{fsKeys.map((k) => <FcCite k={k} />)}；誤差為預測減實際，金額與 EPS 再除以實際值。
+        預測是本站 {madeOn} 發布的模型推估{pastSrc && <FcCite k={pastSrc} />}，實際是{meta.name}{ev ? ` ${formatDate(ev.date)}` : ''}公布的財報{fsKeys.map((k) => <FcCite k={k} />)}；誤差為預測減實際，金額與 EPS 再除以實際值。
         {knownRows.map((r) =>
           r.metric === 'revenue' ? `營收 ${fcYi(r.actual, 1)} 億元在發布時已由月營收得知，三種情境相同，不算預測。` : `${targetLabel(b, r.metric)}在發布時已知，不算預測。`,
         )}
@@ -205,7 +209,7 @@ const q4Rule = m.scenarios.find((s) => s.id === 'base')?.assumptions.find((a) =>
           <>
             <h3 class="fc-h3">之後各期的預測改了多少</h3>
             <p class="fc-p">
-              本版以 {periodLabel(period, 'long')}的財報為新的起點重新推算{q4Rule ? `，${periodLabel(q4Rule.name.slice(3), 'long')}營收改由已公布的月營收換算` : ''}。下表是 {madeOn} 版與本版的基準情境，兩版都是模型推估{pastSrc && <FcCite k={pastSrc} />}。
+              本版以 {periodLabel(period, 'long')}的財報為新的起點重新推算{q4Rule ? `，${periodLabel(q4Rule.name.slice(3), 'long')}營收改由已公布的月營收換算` : ''}。下表是 {madeOn} 版與本版的基準情境，兩版都是模型推估{pastSrc && <FcCite k={pastSrc} />}{mixedYear ? `；本版的 ${periodLabel(mixedYear, 'long')}已改用第一季的實際值，加上其餘三季的推估` : ''}。
             </p>
             <div class="mem-tablewrap mem-tablewrap--cards fc-revtable" tabindex="0" role="region" aria-label="預測修正表">
               <table class="mem-table">

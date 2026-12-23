@@ -34,14 +34,16 @@ const keys = [...new Set(qs.map((q) => q.src))];
 const base = scenarioOf(m, 'base');
 const fq = forecastQuarters(base);
 const capexA = base?.assumptions.find((a) => a.name.startsWith('資本支出'));
+// 「各季 117 億美元、123 億美元、…」 lists the whole fiscal year; its first quarters may already be reported (nRep)
 const plan = capexA ? /各季\s*([\d.]+)\s*億美元、([\d.]+)\s*億美元、([\d.]+)\s*億美元、([\d.]+)\s*億美元/.exec(capexA.value) : null;
+const nRep = 4 - fq.length;
 const depF = fq.map((f) => ({ period: f.period, v: Number(/折舊\s*([\d.]+)\s*億美元/.exec(f.note ?? '')?.[1] ?? Number.NaN) }));
 if (!plan || depF.some((d) => !Number.isFinite(d.v))) console.warn('[forecast] micron: FY2027 capex plan or depreciation not found in the scenario text');
 const pts = (d: Derived | undefined) =>
   (d?.points ?? []).filter((p) => qIndex(p.period) >= qIndex(from)).map((p) => ({ x: chartKey(p.period), y: p.value, forecast: p.status === 'forecast' }));
 const capexSeries = [
   ...qs.map((q) => ({ x: chartKey(q.period), y: q.capex != null ? q.capex / 100 : null })),
-  ...(plan ? fq.map((f, i) => ({ x: chartKey(f.period), y: Number(plan[i + 1]), forecast: true })) : []),
+  ...(plan ? fq.map((f, i) => ({ x: chartKey(f.period), y: Number(plan[nRep + i + 1]), forecast: true })) : []),
 ];
 const depSeries = [
   ...qs.map((q) => ({ x: chartKey(q.period), y: q.depreciation != null ? q.depreciation / 100 : null })),
@@ -57,7 +59,10 @@ const charges = qs.map((q) => ({
 const wd = qs.filter((q) => q.inventoryWritedown);
 const fabEvents = inputs.events.filter((e) => /新廠|資本支出|ID1|銅鑼/.test(e.title)).slice(-4).reverse();
 const last = inputs.quarters.at(-1)!;
-const fyQs = inputs.quarters.filter((q) => q.period.startsWith(last.period.slice(0, 6)));
+// the latest complete fiscal year (four reported quarters)
+const fyOf = (p: string) => p.slice(0, 6);
+const fy = [...new Set(inputs.quarters.map((q) => fyOf(q.period)))].filter((y) => inputs.quarters.filter((q) => fyOf(q.period) === y).length === 4).at(-1)!;
+const fyQs = inputs.quarters.filter((q) => fyOf(q.period) === fy);
 const fyCapex = fyQs.reduce((s, q) => s + (q.capex ?? 0), 0);
 const fyKeys = [...new Set(fyQs.map((q) => q.src))];
 ---
@@ -65,14 +70,14 @@ const fyKeys = [...new Set(fyQs.map((q) => q.src))];
 <div class="sec-head">
   <h2 id="capacity-h">產能與折舊：今天的資本支出，是明天的成本</h2>
   <p class="sec-head__lede">
-    {last.period.slice(0, 6)} 淨資本支出約 {formatNumber(fyCapex / 100)} 億美元{fyKeys.map((k) => <FcCite k={k} />)}，美光預估 FY2027 上半年約 250 億美元、下半年更高<FcCite k={capexA?.src ?? last.src} />。設備裝機後才開始提列折舊，所以資本支出要過幾季才反映在每位元成本；新廠爬坡期間位元少、折舊多，也會推高成本。
+    {fy} 淨資本支出約 {formatNumber(fyCapex / 100)} 億美元{fyKeys.map((k) => <FcCite k={k} />)}，{periodLabel(last.period, 'long')}為 {formatNumber((last.capex ?? 0) / 100)} 億美元<FcCite k={last.src} />；美光預估 FY2027 上半年約 240 億美元（9 月時為 250 億美元）、下半年更高<FcCite k={capexA?.src ?? last.src} />。設備裝機後才開始提列折舊，所以資本支出要過幾季才反映在每位元成本；新廠爬坡期間位元少、折舊多，也會推高成本。
   </p>
 </div>
 
 <div class="mem-grid mem-grid--charts">
   <MultiLine
     title="資本支出與折舊"
-    subtitle={`每季，億美元；FY2027 的資本支出為美光說法與本模型假設、折舊為模型推算（虛線）`}
+    subtitle={`每季，億美元；FY2027 Q2 起的資本支出為美光說法與本模型假設、折舊為模型推算（虛線）`}
     unit="億美元"
     series={[
       { name: '淨資本支出', color: 'var(--chart-1)', points: capexSeries },
@@ -80,7 +85,7 @@ const fyKeys = [...new Set(fyQs.map((q) => q.src))];
     ]}
     digits={1}
     height={240}
-    notes={[capexA ? `FY2027 假設：${capexA.value.replace(/（[^）]*）/g, '')}。` : null]}
+    notes={[capexA ? `假設（第一季為實際值）：${capexA.value.replace(/（[^）]*）/g, '')}。` : null]}
     xTitle="會計季度"
     as="h3"
     class="mem-chart fc-years"
@@ -105,7 +110,7 @@ const fyKeys = [...new Set(fyQs.map((q) => q.src))];
 <div class="mem-grid mem-grid--charts">
   <MultiLine
     title="位元出貨量指數"
-    subtitle="DRAM 與 NAND 位元季變化以營收比重加權；FY2027 為基準情境每季 +5%（虛線）"
+    subtitle="DRAM 與 NAND 位元季變化以營收比重加權；FY2027 Q2 起為基準情境：DRAM 每季 +5%、NAND 每季 +4%（虛線）"
     unit="指數（FY2016Q4＝100）"
     badge="模型推估"
     series={[{ name: '位元出貨量', color: 'var(--chart-3)', points: pts(bits) }]}

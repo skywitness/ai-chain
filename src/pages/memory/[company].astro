@@ -90,9 +90,9 @@ const liveEps = live.find((r) => r.metric === 'eps');
 const livePeriod = live[0]?.period;
 const liveOff = liveOffset(b, live);
 const sp = summaryPeriodsOf(b);
-// 預測摘要 lede: a calendar year that already contains reported quarters (群聯 2026) is actual plus forecast, not a
+// 預測摘要 lede: a year that already contains reported quarters (群聯 2026, 美光 FY2027) is actual plus forecast, not a
 // forecast — name it separately
-const mixedYears = company === 'micron' ? [] : sp.forecast.filter((p) => isYear(p) && reportedQuartersIn(b.inputs, p) > 0);
+const mixedYears = sp.forecast.filter((p) => isYear(p) && reportedQuartersIn(b.inputs, p) > 0);
 const pureForecastLabels = joinZh(
   sp.forecast.filter((p) => !mixedYears.includes(p)).map((p) => periodLabel(p, 'long')),
   '與',
@@ -100,7 +100,7 @@ const pureForecastLabels = joinZh(
 const mixedText = mixedYears
   .map((p) => {
     const n = reportedQuartersIn(b.inputs, p);
-    return `${periodLabel(p, 'long')}是前 ${n} 季的財報實際數加上${n === 3 ? '第四季' : `其餘 ${4 - n} 季`}的推估`;
+    return `${periodLabel(p, 'long')}是${n === 1 ? '第一季' : `前 ${n} 季`}的財報實際數加上${n === 3 ? '第四季' : `其餘 ${4 - n} 季`}的推估`;
   })
   .join('；');
 const sources = pageSources(b);
@@ -129,7 +129,6 @@ const partialText =
   firstFq && partialMonths.length > 0 && partialMonths.length < 3
     ? `${periodLabel(firstFq.period, 'long')}的 ${partialMonths.map((x) => Number(x.period.slice(5))).join('、')} 月營收已公布，其餘月份與毛利率以下仍是推估`
     : '';
-const summaryLabels = joinZh(sp.forecast.map((p) => periodLabel(p, 'long')), '與');
 /** latest TrendForce release among the plotted price points: 「2026 年 9 月」 */
 const priceDates = priceKeys(b)
   .map((k) => b.sourceByKey.get(k)?.published)
@@ -278,7 +277,7 @@ const jsonLd = [
       <h2 id="summary-h">預測摘要</h2>
       <p class="sec-head__lede">
         {isMu
-          ? `${summaryLabels}的模型推估。大字是基準情境，下方是保守到樂觀情境的區間${g ? `；${periodLabel(g.period, 'long')}另列美光自己的財測對照` : ''}。毛利率與 EPS 採非 GAAP，營業利益採 GAAP。`
+          ? `${sp.actual && live[0] ? `${periodLabel(sp.actual, 'long')}已公布財報，第一張卡片是實際數字，並列出本站 ${live[0].madeOn} 的預測與誤差；` : ''}${pureForecastLabels}是模型推估${mixedText ? `，${mixedText}` : ''}。大字是基準情境，下方是保守到樂觀情境的區間${g ? `；${periodLabel(g.period, 'long')}另列美光自己的財測對照` : ''}。毛利率與 EPS 採非 GAAP，營業利益採 GAAP。`
           : `${sp.actual && live[0] ? `${periodLabel(sp.actual, 'long')}已公布財報，第一張卡片是實際數字，並列出本站 ${live[0].madeOn} 的預測與誤差；` : ''}${pureForecastLabels}是模型推估${mixedText ? `，${mixedText}` : ''}。大字是基準情境，下方是保守到樂觀情境的區間${knownF ? `；${periodLabel(knownF.period, 'long')}營收已由月營收得知，毛利率以下仍是推估` : ''}${partialText ? `；${partialText}` : ''}${nextCall ? `；${nextCall.title.replace(/^\d{4} 年/, '')}` : ''}`}
         {!isMu && nextCall && <FcCite k={nextCall.src} />}
         {!isMu && '。'}
@@ -298,7 +297,7 @@ const jsonLd = [
         <div class="sec-head">
           <h2 id="live-check-h">預測 vs 實際：{periodLabel(livePeriod, 'long')}</h2>
           <p class="sec-head__lede">
-            {`本站 ${live[0]!.madeOn} 發布的模型預測了 ${periodLabel(livePeriod, 'long')}的毛利率與獲利，${meta.name}之後公布了財報。這是${new Set(b.inputs.pastForecasts.map((p) => p.madeOn)).size === 1 ? '第一個' : ''}在財報公布前就公開、也沒有用來選模的預測，比回測更能說明模型實際使用時的誤差；不過只有一季，不能當成平均誤差。`}
+            {`本站 ${live[0]!.madeOn} 發布的模型預測了 ${periodLabel(livePeriod, 'long')}的${live.some((r) => r.metric === 'revenue') ? '營收、' : ''}毛利率與獲利，${meta.name}之後公布了財報。這是${new Set(b.inputs.pastForecasts.map((p) => p.madeOn)).size === 1 ? '第一個' : ''}在財報公布前就公開、也沒有用來選模的預測，比回測更能說明模型實際使用時的誤差；不過只有一季，不能當成平均誤差。`}
           </p>
         </div>
         <LiveCheck b={b} />

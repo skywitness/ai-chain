@@ -6,6 +6,7 @@
 - 記憶體專題的資料在 `src/data/memory/*.yaml`（格式見 `src/schemas/memory.ts`），更新方式見 `docs/UPDATING.md` §2.8。
 - 記憶體專題有兩個財報模型子頁：`/memory/phison/`「群聯財報模型」與 `/memory/micron/`「美光財報模型」（路由 `src/pages/memory/[company].astro`，元件 `src/components/memory/forecast/`）。輸入在 `src/data/memory/forecast/*.yaml`，模型結果 `*-model.json` 由 `scripts/models/<公司>.ts` 產生、不要手改（格式見 `src/schemas/forecast.ts`），更新方式見 `docs/UPDATING.md` §2.9。
 - 財報模型專題 `/forecast/`「財報模型」（2026-11-17 加入，導覽列「財報模型」）：專題首頁 `src/pages/forecast/index.astro` 列出所有模型頁（含群聯、美光），公司頁 `/forecast/<公司>/`（`src/pages/forecast/[company].astro`：台積電、聯發科、輝達、SpaceX、特斯拉、Anthropic；有模型檔才產生頁面）。資料在 `src/data/forecast/<公司>-inputs.yaml`、`<公司>-drivers.yaml`（驅動因子）與 `<公司>-model.json`（由 `scripts/models/<公司>.ts` 產生、不要手改）；每家公司的標題、期間與口徑設定在 `src/lib/forecast-config.ts`（`FC_META`），讀取在 `src/lib/forecast-data.ts`，公司專屬段落放在 `src/components/forecast/<公司>/`（`Basics`、`Drivers`、`Volume`…，見 `src/components/forecast/registry.ts`）。更新與新增公司見 `docs/UPDATING.md` §2.9。
+- 「最近更新」`/updates/` 與 RSS `/rss.xml`（2026-12-23 加入）：本站更新寫在 `src/data/updates.yaml`（**每次上線都要加一筆**），近期產業大事自動取自公司頁的 `timeline`；公司分享圖 `/og/companies/<id>.jpg` 在建置時產生。說明見 `docs/UPDATING.md` §2.10。
 - 完成狀態與歷程見 `PROGRESS.md`；驗證結果、已知限制與部署方式見 `docs/QA-REPORT.md`。
 
 ## 要更新網站時

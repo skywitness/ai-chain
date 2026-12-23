@@ -14,12 +14,15 @@ import { companyInputs, marketPrices, type CompanyInputs, type MarketPrices, typ
 import { addQ, metrics, ols, predict, qIndex, qRange, round, sum, type Pair, type Series } from './lib';
 import { calendarIndex, daStep, fiscalChange, fiscalChangeW, fiscalLevel, fiscalToCalendar, hbmFactor, pathValue, priceSeries, quarterTable, splice, type MQ } from './micron-lib';
 
-const GENERATED_ON = '2026-12-11';
+const GENERATED_ON = '2026-12-23';
 const TRAIN_FROM = 'FY2016Q4'; // 第一個能由合約價換算出會計季度季變化的季度
 const TRAIN_TO = 'FY2024Q4';
 const TEST_FROM = 'FY2025Q1';
-const TEST_TO = 'FY2026Q4';
-const FORECAST = ['FY2027Q1', 'FY2027Q2', 'FY2027Q3', 'FY2027Q4'];
+const TEST_TO = 'FY2027Q1'; // 最新一季財報，也是預測的起點
+const FORECAST = ['FY2027Q2', 'FY2027Q3', 'FY2027Q4'];
+const NEXT = FORECAST[0]!; // 有美光財測的一季
+const YEAR = 'FY2027'; // 全年預測＝已公布的季度 + FORECAST
+const PREV_TEST_TO = 'FY2026Q4'; // 上一版的回測終點，用來檢查加入新一季後選模結果是否改變
 const G_WINDOW = 12; // 每位元現金成本趨勢：最近 12 季
 const PHI_GRID = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1];
 const ELIGIBLE = ['price-regression', 'unit-cost', 'unit-cost-hbm'];
@@ -33,10 +36,11 @@ const HBM_RATIO = 3;
 
 /* ───────────── FY2027 assumptions (sources in micron-inputs.yaml / market-prices.yaml) ───────────── */
 
-const GUIDE = { revenue: 61500, revenueLow: 60000, revenueHigh: 63000, gm: 86.25, gmGaap: 85.95, opexNg: 2060, opexGaap: 2310, eps: 38.15, shares: 1150, tax: 15.5 }; // pr-fy2026q4、rm-fy2026q4
+const GUIDE = { revenue: 68000, revenueLow: 66500, revenueHigh: 69500, gm: 87, opexNg: 2390, opexGaap: 2640, eps: 43.5, shares: 1130, tax: 15.5 }; // FY2027Q2 財測：pr-fy2027q1、rm-fy2027q1（GAAP 毛利率也寫「約 87%」）
 const OPEX_NG_FY2026 = [1300, 1400, 1500, 2600]; // rm-fy2026q1…q4：非 GAAP 營業費用約 13、14、15、26 億美元
-const OPEX_INCREASE_FY2027 = 2500; // rm-fy2026q4：FY2027 營業費用約增加 25 億美元
-const CAPEX_FY2027 = [11500, 13500, 14000, 14000]; // rm-fy2026q4：第一季約 115 億、上半年約 250 億、下半年更高（下半年每季 140 億為本模型假設）
+const OPEX_NG_REPORTED = [2155]; // FY2027 已公布各季的非 GAAP 營業費用（pr-fy2027q1）
+const OPEX_INCREASE_FY2027 = 3000; // rm-fy2027q1：FY2027 營業費用約增加 30 億美元（9 月時為 25 億美元）
+const CAPEX_FY2027 = [12267, 14000, 14000]; // rm-fy2027q1：上半年約 240 億美元，扣除第一季實際 117.33 億；下半年高於上半年、接近先前預期（每季 140 億為本模型假設，沿用上一版）
 
 interface Scenario {
   id: 'bear' | 'base' | 'bull';
@@ -44,54 +48,59 @@ interface Scenario {
   dram: Record<string, number>; // 一般型 DRAM 合約價季變化（日曆季度，%）
   hbmAdd: Record<string, number>; // 含 HBM 合約價相對一般型多出的百分點
   nand: Record<string, number>;
-  bits: { dram: number; nand: number }; // 底層位元季增率（%），FY2027Q1 另乘 13/14
-  /** FY2027Q2 起每位元現金成本的年變化（%／年）；null＝沿用資料估計的歷史趨勢 g。
-   *  FY2027Q1 一律用歷史趨勢再乘財測隱含的墊高倍數，三個情境的第一季銷貨成本都對齊財測。 */
+  bits: { dram: number; nand: number }; // 位元季增率（%），週數不同時再依週數比例調整
+  /** FORECAST 第二季起每位元現金成本的年變化（%／年）；null＝沿用資料估計的歷史趨勢 g。
+   *  有財測的一季（NEXT）一律用歷史趨勢再乘財測隱含的墊高倍數，三個情境的銷貨成本都對齊財測。 */
   costAnnual: number | null;
-  ratio: number[]; // FY2027Q1–Q4 HBM 晶圓交換比
+  ratio: number[]; // FORECAST 各季的 HBM 晶圓交換比
 }
-// 每位元成本：資料的歷史趨勢約 −6.7%／年，但美光表示新產品與綠地新廠會使混合 DRAM 每位元成本由目前水準上升（rm-fy2026q3）。
+// 每位元成本：資料的歷史趨勢是下降，但美光表示新產品與綠地新廠會使混合 DRAM 每位元成本由目前水準上升（rm-fy2026q3）。
 // 基準取兩者之間的持平；保守依美光說法上升（幅度為本模型假設）；樂觀沿用歷史趨勢。
 //
-// 合約價路徑（2026-12-11 檢查）：
-// - NAND：2026Q4 與 2027Q1 用 TrendForce 2026-11-19 的預測區間（下緣／中值／上緣）：2026Q4 季增 8–13%（9 月時為 15–20%）、
-//   2027Q1 季減 0–5%（tf-20261119-13314）。TrendForce 只說 2027Q2 起所有品項進入下跌循環、跌幅可能隨年度擴大，沒有數字；
+// 合約價路徑（2026-12-23 檢查；market-prices.yaml 沒有改動）：
+// - 一般型 DRAM：2026Q4 為 TrendForce 9 月預測、11 月與 12 月重申的 10–15%；2027Q1 為 TrendForce 2026-11-27 新聞稿附表的
+//   3–8%（tf-20261127-13327；上一版只讀到內文、沒有讀到附表，用的是本模型假設的 0／6／12）。2027Q2 起沒有數字；基準情境是漲幅
+//   逐步收斂、下半年可能持平，悲觀情境 2027Q4 轉跌。基準（5.5、4、2）與樂觀（8、6、4）都是逐季收斂的漲幅；樂觀情境原本的
+//   12、8、5 高於附表上緣，跟著下調。保守情境 2027Q2 起轉跌，比 TrendForce 的悲觀情境早兩季，保留作為壓力測試。
+// - 含 HBM 的部分：2027Q1 加上 HBM 年度合約調價（0／10／20 個百分點），沿用上一版假設；美光表示 2027 年 HBM 價格與數量已敲定。
+// - NAND：2026Q4 與 2027Q1 用 TrendForce 2026-11-19 的預測區間（下緣／中值／上緣）：8–13%、季減 0–5%（tf-20261119-13314）。
 //   2027Q2–Q3 是本模型假設，跌幅逐季擴大，數字與群聯模型（scripts/models/phison.ts 的 ASSUMED_QOQ）相同；
-//   樂觀情境 2027Q2 持平，對應美光「NAND 供給 2027–2028 年仍受限」的看法（rm-fy2026q4）。
-// - 一般型 DRAM：2026Q4 為 TrendForce 9 月預測、12 月 1 日重申的 10–15%（tf-20260930-13258、tf-20261201-13333）。2027 年
-//   沒有數字預測；TrendForce 2026-11-27 的基準情境是漲幅在 2027 年逐步收斂、下半年可能持平，2028Q1 起下跌，悲觀情境
-//   2027Q4 轉跌（tf-20261127-13327）。基準（6、4、2）與樂觀（12、8、5）都是逐季收斂的漲幅，方向一致，不調整；
-//   保守情境 2027Q2 起轉跌，比 TrendForce 的悲觀情境早兩季，保留作為壓力測試（頁面文字有說明）。
+//   樂觀情境 2027Q2 持平，對應美光「2027、2028 年 NAND 供需仍與 2026 年一樣吃緊」的看法（rm-fy2027q1）。
+// 位元：DRAM 每季 +5%（年增約 22%，美光預期 2027 年與產業的 low-20s% 相當）；NAND 由 +5% 降為 +4%（年增約 17%），因為美光
+//   預期自己的 NAND 位元成長 2027 年低於產業的 low-to-mid-20s%，且 FY2027Q1 因供給受限而季減（rm-fy2027q1）。
 const SCENARIOS: Scenario[] = [
   {
     id: 'bear', name: '保守',
-    dram: { '2026Q4': 10, '2027Q1': 0, '2027Q2': -5, '2027Q3': -10 },
+    dram: { '2026Q4': 10, '2027Q1': 3, '2027Q2': -5, '2027Q3': -10 },
     hbmAdd: { '2026Q4': 5, '2027Q1': 0 },
     nand: { '2026Q4': 8, '2027Q1': -5, '2027Q2': -10, '2027Q3': -15 },
-    bits: { dram: 5, nand: 5 }, costAnnual: 6, ratio: [3, 3, 4, 4],
+    bits: { dram: 5, nand: 4 }, costAnnual: 6, ratio: [3, 4, 4],
   },
   {
     id: 'base', name: '基準',
-    dram: { '2026Q4': 12.5, '2027Q1': 6, '2027Q2': 4, '2027Q3': 2 },
+    dram: { '2026Q4': 12.5, '2027Q1': 5.5, '2027Q2': 4, '2027Q3': 2 },
     hbmAdd: { '2026Q4': 5, '2027Q1': 10 },
     nand: { '2026Q4': 10.5, '2027Q1': -2.5, '2027Q2': -5, '2027Q3': -10 },
-    bits: { dram: 5, nand: 5 }, costAnnual: 0, ratio: [3, 3, 3, 3],
+    bits: { dram: 5, nand: 4 }, costAnnual: 0, ratio: [3, 3, 3],
   },
   {
     id: 'bull', name: '樂觀',
-    dram: { '2026Q4': 15, '2027Q1': 12, '2027Q2': 8, '2027Q3': 5 },
+    dram: { '2026Q4': 15, '2027Q1': 8, '2027Q2': 6, '2027Q3': 4 },
     hbmAdd: { '2026Q4': 5, '2027Q1': 20 },
     nand: { '2026Q4': 13, '2027Q1': 0, '2027Q2': 0, '2027Q3': -5 },
-    bits: { dram: 5, nand: 5 }, costAnnual: null, ratio: [3, 3, 3, 3],
+    bits: { dram: 5, nand: 4 }, costAnnual: null, ratio: [3, 3, 3],
   },
 ];
 
-/** 每個情境的一般型 DRAM 2027 年路徑和 TrendForce 2026-11-27 展望（tf-20261127-13327）的關係，寫在情境假設裡。 */
+/** 每個情境的一般型 DRAM 2027 年第二、三季路徑和 TrendForce 2026-11-27 展望（tf-20261127-13327）的關係，寫在情境假設裡。 */
 const DRAM_NOTE: Record<Scenario['id'], string> = {
-  bear: '本情境 2027 年第一季持平、第二季起轉跌，比 TrendForce 的悲觀情境早兩季，是本站的壓力測試',
+  bear: '本情境 2027 年第二季起轉跌，比 TrendForce 的悲觀情境早兩季，是本站的壓力測試',
   base: '本情境的漲幅逐季收斂到 2027 年第三季的 +2%，接近持平，與 TrendForce 的基準情境方向一致',
   bull: '本情境的漲幅同樣逐季收斂，但高於 TrendForce 的基準情境',
 };
+
+/** 上一版（2026-12-11 發布）對 FY2027Q1 基準情境的推算內容，取自當時 micron-model.json 的說明文字，用來拆解誤差。 */
+const PUBLISHED = { madeOn: '2026-12-11', period: 'FY2027Q1', bits: -2.5, dramAsp: 12.3, nandAsp: 14.5, cashCostRise: 26.7, phi: 0.4, opexNg: 2060 };
 
 /* ───────────── engine ───────────── */
 
@@ -283,16 +292,18 @@ interface FcRow { period: string; rev: number; gm: number; oi: number; ni: numbe
 interface FcOpts { dramAdd?: number; nandAdd?: number; bitAdd?: number; costAdd?: number; passAdd?: number; opexAdd?: number; taxAdd?: number }
 
 function nonOpImplied() {
-  // 由 FY2027Q1 財測反推業外收支：EPS × 股數 ÷ (1 − 稅率) −（營收 × 毛利率 − 營業費用）
+  // 由下一季（NEXT）財測反推業外收支：EPS × 股數 ÷ (1 − 稅率) −（營收 × 毛利率 − 營業費用）
   return (GUIDE.eps * GUIDE.shares) / (1 - GUIDE.tax / 100) - ((GUIDE.revenue * GUIDE.gm) / 100 - GUIDE.opexNg);
 }
 function opexPath(): number[] {
+  // 全年＝FY2026 + 美光預估的增加；扣除已公布各季與下一季財測後，其餘各季平均分配
   const total = sum(OPEX_NG_FY2026) + OPEX_INCREASE_FY2027;
-  const rest = (total - GUIDE.opexNg) / 3;
-  return [GUIDE.opexNg, rest, rest, rest];
+  const n = FORECAST.length - 1;
+  const rest = (total - sum(OPEX_NG_REPORTED) - GUIDE.opexNg) / n;
+  return [GUIDE.opexNg, ...Array.from({ length: n }, () => rest)];
 }
 
-/** k：FY2027Q1 起每位元現金成本的一次性墊高倍數（由財測隱含的銷貨成本反推，之後隨遞迴延續）。 */
+/** k：下一季（NEXT）起每位元現金成本的一次性墊高倍數（由財測隱含的銷貨成本反推，之後隨遞迴延續）。 */
 function forecast(ctx: Ctx, P: Params, sc: Scenario, o: FcOpts = {}, k = 1): FcRow[] {
   const last = ctx.rows.at(-1)!;
   const add = (path: Record<string, number>, extra = 0) => Object.fromEntries(Object.entries(path).map(([k, v]) => [k, v + (k.startsWith('2027') ? extra : 0)]));
@@ -304,7 +315,7 @@ function forecast(ctx: Ctx, P: Params, sc: Scenario, o: FcOpts = {}, k = 1): FcR
   const opex = opexPath();
   const nonOp = nonOpImplied();
   const tax = (GUIDE.tax + (o.taxAdd ?? 0)) / 100;
-  const gapGm = GUIDE.gm - GUIDE.gmGaap;
+  const gapGm = last.gm - last.gmGaap; // GAAP 與非 GAAP 毛利率財測都寫「約 87%」，差距沿用最新一季的實際值（股份獎酬）
   const gapOpex = GUIDE.opexGaap - GUIDE.opexNg;
   const Pp: Params = { ...P, pd: [P.pd[0]!, P.pd[1]! + (o.passAdd ?? 0)], pn: [P.pn[0]!, P.pn[1]! + (o.passAdd ?? 0)] };
   let prev: State = stateOf(last, P.hbm ? hbmFactor(pathValue(HBM_SHARE, last.period), HBM_RATIO) : 1);
@@ -317,12 +328,12 @@ function forecast(ctx: Ctx, P: Params, sc: Scenario, o: FcOpts = {}, k = 1): FcR
     const cD = fiscalChange(dIdx, p)!;
     const cN = fiscalChange(nIdx, p)!;
     const H = P.hbm ? hbmFactor(pathValue(HBM_SHARE, p), sc.ratio[i]!) : 1;
-    // 第一季：歷史趨勢 e^g × 財測隱含墊高 k（三個情境相同）；第二季起：情境設定的每位元成本年變化（null＝歷史趨勢），另加敏感度的每季變化
+    // 有財測的一季：歷史趨勢 e^g × 財測隱含墊高 k（三個情境相同）；之後各季：情境設定的每位元成本年變化（null＝歷史趨勢），另加敏感度的每季變化
     const target = i === 0 ? Math.exp(P.g) : (sc.costAnnual === null ? Math.exp(P.g) : Math.pow(1 + sc.costAnnual / 100, 0.25)) * (1 + (o.costAdd ?? 0) / 100);
     const drift = (target / Math.exp(P.g) - 1) * 100;
     const d: Drivers = { period: p, weeks, bD, bN, cD, cN, capexLags13: capexLags13(ctx, p, capex), u: 0, w: 0, wb: 0, H, drift, level: i === 0 ? k : 1 };
     const s = step(prev, d, Pp);
-    const opexNg = opex[i]! + (o.opexAdd ?? 0) / 4;
+    const opexNg = opex[i]! + (o.opexAdd ?? 0) / FORECAST.length;
     const gpNg = (s.rev * s.gm) / 100;
     const eps = ((gpNg - opexNg + nonOp) * (1 - tax)) / GUIDE.shares;
     const oi = (s.rev * (s.gm - gapGm)) / 100 - (opexNg + gapOpex);
@@ -332,9 +343,11 @@ function forecast(ctx: Ctx, P: Params, sc: Scenario, o: FcOpts = {}, k = 1): FcR
   });
   return out;
 }
-const annual = (rows: FcRow[]) => {
-  const rev = sum(rows.map((r) => r.rev));
-  return { rev, gm: (100 * sum(rows.map((r) => (r.rev * r.gm) / 100))) / rev, oi: sum(rows.map((r) => r.oi)), ni: sum(rows.map((r) => r.ni)), eps: sum(rows.map((r) => r.eps)) };
+/** 全年：已公布的季度用財報實際數（reported），其餘為情境預測。 */
+const annual = (reported: readonly MQ[], rows: FcRow[]) => {
+  const all = [...reported.map((r) => ({ rev: r.revenue, gm: r.gm, oi: r.oi, ni: r.ni, eps: r.epsNg })), ...rows];
+  const rev = sum(all.map((r) => r.rev));
+  return { rev, gm: (100 * sum(all.map((r) => (r.rev * r.gm) / 100))) / rev, oi: sum(all.map((r) => r.oi)), ni: sum(all.map((r) => r.ni)), eps: sum(all.map((r) => r.eps)) };
 };
 
 /* ───────────── text helpers ───────────── */
@@ -344,6 +357,7 @@ const num = (v: number, d = 2) => `${v < 0 ? '−' : ''}${Math.abs(round(v, d))}
 const term = (v: number, d = 3) => `${v < 0 ? '−' : '+'} ${Math.abs(round(v, d))}`;
 const yi = (m: number) => `${round(m / 100, 0).toLocaleString('en-US')} 億美元`;
 const yi1 = (m: number) => `${round(m / 100, 1).toLocaleString('en-US')} 億美元`;
+const yiRange = (a: number, b: number) => `${round(a / 100, 0).toLocaleString('en-US')}–${yi(b)}`;
 const pct = (v: number, d = 1) => `${num(v, d)}%`;
 const signed = (v: number, d = 1, unit = '%') => `${v >= 0 ? '+' : '−'}${Math.abs(round(v, d))}${unit}`;
 const pp = (v: number, d = 1) => `${v >= 0 ? '+' : '−'}${Math.abs(round(v, d))} 個百分點`;
@@ -351,18 +365,18 @@ const usd = (v: number, d = 2) => `${v >= 0 ? '+' : '−'}${Math.abs(round(v, d)
 const annualRate = (gq: number) => (Math.exp(4 * gq) - 1) * 100;
 const pathText = (path: Record<string, number>) => Object.entries(path).map(([k, v]) => `${k.slice(0, 4)} 年第 ${k.slice(5)} 季 ${signed(v, 1)}`).join('、');
 
-/** 情境結果與美光 FY2027 展望（每季營收逐季成長、第一季為全年毛利率低點，rm-fy2026q4）及第一季財測區間的對照。 */
+/** 情境結果與美光第二季財測區間、FY2027 其餘各季展望（毛利率相近、供需吃緊）的對照。 */
 function outlookText(rows: FcRow[]): string {
   const q1 = rows[0]!;
   const range = q1.rev < GUIDE.revenueLow
     ? `低於財測區間下緣 ${yi(GUIDE.revenueLow)}`
     : q1.rev > GUIDE.revenueHigh ? `高於財測區間上緣 ${yi(GUIDE.revenueHigh)}` : `在財測區間 ${round(GUIDE.revenueLow / 100, 0)}–${yi(GUIDE.revenueHigh)}內`;
   const fall = rows.findIndex((r, i) => i > 0 && r.rev < rows[i - 1]!.rev);
-  const below = rows.findIndex((r, i) => i > 0 && r.gm < q1.gm);
-  const growth = fall < 0 ? '營收逐季成長' : `營收自 ${rows[fall]!.period} 起較前一季減少`;
-  const floor = below < 0 ? '第二季起毛利率都高於第一季' : `${rows[below]!.period} 起毛利率低於第一季`;
-  const tone = fall < 0 && below < 0 ? '與公司展望方向一致' : '比公司展望悲觀，代表合約價提前反轉的情況';
-  return `美光預期 FY2027 每季營收逐季成長、第一季是全年毛利率低點；本情境第一季營收 ${yi(q1.rev)}（${range}），${growth}、${floor}，${tone}`;
+  const growth = fall < 0 ? '之後營收逐季成長' : `營收自 ${rows[fall]!.period} 起較前一季減少`;
+  const gms = rows.map((r) => r.gm);
+  const lo = Math.min(...gms), hi = Math.max(...gms);
+  const tone = lo < GUIDE.gm - 1.5 ? '比公司說法悲觀，代表合約價提前反轉的情況' : hi > GUIDE.gm + 1.5 ? '比公司說法樂觀' : '與公司說法相近';
+  return `美光的 ${NEXT} 財測是營收 ${round(GUIDE.revenue / 100, 0)} 億美元 ± 15 億美元、毛利率約 ${GUIDE.gm}%，財務長並表示 ${YEAR} 其餘各季毛利率預期在相近水準（call-fy2027q1）；本情境 ${NEXT} 營收 ${yi(q1.rev)}（${range}），${growth}，毛利率在 ${pct(lo, 1)}–${pct(hi, 1)} 之間，${tone}`;
 }
 
 /* ───────────── build ───────────── */
@@ -408,7 +422,7 @@ export function buildModel(inputs: CompanyInputs, prices: MarketPrices): ModelOu
     const s5 = step(stateOf(q, 1), actualDrivers(ctx, p, ablTr), ablTr);
     ablPreds.set(p, bridge(a, s5.rev, s5.gm));
   }
-  // dynamic 8-quarter path of the HBM unit-cost model from FY2024Q4 (actual drivers, no reset)
+  // dynamic path (whole test window) of the HBM unit-cost model from FY2024Q4 (actual drivers, no reset)
   const dyn = new Map<string, Step>();
   {
     let prev: State = stateOf(ctx.by.get(TRAIN_TO)!, hbmH(TRAIN_TO, true));
@@ -434,26 +448,38 @@ export function buildModel(inputs: CompanyInputs, prices: MarketPrices): ModelOu
   const MA = { revenue: metrics(ablPairs('revenue')), grossMargin: metrics(ablPairs('grossMargin'), false), eps: metrics(ablPairs('eps')) };
   const ablScore = MA.revenue.mape! + MA.grossMargin.mae;
   const selected = [...ELIGIBLE].sort((x, y) => score(x) - score(y))[0]!;
+  // 加入最新一季之前（TEST_FROM–PREV_TEST_TO）的分數：參數只用訓練期估計，所以是同一組預測的前幾季
+  const prevTest = qRange(TEST_FROM, PREV_TEST_TO);
+  const prevScore = (id: string) => {
+    const of = (m: 'revenue' | 'grossMargin') => prevTest.map((p) => ({ actual: actualOf(ctx.by.get(p)!, m), predicted: preds[id]!.get(p)![field[m]]! }));
+    return metrics(of('revenue')).mape! + metrics(of('grossMargin'), false).mae;
+  };
+  const prevSelected = [...ELIGIBLE].sort((x, y) => prevScore(x) - prevScore(y))[0]!;
   if (selected !== 'unit-cost-hbm') throw new Error(`selection changed to ${selected}; review the forecast wiring and texts`);
 
-  // ── re-fit on all data to FY2026Q4 and forecast
+  // ── re-fit on all data to TEST_TO and forecast
   const full = fitUnit(ctx, TEST_TO, true, 'blend');
   const baseSc = SCENARIOS.find((s) => s.id === 'base')!;
-  // 模型本身（未調整）的 FY2027Q1 與財測比較；差額視為財測隱含的額外成本（獎金計入存貨、FY2027 獎金較高等），自第一季起延續
+  // 模型本身（未調整）的下一季（NEXT）與財測比較；差額視為財測隱含的額外成本（獎金、原物料、新廠啟動），自該季起延續
   const raw = forecast(ctx, full, baseSc)[0]!;
   const guideCogs = GUIDE.revenue * (1 - GUIDE.gm / 100);
   const kCost = 1 + (guideCogs - raw.cogs) / raw.X;
   const fc = Object.fromEntries(SCENARIOS.map((s) => [s.id, forecast(ctx, full, s, {}, kCost)])) as Record<Scenario['id'], FcRow[]>;
   const base = fc.base;
-  const baseY = annual(base);
+  const reported = ctx.rows.filter((r) => r.period.startsWith(YEAR));
+  const baseY = annual(reported, base);
   // 消融版本（不做 HBM 晶圓當量調整）的 FY2027 基準預測，用來說明這個結構對預測的影響
   const fullAbl = fitUnit(ctx, TEST_TO, false, 'blend');
   const rawAbl = forecast(ctx, fullAbl, baseSc)[0]!;
-  const ablY = annual(forecast(ctx, fullAbl, baseSc, {}, 1 + (guideCogs - rawAbl.cogs) / rawAbl.X));
+  const ablY = annual(reported, forecast(ctx, fullAbl, baseSc, {}, 1 + (guideCogs - rawAbl.cogs) / rawAbl.X));
   const q1 = base[0]!;
+  // 2027 年第一季不加 HBM 年度調價時的基準情境：說明第二季高於財測的主要來源
+  const noHbm = forecast(ctx, full, { ...baseSc, hbmAdd: { ...baseSc.hbmAdd, '2027Q1': 0 } }, {}, kCost);
+  const guideBeats = test.filter((p) => (ctx.by.get(p)!.guidance?.revenue ?? Infinity) < ctx.by.get(p)!.revenue).length;
 
   // ── sensitivities on FY2027 (base)
-  const sens = (o: FcOpts) => { const y = annual(forecast(ctx, full, baseSc, o, kCost)); return { rev: y.rev - baseY.rev, revPct: (y.rev / baseY.rev - 1) * 100, gm: y.gm - baseY.gm, eps: y.eps - baseY.eps }; };
+  const sensRows = (rows: FcRow[]) => { const y = annual(reported, rows); return { rev: y.rev - baseY.rev, revPct: (y.rev / baseY.rev - 1) * 100, gm: y.gm - baseY.gm, eps: y.eps - baseY.eps }; };
+  const sens = (o: FcOpts) => sensRows(forecast(ctx, full, baseSc, o, kCost));
   const sensText = (x: ReturnType<typeof sens>) => {
     const parts: string[] = [];
     if (Math.abs(x.rev) >= 50) parts.push(`營收 ${x.rev >= 0 ? '+' : '−'}${yi(Math.abs(x.rev))}（${signed(x.revPct, 1)}）`);
@@ -464,13 +490,14 @@ export function buildModel(inputs: CompanyInputs, prices: MarketPrices): ModelOu
   const sensitivities = [
     { driver: '含 HBM 的 DRAM 合約價（2027 年第 1–3 季）', change: '每季多漲 5 個百分點', effect: sensText(sens({ dramAdd: 5 })) },
     { driver: '含 HBM 的 DRAM 合約價（2027 年第 1–3 季）', change: '每季少漲 5 個百分點', effect: sensText(sens({ dramAdd: -5 })) },
+    { driver: 'HBM 年度合約調價（2027 年第 1 季）', change: `加幅由 ${baseSc.hbmAdd['2027Q1']} 個百分點降為 0`, effect: sensText(sensRows(noHbm)) },
     { driver: 'NAND 合約價（2027 年第 1–3 季）', change: '每季季變化高 5 個百分點', effect: sensText(sens({ nandAdd: 5 })) },
     { driver: 'NAND 合約價（2027 年第 1–3 季）', change: '每季季變化低 5 個百分點', effect: sensText(sens({ nandAdd: -5 })) },
     { driver: '價格傳導係數（合約價變動反映到美光售價的比例）', change: 'DRAM 與 NAND 各減 0.1', effect: sensText(sens({ passAdd: -0.1 })) },
     { driver: 'DRAM 與 NAND 位元出貨', change: '每季少 1 個百分點', effect: sensText(sens({ bitAdd: -1 })) },
-    { driver: '每位元現金成本（FY2027 第二季起）', change: '每季多上升 2%', effect: sensText(sens({ costAdd: 2 })) },
-    { driver: '營業費用（非 GAAP）', change: '全年多 10 億美元', effect: sensText(sens({ opexAdd: 1000 })) },
-    { driver: '有效稅率', change: '多 2 個百分點', effect: sensText(sens({ taxAdd: 2 })) },
+    { driver: '每位元現金成本（FY2027 第三季起）', change: '每季多上升 2%', effect: sensText(sens({ costAdd: 2 })) },
+    { driver: '營業費用（非 GAAP）', change: '第二至四季合計多 10 億美元', effect: sensText(sens({ opexAdd: 1000 })) },
+    { driver: '有效稅率', change: '第二至四季多 2 個百分點', effect: sensText(sens({ taxAdd: 2 })) },
   ];
 
   // ── candidates
@@ -498,7 +525,7 @@ export function buildModel(inputs: CompanyInputs, prices: MarketPrices): ModelOu
       description: '美光在上一季法說會公布的本季財測中值（營收、非 GAAP 毛利率、非 GAAP EPS）。這不是本站的模型，而是公司在季度開始時的判斷，用來衡量模型的誤差是大是小。',
       equations: ['預測值 = 上一季法說會公布的本季財測區間中值'],
       metrics: mt('guidance'), selected: false,
-      note: `測試期 8 季中有 ${test.filter((p) => (ctx.by.get(p)!.guidance?.revenue ?? Infinity) < ctx.by.get(p)!.revenue).length} 季營收財測中值低於實際，價格上漲期間財測普遍偏保守。財測發布時公司還不知道當季實際的合約價與出貨，所以財測是事前預測；其他回測模型則代入當季實際的合約價或位元出貨，屬於「已知價格條件下」的誤差，兩者不完全可比。EPS 也不完全可比：其他模型換算 EPS 時，營業費用、業外收支、稅率與股數都用當季實際值，財測則要自己預估這些項目。要比較事前能力，請看「單位經濟＋HBM（改用 TrendForce 季初預測價）」。`,
+      note: `測試期 ${test.length} 季${guideBeats === test.length ? '的' : `中有 ${guideBeats} 季`}營收財測中值${guideBeats === test.length ? '都' : ''}低於實際，價格上漲期間財測普遍偏保守。財測發布時公司還不知道當季實際的合約價與出貨，所以財測是事前預測；其他回測模型則代入當季實際的合約價或位元出貨，屬於「已知價格條件下」的誤差，兩者不完全可比。EPS 也不完全可比：其他模型換算 EPS 時，營業費用、業外收支、稅率與股數都用當季實際值，財測則要自己預估這些項目。要比較事前能力，請看「單位經濟＋HBM（改用 TrendForce 季初預測價）」。`,
     },
     {
       id: 'price-regression', name: '合約價迴歸',
@@ -527,7 +554,7 @@ export function buildModel(inputs: CompanyInputs, prices: MarketPrices): ModelOu
         ...eqUnit.slice(3),
       ],
       metrics: mt('unit-cost-hbm'), selected: true,
-      note: `以 ${TRAIN_FROM}–${TRAIN_TO} 估計：DRAM 售價季增率 = ${coef(hbmTr.pd[0]!, 2)} ${term(hbmTr.pd[1]!)} × 含 HBM 的 DRAM 合約價季增率；NAND 售價季增率 = ${coef(hbmTr.pn[0]!, 2)} ${term(hbmTr.pn[1]!)} × NAND 合約價季增率；θ = ${coef(hbmTr.theta, 4)}；φ = ${hbmTr.phi}；每位元現金成本趨勢 ${pct(annualRate(hbmTr.g), 1)}／年。HBM 位元比重假設由 FY2024Q2 的 0 升到 FY2025Q4 的 6%（美光引述的 2025 年產業比重），之後持平。revenueDynamic／grossMarginDynamic 為從 ${TRAIN_TO} 實際值出發、連續推 8 季且不用實際值重設的結果：營收 MAPE ${pct(M['unit-cost-hbm']!.revenueDynamic!.mape!, 2)}、毛利率 MAE ${round(M['unit-cost-hbm']!.grossMarginDynamic!.mae, 2)} 個百分點。選擇規則：在代入當季實際合約價、可用來預測的三個模型（合約價迴歸、單位經濟、單位經濟＋HBM）中，取「營收 MAPE（%）＋ 毛利率 MAE（個百分點）」最小者：本模型 ${round(score('unit-cost-hbm'), 2)}、單位經濟 ${round(score('unit-cost'), 2)}、合約價迴歸 ${round(score('price-regression'), 2)}。前兩者接近，但本模型的營業利益與 EPS 誤差較小（MAPE ${pct(mt('unit-cost-hbm').operatingIncome!.mape!, 1)}、${pct(mt('unit-cost-hbm').eps!.mape!, 1)}，單位經濟為 ${pct(mt('unit-cost').operatingIncome!.mape!, 1)}、${pct(mt('unit-cost').eps!.mape!, 1)}），而且能表達 2027 年 HBM 調價與晶圓交換比的變化。消融檢驗：同樣用含 HBM 的合約價、但不做晶圓當量調整時，營收 MAPE ${pct(MA.revenue.mape!, 2)}、毛利率 MAE ${MA.grossMargin.mae.toFixed(2)} 個百分點（分數 ${ablScore.toFixed(2)}），${ablScore < score('unit-cost-hbm') ? '略優於本模型，表示晶圓當量調整在回測期沒有提高準確度' : '不如本模型'}；差距在 8 季樣本中不顯著，FY2027 基準情境的預測也${Math.abs(ablY.eps - baseY.eps) < 0.01 ? '幾乎相同（EPS 差距不到 0.01 美元）' : `只差 EPS ${usd(ablY.eps - baseY.eps)}`}，保留它是為了表達交換比變化（保守情境）。日曆季度換算成會計季度的權重依月份重疊設為 1:2；只用訓練期資料檢驗，較早日曆季度的權重在 0、1/6、1/3、1/2、2/3、5/6、1 之中，以 ${['0', '1/6', '1/3', '1/2', '2/3', '5/6', '1'][W_GRID.indexOf(wCheck.best.w)]} 的價格傳導迴歸殘差最小。`,
+      note: `以 ${TRAIN_FROM}–${TRAIN_TO} 估計：DRAM 售價季增率 = ${coef(hbmTr.pd[0]!, 2)} ${term(hbmTr.pd[1]!)} × 含 HBM 的 DRAM 合約價季增率；NAND 售價季增率 = ${coef(hbmTr.pn[0]!, 2)} ${term(hbmTr.pn[1]!)} × NAND 合約價季增率；θ = ${coef(hbmTr.theta, 4)}；φ = ${hbmTr.phi}；每位元現金成本趨勢 ${pct(annualRate(hbmTr.g), 1)}／年。HBM 位元比重假設由 FY2024Q2 的 0 升到 FY2025Q4 的 6%（美光引述的 2025 年產業比重），之後持平。revenueDynamic／grossMarginDynamic 為從 ${TRAIN_TO} 實際值出發、連續推 ${test.length} 季且不用實際值重設的結果：營收 MAPE ${pct(M['unit-cost-hbm']!.revenueDynamic!.mape!, 2)}、毛利率 MAE ${round(M['unit-cost-hbm']!.grossMarginDynamic!.mae, 2)} 個百分點。選擇規則：在代入當季實際合約價、可用來預測的三個模型（合約價迴歸、單位經濟、單位經濟＋HBM）中，取「營收 MAPE（%）＋ 毛利率 MAE（個百分點）」最小者：本模型 ${round(score('unit-cost-hbm'), 2)}、單位經濟 ${round(score('unit-cost'), 2)}、合約價迴歸 ${round(score('price-regression'), 2)}。加入 ${TEST_TO} 之前（${TEST_FROM}–${PREV_TEST_TO}）三者依序為 ${round(prevScore('unit-cost-hbm'), 2)}、${round(prevScore('unit-cost'), 2)}、${round(prevScore('price-regression'), 2)}，選模結果${prevSelected === selected ? '沒有改變' : '改變了'}。前兩者接近，但本模型的營業利益與 EPS 誤差較小（MAPE ${pct(mt('unit-cost-hbm').operatingIncome!.mape!, 1)}、${pct(mt('unit-cost-hbm').eps!.mape!, 1)}，單位經濟為 ${pct(mt('unit-cost').operatingIncome!.mape!, 1)}、${pct(mt('unit-cost').eps!.mape!, 1)}），而且能表達 2027 年 HBM 調價與晶圓交換比的變化。消融檢驗：同樣用含 HBM 的合約價、但不做晶圓當量調整時，營收 MAPE ${pct(MA.revenue.mape!, 2)}、毛利率 MAE ${MA.grossMargin.mae.toFixed(2)} 個百分點（分數 ${ablScore.toFixed(2)}），${ablScore < score('unit-cost-hbm') ? '略優於本模型，表示晶圓當量調整在回測期沒有提高準確度' : '不如本模型'}；差距在 ${test.length} 季樣本中不顯著，FY2027 基準情境的預測也${Math.abs(ablY.eps - baseY.eps) < 0.01 ? '幾乎相同（EPS 差距不到 0.01 美元）' : `只差 EPS ${usd(ablY.eps - baseY.eps)}`}，保留它是為了表達交換比變化（保守情境）。${TEST_TO} 重疊的 2026 年第四季還沒有事後合約價，代入的是 TrendForce 預測區間中值，等實現值公布後這一季的誤差可能改變。日曆季度換算成會計季度的權重依月份重疊設為 1:2；只用訓練期資料檢驗，較早日曆季度的權重在 0、1/6、1/3、1/2、2/3、5/6、1 之中，以 ${['0', '1/6', '1/3', '1/2', '2/3', '5/6', '1'][W_GRID.indexOf(wCheck.best.w)]} 的價格傳導迴歸殘差最小。`,
     },
     {
       id: 'unit-cost-hbm-ex-ante', name: '單位經濟＋HBM（改用 TrendForce 季初預測價）',
@@ -591,7 +618,7 @@ export function buildModel(inputs: CompanyInputs, prices: MarketPrices): ModelOu
         ...ctx.rows.map((r) => ({ period: r.period, value: round(((r.cogs - r.u - r.w + r.wb) / vol.get(r.period)!) / c0, 1), status: 'estimate' as const })),
         ...base.map((r) => ({ period: r.period, value: round((r.cogs / fvol.get(r.period)!) / c0, 1), status: 'forecast' as const })),
       ],
-      note: '非 GAAP 銷貨成本扣除稼動率不足費用與存貨跌價（加回已跌價存貨售出的成本降低），除以位元量指數（DRAM 與 NAND 位元季增率以上季營收比重加權）。美光未分產品揭露成本，這是混合指數；FY2027 為基準情境的模型值。FY2019Q1 起 DRAM／NAND 營收分類改變，權重略有跳動。FY2027Q1 的跳升來自依美光財測反推的成本墊高（獎金計入存貨等）。',
+      note: '非 GAAP 銷貨成本扣除稼動率不足費用與存貨跌價（加回已跌價存貨售出的成本降低），除以位元量指數（DRAM 與 NAND 位元季增率以上季營收比重加權）。美光未分產品揭露成本，這是混合指數；FY2027Q2 起為基準情境的模型值。FY2019Q1 起 DRAM／NAND 營收分類改變，權重略有跳動。FY2027Q1 的上升是實際值：美光說明 FY2026 第四季加發、計入存貨的獎金推高了這一季的銷貨成本（f-fy2027q1）；FY2027Q2 起再加上依財測反推的成本墊高。',
     });
     derived.push({
       id: 'cash-cost-per-bit', name: '每位元現金成本指數（扣除固定折舊，DRAM 以 HBM 晶圓當量計）', unit: '指數（FY2016Q4 = 100）',
@@ -599,7 +626,7 @@ export function buildModel(inputs: CompanyInputs, prices: MarketPrices): ModelOu
         ...ctx.rows.map((r) => ({ period: r.period, value: round(((r.cogs - full.phi * r.da - r.u - r.w + r.wb) / volH.get(r.period)!) / x0, 1), status: 'estimate' as const })),
         ...base.map((r) => ({ period: r.period, value: round((r.X / fvolH.get(r.period)!) / x0, 1), status: 'forecast' as const })),
       ],
-      note: `選定模型內部的成本序列：銷貨成本扣除 φ（${full.phi}）× 折舊與一次性項目後，除以晶圓當量位元量指數。回測時假設它每季以固定速度 g 變動（全期估計 ${pct(annualRate(full.g), 1)}／年）；FY2027Q1 的跳升來自依美光財測反推的成本墊高 ${round((kCost - 1) * 100, 1)}%，第二季起依基準情境假設${baseSc.costAnnual === null ? '沿用歷史趨勢' : baseSc.costAnnual === 0 ? '持平' : `每年變動 ${signed(baseSc.costAnnual, 1)}`}。`,
+      note: `選定模型內部的成本序列：銷貨成本扣除 φ（${full.phi}）× 折舊與一次性項目後，除以晶圓當量位元量指數。回測時假設它每季以固定速度 g 變動（全期估計 ${pct(annualRate(full.g), 1)}／年）；FY2027Q1 的上升由實際財報推算，${NEXT} 再加上依美光財測反推的成本墊高 ${round((kCost - 1) * 100, 1)}%，之後依基準情境假設${baseSc.costAnnual === null ? '沿用歷史趨勢' : baseSc.costAnnual === 0 ? '持平' : `每年變動 ${signed(baseSc.costAnnual, 1)}`}。`,
     });
     const aspIdx = (key: 'aD' | 'aN', fk: 'aD' | 'aN') => {
       let v = 100;
@@ -610,7 +637,7 @@ export function buildModel(inputs: CompanyInputs, prices: MarketPrices): ModelOu
       for (const r of base) { f *= 1 + r[fk] / 100; out.push({ period: r.period, value: round((f / b) * 100, 1), status: 'forecast' as const }); }
       return out;
     };
-    derived.push({ id: 'dram-asp-index', name: '美光 DRAM 平均售價指數', unit: '指數（FY2016Q4 = 100）', points: aspIdx('aD', 'aD'), note: '由美光每季公布的 DRAM 售價季變化（區間文字換算中值）連乘；FY2027 為基準情境的模型值（由合約價換算）。' });
+    derived.push({ id: 'dram-asp-index', name: '美光 DRAM 平均售價指數', unit: '指數（FY2016Q4 = 100）', points: aspIdx('aD', 'aD'), note: '由美光每季公布的 DRAM 售價季變化（區間文字換算中值）連乘；FY2027Q2 起為基準情境的模型值（由合約價換算）。' });
     derived.push({ id: 'nand-asp-index', name: '美光 NAND 平均售價指數', unit: '指數（FY2016Q4 = 100）', points: aspIdx('aN', 'aN'), note: '同 DRAM；FY2016–FY2017 為 Trade NAND 口徑。' });
     const conIdx = (idx: Series, fIdx: Series) => {
       const b = fiscalLevel(idx, 'FY2016Q4')!;
@@ -619,15 +646,15 @@ export function buildModel(inputs: CompanyInputs, prices: MarketPrices): ModelOu
       return pts;
     };
     const dPath = Object.fromEntries(Object.entries(baseSc.dram).map(([k, v]) => [k, v + (baseSc.hbmAdd[k] ?? 0)]));
-    derived.push({ id: 'dram-contract-index', name: 'TrendForce DRAM 合約價指數（含 HBM，換算成美光會計季度）', unit: '指數（FY2016Q4 = 100）', points: conIdx(ctx.idx.blend, calendarIndex(ctx.qoq.blend, dPath)), note: '2024 年第二季（日曆）以前為整體 DRAM、之後為含 HBM 的混合合約價；會計季度水準 =（1 個月重疊的日曆季度 + 2 × 2 個月重疊的日曆季度）÷ 3。FY2027 為基準情境假設（2026 年第四季為 TrendForce 預測）。' });
-    derived.push({ id: 'nand-contract-index', name: 'TrendForce NAND 合約價指數（換算成美光會計季度）', unit: '指數（FY2016Q4 = 100）', points: conIdx(ctx.idx.nand, calendarIndex(ctx.qoq.nand, baseSc.nand)), note: '換算方式同 DRAM；2018 年第一季以前部分季度為 TrendForce 代表性品項的代理值。FY2027 為基準情境假設（2026 年第四季與 2027 年第一季為 TrendForce 預測區間中值）。' });
+    derived.push({ id: 'dram-contract-index', name: 'TrendForce DRAM 合約價指數（含 HBM，換算成美光會計季度）', unit: '指數（FY2016Q4 = 100）', points: conIdx(ctx.idx.blend, calendarIndex(ctx.qoq.blend, dPath)), note: '2024 年第二季（日曆）以前為整體 DRAM、之後為含 HBM 的混合合約價；會計季度水準 =（1 個月重疊的日曆季度 + 2 × 2 個月重疊的日曆季度）÷ 3。2026 年第四季為 TrendForce 預測，2027 年起為基準情境假設（第一季的一般型 DRAM 取 TrendForce 預測中值）。' });
+    derived.push({ id: 'nand-contract-index', name: 'TrendForce NAND 合約價指數（換算成美光會計季度）', unit: '指數（FY2016Q4 = 100）', points: conIdx(ctx.idx.nand, calendarIndex(ctx.qoq.nand, baseSc.nand)), note: '換算方式同 DRAM；2018 年第一季以前部分季度為 TrendForce 代表性品項的代理值。2026 年第四季與 2027 年第一季為 TrendForce 預測區間中值，之後為基準情境假設。' });
     derived.push({
       id: 'depreciation-share', name: '折舊攤銷占銷貨成本比重', unit: '%',
       points: [
         ...ctx.rows.map((r) => ({ period: r.period, value: round((100 * r.da) / r.cogs, 1), status: 'estimate' as const })),
         ...base.map((r) => ({ period: r.period, value: round((100 * r.da) / r.cogs, 1), status: 'forecast' as const })),
       ],
-      note: '全公司折舊攤銷 ÷ 非 GAAP 銷貨成本。有一部分折舊列在研發等營業費用，所以這是上限；FY2023 第二季含存貨跌價，比重被壓低。FY2027 折舊由資本支出計畫推算（第一季約 115 億美元、上半年約 250 億美元）。',
+      note: '全公司折舊攤銷 ÷ 非 GAAP 銷貨成本。有一部分折舊列在研發等營業費用，所以這是上限；FY2023 第二季含存貨跌價，比重被壓低。FY2027Q2 起的折舊由資本支出計畫推算（上半年約 240 億美元）。',
     });
     derived.push({
       id: 'bit-volume-index', name: '位元出貨量指數（DRAM＋NAND，以營收比重加權）', unit: '指數（FY2016Q4 = 100）',
@@ -655,42 +682,42 @@ export function buildModel(inputs: CompanyInputs, prices: MarketPrices): ModelOu
     { name: 'NAND 價格傳導斜率（NAND 合約價 → 美光 NAND 售價）', value: round(full.pn[1]!, 3), note: `全期估計，截距 ${num(full.pn[0]!, 2)}；訓練期為 ${round(hbmTr.pn[1]!, 3)}。全期斜率${full.pn[1]! > 1 ? '大於 1' : '較高'}，反映 FY2026 資料中心 SSD 比重提高，美光 NAND 售價漲得比整體合約價多。` },
     { name: '折舊調整速度 θ', value: round(full.theta, 4), unit: '每季', note: `折舊每季向「前四季平均淨資本支出」靠近的比例；訓練期為 ${round(hbmTr.theta, 4)}。約相當於 ${round(1 / full.theta / 4, 1)} 年的調整期。` },
     { name: '折舊中視為固定成本的比重 φ', value: full.phi, note: `在 0–1 之間以 0.1 為間隔搜尋，取一季前預測銷貨成本平均誤差最小者（全期 ${round(full.phiErr, 2)}%；訓練期估計為 ${hbmTr.phi}）。其餘折舊隨位元（產能）一起成長，併入現金成本。這個比重在資料中辨識度不高：φ = 0 到 1 的誤差介於 ${round(Math.min(...full.phiErrs), 2)}% 與 ${round(Math.max(...full.phiErrs), 2)}% 之間。` },
-    { name: '每位元現金成本趨勢（全期最近 12 季）', value: round(annualRate(full.g), 2), unit: '%／年', note: `${addQ(TEST_TO, -(G_WINDOW - 1))}–${TEST_TO} 的對數線性趨勢（DRAM 以 HBM 晶圓當量計）；訓練期（${addQ(TRAIN_TO, -(G_WINDOW - 1))}–${TRAIN_TO}）為 ${num(annualRate(hbmTr.g), 2)}%／年。FY2027Q1 三個情境都用這個趨勢再乘財測隱含的墊高；第二季起${SCENARIOS.map((s) => `${s.name}${s.costAnnual === null ? '沿用這個趨勢' : s.costAnnual === 0 ? '持平' : `每年 ${signed(s.costAnnual, 1)}`}`).join('、')}，因為美光表示新產品與綠地新廠會使混合 DRAM 每位元成本由目前水準上升（rm-fy2026q3），歷史趨勢未必延續。` },
+    { name: '每位元現金成本趨勢（全期最近 12 季）', value: round(annualRate(full.g), 2), unit: '%／年', note: `${addQ(TEST_TO, -(G_WINDOW - 1))}–${TEST_TO} 的對數線性趨勢（DRAM 以 HBM 晶圓當量計）；訓練期（${addQ(TRAIN_TO, -(G_WINDOW - 1))}–${TRAIN_TO}）為 ${num(annualRate(hbmTr.g), 2)}%／年。${NEXT} 三個情境都用這個趨勢再乘財測隱含的墊高；之後${SCENARIOS.map((s) => `${s.name}${s.costAnnual === null ? '沿用這個趨勢' : s.costAnnual === 0 ? '持平' : `每年 ${signed(s.costAnnual, 1)}`}`).join('、')}，因為美光表示新產品與綠地新廠會使混合 DRAM 每位元成本由目前水準上升（rm-fy2026q3），歷史趨勢未必延續。` },
     { name: '資料推算的 FY2025 混合每位元銷貨成本變化', value: round(fy25Actual, 2), unit: '%', note: `隱含每位元銷貨成本指數 FY2025Q4 相對 FY2024Q4（含折舊、未調整 HBM）。對照美光說法：FY2025 DRAM（不含 HBM）前段成本目標下降中到高個位數、NAND 下降 low to mid-teens（rm-fy2024q4）；實績 DRAM 含 HBM 只下降低個位數、NAND 約 low teens（rm-fy2025q4），依區間換算中值（−2%、−12%）與 FY2025 營收比重粗估混合約 ${num(fy25Micron, 1)}%；兩者口徑不同（全年平均對第四季對第四季、是否含折舊），只能看方向。` },
-    { name: 'HBM 晶圓交換比', value: HBM_RATIO, unit: '倍', note: '同樣位元數的 HBM3E 約需 DDR5 的 3 倍晶圓（rm-fy2024q2）；HBM4E 將超過 4 比 1（rm-fy2025q2），保守情境在 FY2027 下半年改用 4。' },
-    { name: 'HBM 占美光 DRAM 位元比重（FY2025Q4 起）', value: 6, unit: '%', note: '本模型假設：沿用美光引述的 2025 年產業 HBM 位元比重約 6%（rm-fy2024q4），FY2024Q2 的 0 線性升到 FY2025Q4，之後持平（美光未揭露自身比重）。美光預期產業 HBM 位元成長到 2028 年都快於一般型 DRAM（rm-fy2026q4），比重持平可能使模型低估每位元成本。' },
-    { name: 'FY2027Q1 財測：營收中值', value: GUIDE.revenue, unit: '百萬美元', note: '615 億美元 ± 15 億美元（pr-fy2026q4）。' },
-    { name: 'FY2027Q1 財測：非 GAAP 毛利率', value: GUIDE.gm, unit: '%', note: 'GAAP 約 85.95%（pr-fy2026q4）；美光表示第一季因 FY2026 第四季加發的獎金計入存貨，是 FY2027 毛利率的低點（rm-fy2026q4）。' },
-    { name: 'FY2027Q1 財測：非 GAAP EPS', value: GUIDE.eps, unit: '美元', note: '± 1.00 美元，以約 11.5 億股計（pr-fy2026q4）。' },
-    { name: 'FY2027Q1 模型（基準、成本未調整）營收', value: round(raw.rev, 0), unit: '百萬美元', note: `只用 TrendForce 價格預測、位元假設與歷史成本趨勢推算，與財測中值相差 ${signed((raw.rev / GUIDE.revenue - 1) * 100, 1)}。` },
-    { name: 'FY2027Q1 模型（基準、成本未調整）非 GAAP 毛利率', value: round(raw.gm, 2), unit: '%', note: `比財測高 ${pp(raw.gm - GUIDE.gm, 2).replace('+', '')}：模型的成本趨勢不知道 FY2026Q4 加發的獎金已計入存貨、FY2027 獎金也較高（rm-fy2026q4）。` },
-    { name: 'FY2027Q1 模型（基準、成本未調整）非 GAAP EPS', value: round(raw.eps, 2), unit: '美元', note: `與財測中值相差 ${usd(raw.eps - GUIDE.eps)}。` },
-    { name: '財測隱含的每位元現金成本墊高', value: round((kCost - 1) * 100, 1), unit: '%', note: `財測隱含的銷貨成本 = 615 億 ×（1 − 86.25%）≈ ${yi1(guideCogs)}，模型未調整值為 ${yi1(raw.cogs)}；差額 ${yi1(guideCogs - raw.cogs)} 換算成現金成本墊高 ${round((kCost - 1) * 100, 1)}%，三個情境都自 FY2027Q1 起套用並延續（美光表示第二季起 FY2026 獎金的影響減少，但被 FY2027 較高的獎金抵銷）。` },
-    { name: 'FY2027Q1 模型（基準、成本調整後）營收', value: round(q1.rev, 0), unit: '百萬美元', note: `財測中值 615 億美元；差距來自價格與位元假設。` },
-    { name: 'FY2027Q1 模型（基準、成本調整後）非 GAAP 毛利率', value: round(q1.gm, 2), unit: '%', note: '財測約 86.25%。' },
-    { name: 'FY2027Q1 模型（基準、成本調整後）非 GAAP EPS', value: round(q1.eps, 2), unit: '美元', note: `財測 38.15 美元；與財測中值相差 ${usd(q1.eps - GUIDE.eps)}，主要來自營收差距。` },
-    { name: '業外收支（每季，由 FY2027Q1 財測反推）', value: round(nonOp, 0), unit: '百萬美元', note: `EPS 38.15 × 11.5 億股 ÷（1 − 15.5%）−（615 億 × 86.25% − 20.6 億）。美光季末現金與投資約 735 億美元（rm-fy2026q4），利息收入應是主要來源；但這是倒推的差額，也吸收了財測各項數字的進位（EPS ± 1 美元相當於業外收支 ± 約 ${yi(GUIDE.shares / (1 - GUIDE.tax / 100))}）。FY2027 各季假設不變。` },
-    { name: 'FY2027 非 GAAP 營業費用（全年）', value: round(sum(opex), 0), unit: '百萬美元', note: `FY2026 非 GAAP 營業費用約 ${yi1(sum(OPEX_NG_FY2026))}（各季約 13、14、15、26 億美元，rm-fy2026q1–q4）加上美光預估的增加約 25 億美元（rm-fy2026q4）；第一季用財測 20.6 億美元，其餘三季平均分配（各約 ${yi1(opex[1]!)}）。` },
+    { name: 'HBM 晶圓交換比', value: HBM_RATIO, unit: '倍', note: '同樣位元數的 HBM3E 約需 DDR5 的 3 倍晶圓（rm-fy2024q2）；HBM4E 接近 4 比 1、HBM5 超過 5 比 1（rm-fy2027q1），保守情境在 FY2027 下半年改用 4。' },
+    { name: 'HBM 占美光 DRAM 位元比重（FY2025Q4 起）', value: 6, unit: '%', note: '本模型假設：沿用美光引述的 2025 年產業 HBM 位元比重約 6%（rm-fy2024q4），FY2024Q2 的 0 線性升到 FY2025Q4，之後持平（美光未揭露自身比重）。美光預期產業 HBM 位元成長到 2028 年都快於一般型 DRAM（rm-fy2026q4），2027 年 HBM 產能也已售罄（rm-fy2027q1），比重持平可能使模型低估每位元成本。' },
+    { name: `${NEXT} 財測：營收中值`, value: GUIDE.revenue, unit: '百萬美元', note: '680 億美元 ± 15 億美元（pr-fy2027q1）。' },
+    { name: `${NEXT} 財測：非 GAAP 毛利率`, value: GUIDE.gm, unit: '%', note: 'GAAP 也約 87%（pr-fy2027q1）；美光表示第二季展望已計入獎金與供應鏈限制造成的原物料成本上升（rm-fy2027q1），財務長並表示 FY2027 其餘各季毛利率預期在相近水準（call-fy2027q1）。' },
+    { name: `${NEXT} 財測：非 GAAP EPS`, value: GUIDE.eps, unit: '美元', note: '± 1.00 美元，以約 11.3 億股計（pr-fy2027q1）。' },
+    { name: `${NEXT} 模型（基準、成本未調整）營收`, value: round(raw.rev, 0), unit: '百萬美元', note: `只用 TrendForce 價格預測、位元假設與歷史成本趨勢推算，與財測中值相差 ${signed((raw.rev / GUIDE.revenue - 1) * 100, 1)}。差距主要來自 2027 年第一季 HBM 年度調價的假設：不加這一項時，營收約 ${yi(noHbm[0]!.rev)}（${signed((noHbm[0]!.rev / GUIDE.revenue - 1) * 100, 1)}）。` },
+    { name: `${NEXT} 模型（基準、成本未調整）非 GAAP 毛利率`, value: round(raw.gm, 2), unit: '%', note: `比財測高 ${pp(raw.gm - GUIDE.gm, 2).replace('+', '')}：一部分來自營收較高，一部分是模型的成本趨勢沒有納入獎金與原物料成本上升（rm-fy2027q1）。` },
+    { name: `${NEXT} 模型（基準、成本未調整）非 GAAP EPS`, value: round(raw.eps, 2), unit: '美元', note: `與財測中值相差 ${usd(raw.eps - GUIDE.eps)}。` },
+    { name: '財測隱含的每位元現金成本墊高', value: round((kCost - 1) * 100, 1), unit: '%', note: `財測隱含的銷貨成本 = 680 億 ×（1 − 87%）≈ ${yi1(guideCogs)}，模型未調整值為 ${yi1(raw.cogs)}；差額 ${yi1(guideCogs - raw.cogs)}換算成現金成本墊高 ${round((kCost - 1) * 100, 1)}%，三個情境都自 ${NEXT} 起套用並延續。幅度比上一版的 28.9% 小很多，因為 FY2026Q4 加發獎金造成的成本上升已反映在 FY2027Q1 的實際成本裡。毛利率財測只寫「約 87%」，差 0.5 個百分點就相當於 ${yi1(GUIDE.revenue * 0.005)}的銷貨成本，這個墊高幅度的誤差不小。` },
+    { name: `${NEXT} 模型（基準、成本調整後）營收`, value: round(q1.rev, 0), unit: '百萬美元', note: `財測中值 680 億美元（區間 665–695 億）；差距來自價格與位元假設。` },
+    { name: `${NEXT} 模型（基準、成本調整後）非 GAAP 毛利率`, value: round(q1.gm, 2), unit: '%', note: '財測約 87%。' },
+    { name: `${NEXT} 模型（基準、成本調整後）非 GAAP EPS`, value: round(q1.eps, 2), unit: '美元', note: `財測 43.50 美元；與財測中值相差 ${usd(q1.eps - GUIDE.eps)}，主要來自營收差距。` },
+    { name: `業外收支（每季，由 ${NEXT} 財測反推）`, value: round(nonOp, 0), unit: '百萬美元', note: `EPS 43.50 × 11.3 億股 ÷（1 − 15.5%）−（680 億 × 87% − 23.9 億）。FY2027Q1 非 GAAP 業外收支約 9.5 億美元，其中利息收入 10.6 億美元；季末現金與投資約 1,191 億美元（rm-fy2027q1）。這是倒推的差額，也吸收了財測各項數字的進位（EPS ± 1 美元相當於業外收支 ± 約 ${yi(GUIDE.shares / (1 - GUIDE.tax / 100))}）。其餘各季假設不變，且不含股權投資損益。` },
+    { name: 'FY2027 非 GAAP 營業費用（全年）', value: round(sum(OPEX_NG_REPORTED) + sum(opex), 0), unit: '百萬美元', note: `FY2026 非 GAAP 營業費用約 ${yi1(sum(OPEX_NG_FY2026))}（各季約 13、14、15、26 億美元，rm-fy2026q1–q4）加上美光預估的增加約 30 億美元（rm-fy2027q1，9 月時為 25 億美元）；第一季為實際的 ${yi1(OPEX_NG_REPORTED[0]!)}、第二季用財測 ${yi1(GUIDE.opexNg)}，其餘兩季平均分配（各約 ${yi1(opex[1]!)}）。` },
   ];
 
   // ── scenarios
   const scenarioOut: ModelOutput['scenarios'] = SCENARIOS.map((sc) => {
     const rows = fc[sc.id];
-    const y = annual(rows);
+    const y = annual(reported, rows);
     const blend = Object.fromEntries(Object.entries(sc.dram).map(([k, v]) => [k, v + (sc.hbmAdd[k] ?? 0)]));
     const edge = sc.id === 'base' ? '中值' : sc.id === 'bear' ? '下緣' : '上緣';
     const assumptions: ModelOutput['scenarios'][number]['assumptions'] = [
-      { name: '一般型 DRAM 合約價季變化', value: `${pathText(sc.dram)}（2026 年第四季為 TrendForce 9 月預測、12 月 1 日重申的區間 10–15% 的${edge}（tf-20261201-13333）；2027 年各季為本模型假設，TrendForce 沒有公布各季數字，2026 年 11 月的看法是基準情境下漲幅在 2027 年逐步收斂、下半年可能持平，2028 年第一季起下跌，悲觀情境則在 2027 年第四季轉跌（tf-20261127-13327）；${DRAM_NOTE[sc.id]}）`, src: 'tf-20260930-13258' },
-      { name: '含 HBM 的 DRAM 合約價季變化（模型實際使用）', value: `${pathText(blend)}（2026 年第四季為 TrendForce 9 月預測、12 月 1 日重申的區間 15–20% 的${edge}（tf-20261201-13333）；2027 年第一季在一般型之上加 ${sc.hbmAdd['2027Q1'] ?? 0} 個百分點，代表 HBM 年度合約重新議價，幅度為本模型假設）`, src: 'tf-20260930-13258' },
+      { name: '一般型 DRAM 合約價季變化', value: `${pathText(sc.dram)}（2026 年第四季為 TrendForce 9 月預測、12 月 1 日重申的區間 10–15% 的${edge}（tf-20261201-13333）；2027 年第一季為 TrendForce 11 月 27 日新聞稿附表預測區間 3–8% 的${edge}（tf-20261127-13327）；第二、三季為本模型假設，TrendForce 只有方向性看法：基準情境下漲幅在 2027 年逐步收斂、下半年可能持平，2028 年第一季起下跌，悲觀情境則在 2027 年第四季轉跌；${DRAM_NOTE[sc.id]}）`, src: 'tf-20260930-13258' },
+      { name: '含 HBM 的 DRAM 合約價季變化（模型實際使用）', value: `${pathText(blend)}（2026 年第四季為 TrendForce 9 月預測、12 月 1 日重申的區間 15–20% 的${edge}（tf-20261201-13333）；2027 年第一季在一般型之上加 ${sc.hbmAdd['2027Q1'] ?? 0} 個百分點，代表 HBM 年度合約重新議價，幅度為本模型假設${sc.id === 'base' ? `，也是基準情境 ${NEXT} 營收高於財測的主因` : ''}）`, src: 'tf-20260930-13258' },
       { name: 'HBM 2027 年價格（TrendForce）', value: 'TrendForce 2026 年 9 月預估 2027 年 HBM 平均售價年增 121%', src: 'tf-20260929-13255' },
-      { name: 'HBM 2027 年合約（美光）', value: '美光表示 2027 年 HBM 位元供給絕大部分已完成協議，價格較前一年明顯上漲，HBM 與一般型 DRAM 的毛利率差距縮小', src: 'rm-fy2026q4' },
-      { name: 'TrendForce 2027 年 DRAM 展望', value: '2026 年 11 月提出兩種情境：基準情境下一般型 DRAM 合約價漲幅在 2027 年逐步收斂、下半年可能持平，2028 年第一季起各品項下跌；悲觀情境下伺服器廠縮減採購、供應鏈去化庫存，2027 年第四季就轉跌、2028 年跌幅擴大。12 月 1 日另指出近半採購量受長約的價格上限約束，PC 與手機廠也接近成本承受上限（tf-20261201-13333）', src: 'tf-20261127-13327' },
-      { name: 'TrendForce 2027 年 NAND 展望', value: '2026 年 11 月預估 2027 年第一季 NAND 合約價季減 0–5%，第二季起所有品項進入下跌循環、跌幅可能隨年度擴大；2027 年位元供給仍預估年增 25–30%，成長明顯高於需求，中國雲端業者削減的 2027 年企業級 SSD 訂單多於北美雲端業者增加的需求（2026 年 7 月時的看法是 2027 下半年才轉寬鬆，tf-20260721-13148）', src: 'tf-20261119-13314' },
-      { name: 'NAND 合約價季變化', value: `${pathText(sc.nand)}（2026 年第四季與 2027 年第一季為 TrendForce 2026 年 11 月 19 日預測區間的${edge}：第四季季增 8–13%（9 月時預測 15–20%，因全球消費性電子出貨持續下修、中國企業級 SSD 訂單減少而調降），2027 年第一季季減 0–5%；2027 年第二、三季為本模型假設：TrendForce 只說第二季起所有品項進入下跌循環、跌幅可能隨年度擴大，沒有數字，本模型讓跌幅逐季擴大，數字與群聯模型相同${sc.id === 'bull' ? '；樂觀情境第二季仍持平，對應美光「NAND 供給 2027–2028 年仍受限」的看法（rm-fy2026q4）' : ''}）`, src: 'tf-20261119-13314' },
-      { name: '位元出貨', value: `DRAM 與 NAND 每季成長 ${sc.bits.dram}%（約當年增 ${num((Math.pow(1 + sc.bits.dram / 100, 4) - 1) * 100, 0)}%；美光預估 2027 年產業 DRAM 位元成長 low-20s%、NAND mid-20s%，三個情境相同）；FY2027Q1 只有 13 週（FY2026Q4 為 14 週），另乘 13/14`, src: 'rm-fy2026q4' },
-      { name: '財測隱含的成本墊高', value: `FY2027Q1 起每位元現金成本一次墊高 ${round((kCost - 1) * 100, 1)}% 並延續：由美光財測隱含的銷貨成本（615 億 ×（1 − 86.25%）≈ ${yi1(guideCogs)}）反推，反映 FY2026Q4 加發獎金計入存貨、FY2027 獎金較高等模型趨勢看不到的成本`, src: 'rm-fy2026q4' },
+      { name: 'HBM 2027 年合約（美光）', value: '美光表示 2027 年 HBM 的價格與數量已全部敲定、產能售罄，並預估 2027 年整體 HBM 市場約為前一年的 3 倍、接近 2,000 億美元', src: 'rm-fy2027q1' },
+      { name: 'TrendForce 2027 年 DRAM 展望', value: '2026 年 11 月提出兩種情境：基準情境下一般型 DRAM 合約價漲幅在 2027 年逐步收斂、下半年可能持平，2028 年第一季起各品項下跌；悲觀情境下伺服器廠縮減採購、供應鏈去化庫存，2027 年第四季就轉跌、2028 年跌幅擴大。12 月 1 日另指出近半採購量受長約的價格上限約束，PC 與手機廠也接近成本承受上限（tf-20261201-13333）；12 月 23 日的報告摘要仍預期 2027 年第一季續漲、但漲幅明顯縮小（tf-rp-261223fw）', src: 'tf-20261127-13327' },
+      { name: 'TrendForce 2027 年 NAND 展望', value: '2026 年 11 月預估 2027 年第一季 NAND 合約價季減 0–5%，第二季起所有品項進入下跌循環、跌幅可能隨年度擴大；2027 年位元供給仍預估年增 25–30%，成長明顯高於需求，中國雲端業者削減的 2027 年企業級 SSD 訂單多於北美雲端業者增加的需求；12 月 23 日的報告摘要預期 2027 年第一季除企業級 SSD 持平外全面下跌（tf-rp-261223fw）', src: 'tf-20261119-13314' },
+      { name: 'NAND 合約價季變化', value: `${pathText(sc.nand)}（2026 年第四季與 2027 年第一季為 TrendForce 2026 年 11 月 19 日預測區間的${edge}：第四季季增 8–13%（9 月時預測 15–20%，因全球消費性電子出貨持續下修、中國企業級 SSD 訂單減少而調降），2027 年第一季季減 0–5%；2027 年第二、三季為本模型假設：TrendForce 只說第二季起所有品項進入下跌循環、跌幅可能隨年度擴大，沒有數字，本模型讓跌幅逐季擴大，數字與群聯模型相同${sc.id === 'bull' ? '；樂觀情境第二季仍持平，對應美光「2027、2028 年 NAND 供需仍吃緊」的看法（rm-fy2027q1）' : ''}）`, src: 'tf-20261119-13314' },
+      { name: '位元出貨', value: `DRAM 每季成長 ${sc.bits.dram}%、NAND 每季成長 ${sc.bits.nand}%（約當年增 ${num((Math.pow(1 + sc.bits.dram / 100, 4) - 1) * 100, 0)}% 與 ${num((Math.pow(1 + sc.bits.nand / 100, 4) - 1) * 100, 0)}%，三個情境相同）；美光預估 2027 年產業 DRAM 位元成長 low-20s%、自己與產業相當，產業 NAND 成長 low-to-mid-20s%、自己低於產業，所以 NAND 由上一版的每季 5% 降為 ${sc.bits.nand}%`, src: 'rm-fy2027q1' },
+      { name: '財測隱含的成本墊高', value: `${NEXT} 起每位元現金成本一次墊高 ${round((kCost - 1) * 100, 1)}% 並延續：由美光財測隱含的銷貨成本（680 億 ×（1 − 87%）≈ ${yi1(guideCogs)}）反推，反映獎金、原物料與新廠啟動等模型趨勢看不到的成本`, src: 'rm-fy2027q1' },
       {
-        name: '每位元現金成本（FY2027 第二季起）',
+        name: '每位元現金成本（FY2027 第三季起）',
         value: sc.costAnnual === null
           ? `沿用資料估計的歷史趨勢 ${pct(annualRate(full.g), 1)}／年，代表製程轉換的成本下降延續；這與美光「新產品與綠地新廠會使混合 DRAM 每位元成本由目前水準上升」的說法相反，屬於樂觀假設`
           : sc.costAnnual === 0
@@ -700,48 +727,97 @@ export function buildModel(inputs: CompanyInputs, prices: MarketPrices): ModelOu
       },
       {
         name: 'HBM 晶圓交換比與比重',
-        value: `交換比 ${sc.ratio.join('、')}（FY2027Q1–Q4${sc.ratio.some((r) => r !== HBM_RATIO) ? '；下半年改用 4，代表 HBM4／HBM4E 比重提高，美光表示 HBM4E 的交換比將超過 4 比 1' : '，HBM3E 約 3 倍'}）；HBM 占 DRAM 位元比重維持 ${HBM_SHARE.at(-1)![1]}%（本模型假設）`,
-        src: sc.ratio.some((r) => r !== HBM_RATIO) ? 'rm-fy2025q2' : 'rm-fy2024q2',
+        value: `交換比 ${sc.ratio.join('、')}（FY2027Q2–Q4${sc.ratio.some((r) => r !== HBM_RATIO) ? '；下半年改用 4，代表 HBM4E 比重提高，美光表示 HBM4E 的交換比接近 4 比 1' : '，HBM3E 約 3 倍'}）；HBM 占 DRAM 位元比重維持 ${HBM_SHARE.at(-1)![1]}%（本模型假設）`,
+        src: sc.ratio.some((r) => r !== HBM_RATIO) ? 'rm-fy2027q1' : 'rm-fy2024q2',
       },
-      { name: '資本支出與折舊', value: `淨資本支出 FY2027 各季 ${CAPEX_FY2027.map((c) => yi(c)).join('、')}（第一季約 115 億、上半年約 250 億為美光說法，下半年每季 140 億為本模型假設），以 θ 推算折舊`, src: 'rm-fy2026q4' },
-      { name: '營業費用、業外、稅率與股數', value: `非 GAAP 營業費用各季 ${opex.map((x) => yi1(x)).join('、')}；GAAP 營業費用再加 2.5 億美元、GAAP 毛利率比非 GAAP 低 0.3 個百分點（依 FY2027Q1 財測）；業外收支每季約 ${yi1(nonOp)}；稅率 15.5%；稀釋股數 11.5 億股`, src: 'pr-fy2026q4' },
-      { name: '與美光 FY2027 展望對照', value: outlookText(rows), src: 'rm-fy2026q4' },
+      { name: '資本支出與折舊', value: `淨資本支出 FY2027 各季 ${[...reported.map((r) => r.capex), ...CAPEX_FY2027].map((c) => yi(c)).join('、')}（第一季為實際值；上半年約 240 億、下半年高於上半年為美光說法，下半年每季 140 億為本模型假設），以 θ 推算折舊`, src: 'rm-fy2027q1' },
+      { name: '營業費用、業外、稅率與股數', value: `非 GAAP 營業費用各季 ${opex.map((x) => yi1(x)).join('、')}；GAAP 營業費用再加 2.5 億美元（依 ${NEXT} 財測）、GAAP 毛利率比非 GAAP 低 ${round(ctx.rows.at(-1)!.gm - ctx.rows.at(-1)!.gmGaap, 1)} 個百分點（依 FY2027Q1 實際）；業外收支每季約 ${yi1(nonOp)}，不含股權投資損益；稅率 15.5%；稀釋股數 11.3 億股`, src: 'pr-fy2027q1' },
+      { name: '與美光 FY2027 展望對照', value: outlookText(rows), src: 'pr-fy2027q1' },
     ];
     const forecasts: ModelOutput['scenarios'][number]['forecasts'] = rows.map((r, i) => ({
       period: r.period,
       revenue: round(r.rev, 0), grossMargin: round(r.gm, 2), operatingIncome: round(r.oi, 0), netIncome: round(r.ni, 0), eps: round(r.eps, 2),
       known: [],
-      note: `DRAM 售價 ${signed(r.aD)}、位元 ${signed(r.bD)}；NAND 售價 ${signed(r.aN)}、位元 ${signed(r.bN)}；折舊 ${yi1(r.da)}。${i === 0 && sc.id === 'base' ? `美光財測：營收 615 億美元（600–630 億）、非 GAAP 毛利率約 86.25%、非 GAAP EPS 38.15 美元。成本未調整時模型為營收 ${yi(raw.rev)}、毛利率 ${pct(raw.gm, 2)}、EPS ${round(raw.eps, 2)} 美元；依財測隱含成本調整後與財測相差：營收 ${signed((r.rev / GUIDE.revenue - 1) * 100, 1)}、毛利率 ${pp(r.gm - GUIDE.gm, 2)}、EPS ${usd(r.eps - GUIDE.eps)}。` : ''}`,
+      note: `DRAM 售價 ${signed(r.aD)}、位元 ${signed(r.bD)}；NAND 售價 ${signed(r.aN)}、位元 ${signed(r.bN)}；折舊 ${yi1(r.da)}。${i === 0 && sc.id === 'base' ? `美光財測：營收 680 億美元（665–695 億）、非 GAAP 毛利率約 87%、非 GAAP EPS 43.50 美元。成本未調整時模型為營收 ${yi(raw.rev)}、毛利率 ${pct(raw.gm, 2)}、EPS ${round(raw.eps, 2)} 美元；依財測隱含成本調整後與財測相差：營收 ${signed((r.rev / GUIDE.revenue - 1) * 100, 1)}、毛利率 ${pp(r.gm - GUIDE.gm, 2)}、EPS ${usd(r.eps - GUIDE.eps)}。營收高於財測${r.rev > GUIDE.revenueHigh ? '區間上緣' : '中值'}，主因是假設 HBM 年度調價使 2027 年第一季含 HBM 的合約價多漲 ${baseSc.hbmAdd['2027Q1']} 個百分點；不加這一項時約 ${yi(noHbm[0]!.rev)}。` : ''}`,
     }));
     forecasts.push({
-      period: 'FY2027', revenue: round(y.rev, 0), grossMargin: round(y.gm, 2), operatingIncome: round(y.oi, 0), netIncome: round(y.ni, 0), eps: round(y.eps, 2), known: [],
-      note: '四季加總；毛利率為全年毛利 ÷ 全年營收，EPS 為四季加總。營業利益與淨利為 GAAP，毛利率與 EPS 為非 GAAP。',
+      period: YEAR, revenue: round(y.rev, 0), grossMargin: round(y.gm, 2), operatingIncome: round(y.oi, 0), netIncome: round(y.ni, 0), eps: round(y.eps, 2), known: [],
+      note: '第一季實際值加第二至四季預測；毛利率為全年毛利 ÷ 全年營收，EPS 為四季加總。營業利益與淨利為 GAAP，毛利率與 EPS 為非 GAAP。',
     });
     return { id: sc.id, name: sc.name, assumptions, forecasts };
   });
 
-  const bear = annual(fc.bear);
-  const bull = annual(fc.bull);
+  const bear = annual(reported, fc.bear);
+  const bull = annual(reported, fc.bull);
   const hm = M['unit-cost-hbm']!;
   const gd = M.guidance!;
   const ea = M['unit-cost-hbm-ex-ante']!;
-  const summary = `選定模型是「單位經濟＋HBM 組合」：營收拆成 DRAM／NAND 的位元 × 售價（售價由 TrendForce 合約價換算），成本拆成隨位元變動、逐季下降的每位元現金成本加上折舊，HBM 以約 3 倍晶圓計。FY2025Q1–FY2026Q4 回測（代入當季實際合約價與位元出貨）營收平均誤差（MAPE）${pct(hm.revenue!.mape!, 1)}、非 GAAP 毛利率平均誤差 ${round(hm.grossMargin!.mae, 1)} 個百分點；美光財測同期為 ${pct(gd.revenue!.mape!, 1)} 與 ${round(gd.grossMargin!.mae, 1)} 個百分點，模型改用 TrendForce 季初預測價時為 ${pct(ea.revenue!.mape!, 1)} 與 ${round(ea.grossMargin!.mae, 1)} 個百分點。FY2027Q1 模型營收 ${yi(raw.rev)}、毛利率 ${pct(raw.gm, 1)}，美光財測為 615 億美元、86.25%；美光說明第一季毛利率受 FY2026 第四季加發獎金計入存貨影響，模型把差距視為成本墊高並據以調整三個情境，第二季起基準情境假設每位元成本持平。基準情境 FY2027 營收約 ${yi(baseY.rev)}、非 GAAP 毛利率 ${pct(baseY.gm, 1)}、非 GAAP EPS ${round(baseY.eps, 1)} 美元（保守至樂觀 ${yi(bear.rev)}–${yi(bull.rev)}、EPS ${round(bear.eps, 1)}–${round(bull.eps, 1)} 美元）。這是依假設推算的模型結果，不是投資建議。`;
+
+  /* ── live check: the base case published on PUBLISHED.madeOn against the reported quarter ── */
+  const r1 = ctx.by.get(PUBLISHED.period)!;
+  const r0 = ctx.by.get(addQ(PUBLISHED.period, -1))!;
+  const pf = (s: Scenario['id']) => {
+    const x = inputs.pastForecasts.find((f) => f.madeOn === PUBLISHED.madeOn && f.period === PUBLISHED.period && f.scenario === s);
+    if (!x) throw new Error(`micron inputs: pastForecasts ${PUBLISHED.madeOn} ${PUBLISHED.period} ${s} missing`);
+    return x;
+  };
+  const pfB = pf('base');
+  const errOf = (f: number, a: number) => ((f - a) / Math.abs(a)) * 100;
+  const liveChecks: NonNullable<ModelOutput['liveChecks']> = METRICS.map((m) => {
+    const [v, lo, hi] = [pfB[m]!, pf('bear')[m]!, pf('bull')[m]!];
+    const a = actualOf(r1, m);
+    const d = m === 'grossMargin' || m === 'eps' ? 2 : 0;
+    const unit = m === 'grossMargin' ? '%' : m === 'eps' ? ' 美元' : ' 百萬美元';
+    const [mn, mx] = [Math.min(lo, hi), Math.max(lo, hi)];
+    const show = (x: number) => (d === 2 ? x.toFixed(2) : round(x, 0).toLocaleString('en-US'));
+    return {
+      period: PUBLISHED.period, metric: m, forecast: v, actual: round(a, d),
+      ...(m === 'grossMargin' ? { errorPp: round(v - a, 2) } : { errorPct: round(errOf(v, a), 2) }),
+      scenario: 'base' as const, madeOn: PUBLISHED.madeOn,
+      note: `保守–樂觀情境 ${show(mn)}–${show(mx)}${unit}；實際值${a < mn ? '低於這個區間' : a > mx ? '高於這個區間' : '落在區間內'}`,
+    };
+  });
+  const allAbove = METRICS.every((m) => actualOf(r1, m) > pf('bull')[m]!);
+  const g = r1.guidance!;
+  // 營收誤差拆成位元與售價（以上一季的產品營收為基準；區間文字換算使合計與實際差額略有出入）
+  const pb = (rev0: number, bF: number, aF: number, bA: number, aA: number) => ({
+    bits: (rev0 * (bA - bF) * (1 + aF / 100)) / 100,
+    price: (rev0 * (1 + bA / 100) * (aA - aF)) / 100,
+  });
+  const dD = pb(r0.dram, PUBLISHED.bits, PUBLISHED.dramAsp, r1.bD, r1.aD);
+  const dN = pb(r0.nand, PUBLISHED.bits, PUBLISHED.nandAsp, r1.bN, r1.aN);
+  const ccP = cashCostIndex(ctx, PUBLISHED.phi, true);
+  const ccRise = (ccP.get(r1.period)! / ccP.get(r0.period)! - 1) * 100;
+  const trendGm = preds['unit-cost-hbm']!.get(PUBLISHED.period)!.gm; // 只用歷史成本趨勢（訓練期參數）的一季前預測
+  const equityGain = inputs.quarters.find((q) => q.period === PUBLISHED.period)?.extra?.['股權投資淨利益'];
+  if (equityGain === undefined) throw new Error(`micron inputs: ${PUBLISHED.period} extra.股權投資淨利益 missing`);
+  const more = (v: number) => `${v >= 0 ? '多' : '少'} ${yi(Math.abs(v))}`;
+  const liveCheckSummary = [
+    `${PUBLISHED.madeOn} 發布的基準情境對 ${PUBLISHED.period} 全面低估：營收 ${yi(pfB.revenue!)}、實際 ${yi(r1.revenue)}（誤差 ${signed(errOf(pfB.revenue!, r1.revenue), 1)}）；非 GAAP 毛利率 ${pct(pfB.grossMargin!, 1)}、實際 ${r1.gm.toFixed(1)}%（低 ${round(r1.gm - pfB.grossMargin!, 1)} 個百分點）；非 GAAP EPS ${pfB.eps!.toFixed(2)} 美元、實際 ${r1.epsNg.toFixed(2)} 美元（誤差 ${signed(errOf(pfB.eps!, r1.epsNg), 1)}）。${allAbove ? '五項指標的實際值都高於樂觀情境，代表情境區間設得太窄。' : ''}同一季美光財測中值的誤差是營收 ${signed(errOf(g.revenue!, r1.revenue), 1)}、毛利率 ${pp(g.grossMargin! - r1.gm, 2)}、EPS ${signed(errOf(g.eps!, r1.epsNg), 1)}，本站的預測比公司財測更保守，誤差也更大。`,
+    `營收低估主要來自位元出貨：FY2026Q4 有 14 週、${PUBLISHED.period} 只有 13 週，模型依週數假設 DRAM 與 NAND 位元都季減 ${num(-PUBLISHED.bits, 1)}%，實際 DRAM 季增約 ${num(r1.bD, 0)}%、NAND 只減約 ${num(-r1.bN, 0)}%，使實際營收比預測多約 ${yi(dD.bits + dN.bits)}。售價的誤差方向相反、大致抵銷：DRAM 假設上漲 ${num(PUBLISHED.dramAsp, 1)}%、實際約 ${num(r1.aD, 0)}%（${more(dD.price)}），NAND 假設上漲 ${num(PUBLISHED.nandAsp, 1)}%、實際約 ${num(r1.aN, 0)}%（${more(dN.price)}），美光歸因於產品組合改善與供給吃緊。位元與售價是公司區間文字的換算值，拆解只能看大小順序。`,
+    `毛利率低估來自成本：當時對齊美光財測的 86.25%，假設每位元現金成本單季上升約 ${num(PUBLISHED.cashCostRise, 0)}%，用實際財報推算約 ${num(ccRise, 0)}%。方向正確、幅度過大：只用歷史成本趨勢的模型會算出 ${pct(trendGm, 1)}，比實際高 ${round(trendGm - r1.gm, 1)} 個百分點。非 GAAP 營業費用 ${yi1(OPEX_NG_REPORTED[0]!)}，比假設的 ${yi1(PUBLISHED.opexNg)}高；GAAP 淨利誤差較大（${signed(errOf(pfB.netIncome!, r1.ni), 1)}），因為實際值含 ${yi1(equityGain)}的股權投資淨利益，模型沒有估計這一項。`,
+    `模型結構與選模規則不變：${PUBLISHED.period} 併入回測並重估參數，之後的預測改由實際值出發，成本墊高改用 ${NEXT} 財測重新反推；${YEAR} 其餘各季都是 13 週，不再需要週數調整。`,
+  ].join('');
+
+  const summary = `選定模型是「單位經濟＋HBM 組合」：營收拆成 DRAM／NAND 的位元 × 售價（售價由 TrendForce 合約價換算），成本拆成隨位元變動的每位元現金成本加上折舊，HBM 以約 3 倍晶圓計。${TEST_FROM}–${TEST_TO} 回測（代入當季合約價與實際位元出貨）營收平均誤差（MAPE）${pct(hm.revenue!.mape!, 1)}、非 GAAP 毛利率平均誤差 ${round(hm.grossMargin!.mae, 1)} 個百分點；美光財測同期為 ${pct(gd.revenue!.mape!, 1)} 與 ${round(gd.grossMargin!.mae, 1)} 個百分點，模型改用 TrendForce 季初預測價時為 ${pct(ea.revenue!.mape!, 1)} 與 ${round(ea.grossMargin!.mae, 1)} 個百分點。本站 12 月 11 日對 ${PUBLISHED.period} 的基準預測低估營收 ${num(-errOf(pfB.revenue!, r1.revenue), 1)}%、EPS ${num(-errOf(pfB.eps!, r1.epsNg), 1)}%。${NEXT} 基準營收 ${yi(q1.rev)}、毛利率 ${pct(q1.gm, 1)}，${q1.rev > GUIDE.revenueHigh ? '高於' : '對照'}美光財測的 680 億美元 ± 15 億美元、約 87%，差距主要來自 HBM 調價假設。${YEAR}（第一季實際值加三季預測）營收約 ${yi(baseY.rev)}、非 GAAP 毛利率 ${pct(baseY.gm, 1)}、非 GAAP EPS ${round(baseY.eps, 1)} 美元（保守至樂觀 ${yiRange(bear.rev, bull.rev)}、EPS ${round(bear.eps, 1)}–${round(bull.eps, 1)} 美元）。這是依假設推算的模型結果，不是投資建議。`;
 
   const limitations = [
     '美光只以「低個位數」「約 20%」等區間文字描述位元與售價的季變化，本模型換算成中值使用，單季可能有 2–3 個百分點的誤差；成本也沒有分 DRAM／NAND 揭露，每位元成本只能推算混合指數。',
     '回測代入當季實際的合約價與位元出貨，衡量的是「價格已知時」模型拆解營收與成本的能力；真正預測時價格本身難以預知（TrendForce 2025 年第四季初預測 DRAM 季增 8–13%，事後約 45–50%），事前誤差見「改用季初預測價」的對照模型。',
     'TrendForce 合約價是產業平均，美光的產品組合（HBM、資料中心 SSD）與長約（策略客戶協議多有價格上下限）使售價變動與合約價不同；價格傳導係數以 2016–2026 年資料估計，未來長約比重提高後可能改變。',
     `HBM 位元比重與晶圓交換比是依美光公開說法設定的假設（2025 年產業 HBM 位元約 6%、交換比約 3 倍），美光未揭露自身數字；HBM4／HBM4E 的交換比更高，可能使每位元成本上升得比模型快。${ablScore < score('unit-cost-hbm') ? '回測中晶圓當量調整沒有提高準確度（見選定模型說明的消融檢驗），這部分主要依美光說法，而不是資料驗證的結果。' : ''}`,
-    `2027 年的合約價大多是本模型假設：TrendForce 的數字預測只到一般型與含 HBM 的 DRAM 2026 年第四季、NAND 2027 年第一季（季減 0–5%），之後只有方向性看法（一般型 DRAM 漲幅在 2027 年收斂、下半年可能持平，悲觀情境 2027 年第四季轉跌；NAND 2027 年第二季起所有品項下跌；HBM 平均售價 2027 年年增 121%）。TrendForce 的季度預測本身也會修正，例如 2026 年第四季 NAND 合約價由 9 月預測的季增 15–20% 下修為 11 月的 8–13%（tf-20261119-13314）。保守與樂觀情境的差距（FY2027 營收 ${yi(bear.rev)}–${yi(bull.rev)}）主要來自這些假設。`,
-    '折舊由資本支出以統計關係推算；FY2027 資本支出以廠房營建為主，廠房要完工啟用後才開始提列折舊，模型可能高估 FY2027 折舊。獎金、存貨跌價、14 週季度等一次性因素不在成本趨勢內；FY2027 的獎金等成本是由 FY2027Q1 財測反推後套用並假設延續，實際變化不同時毛利率會跟著偏離。',
-    '營業費用、業外收支、稅率與股數依 FY2027Q1 財測與美光說法設定，並假設全年不變；美光現金部位持續增加，且表示 2026 年 12 月起提高股東回饋（rm-fy2026q4），利息收入與稀釋股數都可能改變，EPS 會跟著變動。',
+    `基準情境的 ${NEXT} 營收 ${yi(q1.rev)}比美光財測中值高 ${pct((q1.rev / GUIDE.revenue - 1) * 100, 1)}${q1.rev > GUIDE.revenueHigh ? '，也高於區間上緣' : ''}，主因是假設 HBM 年度合約調價使 2027 年第一季含 HBM 的合約價多漲 ${baseSc.hbmAdd['2027Q1']} 個百分點（不加這一項約 ${yi(noHbm[0]!.rev)}${noHbm[0]!.rev > GUIDE.revenueHigh ? '，仍高於上緣' : ''}）。美光說 2027 年 HBM 價格已敲定，財測應已納入，因此這個假設可能偏高；另一方面，回測 ${test.length} 季${guideBeats === test.length ? '的實際營收全都' : `中有 ${guideBeats} 季實際營收`}高於財測中值，最近一季高 ${pct((r1.revenue / g.revenue! - 1) * 100, 1)}。`,
+    `2027 年的合約價大多是本模型假設：TrendForce 的數字預測只到含 HBM 的 DRAM 2026 年第四季，以及一般型 DRAM（季增 3–8%）與 NAND（季減 0–5%）2027 年第一季，之後只有方向性看法（一般型 DRAM 漲幅在 2027 年收斂、下半年可能持平，悲觀情境 2027 年第四季轉跌；NAND 2027 年第二季起所有品項下跌；HBM 平均售價 2027 年年增 121%）。TrendForce 的季度預測本身也會修正，例如 2026 年第四季 NAND 合約價由 9 月預測的季增 15–20% 下修為 11 月的 8–13%（tf-20261119-13314）。保守與樂觀情境的差距（FY2027 營收 ${yiRange(bear.rev, bull.rev)}）主要來自這些假設。`,
+    `折舊由資本支出以統計關係推算；FY2027 資本支出以廠房營建為主，廠房要完工啟用後才開始提列折舊，模型可能高估 FY2027 折舊。獎金、存貨跌價、14 週季度等一次性因素不在成本趨勢內；獎金、原物料等成本是由 ${NEXT} 財測反推後套用並假設延續，實際變化不同時毛利率會跟著偏離。`,
+    `營業費用、業外收支、稅率與股數依 ${NEXT} 財測與美光說法設定，並假設其餘各季不變；美光 12 月 9 日至 17 日已買回 2,500 萬股，剩餘庫藏股額度 520.4 億美元（f-fy2027q1），利息收入與稀釋股數都可能改變，EPS 會跟著變動。${TEST_TO} 起美光的非 GAAP 數字改為排除股權投資損益，較早各季沿用當季公布的原始數字；GAAP 淨利的預測也不含這類損益。`,
+    '情境區間只反映價格、成本趨勢與 HBM 交換比的假設，位元、營業費用與稅率三個情境相同；FY2027Q1 的實際值就高於上一版的樂觀情境，因此不要把保守到樂觀的範圍當成機率區間。',
   ];
 
   const sourceKeys = [
-    'sec-companyfacts', 'pr-fy2026q4', 'rm-fy2026q4', 'rm-fy2026q3', 'rm-fy2026q2', 'rm-fy2026q1', 'rm-fy2025q4', 'rm-fy2025q2', 'rm-fy2024q4', 'rm-fy2024q2',
+    'sec-companyfacts', 'pr-fy2027q1', 'rm-fy2027q1', 'f-fy2027q1', 'call-fy2027q1', 'pr-fy2026q4', 'rm-fy2026q4', 'rm-fy2026q3', 'rm-fy2026q2', 'rm-fy2026q1', 'rm-fy2025q4', 'rm-fy2025q2', 'rm-fy2024q4', 'rm-fy2024q2',
     'pr-fy2024q4', 'pr-fy2025q1', 'pr-fy2025q2', 'pr-fy2025q3', 'pr-fy2025q4', 'pr-fy2026q1', 'pr-fy2026q2', 'pr-fy2026q3',
     'tf-20260930-13258', 'tf-20260929-13255', 'tf-20260730-13158', 'tf-20260721-13148', 'tf-20260825-13198',
-    'tf-20261119-13314', 'tf-20261127-13327', 'tf-20261201-13333',
+    'tf-20261119-13314', 'tf-20261127-13327', 'tf-20261201-13333', 'tf-rp-261223fw', 'site-model-20261211',
   ];
 
   return {
@@ -751,10 +827,13 @@ export function buildModel(inputs: CompanyInputs, prices: MarketPrices): ModelOu
     asOf: inputs.asOf,
     currency: 'USD',
     amountUnit: 'million',
-    periodLabel: '美光會計季度（約 9 月至隔年 8 月；FY2027Q1 為 2026-09-04 至 2026-12-03）',
+    periodLabel: '美光會計季度（約 9 月至隔年 8 月；FY2027Q1 為 2026-09-04 至 2026-12-03，FY2027Q2 起為預測）',
     train: { from: TRAIN_FROM, to: TRAIN_TO },
     test: { from: TEST_FROM, to: TEST_TO },
+    lastReported: TEST_TO,
     summary,
+    liveChecks,
+    liveCheckSummary,
     candidates,
     parameters,
     derived,

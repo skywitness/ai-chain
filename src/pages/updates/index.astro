@@ -1,0 +1,278 @@
+---
+/**
+ * /updates/ 最近更新: the site's change log, recent industry events collected from the company pages
+ * (filter by kind with CSS only) and the companies checked most recently. Data: src/lib/updates.ts.
+ */
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Badge from '../../components/ui/Badge.astro';
+import Button from '../../components/ui/Button.astro';
+import DataAsOf from '../../components/ui/DataAsOf.astro';
+import CompanyChip from '../../components/content/CompanyChip.astro';
+import EventList from '../../components/updates/EventList.astro';
+import { TIMELINE_KIND, partialDateZh } from '../../components/company/labels';
+import { sectionHref, withBase } from '../../lib/paths';
+import {
+  getRecentEvents,
+  getRecentlyVerified,
+  getSiteUpdates,
+  latestUpdateDate,
+  RSS_PATH,
+  UPDATE_KIND_LABELS,
+} from '../../lib/updates';
+
+const EVENT_DAYS = 45;
+const EVENT_LIMIT = 300;
+const updates = getSiteUpdates();
+const updated = latestUpdateDate();
+const events = await getRecentEvents(EVENT_DAYS, EVENT_LIMIT);
+const newest = events[0]?.date;
+const oldest = events.at(-1)?.date;
+const kinds = Object.keys(TIMELINE_KIND)
+  .map((k) => ({ id: k, label: TIMELINE_KIND[k] ?? k, n: events.filter((e) => e.kind === k).length }))
+  .filter((k) => k.n > 0)
+  .sort((a, b) => b.n - a.n);
+// one rule pair per kind: hide the other events, and the days left without any
+const filterCss = kinds
+  .map(
+    ({ id }) =>
+      `.up-events:has(#ev-${id}:checked) .evl__item:not([data-kind='${id}']),.up-events:has(#ev-${id}:checked) .evl__day:not(:has([data-kind='${id}'])){display:none}`,
+  )
+  .join('');
+
+const verified = await getRecentlyVerified(45);
+const verifiedDays = new Map<string, string[]>();
+for (const c of verified) verifiedDays.set(c.date, [...(verifiedDays.get(c.date) ?? []), c.id]);
+const description = `AI 產業鏈全景的更新紀錄與近期產業大事：最近一次更新為 ${updated}，彙整各公司的募資、併購、合約、產品與財報消息，每則附來源，並提供 RSS 訂閱。`;
+---
+
+<BaseLayout
+  title="最近更新"
+  description={description}
+  breadcrumbs={[{ label: '最近更新' }]}
+  section="updates"
+  modifiedTime={updated}
+  pagefind={false}
+>
+  <style is:inline slot="head" set:html={filterCss}></style>
+  <div class="container up">
+    <header class="page-head">
+      <p class="page-head__kicker">更新紀錄與產業大事</p>
+      <h1>最近更新</h1>
+      <p class="page-head__lede">本站最近改了什麼、產業最近發生了什麼。產業大事取自各公司頁的大事記，每則都附來源。</p>
+      <DataAsOf date={updated} label="最近一次更新" />
+      <p class="up-rss">
+        <Button href={withBase(RSS_PATH)} icon="rss">用 RSS 訂閱</Button>
+      </p>
+    </header>
+
+    <section class="up-section" aria-labelledby="site-updates">
+      <h2 id="site-updates">本站更新</h2>
+      <ol class="up-log" role="list">
+        {
+          updates.map((u) => (
+            <li id={u.id} class="up-log__item">
+              <p class="up-log__meta">
+                <time datetime={u.date}>{partialDateZh(u.date)}</time>
+                <Badge tone={u.kind === 'feature' ? 'accent' : 'neutral'}>{UPDATE_KIND_LABELS[u.kind]}</Badge>
+              </p>
+              <h3 class="up-log__title">{u.title}</h3>
+              <p class="up-log__text">{u.summary}</p>
+              {u.links.length > 0 && (
+                <ul class="up-log__links" role="list">
+                  {u.links.map((l) => (
+                    <li>
+                      <a href={withBase(l.path)}>{l.label}</a>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          ))
+        }
+      </ol>
+    </section>
+
+    {
+      newest && oldest && (
+        <section class="up-section up-events" aria-labelledby="industry-events">
+          <h2 id="industry-events">近期產業大事</h2>
+          <p class="up-note">
+            {partialDateZh(oldest)}至 {partialDateZh(newest)}，共 {events.length} 則。只包含本站已查核的公司頁，不是完整的產業新聞；同一件事可能在雙方公司各列一次。
+          </p>
+          <fieldset class="up-filter">
+            <legend>依類型篩選</legend>
+            <label>
+              <input type="radio" name="ev-kind" id="ev-all" checked />
+              <span>全部 {events.length}</span>
+            </label>
+            {kinds.map((k) => (
+              <label>
+                <input type="radio" name="ev-kind" id={`ev-${k.id}`} />
+                <span>
+                  {k.label} {k.n}
+                </span>
+              </label>
+            ))}
+          </fieldset>
+          <EventList events={events} />
+        </section>
+      )
+    }
+
+    <section class="up-section" aria-labelledby="recently-verified">
+      <h2 id="recently-verified">最近查核的公司</h2>
+      <p class="up-note">近期重新查核過內容的公司頁。各頁的查核日期與較久沒有更新的條目，見<a href={`${sectionHref('sources')}#freshness`}>資料新鮮度</a>。</p>
+      <dl class="up-verified">
+        {
+          [...verifiedDays].map(([date, ids]) => (
+            <div>
+              <dt>
+                <time datetime={date}>{partialDateZh(date)}</time>（{ids.length} 家）
+              </dt>
+              <dd>
+                {ids.map((id) => (
+                  <CompanyChip id={id} />
+                ))}
+              </dd>
+            </div>
+          ))
+        }
+      </dl>
+    </section>
+  </div>
+</BaseLayout>
+
+<style>
+  .up {
+    padding-block-end: var(--space-8);
+  }
+  .up-rss {
+    margin: 0;
+  }
+  .up-section {
+    padding-block-start: var(--space-7);
+  }
+  .up-section > h2 {
+    margin-block: 0 var(--space-4);
+  }
+  .up-note {
+    max-width: var(--measure);
+    margin-block: 0 var(--space-4);
+    color: var(--c-fg-muted);
+  }
+  .up-log {
+    display: grid;
+    gap: var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  @media (min-width: 800px) {
+    .up-log {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .up-log__item {
+    display: grid;
+    align-content: start;
+    gap: var(--space-2);
+    padding: var(--space-5);
+    border: 1px solid var(--c-border);
+    border-radius: var(--radius-l);
+    background: var(--c-bg-elev);
+    scroll-margin-block-start: 6rem;
+  }
+  .up-log__item:target {
+    border-color: var(--c-accent);
+  }
+  .up-log__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    margin: 0;
+    font-size: var(--fs-s);
+    color: var(--c-fg-muted);
+  }
+  .up-log__title {
+    margin: 0;
+    font-size: var(--fs-l);
+  }
+  .up-log__text {
+    margin: 0;
+    line-height: 1.75;
+  }
+  .up-log__links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--fs-s);
+  }
+  .up-log__links a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--tap);
+  }
+  .up-filter {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: 0 0 var(--space-5);
+    padding: 0;
+    border: 0;
+  }
+  .up-filter legend {
+    margin-block-end: var(--space-2);
+    padding: 0;
+    font-size: var(--fs-s);
+    color: var(--c-fg-muted);
+  }
+  .up-filter label {
+    position: relative;
+    cursor: pointer;
+  }
+  .up-filter input {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .up-filter span {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--tap);
+    padding-inline: var(--space-4);
+    border: 1px solid var(--c-border-strong);
+    border-radius: var(--radius-pill);
+    font-size: var(--fs-s);
+  }
+  .up-filter input:checked + span {
+    border-color: var(--c-accent);
+    background: var(--c-accent);
+    color: var(--c-accent-fg);
+  }
+  .up-filter input:focus-visible + span {
+    outline: 2px solid var(--c-focus);
+    outline-offset: 2px;
+  }
+  .up-verified {
+    display: grid;
+    gap: var(--space-4);
+    margin: 0;
+  }
+  .up-verified dt {
+    margin-block-end: var(--space-2);
+    font-size: var(--fs-s);
+    color: var(--c-fg-muted);
+  }
+  .up-verified dd {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: 0;
+  }
+</style>
