@@ -1,0 +1,121 @@
+---
+/** Learning articles as cards with their cover drawing. Unknown slugs are skipped. */
+import { getCurriculumArticle, levelMeta } from '../../lib/collections';
+import { learnHref } from '../../lib/paths';
+import Cover from '../learn/Cover.astro';
+import Phrases from './Phrases.astro';
+
+interface Props {
+  items: ReadonlyArray<{ slug: string; text?: string | undefined }>;
+  /** Cards beside each other when there is room (default: as many as fit) */
+  stacked?: boolean | undefined;
+}
+const { items, stacked = false } = Astro.props;
+const list = items.flatMap((x) => {
+  const a = getCurriculumArticle(x.slug);
+  return a ? [{ ...x, title: a.title, level: levelMeta(a.level).label }] : [];
+});
+---
+
+<ul class:list={['ac', stacked && 'ac--stacked']} style={`--n: ${Math.min(5, Math.max(3, list.length))}`} role="list">
+  {
+    list.map((a) => (
+      <li>
+        <a href={learnHref(a.slug)}>
+          <Cover slug={a.slug} />
+          <span class="ac__text">
+            <span class="ac__kicker">學習路徑，{a.level}</span>
+            <span class="ac__name"><Phrases text={a.title} /></span>
+            {a.text && <span class="ac__desc">{a.text}</span>}
+          </span>
+        </a>
+      </li>
+    ))
+  }
+</ul>
+
+<style>
+  @layer components {
+    .ac {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+      gap: var(--space-4);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .ac li {
+      margin: 0;
+    }
+    .ac a {
+      display: flex;
+      flex-direction: column;
+      block-size: 100%;
+      border-radius: var(--radius-m);
+      background: var(--c-bg-elev);
+      color: var(--c-fg);
+      text-decoration: none;
+      overflow: hidden;
+      transition: background-color var(--dur-2) ease;
+    }
+    .ac a:hover {
+      background: var(--c-bg-sunken);
+    }
+    .ac__text {
+      display: grid;
+      align-content: start;
+      gap: var(--space-1);
+      padding: var(--space-4) var(--space-5) var(--space-5);
+    }
+    .ac__kicker,
+    .ac__desc {
+      font-size: var(--fs-s);
+      line-height: 1.65;
+      color: var(--c-fg-muted);
+    }
+    .ac__name {
+      font-weight: var(--fw-bold);
+      line-height: 1.5;
+      text-wrap: balance;
+    }
+    .ac a:hover .ac__name {
+      text-decoration: underline;
+      text-decoration-thickness: 2px;
+      text-underline-offset: 0.25em;
+    }
+    /* beside a text, or on a phone: picture left, words right */
+    @media (max-width: 37.99rem) {
+      .ac a {
+        display: grid;
+        grid-template-columns: 7.5rem minmax(0, 1fr);
+      }
+      .ac a > :global(.cover) {
+        aspect-ratio: auto;
+        padding-inline: 0.5rem;
+      }
+      .ac__text {
+        padding: var(--space-3) var(--space-4);
+      }
+    }
+    @media (min-width: 38rem) {
+      .ac--stacked {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+    @media (min-width: 68.75rem) {
+      .ac {
+        grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+      }
+      .ac--stacked {
+        grid-template-columns: 1fr;
+      }
+      .ac--stacked a {
+        display: grid;
+        grid-template-columns: 11rem minmax(0, 1fr);
+      }
+      .ac--stacked a > :global(.cover) {
+        aspect-ratio: auto;
+      }
+    }
+  }
+</style>

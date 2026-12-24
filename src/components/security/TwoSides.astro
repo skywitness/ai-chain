@@ -1,0 +1,180 @@
+---
+/**
+ * Two different jobs that share the word 資安: AI protects the systems / people protect the AI. The same robot stands in both
+ * rooms, once holding the shield and once behind it. Below each room: role, questions, who does it (links to the map) and one
+ * sourced fact from the categories file (the intro prose above it cites the others).
+ */
+import '../plates/plates.css';
+import { DUO, DUO_VIEWBOX } from './security-art';
+import SecCite from './SecCite.astro';
+import type { SecurityCategories, SecurityCategoryId } from '../../lib/security-data';
+
+interface Props {
+  data: SecurityCategories | undefined;
+}
+const { data } = Astro.props;
+const cat = (id: SecurityCategoryId) => data?.categories.find((c) => c.id === id);
+const SIDES = [
+  {
+    title: '用 AI 保護系統',
+    role: 'AI 是守衛',
+    text: '把 AI 當成工具，幫人看警報、找漏洞、認出不對勁的帳號。攻擊者也用 AI 加快速度，只靠人力很難跟上。',
+    ask: ['警報看得完嗎？', '漏洞補得夠快嗎？', 'AI 判斷錯了，誰來把關？'],
+    jobs: ['secops', 'endpoint', 'offensive'] as SecurityCategoryId[],
+    fact: cat('secops')?.aiShift[1] ?? cat('secops')?.aiShift[0],
+    hue: 'servers-systems',
+    svg: DUO.withAi,
+  },
+  {
+    title: '保護 AI 本身',
+    role: 'AI 是被保護的對象',
+    text: 'AI 助理會讀信、開檔案、代你操作帳號，所以它也可能被騙，或拿到太大的權限。要管的是它讀什麼、碰什麼、能送出什麼。',
+    ask: ['它用誰的帳號？', '讀了誰寫的內容？', '出事時，誰能叫它停？'],
+    jobs: ['ai-security', 'identity', 'data'] as SecurityCategoryId[],
+    fact: cat('ai-security')?.aiShift.at(-1),
+    hue: 'ai-accelerators',
+    svg: DUO.forAi,
+  },
+];
+---
+
+<div class="two">
+  {
+    SIDES.map((s) => (
+      <section class="two__side" style={`--room: var(--hue-${s.hue})`}>
+        <div class="two__room" aria-hidden="true">
+          <svg class="art" viewBox={DUO_VIEWBOX} style={`--k: var(--hue-${s.hue})`} focusable="false" set:html={s.svg} />
+        </div>
+        <h3>
+          {s.title}
+          <small>{s.role}</small>
+        </h3>
+        <p>{s.text}</p>
+        <dl>
+          <div>
+            <dt>要問的問題</dt>
+            <dd>{s.ask.map((q) => <span class="two__q">{q}</span>)}</dd>
+          </div>
+          {data && (
+            <div>
+              <dt>哪些分工在做</dt>
+              <dd>
+                {s.jobs.map((id, i) => (
+                  <>
+                    {i > 0 && '、'}
+                    <a href={`#job-${id}`}>{cat(id)?.name}</a>
+                  </>
+                ))}
+              </dd>
+            </div>
+          )}
+          {s.fact && (
+            <div>
+              <dt>目前的情況</dt>
+              <dd>
+                {s.fact.text}
+                <SecCite k={s.fact.src} />
+              </dd>
+            </div>
+          )}
+        </dl>
+      </section>
+    ))
+  }
+</div>
+<p class="two__foot">兩張圖裡是同一個機器人：第一張圖它拿著盾牌，第二張圖它站在盾牌後面。公司導入 AI 時，兩件事通常要一起做，但負責的人與工具不一定相同。</p>
+
+<style>
+  @layer components {
+    .two {
+      display: grid;
+      gap: var(--space-6);
+    }
+    .two__side {
+      min-width: 0;
+    }
+    .two__room {
+      padding: var(--space-4) var(--space-4) 0;
+      border-block-end: 0.5rem solid color-mix(in oklab, var(--art-ink) 86%, var(--art-paper));
+      border-radius: var(--radius-l) var(--radius-l) 0 0;
+      background: color-mix(in oklab, var(--room) var(--room-tint), var(--room-base));
+    }
+    .two__room svg {
+      inline-size: 100%;
+      block-size: auto;
+      margin-block-end: -1px;
+    }
+    h3 {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 0 0.6em;
+      margin-block: var(--space-4) var(--space-2);
+    }
+    h3 small {
+      font-size: var(--fs-m);
+      font-weight: var(--fw-medium);
+      color: var(--c-fg-muted);
+    }
+    dl {
+      display: grid;
+      gap: var(--space-3);
+      margin-block-start: var(--space-4);
+    }
+    dl > div {
+      display: grid;
+      gap: 0 var(--space-4);
+    }
+    dt {
+      font-size: var(--fs-s);
+      font-weight: var(--fw-semibold);
+      color: var(--c-fg-muted);
+    }
+    dd {
+      line-height: 1.75;
+    }
+    .two__q {
+      display: inline-block;
+      margin-inline-end: 0.75em;
+    }
+    .two__foot {
+      max-width: 46em;
+      margin-block-start: var(--space-6);
+      color: var(--c-fg-muted);
+    }
+    @media (min-width: 480px) {
+      dl > div {
+        grid-template-columns: 6.5rem minmax(0, 1fr);
+      }
+      dt {
+        line-height: 2.1;
+      }
+    }
+    @media (min-width: 860px) {
+      /* one house: the rooms touch, the wall between them is part of the drawing */
+      .two {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0;
+      }
+      .two__side:first-child {
+        padding-inline-end: var(--space-6);
+      }
+      .two__side:last-child {
+        padding-inline-start: var(--space-6);
+      }
+      .two__side:first-child .two__room {
+        margin-inline-end: calc(-1 * var(--space-6));
+        border-inline-end: 0.25rem solid color-mix(in oklab, var(--art-ink) 86%, var(--art-paper));
+        border-start-end-radius: 0;
+      }
+      .two__side:last-child .two__room {
+        margin-inline-start: calc(-1 * var(--space-6));
+        border-inline-start: 0.25rem solid color-mix(in oklab, var(--art-ink) 86%, var(--art-paper));
+        border-start-start-radius: 0;
+      }
+      .two__room {
+        padding-inline: var(--space-6);
+      }
+    }
+  }
+</style>

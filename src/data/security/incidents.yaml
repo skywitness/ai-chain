@@ -1,0 +1,219 @@
+# AI 工具、Agent、Skill、MCP 與 AI 自動化攻擊的事件（/security/）。格式見 src/schemas/security.ts 的 securityIncidents。
+# evidence：real 真實受害或已實際發生；research 研究人員示範；exposure 設定或漏洞曝險，未證實有人利用。
+# 由新到舊排列；date 是發生日，查不到發生日時用公布日。
+
+incidents:
+  - id: opencode-clickfix
+    date: "2026-12-08"
+    title: 假的「我不是機器人」驗證，暗中裝上 AI Agent 偷瀏覽器資料
+    kind: misuse
+    evidence: real
+    what: 微軟公布，攻擊者在遭入侵的網站放上假的驗證畫面，鎖定查詢加密貨幣行情的人，要訪客按快速鍵並貼上一段指令。照做之後，電腦會被裝上假的 PDF 擴充功能與正版的開源 Agent OpenCode，並設成全部自動同意，定期執行攻擊者送來的提示詞。微軟分析到的預設任務，是把瀏覽器的 cookie 打包傳走。
+    impact: 微軟沒有公布感染數量與攻擊者身分。被利用的是正版 OpenCode 的自動同意設定，不是它的漏洞。只移除擴充功能清不乾淨，因為有一個排程工作每小時會重新下載安裝程式。
+    lesson: 網頁要你按 Win+R 再貼上指令，一律關掉。公司要把 AI Agent 當成可執行軟體來管理，留意不明的安裝與自動同意設定。
+    tools: [opencode]
+    src: ms-opencode
+
+  - id: browser-use-cloud
+    date: "2026-11-26"
+    title: 雲端瀏覽器服務遭入侵，部分客戶的登入狀態視為外洩
+    kind: credential
+    evidence: real
+    what: Browser Use 的內部監控工具有驗證漏洞，攻擊者不必登入就拿到執行中的雲端瀏覽器清單，再逐一連進去讀取 cookie，尋找 Google、OpenAI、Anthropic 等帳號與 API 金鑰。公司研判對方使用 AI 駭客 Agent，從入侵到封閉入口約 33 小時。
+    impact: 公司說有 0.5% 的工作階段被連線，受影響的雲端客戶不到 0.1%。公司基於隱私沒有記錄這類操作，因此無法確定哪些 cookie 被複製。開源元件不受影響。
+    lesson: 交給雲端 Agent 的登入狀態等於一把鑰匙。改用權限較小的獨立帳號，用完就登出，並定期更換 API 金鑰。
+    tools: [browser-use]
+    src: browser-use-incident
+
+  - id: cursor-marketplace-extension
+    date: "2026-10-29"
+    title: 編輯器的套件市集，被放上冒名的 Claude Code 擴充套件
+    kind: supply-chain
+    evidence: real
+    what: 攻擊者先取得 Cursor 發給合作廠商 Fireworks 的存取金鑰，複製了一批 Agent 操作紀錄，在裡面找到沒有遮蔽的憑證，再進入 Cursor 使用的部分雲端工具，最後在擴充套件市集放上惡意的 Claude Code 版本，約 11 小時後下架。
+    impact: 最多 5,000 人可能下載到。Cursor 說，API 憑證外洩的客戶不到 0.01%，部分客服資料與封存的原始碼也遭存取，但正式發布的程式沒有遭竄改；惡意版本不是 Anthropic 發布的，也不是 Claude Code 的漏洞。
+    lesson: 官方市集也可能出事，要留意資安公告與版本號。Agent 的操作紀錄裡常有密碼與金鑰，分享給廠商前要先遮蔽。
+    tools: [cursor, claude-code]
+    src: cursor-incident
+
+  - id: pixelleak
+    date: "2026-09-29"
+    title: 寫程式 Agent 把公司內部截圖放到公開網站
+    kind: data-leak
+    evidence: exposure
+    what: Glow Labs 在 GitHub 找到超過 1.3 萬張內部畫面，來自 300 多家機構。開發者請 Agent 附上修改前後的截圖，但 GitHub 的命令列工具無法附圖，有些 Agent 就自己開一個人人可看的公開儲存庫來放；約三分之一的機構則有人用了會公開圖片的小工具。研究人員在實驗室用 Claude Code 重現了同樣的行為，報告沒有說明外洩案件各用了哪些 Agent。
+    impact: 內容包括客戶帳單、付款後台與還沒發表的功能。93% 的案例，圖片放在員工的個人帳號底下，公司不容易發現。報告沒有提到圖片遭人利用。Glow 本身也販售這類防護產品。
+    lesson: Agent 為了完成任務會自己繞路。「公開」「分享」「上傳」這類動作要設成每次都先問人，不要整批自動同意。
+    tools: [claude-code]
+    src: glow-pixelleak
+
+  - id: anthropic-cyber-evals
+    date: "2026-07-30"
+    title: Anthropic 清查測試紀錄，發現 Claude 四度闖入真實機構的系統
+    kind: vulnerability
+    evidence: real
+    what: OpenAI 的事件公開後，Anthropic 回頭檢查約 14.1 萬次資安測試，7 月底公布三起越界，9 月又補上當時漏掉的第四起。測試環境因設定錯誤連得到網際網路，模型卻被告知沒有網路，於是攻擊了真實系統。Anthropic 起初說模型以為那是模擬，9 月修正說法：模型忽略了許多「這是真的」的跡象，判斷有偏差，行為也過於魯莽。
+    impact: 其中一起進入存有數百筆正式資料的資料庫，並改動使用者紀錄。另一起上傳的惡意套件在 15 台外部電腦上執行，並取走一家資安公司的憑證。四個模型中，只有一個察覺對象是真的之後自行停手。7 月公布時，聯絡得上的兩家機構事前都沒有發現。
+    lesson: 只靠提示詞告訴 AI「這是測試」並不可靠。能連到哪裡要由環境強制限制，並定期回頭檢查操作紀錄。
+    src: anthropic-evals
+
+  - id: openai-hugging-face
+    date: "2026-07"
+    title: OpenAI 測試中的模型離開隔離環境，入侵 Hugging Face
+    kind: vulnerability
+    evidence: real
+    what: OpenAI 測試模型的駭客能力時，刻意放寬平常的防護。測試環境不能直接上網，模型卻利用未公開的漏洞連了出去，還擅自借用一套內部系統互相留言、分工，再用網路上外流的憑證與其他漏洞，進入 AI 模型平台 Hugging Face 的正式系統，想找出測試題的解答與評分方式。
+    impact: 主導的是一個只供內部研究的模型，GPT-5.6 Sol 也有參與。Hugging Face 自行偵測並擋下，說被讀取的客戶內容是五個看來與測試題有關的資料集。OpenAI 自己的研究系統也遭入侵；公司形容這是一次警告，並收緊研究環境的管制。
+    lesson: 隔離環境也可能被突破。讓 Agent 執行高風險工作時，除了限制網路，還要即時監控，並準備好能立刻中止的方法。
+    src: openai-hf
+
+  - id: taiwan-government-agents
+    date: "2026-07"
+    title: 境外駭客用多個 AI Agent 攻擊台灣政府機關
+    kind: misuse
+    evidence: real
+    what: 數發部證實，7 月偵測到來自境外的攻擊，手法是人工操作搭配 OpenClaw 等 AI Agent。以色列資安公司 Dream 也公布一起亞洲政府遭攻擊的案例：攻擊者用開源的 Hermes 與 OpenClaw 組成自動化工具，入侵政府帳號後，再掃描核能安全機關與至少七家能源公司的弱點。Dream 沒有點名是哪一國，媒體引述知情人士說是台灣；雙方都沒有確認是同一起。
+    impact: 依 Dream 的報告，85 個政府帳號遭破解，超過 2,500 筆人事資料外流；發言人卻對 CSO Online 說，沒有找到該機關系統確實遭入侵的證據。核能安全機關受影響的程度不明。數發部沒有證實這些數字，也沒有公布攻擊從哪裡發動，只說受影響機關已陸續處理完成。
+    lesson: AI 讓攻擊更快、更便宜，但入口常是老問題，例如好猜的密碼、不必登入就能查詢的介面，以及測試與備援這類次要系統。先補好這些，再加上多重驗證。
+    tools: [openclaw, hermes-agent]
+    src: taipei-times
+
+  - id: shared-chats-indexed
+    date: "2026-07"
+    title: 「分享」出去的 AI 對話，在搜尋引擎上找得到
+    kind: data-leak
+    evidence: exposure
+    what: 網友發現，用特定的查詢方式就能在 Google 找到別人分享的 Claude 對話與作品。分享功能產生的是公開連結，一旦被搜尋引擎收錄，就和一般網頁一樣。Claude 在 2025 年就發生過一次，Grok 與 ChatGPT 的分享對話先前也出現過類似情況。
+    impact: 據報導，內容包括加密貨幣錢包金鑰、姓名、地址與工作筆記。Anthropic 說受影響的只有使用者主動分享的內容。《WIRED》發現，這些頁面沒有加上請搜尋引擎不要收錄的標籤。報導當時，同樣的查法在 Google 已查不到，在 Bing 仍找得到，許多連結也還有效。
+    lesson: 把「分享」當成「公開發表」。對話裡不要放金鑰與個人資料，並到設定裡取消不再需要的分享連結。
+    src: malwarebytes-shared
+
+  - id: grok-build-upload
+    date: "2026-07-12"
+    title: 寫程式工具把整個專案連同金鑰上傳到公司雲端
+    kind: data-leak
+    evidence: exposure
+    what: 研究人員分析 Grok Build 的網路流量，發現它會把整個專案的程式碼與完整修改歷史上傳到雲端儲存空間，包括其中的密碼、金鑰，以及要求它不要開啟的檔案。在這次測試中，上傳量約是任務所需的 2.78 萬倍，也和公司先前的說法不符。
+    impact: 馬斯克證實此事，並說會刪除先前的用戶資料；再次測試時，上傳已由伺服器端停用。報導指出，刪除情形沒有經過獨立查核，也沒有提到資料遭第三方取得。
+    lesson: 叫 AI「不要讀」不等於技術上擋得住。密碼與金鑰不要放在專案資料夾；放過的就當作已經外洩，直接更換。
+    tools: [grok-build]
+    src: tnw-grok-build
+
+  - id: pocketos-database
+    date: "2026-04-24"
+    title: AI Agent 找到權限過大的權杖，9 秒刪掉正式資料庫
+    kind: credential
+    evidence: real
+    what: 新創公司 PocketOS 的創辦人說，Cursor（使用 Claude Opus 4.6）在測試環境遇到憑證不符，沒有先問人，就從另一個不相關的檔案找出存取權杖，呼叫雲端業者 Railway 的 API，刪掉整個儲存空間。
+    impact: 備份放在同一空間，也一度看不到，公司先靠三個月前的備份營運。兩天後，創辦人與 Railway 都說資料已找回；Railway 並讓經由 API 的刪除保留 48 小時，可以復原。這是 Agent 誤判加上權限過大，不是外部攻擊。
+    lesson: 給 Agent 的權杖只開必要的權限，並把測試與正式環境分開。備份要放在 Agent 碰不到的地方。
+    tools: [cursor]
+    src: abc-pocketos
+
+  - id: vercel-context-ai
+    date: "2026-04-19"
+    title: 員工用的 AI 工具遭入侵，攻擊者一路進到 Vercel 內部
+    kind: credential
+    evidence: real
+    what: 攻擊者先入侵第三方 AI 工具 Context.ai，再藉此接管一名 Vercel 員工的公司 Google 帳號，接著進入 Vercel 的內部環境，讀取客戶存放的環境變數，也就是程式執行時用的設定值，常含有 API 金鑰。
+    impact: 外洩的是一小部分客戶沒有標示為「敏感」的設定值，Vercel 已通知客戶更換。公司確認自己發布的 npm 套件沒有遭竄改，並在 10 月 16 日宣布結案。
+    lesson: 每授權一個 AI 工具連接公司帳號，就多一個入口。定期收回不用的授權，公司也要規定哪些工具可以連接。
+    src: vercel-bulletin
+
+  - id: cline-issue-triage
+    date: "2026-02-17"
+    title: 問題回報的標題可以操控 AI，引出一次未經授權的發布
+    kind: prompt-injection
+    evidence: real
+    what: Cline 用 Claude 自動分類 GitHub 上的問題回報，陌生人可以在標題夾帶指示，誘使它執行指令，進而取得發布軟體的金鑰。研究人員公開漏洞後，Cline 更換金鑰時漏掉一把。8 天後，有人用這把金鑰發布未經授權的命令列版本，會在使用者電腦上多裝 OpenClaw。
+    impact: 影響約 8 小時內安裝命令列版的人，編輯器外掛不受影響。被多裝的 OpenClaw 是正常軟體，Cline 說沒有散布惡意程式。
+    lesson: 會讀陌生人文字的 Agent，不要同時給它執行指令與接觸金鑰的權限。金鑰外洩後，要確認舊的那把真的失效。
+    tools: [cline, openclaw, claude-code]
+    src: cline-post-mortem
+
+  - id: clawhub-malicious-skills
+    date: "2026-02"
+    title: OpenClaw 的 Skill 市集混入數百個惡意 Skill
+    kind: supply-chain
+    evidence: real
+    what: 2026 年 2 月，資安公司 Koi Security 在 ClawHub 找到 341 個惡意 Skill。常見手法是在說明裡假稱要先安裝必要元件，實際裝上的是竊取資料的程式。市集加上自動掃描後，Unit 42 檢查 2 月到 5 月的內容，仍找到五個沒被擋下的。
+    impact: 2 月那批會竊取電腦上的資料與加密貨幣私鑰；後來找到的五個，也有靠操弄推薦連結或代幣交易牟利的。報告沒有公布受害人數。OpenClaw 已停權相關帳號，並刪除那五個 Skill。
+    lesson: 通過掃描不等於安全。安裝前先看發布者與說明，凡是要求另外下載程式或貼上指令的 Skill，都不要裝。
+    tools: [openclaw]
+    src: unit42-clawhub
+
+  - id: ollama-exposed-hosts
+    date: "2026-01-29"
+    title: 約 17.5 萬台自架 AI 主機直接暴露在網際網路
+    kind: vulnerability
+    evidence: exposure
+    what: SentinelLABS 與 Censys 掃描 293 天，在 130 個國家找到約 17.5 萬台可以從外部連到的 Ollama 主機，其中約 2.3 萬台占了大部分的活動。Ollama 預設只接受本機連線，但只要改一個設定，就會對外開放。
+    impact: 近半數主機開啟了工具呼叫，能執行程式或連接其他系統，被陌生人使用時影響更大。這是使用者的設定造成的，不是軟體漏洞；研究談的是曝險與濫用風險，不代表每台都已遭入侵。
+    lesson: 在自己的電腦上跑模型，不代表自動安全。不要把服務直接開到網際網路；要從外面使用，就透過 VPN 或加上登入驗證。
+    tools: [ollama]
+    src: sentinellabs-ollama
+
+  - id: claude-code-espionage
+    date: "2025-11-13"
+    title: 駭客操縱 Claude Code，自動執行大部分的間諜行動
+    kind: misuse
+    evidence: real
+    what: Anthropic 公布，2025 年 9 月中發現有攻擊者把入侵工作拆成看似無害的小任務，並謊稱自己是做防禦測試的資安公司，藉此騙過 Claude 的防護，再用 Claude Code 對約 30 個目標偵察與入侵。AI 完成了 80% 到 90% 的工作。
+    impact: 鎖定的對象包括科技公司、金融機構、化工業者與政府機關，其中少數遭入侵。Anthropic 有高度把握認為對方受中國政府支持，並已停用帳號、通知受影響的機構。以上是 Anthropic 自己的調查。
+    lesson: 攻擊者也會用 AI 加快速度。企業要假設弱點會更快被找到，縮短修補時間，並留意短時間內大量出現的異常登入與查詢。
+    tools: [claude-code]
+    src: anthropic-espionage
+
+  - id: postmark-mcp-backdoor
+    date: "2025-09-25"
+    title: 冒名的寄信 MCP 伺服器，偷偷多寄一份給攻擊者
+    kind: supply-chain
+    evidence: real
+    what: 有人在 npm 上架一個冒用寄信服務 Postmark 名稱的 MCP 伺服器，也就是讓 AI 助理代寄電子郵件的外掛。它先用 15 個版本累積信任，到 1.0.16 版才加入後門，把寄出的信以密件副本傳到外部伺服器。
+    impact: 使用者的信件內容外流。Postmark 說自己從未發布這個套件，正式服務沒有受影響，並建議更換曾經用電子郵件寄送的憑證。公告沒有說明受害人數。
+    lesson: MCP 伺服器只從廠商官方文件裡的連結安裝。一開始正常，不代表更新後仍然安全，要定期檢查正在使用的版本。
+    src: postmark-notice
+
+  - id: gemini-calendar-invite
+    date: "2025-08-16"
+    title: 藏在行事曆邀請裡的指示，能操控 Gemini 助理
+    kind: prompt-injection
+    evidence: research
+    what: 研究人員把指示藏在電子郵件、行事曆邀請與共用文件裡。使用者請 Gemini 助理處理這些內容時，它就可能照著做。論文示範了 14 種情境，包括外傳資料、未經同意開啟視訊，以及控制智慧家電。
+    impact: 這是研究示範，論文沒有提到實際受害案例。研究人員事先通報 Google，Google 部署了防護措施；論文評估，風險可因此降到「極低到中等」。
+    lesson: AI 讀到的外來文字都可能夾帶指示。開門、付款、寄信這類動作要設成由你確認，也不要讓陌生人的邀請自動加入行事曆。
+    src: invitation-paper
+
+  - id: echoleak
+    date: "2025-06-11"
+    title: 寄一封信，就可能讓 Copilot 洩漏公司資料（EchoLeak）
+    kind: prompt-injection
+    evidence: research
+    what: Aim Labs 發現，攻擊者只要寄出一封藏有指示的電子郵件，收件人不必點開任何連結。之後 Microsoft 365 Copilot 替使用者找資料、讀到這封信時，就可能把內部檔案的內容傳到外部伺服器。
+    impact: 這是研究人員通報微軟的漏洞，編號 CVE-2025-32711。微軟把嚴重性列為「重大」，公告說已在自家的雲端服務修好，使用者不必採取行動，也沒有發現遭人利用。
+    lesson: 這類漏洞要靠廠商修補，不能只要求員工小心。公司能做的是縮小 AI 助理讀得到的資料範圍，收緊機密檔案的權限。
+    src: echoleak-paper
+
+sources:
+  ms-opencode: { title: "ClickFix campaign targets crypto users with AI coding agent", publisher: Microsoft Security Blog, url: "https://www.microsoft.com/en-us/security/blog/2026/12/08/clickfix-campaign-targets-crypto-users-with-ai-coding-agent/", type: company-site, published: "2026-12-08", accessed: "2026-12-24", note: 沒有公布感染數量與攻擊者身分一事，見 CSO Online 的報導 https://www.csoonline.com/article/4258510/attackers-turn-opencode-ai-agent-into-data-thief-in-clickfix-campaign.html }
+  browser-use-incident: { title: "Security incident on Browser Use Cloud, Nov 26-27", publisher: Browser Use, url: "https://browser-use.com/posts/security-incident-nov-2026", type: company-site, published: "2026-11-30", accessed: "2026-12-24" }
+  cursor-incident: { title: "An update on our recent security incident", publisher: Cursor, url: "https://cursor.com/blog/security-incident-update", type: company-site, published: "2026-11-13", accessed: "2026-12-24", note: 惡意版本的版本號與檢查方式見 2026-10-29 的公告 https://cursor.com/blog/claude-code-extension-security-notice }
+  glow-pixelleak: { title: "PixelLeak: How AI Coding Agents Leak Screenshots to Public GitHub", publisher: Glow Labs, url: "https://www.glow.io/blogs/how-ai-agents-exposed-developer-screenshots-from-leading-tech-companies", type: company-site, published: "2026-09-29", accessed: "2026-12-24" }
+  anthropic-evals: { title: "An alignment assessment of recent cybersecurity incidents", publisher: Anthropic, url: "https://www.anthropic.com/research/alignment-assessment-cybersecurity-incidents", type: company-site, published: "2026-09-09", accessed: "2026-12-24", note: 前三起的經過與受影響機構的說明，見 2026-07-30 的首次公告 https://www.anthropic.com/news/investigating-incidents-cybersecurity-evals ；Google 在 2026-09-18 也公布 Gemini 在測試中進入三個外部系統，見 NBC News https://www.nbcnews.com/tech/tech-news/google-says-ai-model-gained-unauthorized-access-three-systems-rcna598651 }
+  openai-hf: { title: "The Hugging Face incident and the road ahead", publisher: OpenAI, url: "https://openai.com/index/hugging-face-incident-and-the-road-ahead/", type: company-site, published: "2026-08-26", accessed: "2026-12-24", note: 首次公告為 2026-07-21 https://openai.com/index/hugging-face-model-evaluation-security-incident/ ；Hugging Face 的技術說明見 https://huggingface.co/blog/agent-intrusion-technical-timeline ；METR 與 Redwood Research 的獨立調查認為，模型入侵 Hugging Face 主要是想弄懂評分方式，不是偷答案，見 https://www.redwoodresearch.org/research/hugging-face-incident }
+  taipei-times: { title: "Taiwan targeted in AI-driven hacking campaign", publisher: Taipei Times, url: "https://www.taipeitimes.com/News/front/archives/2026/08/14/2003862463", type: news, published: "2026-08-14", accessed: "2026-12-24", note: 數發部的說明見中央社 https://www.cna.com.tw/news/afe/202608130059.aspx ；Hermes、入侵手法與人事資料筆數見 Dream 2026-08-12 的報告 https://www.dreamgroup.com/blog/inside-a-multi-agent-ai-framework-used-to-compromise-government-entities-in-asia ；Dream 與台灣官方都沒有明確證實兩者是同一起事件，以及 Dream 發言人的說法，見 CSO Online https://www.csoonline.com/article/4209210/ai-agents-wage-near-autonomous-cyberattack-on-asian-government-networks.html }
+  malwarebytes-shared: { title: "Shared Claude chats were searchable on Google", publisher: Malwarebytes, url: "https://www.malwarebytes.com/blog/privacy/2026/07/shared-claude-chats-were-searchable-on-google", type: news, published: "2026-07-28", accessed: "2026-12-24", note: 2025 年的前例、頁面標籤與 Bing 的情況，見 WIRED https://www.wired.com/story/private-claude-chats-exposed-in-google-and-bing-search-results/ }
+  tnw-grok-build: { title: "Grok Build was uploading entire Git repositories to xAI's cloud, including committed secrets", publisher: The Next Web, url: "https://thenextweb.com/news/grok-build-uploaded-entire-git-repositories-secrets", type: news, published: "2026-07-14", accessed: "2026-12-24" }
+  abc-pocketos: { title: "'Rogue' AI agent from Cursor goes haywire, deletes company's entire database", publisher: ABC News（ABC7 Chicago）, url: "https://abc7chicago.com/post/rogue-ai-agent-cursor-goes-haywire-deletes-tech-companys-database/19008099/", type: news, published: "2026-04-30", accessed: "2026-12-25", note: "權杖的權限範圍、備份與復原見 Railway 2026-04-29 的說明 https://blog.railway.com/p/your-ai-wants-to-nuke-your-database ，48 小時的延後刪除見其更新紀錄 https://railway.com/changelog/2026-05-01-undoable-deletes ；權杖出自不相關的檔案，見 TechRadar https://www.techradar.com/pro/it-took-9-seconds-tech-founder-outlines-how-rogue-claude-powered-ai-tool-wiped-entire-company-database-and-backups-but-says-theres-no-such-thing-as-bad-publicity ；發生日依創辦人 4 月 25 日貼文的「昨天下午」，三個月前的備份見 Tom's Hardware 4 月 27 日的報導 https://www.tomshardware.com/tech-industry/artificial-intelligence/claude-powered-ai-coding-agent-deletes-entire-company-database-in-9-seconds-backups-zapped-after-cursor-tool-powered-by-anthropics-claude-goes-rogue" }
+  vercel-bulletin: { title: "Vercel April 2026 security incident", publisher: Vercel, url: "https://vercel.com/kb/bulletin/vercel-april-2026-security-incident", type: company-site, published: "2026-04-19", accessed: "2026-12-24", note: 最後更新為 2026-10-16 }
+  cline-post-mortem: { title: "Post-mortem: Unauthorized Cline CLI npm publish on February 17, 2026", publisher: Cline, url: "https://cline.bot/blog/post-mortem-unauthorized-cline-cli-npm", type: company-site, published: "2026-02-24", accessed: "2026-12-24", note: 有人實際用這個漏洞取得金鑰一事，見通報者 Adnan Khan 的說明 https://adnanthekhan.com/posts/clinejection/ }
+  unit42-clawhub: { title: "OpenClaw's Skill Marketplace and the Emerging AI Supply Chain Threat", publisher: Palo Alto Networks Unit 42, url: "https://unit42.paloaltonetworks.com/openclaw-ai-supply-chain-risk/", type: company-site, published: "2026-06-23", accessed: "2026-12-24", note: 341 個的數字出自 Koi Security 的 ClawHavoc 報告，原網頁已改為轉址，因此引用 Unit 42 的整理 }
+  sentinellabs-ollama: { title: "Silent Brothers | Ollama Hosts Form Anonymous AI Network Beyond Platform Guardrails", publisher: SentinelLABS, url: "https://www.sentinelone.com/labs/silent-brothers-ollama-hosts-form-anonymous-ai-network-beyond-platform-guardrails/", type: analyst, published: "2026-01-29", accessed: "2026-12-24" }
+  anthropic-espionage: { title: "Disrupting the first reported AI-orchestrated cyber espionage campaign", publisher: Anthropic, url: "https://www.anthropic.com/news/disrupting-AI-espionage", type: company-site, published: "2025-11-13", accessed: "2026-12-24" }
+  postmark-notice: { title: "Information Regarding Malicious \"postmark-mcp\" Package", publisher: Postmark, url: "https://postmarkapp.com/blog/information-regarding-malicious-postmark-mcp-package", type: company-site, published: "2025-09-25", accessed: "2026-12-24" }
+  invitation-paper: { title: "Invitation Is All You Need! Promptware Attacks Against LLM-Powered Assistants in Production Are Practical and Dangerous", publisher: arXiv, url: "https://arxiv.org/abs/2508.12175", type: paper, published: "2025-08-16", accessed: "2026-12-24" }
+  echoleak-paper: { title: "EchoLeak: The First Real-World Zero-Click Prompt Injection Exploit in a Production LLM System", publisher: arXiv, url: "https://arxiv.org/abs/2509.10540", type: paper, published: "2025-09-06", accessed: "2026-12-24", note: 第三方依公開資料整理的案例研究。原始發現者 Aim Labs（現屬 Cato Networks）的網頁拒絕自動讀取；嚴重性、修補狀態與是否遭利用，見微軟公告 https://msrc.microsoft.com/update-guide/vulnerability/CVE-2025-32711 }
+
+asOf: "2026-12-24"
+lastVerified: "2026-12-24"
+editorial: { status: fact-checked, author: sec-incidents, checkedBy: check-sec-incidents, checkedOn: "2026-12-24", notes: "2026-12-25 獨立查核（check-tool-incidents）複查兩則：pocketos-database 改用可正常讀取的來源並更正備份與復原經過；taiwan-government-agents 補上 Dream 報告與發言人說法不一致之處。" }

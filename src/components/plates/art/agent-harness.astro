@@ -1,0 +1,480 @@
+---
+/**
+ * Harness 與 Skill. variant `anatomy`: a cut-away house, the model is a green capsule in the middle and the yellow house
+ * around it is the harness (left: what the model gets to see, right: what acts for it, ground floor: the guards).
+ * variant `skills`: a library, one manual taken off the shelf and opened; the last step packs everything into a suitcase.
+ * Steps: 0 總覽, 1 工具與迴圈, 2 上下文與記憶, 3 權限與沙箱, 4 換一套 Harness | 5 Skill 長什麼樣, 6 需要時才翻開, 7 分工.
+ * Drawings, data and coordinates: ../agent-harness.ts. Text is HTML on a 1000 × 460 plan (phones: 340 × 660).
+ */
+import * as A from '../agent-harness';
+
+const LOOP = [
+  { who: 'Harness', text: '排好規則、紀錄和你的話', at: A.pos([372, 128, 0], [108, 204, 0]) },
+  { who: '模型', text: '寫出想用的工具，或直接回答', at: A.pos([628, 128, 0], [232, 204, 0]) },
+  { who: 'Harness', text: '檢查權限，真的去執行', at: A.pos([652, 236, 0], [240, 262, 0]) },
+  { who: 'Harness', text: '把結果接回紀錄，再問一次', at: A.pos([410, 290, 0], [108, 326, 0]) },
+];
+const PILE = [
+  { t: '操作指令', w: 3, k: 'sys' },
+  { t: '工具與 Skill 清單', w: 5, k: 'tool' },
+  { t: '專案規則檔', w: 3, k: 'rule' },
+  { t: '舊內容摘要', w: 3, k: 'sum' },
+  { t: '最近的紀錄', w: 6, k: 'log' },
+  { t: '你的話', w: 2, k: 'you' },
+];
+const FILES = [
+  { name: '範本', path: 'assets/', svg: A.template, on: '5 6', k: 'physical-ai' },
+  { name: '參考資料', path: 'references/', svg: A.reference, on: '5', k: 'servers-systems' },
+  { name: '小程式', path: 'scripts/', svg: A.script, on: '5', k: 'ai-accelerators' },
+];
+const STAGES = [
+  { title: '平常', text: '只讀每本的名稱與簡介', size: '每本約 100 Token', fill: 1 },
+  { title: '符合任務', text: '讀這一本的 SKILL.md', size: '建議 5,000 Token 以內', fill: 4 },
+  { title: '真的用到', text: '才打開需要的附件', size: '用多少，算多少', fill: 5 },
+];
+const CASES = [
+  { id: 'mcp', name: 'MCP', job: '接上外部系統', eg: '連到雲端硬碟，拿到逐字稿', k: 'servers-systems', svg: A.cases.mcp },
+  { id: 'skill', name: 'Skill', job: '教做事方法', eg: '照公司的格式，整理成紀錄', k: 'memory-storage', svg: A.cases.skill },
+  { id: 'subagent', name: '子 Agent', job: '分擔工作', eg: '三場會議分頭讀，各交一份重點', k: 'ai-accelerators', svg: A.cases.subagent },
+];
+---
+
+<div class="ah">
+  <div class="ah__v" data-variant="anatomy">
+    <div class="ah__hall" data-show="0 1 2 3 5 6 7" role="img" aria-label="剖面圖：一棟黃色的房子，就是 harness。正中央的綠色小艙是語言模型，只會讀文字、寫文字。左邊的專案規則檔、記憶與 Skill 決定模型看到什麼；右邊的內建工具、MCP 與子 Agent 替它動手；樓下的 Hook、沙箱與權限閘門替你把關；屋頂的時鐘是排程。你在屋外左邊交代任務，右邊是檔案、信箱、付款與網站等外面的世界">
+      <svg class="art ah__plan ah__plan--wide" viewBox="0 0 1000 460" set:html={A.wide} />
+      <svg class="art ah__plan ah__plan--tall" viewBox="0 0 340 660" set:html={A.tall} />
+      <p class="ah__sign" data-hotspot="harness"><b>Harness</b><span>包在模型外面的那一層軟體</span></p>
+      <p class="ah__clock"><svg class="art" viewBox="0 0 76 76" set:html={A.clockArt} /><b>排程</b></p>
+      <p class="ah__zone ah__zone--see" data-on="2">給模型看的</p>
+      <p class="ah__zone ah__zone--act" data-on="1">替模型動手的</p>
+      <p class="ah__zone ah__zone--guard" data-on="3">替你把關的</p>
+      <p class="ah__zone ah__zone--world" data-on="3">外面的世界</p>
+
+      <svg class="art ah__you" viewBox="0 0 150 236" style="--k:var(--hue-physical-ai)" data-on="2 3" set:html={A.youArt} />
+      <p class="ah__say" data-show="0 1 2 5 6 7">{'把會議紀錄\n整理好，\n寄給全組'}</p>
+      <div class="ah__ask" data-show="3"><p>{'要寄給全組，\n可以嗎？'}</p><p><b>核准</b><i>先不要</i></p></div>
+
+      {A.PARTS.map((p) => (
+        <div class={`ah__part ah__part--${p.kind} ah-${p.id}`} style={p.css} data-on={p.on} data-hotspot={{ tools: 'tools', mcp: 'tools', subagent: 'tools', rules: 'context', memory: 'context', skill: 'skill', gate: 'permissions', sandbox: 'sandbox' }[p.id]}>
+          <svg class="art" viewBox={p.box} style={`--k:var(--hue-${p.hue})`} set:html={p.svg} />
+          <p><b>{p.name}</b>{p.note && <span>{p.note}</span>}</p>
+        </div>
+      ))}
+
+      <div class="ah__cap" data-on="1 2" data-hotspot="model">
+        <svg class="art" viewBox="-8 0 256 224" style="--k:var(--hue-foundation-models)" set:html={A.capsule} />
+        <b>語言模型</b><span>只會讀文字、<br />寫文字</span>
+      </div>
+      {LOOP.map((s, i) => <b class="ah__n" style={s.at} data-show="1">{i + 1}</b>)}
+      <p class="ah__tag ah__tag--call" data-show="1">想用：讀逐字稿</p>
+      <p class="ah__tag ah__tag--res" data-show="1">結果：逐字稿全文</p>
+    </div>
+
+    <div class="ah__hall ah__swap" data-show="4" role="img" aria-label="同一個綠色的模型，放進兩棟不同的房子。Harness A 只有規則檔和工具，沒有檢查這一站，交出會議摘要，用量少；Harness B 有規則檔、記憶、Skill、工具、MCP 與子 Agent，收工前先檢查，交出會議紀錄和待辦清單，用量多">
+      {A.HOUSES.map((h) => (
+        <div class={`ah__home ah__home--${h.id}`}>
+          <p class="ah__name">{h.name}</p>
+          <div class="ah__rooms">
+            <ul role="list" class="see">{h.left.map((x) => <li>{x ? <><svg class="art" viewBox="0 0 100 76" style="--k:var(--hue-memory-storage)" set:html={x[0]} /><span>{x[1]}</span></> : <i />}</li>)}</ul>
+            <div class="ah__cap ah__cap--in">
+              <svg class="art" viewBox="-8 0 256 224" style="--k:var(--hue-foundation-models)" set:html={A.capsule} />
+              <b>同一個模型</b>
+            </div>
+            <ul role="list" class="act">{h.right.map((x) => <li>{x ? <><svg class="art" viewBox="0 0 100 76" style="--k:var(--hue-servers-systems)" set:html={x[0]} /><span>{x[1]}</span></> : <i />}</li>)}</ul>
+          </div>
+          <div class:list={['ah__check', !h.check && 'no']}>{h.check && <svg class="art" viewBox="0 0 100 76" style="--k:var(--hue-cloud-neocloud)" set:html={A.hookArt} />}<span>{h.checkText}</span></div>
+          <div class="ah__out">
+            {h.out.map((o) => <p class="doc"><b>{o}</b><i /><i /><i /></p>)}
+            <p class="use"><svg class="art" viewBox="0 0 48 76" set:html={A.coins(h.coins)} /><span>{h.use}</span></p>
+          </div>
+        </div>
+      ))}
+    </div>
+
+    <div class="ah__note ah__sum" data-show="0 5 6 7">
+      <p class="m"><strong>模型</strong><span>讀文字、寫文字</span></p><b>＋</b>
+      <p class="h"><strong>Harness</strong><span>準備資料、執行工具、守住權限</span></p><b>＝</b>
+      <p class="r"><strong>能做事的 Agent</strong><span>看得到、動得了，也管得住</span></p>
+    </div>
+    <ol class="ah__note ah__loop" role="list" data-show="1">
+      {LOOP.map((s, i) => <li class={s.who === '模型' ? 'm' : 'h'}><b>{i + 1}</b><p><strong>{s.who}</strong><span>{s.text}</span></p></li>)}
+      <li class="again"><b>↺</b><p><strong>直到完成</strong><span>模型不再要求工具</span></p></li>
+    </ol>
+    <div class="ah__note ah__pile" data-show="2">
+      <p><strong>你只說一句話，模型讀到的是一大疊</strong><span>長度為示意；快塞滿時，harness 會先把舊內容壓縮成摘要</span></p>
+      <ul role="list">{PILE.map((s) => <li class={s.k} style={`--n:${s.w}`}>{s.t}</li>)}</ul>
+    </div>
+    <div class="ah__note ah__two" data-show="3">
+      <p class="ask"><strong>權限：可不可以做</strong><span>動作之前先問。寫檔、付款、寄信，等你點頭才放行</span></p>
+      <p class="box"><strong>沙箱：最多碰得到哪裡</strong><span>執行的時候設範圍。出錯留在箱子裡，但不是萬無一失</span></p>
+    </div>
+    <div class="ah__note ah__same" data-show="4">
+      <p><strong>沒變的</strong><i class="m">模型</i></p>
+      <p><strong>變了的</strong><i>看到的資料</i><i>手上的工具</i><i>檢查步驟</i><i>用量</i><i>成果</i></p>
+      <p class="end">零件多不一定比較好，要看任務，也要看模型合不合用。</p>
+    </div>
+  </div>
+
+  <div class="ah__v" data-variant="skills">
+    <div class="ah__hall ah__lib" data-show="0 1 2 3 4 5 6" role="img" aria-label="圖書室：左邊書架上排著十二本手冊，書背寫著名稱與簡介，其中「會議紀錄」被抽走了。中間的 AI 坐在桌前，翻開這一本。右邊是攤開的 Skill 資料夾，裡面有必備的 SKILL.md，寫著名稱、何時用與怎麼做，另外附上範本、參考資料與小程式">
+      <div class="ah__shelf" data-hotspot="skill">
+        {A.SHELF.map((row) => <ul role="list">{row.map((b) => <li class:list={[b.out && 'gone']} data-on={b.out ? '5 6' : '6'} style={`--k:var(--hue-${b.k});--h:${b.h}%`}><b>{b.name}</b><span>{b.blurb}</span></li>)}</ul>)}
+      </div>
+      <p class="ah__talk"><span data-show="0 1 2 3 4">{'要整理會議紀錄，\n這一本用得上'}</span><span data-show="5">{'一本手冊，\n就是一個資料夾'}</span><span data-show="6">{'其他十一本\n不用打開'}</span></p>
+      <svg class="art ah__reader" viewBox="0 0 220 270" style="--k:var(--hue-foundation-models)" set:html={A.reader} />
+      <div class="ah__folder">
+        <p class="tab"><b>meeting-notes</b></p>
+        <div class="ah__md" data-hotspot="skill">
+          <p class="t"><b>SKILL.md</b><i data-show="5">必備</i></p>
+          <dl>
+            <div><dt>名稱</dt><dd>會議紀錄</dd></div>
+            <div><dt>何時用</dt><dd>有逐字稿要整理時</dd></div>
+            <div><dt>怎麼做</dt><dd><span>1 記日期與人員</span><span>2 分決議與待辦</span><span>3 照範本輸出</span></dd></div>
+          </dl>
+        </div>
+        <ul role="list" class="ah__files" data-hotspot="skill">
+          {FILES.map((f) => <li data-on={f.on} style={`--k:var(--hue-${f.k})`}><svg class="art" viewBox="0 0 100 76" style={`--k:var(--hue-${f.k})`} set:html={f.svg} /><p><b>{f.name}</b><span>{f.path}</span></p><i data-show="5">選用</i></li>)}
+        </ul>
+      </div>
+      <b class="ah__n ah__n--1" data-show="6">1</b><b class="ah__n ah__n--2" data-show="6">2</b><b class="ah__n ah__n--3" data-show="6">3</b>
+    </div>
+
+    <div class="ah__hall ah__case" data-show="7" role="img" aria-label="一只打開的行李箱，就是外掛，裡面有三格：MCP 是接上雲端與資料庫的插頭，Skill 是翻開的手冊，子 Agent 是三個分頭工作的小機器人。三樣東西打包在一起，一次裝好" data-hotspot="plugin">
+      <i class="grip"></i>
+      <p class="lid"><b>外掛</b><span>打包在一起，一次裝好</span></p>
+      <ul role="list">
+        {CASES.map((c) => <li style={`--k:var(--hue-${c.k})`}><p><b>{c.name}</b><span>{c.job}</span></p><svg class="art" viewBox="0 0 260 200" preserveAspectRatio="xMidYMax meet" style={`--k:var(--hue-${c.k})`} set:html={c.svg} /></li>)}
+      </ul>
+    </div>
+
+    <ol class="ah__note ah__loop ah__loop--3" role="list" data-show="0 1 2 3 4">
+      <li class="h"><b>1</b><p><strong>書架上</strong><span>只看得到名稱與簡介</span></p></li>
+      <li class="h"><b>2</b><p><strong>抽出來</strong><span>符合任務，才讀完整說明</span></p></li>
+      <li class="h"><b>3</b><p><strong>照著做</strong><span>用到附件，才打開</span></p></li>
+    </ol>
+    <div class="ah__note ah__kit" data-show="5">
+      <p><strong>說明書</strong><span>寫明何時用、怎麼做，最小的 Skill 只要這一份</span></p>
+      <p><strong>範本</strong><span>照著填的格式、圖片</span></p>
+      <p><strong>參考資料</strong><span>太長、不必每次讀的內容</span></p>
+      <p><strong>小程式</strong><span>計算、檢查交給程式做</span></p>
+    </div>
+    <ol class="ah__note ah__meter" role="list" data-show="6">
+      {STAGES.map((s, i) => <li><p><b>{i + 1}</b><strong>{s.title}</strong><span>{s.text}</span></p><p class="bar" aria-hidden="true">{Array.from({ length: 12 }, (_, k) => <i class:list={[k < s.fill && 'on']} />)}</p><p class="size">{s.size}</p></li>)}
+    </ol>
+    <div class="ah__note ah__kit ah__kit--4" data-show="7">
+      {CASES.map((c) => <p><strong>{c.name}</strong><span>{c.eg}</span></p>)}
+      <p><strong>外掛</strong><span>同事裝一次，就有同一套做法</span></p>
+    </div>
+  </div>
+</div>
+
+<style is:inline>
+  @layer components {
+  .ah { --harness: var(--hue-apps-agents); --model: var(--hue-foundation-models); --see: var(--hue-memory-storage); --act: var(--hue-servers-systems); --guard: var(--hue-cloud-neocloud); --wall: color-mix(in oklab, var(--art-ink) 86%, var(--art-paper)); --soft: color-mix(in oklab, var(--room-base) 62%, var(--plate-bg)); --dark: #10172b; --dim: 0.24; --f: clamp(0.75rem, 1.5cqi, 1.05rem); padding: clamp(0.6rem, 2cqi, 1.4rem); font-size: var(--fs-s); line-height: 1.4; color: var(--c-fg); }
+  .ah :where(p, ul, ol, li, dl, dt, dd) { max-inline-size: none; margin: 0; padding: 0; line-height: inherit; list-style: none; }
+  .ah :where(i) { font-style: normal; text-emphasis: none; -webkit-text-emphasis: none; }
+  .ah :where(b, dt, dd, strong) { color: inherit; }
+  .ah :where(svg) { display: block; inline-size: 100%; block-size: auto; }
+  .ah__v { display: grid; gap: 0.75rem; }
+
+  .ah__hall { --W: 1000; --H: 460; position: relative; box-sizing: content-box; aspect-ratio: 1000 / 460; border: 0.5rem solid var(--wall); background: color-mix(in oklab, var(--hue-datacenter-infra) var(--room-tint), var(--room-base)); font-size: var(--f); overflow: hidden; }
+  .ah__hall > * { --X: var(--x); --Y: var(--y); --WW: var(--w); position: absolute; left: calc(var(--X) / var(--W) * 100%); top: calc(var(--Y) / var(--H) * 100%); inline-size: calc(var(--WW) / var(--W) * 100%); }
+  .ah__plan { --x: 0; --y: 0; --w: var(--W); overflow: visible; }
+  .ah__plan--tall { display: none; }
+  .ah-h { fill: var(--harness); }
+  .ah-wall { fill: var(--wall); }
+  .ah-road { fill: var(--wall); }
+  .ah-room { fill: color-mix(in oklab, var(--k) var(--room-tint), var(--room-base)); }
+  .ah-loop { fill: none; stroke: var(--art-glow); stroke-width: 4; stroke-dasharray: 13 11; }
+  .ah-way { fill: none; stroke: var(--art-glow); stroke-width: 3.5; stroke-dasharray: 9 7; }
+  .ah-feed { fill: none; stroke: color-mix(in oklab, var(--hue-memory-storage) 55%, #fff); stroke-width: 4; stroke-dasharray: 9 7; }
+  .ah-head { fill: none; stroke: var(--art-glow); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* drawing details */
+  .ah-arm { fill: none; stroke: var(--art-metal); stroke-width: 14; stroke-linecap: round; }
+  .ah-mast { fill: none; stroke: var(--art-metal); stroke-width: 5; }
+  .ah-mast--s { stroke-width: 2; }
+  .ah-smile { fill: none; stroke: var(--art-glow); stroke-width: 4; stroke-linecap: round; }
+  .ah-lip { fill: none; stroke: var(--art-ink); stroke-width: 0.7; stroke-linecap: round; }
+  .ah-tick, .ah-ok, .ah-code, .ah-rim, .ah-hand, .ah-cord { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .ah-tick { stroke: var(--ka); stroke-width: 2.6; }
+  .ah-tick--w { stroke: #fff; }
+  .ah-tick--l { stroke-width: 5; }
+  .ah-ok { stroke: #fff; stroke-width: 6; }
+  .ah-ok--s { stroke-width: 4.5; }
+  .ah-code { stroke: var(--art-glow); stroke-width: 2.6; }
+  .ah-rim { stroke: var(--art-ink); stroke-width: 2; }
+  .ah-hand { stroke: var(--art-ink); stroke-width: 4; }
+  .ah-cord { stroke: var(--art-glow); stroke-width: 4; }
+  .ah-cord--l { stroke-width: 6; }
+  .ah-grip { stroke: var(--art-ink); stroke-width: 6; stroke-linecap: round; }
+  .ah-fold { fill: none; stroke: var(--art-ink); stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
+  .ah-line { fill: none; stroke: var(--art-metal); stroke-width: 2.4; stroke-linecap: round; }
+  .ah-spine { stroke: var(--art-ink); stroke-width: 1.6; }
+  .ah-band { fill: none; stroke: var(--art-paper); stroke-width: 3; }
+  .ah-red { fill: var(--art-hot); }
+  .ah-green { fill: #5fe08f; }
+  .ah-glass { fill: color-mix(in oklab, var(--art-cold) 26%, var(--art-paper)); stroke: var(--art-metal); stroke-width: 3; }
+
+  /* the house */
+  .ah__sign { --x: 176; --y: 17; --w: 520; display: flex; align-items: center; gap: 0.8em; block-size: 9%; color: #201600; font-weight: var(--fw-bold); white-space: nowrap; }
+  .ah__sign b { font-size: 1.5em; font-weight: 800; }
+  .ah__clock { --x: 744; --y: 15; --w: 92; display: flex; align-items: center; gap: 0.35em; color: #201600; white-space: nowrap; }
+  .ah__clock svg { inline-size: 44%; }
+  .ah__hall > .ah__zone { display: grid; place-content: center; block-size: 5.2%; background: var(--z); color: #fff; font-weight: var(--fw-bold); line-height: 1; white-space: nowrap; }
+  .ah__zone--see { --x: 164; --y: 62; --w: 184; --z: color-mix(in oklab, var(--see) 82%, #000); }
+  .ah__zone--act { --x: 652; --y: 62; --w: 184; --z: color-mix(in oklab, var(--act) 72%, #000); }
+  .ah__zone--guard { --x: 164; --y: 316; --w: 672; --z: color-mix(in oklab, var(--guard) 62%, #000); }
+  .ah__hall > .ah__zone--world { --x: 880; --y: 14; --w: 118; background: none; color: var(--c-fg); }
+  .ah__you { --x: 1; --y: 214; --w: 148; }
+  .ah__say, .ah__ask, .ah__talk { display: grid; padding: 0.5em 0.3em; border-radius: 0.7em; background: var(--art-paper); color: var(--dark); font-weight: var(--fw-bold); line-height: 1.4; text-align: center; white-space: pre-line; }
+  .ah__say::after, .ah__talk::after { content: ''; position: absolute; inset: calc(100% - 1px) auto auto 38%; border: 0.55em solid transparent; border-block-start-color: var(--art-paper); border-block-end: 0; }
+  .ah__say { --x: 8; --y: 118; --w: 126; }
+  .ah__ask { --x: 4; --y: 84; --w: 140; gap: 0.5em; border: 3px solid var(--art-glow); }
+  .ah__ask p:last-child { display: flex; justify-content: center; gap: 0.3em; white-space: nowrap; }
+  .ah__ask :is(p b, p i) { padding: 0.15em 0.5em; border-radius: 4px; background: color-mix(in oklab, var(--art-leaf) 72%, #000); color: #fff; font-weight: var(--fw-bold); }
+  .ah__ask p i { background: color-mix(in oklab, var(--art-metal) 45%, #fff); color: var(--dark); }
+
+  .ah__part { display: grid; grid-template-columns: 47% minmax(0, 1fr); align-items: center; column-gap: 5%; line-height: 1.3; }
+  .ah__part b, .ah__part span { display: block; white-space: pre; }
+  .ah__part span { color: var(--c-fg-muted); font-size: max(0.75rem, 0.88em); }
+  .ah__part--big { grid-template-columns: 59% minmax(0, 1fr); }
+  .ah-hook { grid-template-columns: 52% minmax(0, 1fr); }
+  .ah__part--out { grid-template-columns: minmax(0, 1fr); text-align: center; }
+  .ah__part--out b { margin-block-start: -0.1em; line-height: 1.2; }
+  .ah__cap { --x: 394; --y: 90; --w: 212; color: var(--dark); text-align: center; white-space: nowrap; }
+  .ah__cap b { position: absolute; inset: 6.5% 0 auto; font-size: 1.15em; line-height: 1.5; }
+  .ah__cap br { display: none; }
+  .ah__cap span { position: absolute; inset: auto 0 7.2%; font-weight: var(--fw-bold); line-height: 1.5; }
+  .ah__hall > :is(.ah__n, .ah__tag) { inline-size: max-content; translate: -50% -50%; white-space: nowrap; }
+  .ah__n, .ah__loop b, .ah__meter b { display: grid; place-items: center; block-size: 1.7em; border-radius: 50%; background: var(--art-glow); color: #201600; font-weight: var(--fw-bold); line-height: 1; }
+  .ah__hall > .ah__n { inline-size: 1.7em; border: 2px solid var(--art-night); box-sizing: content-box; }
+  .ah__tag { padding: 0.15em 0.6em; border-radius: 4px; color: var(--dark); font-weight: var(--fw-bold); }
+  .ah__tag--call { --x: 500; --y: 78; background: var(--hue-datacenter-infra); }
+  .ah__tag--res { --x: 520; --y: 290; background: color-mix(in oklab, var(--hue-eda-ip-design) 62%, #fff); }
+
+  /* two houses */
+  .ah__hall.ah__swap { display: grid; grid-template-columns: 1fr 1fr; gap: 3%; padding: 0; }
+  .ah__swap > .ah__home { position: static; inline-size: auto; }
+  .ah__home { display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; margin: 2.5% 4%; }
+  .ah__home--a { margin-inline-end: 0; }
+  .ah__home--b { margin-inline-start: 0; }
+  .ah__name { padding: 0.35em 0.8em; border-radius: 10px 10px 0 0; background: var(--harness); color: #201600; font-size: 1.15em; font-weight: 800; }
+  .ah__rooms { display: grid; grid-template-columns: 24% minmax(0, 1fr) 24%; border-inline: 0.6em solid var(--harness); background: var(--art-night); }
+  .ah__rooms ul { display: grid; grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 0.3em; padding: 0.35em; }
+  .ah__rooms .see { background: color-mix(in oklab, var(--see) var(--room-tint), var(--room-base)); }
+  .ah__rooms .act { background: color-mix(in oklab, var(--act) var(--room-tint), var(--room-base)); }
+  .ah__rooms li { display: grid; align-content: center; justify-items: center; line-height: 1.25; white-space: nowrap; }
+  .ah__rooms li svg { inline-size: 74%; }
+  .ah__rooms li i { inline-size: 74%; aspect-ratio: 100 / 84; border: 2px dashed var(--art-metal); border-radius: 6px; }
+  .ah__cap--in { position: relative; align-self: center; margin-inline: 4%; }
+  .ah__check { display: flex; align-items: center; justify-content: center; gap: 0.6em; block-size: 5em; border: 0.6em solid var(--harness); background: color-mix(in oklab, var(--guard) var(--room-tint), var(--room-base)); font-weight: var(--fw-bold); }
+  .ah__check svg { flex: none; inline-size: 4.4em; }
+  .ah__check.no { color: var(--c-fg-muted); font-weight: var(--fw-medium); }
+  .ah__out { display: flex; align-items: end; justify-content: center; gap: 1em; padding-block-start: 0.6em; }
+  .ah__out .doc { display: grid; gap: 0.3em; padding: 0.45em 1em 0.6em; border-radius: 4px; background: var(--art-paper); color: var(--dark); }
+  .ah__out .doc i { block-size: 0.25em; border-radius: 2px; background: var(--art-metal); }
+  .ah__out .doc i:last-child { inline-size: 60%; }
+  .ah__out .use { display: flex; align-items: end; gap: 0.3em; font-weight: var(--fw-bold); }
+  .ah__out .use svg { inline-size: 2.6em; }
+
+  /* the library */
+  .ah__lib, .ah__case { --office: light-dark(var(--hue-apps-agents), var(--hue-ai-accelerators)); }
+  .ah__hall.ah__lib { background: linear-gradient(var(--wall), var(--wall)) 0 100% / 100% 5% no-repeat border-box, color-mix(in oklab, var(--office) var(--room-tint), var(--room-base)); }
+  .ah__shelf { --x: 16; --y: 18; --w: 384; block-size: 93%; display: grid; grid-template-rows: 1fr 1fr; gap: 2%; padding: 0.6em; border-radius: 6px 6px 0 0; background: color-mix(in oklab, var(--hue-energy-power) 55%, var(--art-ink)); }
+  .ah__shelf ul { display: grid; grid-template: minmax(0, 1fr) / repeat(6, minmax(0, 1fr)); align-items: end; gap: 3px; min-block-size: 0; padding: 0.35em 0.35em 0; background: var(--art-night); }
+  .ah__shelf li { display: grid; align-content: center; justify-content: space-evenly; height: var(--h); padding-block: 0.3em; border-radius: 4px 4px 0 0; background: color-mix(in oklab, var(--k) 58%, #fff); color: var(--dark); writing-mode: vertical-rl; line-height: 1.3; white-space: nowrap; }
+  .ah__shelf li b { font-size: 1.12em; }
+  .ah__shelf li span { font-size: max(0.75rem, 0.88em); }
+  .ah__shelf li.gone { border: 2px dashed var(--art-glow); border-bottom: 0; background: none; color: var(--art-glow); }
+  .ah__talk { --x: 414; --y: 66; --w: 190; }
+  .ah__talk::after { inset-inline-start: 46%; }
+  .ah__reader { --x: 402; --y: 176; --w: 220; overflow: visible; }
+  .ah__folder { --x: 624; --y: 14; --w: 362; block-size: 94%; display: grid; grid-template: auto minmax(0, 1fr) / 1.35fr 1fr; gap: 0 3%; padding: 0 3% 3%; }
+  .ah__folder::before { content: ''; position: absolute; inset: 2.4em 0 0; border-radius: 0 8px 0 0; background: var(--hue-apps-agents); }
+  .ah__folder > * { position: relative; }
+  .ah__folder .tab { grid-column: 1 / -1; justify-self: start; margin-inline-start: -5.6%; padding: 0.45em 1.2em 0.5em 1em; border-radius: 8px 8px 0 0; background: var(--hue-apps-agents); color: #201600; font-family: var(--font-mono); line-height: 1.5; margin-block-end: 0.35em; }
+  .ah__md { padding: 0.7em; border-radius: 4px; background: var(--art-paper); color: var(--dark); }
+  .ah__md { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+  .ah__md dl { display: grid; align-content: space-evenly; font-size: 1.05em; }
+    .ah__md .t { display: flex; justify-content: space-between; padding-block-end: 0.35em; border-block-end: 2px solid var(--dark); font-family: var(--font-mono); }
+  .ah__md dt { color: color-mix(in oklab, var(--hue-energy-power) 48%, #000); font-weight: var(--fw-bold); }
+  .ah__md dd span { display: block; padding-inline-start: 1em; text-indent: -1em; }
+  .ah__lib :is(.ah__md i, .ah__files i) { padding-inline: 0.4em; border-radius: 3px; background: var(--dark); color: #fff; font-family: var(--font-sans, inherit); font-size: max(0.75rem, 0.85em); }
+  .ah__files { display: grid; grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 0.5em; }
+  .ah__files li { position: relative; display: grid; align-content: center; justify-items: center; gap: 0.2em; border-radius: 4px; background: color-mix(in oklab, var(--k) 20%, #fff); color: var(--dark); line-height: 1.25; }
+  .ah__files svg { inline-size: 54%; }
+  .ah__files p { display: grid; justify-items: center; }
+  .ah__files p span { font-family: var(--font-mono); font-size: 0.75rem; }
+  .ah__files i { position: absolute; inset: 0.3em 0.3em auto auto; }
+  .ah__n--1 { --x: 34; --y: 32; }
+  .ah__n--2 { --x: 806; --y: 66; }
+  .ah__n--3 { --x: 966; --y: 66; }
+
+  /* the suitcase */
+  .ah__hall.ah__case { display: grid; grid-template-rows: auto auto minmax(0, 1fr); padding: 0; background: color-mix(in oklab, var(--office) var(--room-tint), var(--room-base)); }
+  .ah__case > * { position: relative; inset: auto; inline-size: auto; }
+  .ah__case .grip { justify-self: center; inline-size: 18%; block-size: 2.3em; margin-block-start: 1.2%; border: 0.55em solid var(--art-metal); border-block-end: 0; border-radius: 0.9em 0.9em 0 0; }
+  .ah__case .lid { display: flex; align-items: baseline; justify-content: center; gap: 0.8em; margin-inline: 3%; padding: 0.35em; border-radius: 14px 14px 0 0; background: var(--hue-energy-power); color: #201600; font-weight: var(--fw-bold); }
+  .ah__case .lid::before, .ah__case .lid::after { content: ''; position: absolute; inset: 24% auto 24% 9%; inline-size: 4.5%; border-radius: 4px; background: var(--wall); }
+  .ah__case .lid::after { inset-inline: auto 9%; }
+  .ah__case .lid b { font-size: 1.5em; font-weight: 800; }
+  .ah__case ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6em; margin: 0 3% 2.5%; padding: 0 0.6em 0.6em; border-radius: 0 0 14px 14px; background: var(--hue-energy-power); }
+  .ah__case li { display: grid; grid-template-rows: auto minmax(0, 1fr); border-radius: 6px; background: color-mix(in oklab, var(--k) var(--room-tint), var(--room-base)); overflow: hidden; }
+  .ah__case li p { padding: 0.4em; background: color-mix(in oklab, var(--k) 62%, #000); color: #fff; text-align: center; }
+  .ah__case li b { display: block; font-size: 1.3em; line-height: 1.3; }
+  .ah__case li svg { align-self: end; }
+
+  /* the strip below the picture */
+  .ah__note { display: grid; align-items: center; gap: 0.6rem 1.2rem; min-block-size: 6.8rem; padding: 0.8rem 1.1rem; border-radius: var(--radius-m); background: var(--soft); }
+  .ah__note :is(strong, span) { display: block; }
+  .ah__note strong { font-size: 1rem; }
+  .ah__sum strong { font-size: 1.15rem; }
+  .ah__note span { color: var(--c-fg-muted); }
+  .ah__sum { grid-template-columns: 1fr auto 1.35fr auto 1.25fr; gap: 0.8rem; padding: 0; background: none; align-items: stretch; }
+  .ah__sum > b { align-self: center; font-size: 1.5rem; }
+  .ah__sum p { display: grid; align-content: center; padding: 0.6rem 1rem; border-radius: var(--radius-m); background: color-mix(in oklab, var(--k) 26%, var(--room-base)); }
+  .ah__sum .m { --k: var(--model); }
+  .ah__sum .h { --k: light-dark(var(--harness), var(--hue-energy-power)); }
+  .ah__sum .r { --k: var(--hue-physical-ai); }
+  .ah__loop { grid-template-columns: repeat(4, minmax(0, 1.2fr)) minmax(0, 1fr); gap: 0; padding: 0; background: none; align-items: stretch; }
+  .ah__loop--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ah__loop li { --k: light-dark(var(--harness), var(--hue-energy-power)); display: flex; align-items: center; gap: 0.5rem; margin-inline-end: -0.55rem; padding: 0.4rem 1.2rem 0.4rem 1.6rem; background: color-mix(in oklab, var(--k) 24%, var(--room-base)); clip-path: polygon(0 0, calc(100% - 1.1rem) 0, 100% 50%, calc(100% - 1.1rem) 100%, 0 100%, 1.1rem 50%); }
+  .ah__loop li.m { --k: var(--model); background: color-mix(in oklab, var(--k) 34%, var(--room-base)); }
+  .ah__loop li:first-child { padding-inline-start: 0.8rem; clip-path: polygon(0 0, calc(100% - 1.1rem) 0, 100% 50%, calc(100% - 1.1rem) 100%, 0 100%); }
+  .ah__loop li:last-child { margin: 0; padding-inline-end: 0.6rem; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 1.1rem 50%); }
+  .ah__loop b, .ah__meter b { flex: none; inline-size: 1.5em; block-size: 1.5em; background: var(--wall); color: #fff; }
+  .ah__pile > p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 1rem; }
+  .ah__pile ul { display: flex; gap: 3px; padding: 4px; border-radius: 6px; background: var(--art-night); }
+  .ah__pile li { flex: var(--n) 1 0; display: grid; place-content: center; min-block-size: 2.4rem; padding-inline: 0.3rem; border-radius: 3px; background: var(--c); color: var(--dark); font-weight: var(--fw-bold); text-align: center; line-height: 1.25; }
+  .ah__pile .sys { --c: color-mix(in oklab, var(--art-metal) 75%, #fff); }
+  .ah__pile .tool { --c: color-mix(in oklab, var(--act) 55%, #fff); }
+  .ah__pile .rule { --c: color-mix(in oklab, var(--see) 50%, #fff); }
+  .ah__pile .sum { --c: var(--art-glow); }
+  .ah__pile .log { --c: color-mix(in oklab, var(--hue-eda-ip-design) 50%, #fff); }
+  .ah__pile .you { --c: var(--hue-physical-ai); }
+  .ah__two { grid-template-columns: 1fr 1fr; }
+  .ah__two p { padding-inline-start: 0.9rem; }
+  .ah__same { grid-template-columns: auto auto minmax(12em, 1fr); gap: 0.8rem 1.8rem; }
+  .ah__same p { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+  .ah__same strong { margin-inline-end: 0.3rem; }
+  .ah__same i { padding: 0.15rem 0.6rem; border-radius: 4px; background: color-mix(in oklab, var(--harness) 55%, #fff); color: var(--dark); font-weight: var(--fw-bold); }
+  .ah__same i.m { background: color-mix(in oklab, var(--model) 60%, #fff); }
+  .ah__same .end { display: block; }
+  .ah__kit { grid-template-columns: 1.3fr 1fr 1fr 1fr; align-items: start; align-content: center; }
+  .ah__kit--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .ah__meter { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ah__meter li { display: grid; gap: 0.35rem; }
+  .ah__meter p:first-child { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.5rem; }
+  .ah__meter .bar { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 2px; padding: 3px; border-radius: 4px; background: var(--art-night); }
+  .ah__meter .bar i { block-size: 0.9rem; border-radius: 2px; background: color-mix(in oklab, var(--art-metal) 28%, var(--art-night)); }
+  .ah__meter .bar i.on { background: var(--art-glow); }
+  .ah__meter .size { font-weight: var(--fw-bold); }
+
+  .ah [data-hotspot].is-focus { outline: 4px solid var(--art-glow); outline-offset: 3px; border-radius: 6px; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .ah-loop, .ah-way, .ah-feed { animation: ah-run 1.5s linear infinite; }
+    .ah__tag--call, .ah__tag--res { animation: ah-ride 3s ease-in-out infinite alternate; }
+    .ah__tag--res { animation-direction: alternate-reverse; }
+  }
+  @keyframes ah-run { to { stroke-dashoffset: -48; } }
+  @keyframes ah-ride { from { transform: translateX(-0.9cqi); } to { transform: translateX(0.9cqi); } }
+
+  @container plate (max-width: 50rem) {
+    .ah__part--col { grid-template-columns: 42% minmax(0, 1fr); column-gap: 3%; }
+    .ah__rooms li svg { inline-size: 62%; }
+    .ah__check { block-size: 3.4em; }
+    .ah__check svg { inline-size: 3em; }
+    .ah__loop { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    .ah__loop li { gap: 0.35rem; padding-inline-end: 0.9rem; }
+  }
+  @container plate (max-width: 44rem) {
+    .ah__hall { --H: 660; --W: 340; aspect-ratio: 340 / 660; inline-size: min(100% - 0.7rem, 27rem); justify-self: center; border-width: 0.35rem; }
+    .ah__hall > [style*='--tx'] { --X: var(--tx); --Y: var(--ty); --WW: var(--tw); }
+    .ah__plan--wide { display: none; }
+    .ah__plan--tall { display: block; }
+    .ah__sign { --x: 14; --y: 115; --w: 220; block-size: 4.6%; gap: 0.45em; }
+    .ah__sign span { font-size: 0.6875rem; }
+    .ah__clock { --x: 270; --y: 116; --w: 62; }
+    .ah__hall > .ah__zone { block-size: 3%; font-size: 0.6875rem; }
+    .ah__zone--see { --x: 8; --y: 146; --w: 92; }
+    .ah__zone--act { --x: 240; --y: 146; --w: 92; }
+    .ah__zone--guard { --x: 8; --y: 382; --w: 324; }
+    .ah__hall > .ah__zone--world { display: none; }
+    .ah__you { --x: 14; --y: 5; --w: 68; }
+    .ah__say { --x: 112; --y: 14; --w: 176; }
+    .ah__say::after { inset: 36% 100% auto auto; border: 0.5em solid transparent; border-inline-end-color: var(--art-paper); border-inline-start: 0; }
+    .ah__ask { --x: 106; --y: 8; --w: 176; }
+    .ah__part, .ah-hook { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; line-height: 1.2; }
+    .ah__part--col svg { inline-size: 74%; }
+    .ah__part--col b, .ah__part--out b { font-size: 0.6875rem; }
+    .ah__part--col span { display: none; }
+    .ah__part--big span { font-size: 0.6875rem; }
+    .ah__cap { --x: 113; --y: 184; --w: 114; }
+    .ah__cap b { inset-block-start: 6%; font-size: 0.75rem; line-height: 1.2; }
+    .ah__cap br { display: inline; }
+    .ah__cap span { position: static; display: block; margin-block-start: 0.5em; color: #fff; line-height: 1.35; }
+    .ah__tag { font-size: 0.6875rem; padding-inline: 0.4em; }
+    .ah__tag--call { --x: 170; --y: 166; }
+    .ah__tag--res { --x: 172; --y: 354; }
+
+    .ah__hall.ah__swap { grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr 1fr; gap: 0; }
+    .ah__home, .ah__home--a, .ah__home--b { margin: 0.5rem; }
+    .ah__rooms li svg { inline-size: 68%; }
+
+    .ah__shelf { --x: 8; --y: 8; --w: 324; block-size: 35%; }
+    .ah__shelf li span { font-size: 0.6875rem; }
+    .ah__talk { --x: 146; --y: 268; --w: 180; font-size: 1.1em; }
+    .ah__talk::after { inset: 34% 100% auto auto; border: 0.55em solid transparent; border-inline-end-color: var(--art-paper); border-inline-start: 0; }
+    .ah__reader { --x: 14; --y: 244; --w: 112; }
+    .ah__folder { --x: 8; --y: 386; --w: 324; block-size: 40.5%; grid-template-columns: 1.15fr 1fr; }
+    .ah__folder .tab { margin-inline-start: -3.1%; padding-block: 0.25em; }
+    .ah__folder::before { inset-block-start: 2em; }
+    .ah__files li { grid-template-columns: 38% minmax(0, 1fr); align-items: center; gap: 0; padding-inline: 0.3em; }
+    .ah__files svg { inline-size: 100%; }
+    .ah__files p { padding-block-start: 1em; }
+    .ah__files p span { font-size: 0.6875rem; letter-spacing: -0.03em; }
+    .ah__n--1 { --x: 20; --y: 20; }
+    .ah__n--2 { --x: 180; --y: 418; }
+    .ah__n--3 { --x: 322; --y: 418; }
+
+    .ah__case .lid::before { inset-inline: 5% auto; }
+    .ah__case .lid::after { inset-inline: auto 5%; }
+    .ah__case ul { grid-template: repeat(3, minmax(0, 1fr)) / minmax(0, 1fr); }
+    .ah__case li { grid-template: minmax(0, 1fr) / 34% minmax(0, 1fr); }
+    .ah__case li p { display: grid; align-content: center; }
+    .ah__case li svg { block-size: 100%; min-block-size: 0; }
+
+    .ah__note { min-block-size: 13.6rem; grid-template-columns: minmax(0, 1fr); align-content: center; padding: 0.8rem; } /* the step buttons below stay put */
+    .ah__sum { padding: 0; gap: 0.1rem; }
+    .ah__sum > b { justify-self: center; font-size: 1.1rem; line-height: 1.2; }
+    .ah__sum p { padding: 0.35rem 0.8rem; }
+    .ah__loop { padding: 0; gap: 0.25rem; align-content: stretch; }
+    .ah .ah__loop li { margin: 0; padding: 0.35rem 0.7rem; border-radius: 6px; clip-path: none; }
+    .ah__loop li p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.6rem; }
+    .ah__pile ul { display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); }
+    .ah__pile li { grid-column: span var(--n); padding-inline: 0; font-size: 0.8125rem; white-space: nowrap; }
+    .ah__meter li { grid-template-columns: minmax(0, 1fr) 9.6rem; align-items: center; column-gap: 0.7rem; }
+    .ah__meter p:first-child { grid-column: 1 / -1; }
+    .ah__two { gap: 1rem; }
+    .ah__two p { padding: 0; }
+  }
+  @container plate (max-width: 21rem) { /* 320–360 px phones: smaller type in the picture, wider picture */
+    .ah { --f: 0.6875rem; padding: 0.35rem; }
+    .ah__hall { inline-size: calc(100% - 0.5rem); border-width: 0.25rem; }
+    .ah__sign { gap: 0; }
+    .ah__sign span { display: none; }
+    .ah__part--big svg { inline-size: 78%; }
+    .ah__home, .ah__home--a, .ah__home--b { margin: 0.35rem; }
+    .ah__name { padding-block: 0.2em; }
+    .ah__check { block-size: 2.6em; border-width: 0.4em; }
+    .ah__out { padding-block-start: 0.35em; }
+    .ah__out .doc { gap: 0.2em; padding: 0.25em 0.8em 0.4em; }
+    .ah__md { padding: 0.45em; }
+    .ah__files p span { letter-spacing: -0.06em; }
+    .ah__pile li { font-size: 0.75rem; letter-spacing: -0.04em; }
+  }
+  }
+</style>

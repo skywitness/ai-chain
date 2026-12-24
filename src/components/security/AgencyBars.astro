@@ -1,0 +1,151 @@
+---
+/**
+ * One research agency's market figures: a bar per figure, its definition right under it, and the growth rates the same
+ * agency gives. Each agency is a block of its own; figures with different definitions are never joined.
+ * Bar styles: 實際 solid, 估計 tinted, 預測 striped (the word is written next to the number too).
+ */
+import SecCite from './SecCite.astro';
+import { STATUS_WORD, marketMoney, type GrowthRow, type MarketRow } from '../../lib/security-data';
+import { formatNumber } from '../../lib/format';
+
+interface Props {
+  agency: string;
+  rows: readonly MarketRow[];
+  growth: readonly GrowthRow[];
+  /** value (same unit as the rows) that fills the whole track */
+  max: number;
+  /** what the agency counts, e.g. 「支出」 */
+  what: string;
+  digits?: number | undefined;
+}
+const { agency, rows, growth, max, what, digits } = Astro.props;
+---
+
+<section class="ag">
+  <h4>
+    {agency}
+    <small>{what}</small>
+  </h4>
+  <ol role="list">
+    {
+      rows.map((r) => (
+        <li>
+          <p class="ag__fig">
+            <span>{r.year} 年</span>
+            <b>{marketMoney(r, digits)}</b>
+            <span>{STATUS_WORD[r.status]}</span>
+          </p>
+          <div class="ag__track" aria-hidden="true">
+            <i data-status={r.status} style={`inline-size: ${((r.value / max) * 100).toFixed(1)}%`} />
+          </div>
+          <p class="ag__def">
+            {r.definition}
+            <SecCite k={r.src} />
+          </p>
+        </li>
+      ))
+    }
+  </ol>
+  {
+    growth.length > 0 && (
+      <dl>
+        {growth.map((g) => (
+          <div>
+            <dt>
+              {g.label.replace(/（[^（）]+）$/, '')}，{g.period}（{STATUS_WORD[g.status]}）
+            </dt>
+            <dd>
+              <b>
+                {formatNumber(g.value, { digits: 1, trim: false, signed: true })}
+                {g.unit}
+              </b>
+              {g.note}
+              <SecCite k={g.src} />
+            </dd>
+          </div>
+        ))}
+      </dl>
+    )
+  }
+</section>
+
+<style>
+  @layer components {
+    .ag {
+      min-width: 0;
+    }
+    h4 {
+      margin-block-end: var(--space-3);
+    }
+    h4 small {
+      margin-inline-start: 0.4em;
+      font-size: var(--fs-s);
+      font-weight: var(--fw-regular);
+      color: var(--c-fg-muted);
+    }
+    ol {
+      display: grid;
+      gap: var(--space-4);
+      margin: 0;
+    }
+    li {
+      margin: 0;
+    }
+    .ag__fig {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 0 0.7em;
+      font-size: var(--fs-s);
+      color: var(--c-fg-muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .ag__fig b {
+      font-size: var(--fs-xl);
+      line-height: 1.4;
+      color: var(--c-fg);
+    }
+    .ag__track {
+      block-size: 1.25rem;
+      margin-block: var(--space-1);
+      background: var(--c-bg-sunken);
+    }
+    .ag__track i {
+      --bar: var(--room, var(--hue-cloud-neocloud));
+      display: block;
+      block-size: 100%;
+      background: var(--bar);
+    }
+    .ag__track i[data-status='estimate'] {
+      background: color-mix(in oklab, var(--bar) 45%, var(--room-base));
+    }
+    .ag__track i[data-status='forecast'] {
+      background: repeating-linear-gradient(115deg, var(--bar) 0 6px, color-mix(in oklab, var(--bar) 50%, var(--room-base)) 6px 11px);
+    }
+    .ag__def,
+    dl {
+      font-size: var(--fs-s);
+      line-height: 1.75;
+      color: var(--c-fg-muted);
+    }
+    dl {
+      display: grid;
+      gap: var(--space-3);
+      margin-block-start: var(--space-4);
+      padding-block-start: var(--space-4);
+      border-block-start: 1px solid var(--c-border);
+    }
+    dt {
+      color: var(--c-fg);
+    }
+    dd {
+      margin: 0;
+    }
+    dd b {
+      margin-inline-end: 0.5em;
+      font-size: var(--fs-m);
+      color: var(--c-fg);
+      font-variant-numeric: tabular-nums;
+    }
+  }
+</style>

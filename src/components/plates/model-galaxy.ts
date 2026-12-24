@@ -6,7 +6,7 @@
 // updating the model files updates the drawing.
 import { safeEntry } from '../../lib/collections';
 import { withBase } from '../../lib/paths';
-import { CAPABILITY_BENCHMARK, costIndexOf, getModelGalaxyData, type ModelGalaxyDatum } from '../../lib/scene-data/models';
+import { CAPABILITY_BENCHMARK, costIndexOf, getModelGalaxyData, indexRelease, type ModelGalaxyDatum } from '../../lib/scene-data/models';
 
 export const n1 = (n: number) => Math.round(n * 10) / 10;
 let count = 0;
@@ -66,15 +66,36 @@ interface RawVersion {
   name: string;
   released: string;
   status?: string;
+  weights?: string;
+  license?: string;
   pricing?: ReadonlyArray<{ asOf: string; inputPerMTok: number; outputPerMTok: number }>;
-  benchmarks?: ReadonlyArray<{ benchmark: string; score: number; reportedBy: string; date: string }>;
+  benchmarks?: ReadonlyArray<{ benchmark: string; score: number; reportedBy: string; date: string; setting?: string }>;
 }
 const day = (d: unknown) => String(d ?? '').slice(0, 10);
 /** Price as people say it (「0.26」「2.15」「16」). */
 export const usd = (p: number) => String(p < 0.1 ? Number(p.toPrecision(2)) : Math.round(p * 100 + 1e-6) / 100);
 
-function readVersion(v: RawVersion): { cap: number; price: number } | undefined {
-  const rows = (v.benchmarks ?? []).filter((b) => b.benchmark === CAPABILITY_BENCHMARK && b.reportedBy !== 'lab');
+const indexRows = (v: RawVersion) => (v.benchmarks ?? []).filter((b) => b.benchmark === CAPABILITY_BENCHMARK && b.reportedBy !== 'lab');
+/** Open or closed is a property of the version: a closed flagship can have open siblings (Qwen) and the reverse (Kimi). */
+const versionAccess = (v: RawVersion, family: Access): Access => {
+  if (!v.weights) return family;
+  if (v.weights === 'closed') return 'closed';
+  if (/apache|\bmit\b|openmdw/i.test(v.license ?? '')) return 'open';
+  return family === 'closed' ? 'limited' : family;
+};
+
+interface Unmeasured {
+  released: string;
+  price: number;
+  /** rough score on the current release */
+  cap: number;
+}
+/** v5.0.x → v5.1.x, the editors' estimate (CONTENT-GUIDE §4.5) */
+const OLDER_RELEASE_FACTOR = 0.93;
+
+/** Reads rows of one index release only: v5.0.x and v5.1.x scores are not comparable (CONTENT-GUIDE §4.5). */
+function readVersion(v: RawVersion, release: string): { cap: number; price: number } | undefined {
+  const rows = indexRows(v).filter((b) => indexRelease(b) === release);
   const latest = rows.map((b) => day(b.date)).sort().at(-1);
   const cap = Math.max(...rows.filter((b) => day(b.date) === latest).map((b) => b.score));
   const p = [...(v.pricing ?? [])].sort((a, b) => day(b.asOf).localeCompare(day(a.asOf)))[0];
@@ -88,19 +109,30 @@ async function load(data: unknown) {
   const rows = (isData(data) ? data : await getModelGalaxyData()).filter((d) => d.kind === 'llm');
   const families: Family[] = [];
   const versions: Version[] = [];
+  /** versions measured only with an older index release: never drawn or compared, they only veto a 「最低價」 they might have undercut */
+  const unmeasured: Unmeasured[] = [];
   const history = new Map<string, NonNullable<ModelGalaxyDatum['history']>>();
+  const entries = new Map<string, { flagshipVersion: string; versions: RawVersion[] } | undefined>();
+  for (const d of rows) entries.set(d.id, (await safeEntry('models', d.id))?.data as unknown as { flagshipVersion: string; versions: RawVersion[] } | undefined);
+  // the current index release is the one of the newest row on the site
+  const newest = [...entries.values()].flatMap((e) => (e?.versions ?? []).flatMap(indexRows)).sort((a, b) => day(b.date).localeCompare(day(a.date)))[0];
+  const release = newest ? indexRelease(newest) : '';
   for (const d of rows) {
-    const raw = (await safeEntry('models', d.id))?.data as unknown as { flagshipVersion: string; versions: RawVersion[] } | undefined;
+    const raw = entries.get(d.id);
     const region = REGION[d.origin] ?? 'other';
     const access = accessOf(d.openness);
     let price: number | undefined;
     for (const v of raw?.versions ?? []) {
       const flagship = v.id === raw!.flagshipVersion;
-      const s = readVersion(v);
-      if (!s) continue;
+      const s = readVersion(v, release);
+      if (!s) {
+        const old = [...new Set(indexRows(v).map(indexRelease))].map((r) => readVersion(v, r)).find(Boolean);
+        if (old) unmeasured.push({ released: day(v.released), price: old.price, cap: old.cap * OLDER_RELEASE_FACTOR });
+        continue;
+      }
       const ci = costIndexOf({ inputPerMTok: s.price, outputPerMTok: s.price });
       if (flagship && Math.abs(ci - d.costIndex) < 1.5) price = s.price;
-      versions.push({ family: d.id, href: withBase(d.href), name: plain(v.name), region, access, released: day(v.released), ...s, ci, current: !/retired|deprecated/.test(v.status ?? ''), flagship });
+      versions.push({ family: d.id, href: withBase(d.href), name: plain(v.name), region, access: versionAccess(v, access), released: day(v.released), ...s, ci, current: !/retired|deprecated/.test(v.status ?? ''), flagship });
     }
     if (d.history?.length) history.set(d.id, d.history);
     const ci = price ? costIndexOf({ inputPerMTok: price, outputPerMTok: price }) : d.costIndex;
@@ -108,7 +140,7 @@ async function load(data: unknown) {
     families.push({ id: d.id, name: shortName(d), href: withBase(d.href), tip, region, access, cap: d.capability, ci, price });
   }
   const other = [...new Set(rows.filter((d) => !REGION[d.origin]).map((d) => ORIGIN[d.origin] ?? d.origin))];
-  return { families, versions, history, other };
+  return { families, versions, unmeasured, history, other };
 }
 
 // ───────────── the stories ─────────────
@@ -148,15 +180,16 @@ export interface Move {
   region: Region;
   access: Access;
 }
-/** Successions on one scale: the flagship and its predecessor (`history`), and versions of the same product line (「GPT-5.6 Terra」→「GPT-6.1 Terra」). */
+/** Successions on one scale: versions of the same product line (「Claude Opus 5.5」→「Claude Opus 5.6」); a flagship without one follows the family's previous best (`history`). */
 function moves(versions: Version[], history: Map<string, ReadonlyArray<{ released: string; capability: number; costIndex: number }>>): Move[] {
   const out: Move[] = [];
   const add = (from: { cap: number; ci: number }, to: Version) =>
     out.push({ from: { cap: from.cap, ci: from.ci }, to: { cap: to.cap, ci: to.ci }, name: to.name, href: to.href, gain: Math.round(to.cap - from.cap), ratio: 2000 ** ((to.ci - from.ci) / 100), region: to.region, access: to.access });
   const line = (v: Version) => `${v.family}|${v.name.replace(/[\d.]+/g, '').replace(/\s+/g, ' ')}`;
   const lines = new Map<string, Version[]>();
-  for (const v of versions) if (!v.flagship) lines.set(line(v), [...(lines.get(line(v)) ?? []), v]);
+  for (const v of versions) lines.set(line(v), [...(lines.get(line(v)) ?? []), v]);
   for (const f of versions.filter((v) => v.flagship)) {
+    if (lines.get(line(f))!.some((v) => v !== f && v.released < f.released)) continue;
     const h = history.get(f.family)?.at(-1);
     const old = h && versions.find((v) => v.family === f.family && v.released === h.released && v.cap === h.capability);
     if (h) add(old ?? { cap: h.capability, ci: h.costIndex }, f);
@@ -168,8 +201,11 @@ function moves(versions: Version[], history: Map<string, ReadonlyArray<{ release
   return out;
 }
 
-/** The capability bar whose cheapest price fell the most: each time a stronger model set a record, how cheaply was its score matched later? */
-function priceFall(versions: Version[]) {
+/**
+ * The capability bar whose cheapest price fell the most: each time a stronger model set a record, how cheaply was its score matched later?
+ * A bar is skipped when a version without a current score may have reached it for less, because 「最低價」 would then be wrong.
+ */
+function priceFall(versions: Version[], unmeasured: Unmeasured[]) {
   const byDate = [...versions].sort((a, b) => a.released.localeCompare(b.released) || b.cap - a.cap);
   let record = -1;
   let best: { bar: number; hops: Version[] } | undefined;
@@ -179,7 +215,8 @@ function priceFall(versions: Version[]) {
     record = v.cap;
     const hops: Version[] = [];
     for (const w of byDate) if (w.cap >= v.cap && w.price < (hops.at(-1)?.price ?? Infinity) * 0.97) hops.push(w);
-    if (hops.length > 2 && (!best || drop(hops) > drop(best.hops))) best = { bar: v.cap, hops };
+    const undercut = hops.some((h) => unmeasured.some((u) => u.released <= h.released && u.price < h.price && u.cap >= v.cap - 1));
+    if (hops.length > 2 && !undercut && (!best || drop(hops) > drop(best.hops))) best = { bar: v.cap, hops };
   }
   return best;
 }
@@ -352,7 +389,7 @@ const ZONES = [
 
 type Model = Awaited<ReturnType<typeof story>>;
 async function story(data: unknown) {
-  const { families, versions, history, other } = await load(data);
+  const { families, versions, unmeasured, history, other } = await load(data);
   // the best single version, not the best flagship: a family's top model can stand above its recommended one (Claude Fable over Opus)
   const scored = new Set(versions.filter((v) => v.flagship).map((v) => v.family));
   const best = [...versions.filter((v) => v.current), ...families.filter((f) => !scored.has(f.id)).map((f) => ({ ...f, flagship: true }))].sort((x, y) => y.cap - x.cap);
@@ -365,7 +402,7 @@ async function story(data: unknown) {
     { id: 'closed' as const, name: '封閉模型', best: top(['closed']), median: median(['closed']) },
     { id: 'open' as const, name: '開放權重模型', best: top(['limited', 'open']), median: median(['limited', 'open']) },
   ].filter((s) => s.best);
-  return { families, versions, other, shelves, stairs: stairs(families, versions), moves: moves(versions, history), fall: priceFall(versions) };
+  return { families, versions, other, shelves, stairs: stairs(families, versions), moves: moves(versions, history), fall: priceFall(versions, unmeasured) };
 }
 
 function draw(m: Model, s: Shape) {
@@ -482,7 +519,7 @@ function draw(m: Model, s: Shape) {
     const path: Box[] = pts.slice(1).flatMap((p, i) => Array.from({ length: 24 }, (_, j) => [pts[i]!.x + ((p.x - pts[i]!.x) * j) / 23 - 4, pts[i]!.y + ((p.y - pts[i]!.y) * j) / 23 - 3, pts[i]!.x + ((p.x - pts[i]!.x) * j) / 23 + 4, pts[i]!.y + ((p.y - pts[i]!.y) * j) / 23 + 3] as Box));
     const labels = placeLabels(
       pts.map((p, i) => ({ x: p.x, y: p.y, r: s.r + 1, w: Math.max(...lines(p).map((t, j) => textWidth(t, j ? fs : F))), h: labelH * 2, weight: i === 0 || i === pts.length - 1 ? Infinity : i })),
-      [...path, [s.left, Y(bar) - 1, pts[0]!.x + 40, Y(bar) + 1], [s.left, s.top, X(45), Y(37.5)], ...(keyInside ? [keyBox] : [])],
+      [...path, [s.left, Y(bar) - 1, pts[0]!.x + 40, Y(bar) + 1], [s.left, s.top, X(wide || hops.length > 3 ? 45 : 28), Y(37.5)], [s.left, Y(42.5) - 3, X(45), Y(42.5) + 3], ...(keyInside ? [keyBox] : [])],
       bounds,
       wide ? [4, 12, 24, 40, 58, 78] : [3, 8, 18, 30],
     );

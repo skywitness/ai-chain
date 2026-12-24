@@ -1,0 +1,109 @@
+---
+/** 「速覽」 of a tool page: maker, status, where it runs, price to start, Taiwan, licence. */
+import { SURFACE_LABEL, STATUS_LABEL, type AiTool } from '../../lib/tools-data';
+import CompanyChip from '../content/CompanyChip.astro';
+import ModelChip from '../content/ModelChip.astro';
+import { TAIWAN_LABEL, ZH_LABEL, plain, priceLine, wan } from './tools-view';
+import Cites from './Cites.astro';
+
+interface Props {
+  tool: AiTool;
+}
+const { tool: t } = Astro.props;
+const price = priceLine(t);
+const families = [...new Set(t.models.map((m) => m.family).filter((f): f is string => !!f))];
+const os = t.openSource;
+---
+
+<dl class="tp">
+  <div>
+    <dt>製作者</dt>
+    <dd>{t.maker.company ? <CompanyChip id={t.maker.company}>{plain(t.maker.name)}</CompanyChip> : t.maker.name}{t.maker.company && t.maker.name !== plain(t.maker.name) && <small>{t.maker.name.slice(plain(t.maker.name).length).replace(/[（）]/g, '')}</small>}</dd>
+  </div>
+  <div>
+    <dt>首次公開</dt>
+    <dd><time datetime={t.released}>{t.released}</time><small>目前：{STATUS_LABEL[t.status]}</small></dd>
+  </div>
+  <div>
+    <dt>起始費用</dt>
+    <dd><b>{price.main}<Cites keys={price.srcs} /></b>{price.sub && <small>{price.sub}</small>}</dd>
+  </div>
+  <div>
+    <dt>台灣</dt>
+    <dd><b>{TAIWAN_LABEL[t.taiwan.access]}<Cites keys={[t.taiwan.src]} /></b><small>{ZH_LABEL[t.taiwan.zhHant]}</small></dd>
+  </div>
+  <div>
+    <dt>哪裡能用</dt>
+    <dd>{t.surfaces.map((s) => SURFACE_LABEL[s]).join('、')}</dd>
+  </div>
+  {
+    families.length > 0 && (
+      <div>
+        <dt>模型家族</dt>
+        <dd class="tp__chips">
+          {families.map((f) => (
+            <ModelChip id={f} />
+          ))}
+        </dd>
+      </div>
+    )
+  }
+  {
+    os && (
+      <div>
+        <dt>{os.osiApproved ? '開源授權' : '原始碼授權'}</dt>
+        <dd>
+          <a href={os.repo} rel="noopener noreferrer">{os.license}</a>
+          <small>
+            GitHub {wan(os.stars)}顆星
+            <Cites keys={[os.src]} />，讀取日 {os.starsAsOf}，只代表關注程度
+          </small>
+        </dd>
+      </div>
+    )
+  }
+</dl>
+
+<style>
+  @layer components {
+    .tp {
+      display: grid;
+      align-content: start;
+      gap: var(--space-4);
+      margin: 0;
+      padding: var(--space-5);
+      border-radius: var(--radius-l);
+      background: var(--c-bg-elev);
+      font-size: var(--fs-s);
+      line-height: 1.6;
+    }
+    .tp > div {
+      display: grid;
+      grid-template-columns: 6em minmax(0, 1fr);
+      gap: var(--space-3);
+    }
+    .tp dt {
+      color: var(--c-fg-muted);
+    }
+    .tp dd {
+      margin: 0;
+    }
+    .tp b {
+      font-weight: var(--fw-semibold);
+    }
+    .tp small {
+      display: block;
+      font-size: 1em;
+      color: var(--c-fg-muted);
+    }
+    .tp__chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-1);
+    }
+    /* a long family name wraps instead of being cut */
+    .tp__chips :global(.chip__text) {
+      white-space: normal;
+    }
+  }
+</style>

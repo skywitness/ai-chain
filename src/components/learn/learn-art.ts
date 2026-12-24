@@ -355,6 +355,82 @@ const bike =
   G(40, 114, 1.75, person(0, 0, { top: 'g', skin: 1, hair: 2, arm: 'out' })) + P('M58 80L118 36', 'sk1', 5) +
   pa('M286 114l10 -34h5l10 34z', 'g') + r(291.500, 93, 14, 6, 'p') + bubble(212, -62, 84, 40, 'p', -1) + pa('M224 -34c12 -16 22 -16 34 -6s16 -4 24 -10', 'sa') + ci(282, -50, 4, 'g');
 
+// ───────────── AI 工具與資安 (whatever means harm is red: the hue BAD) ─────────────
+const BAD = 'foundry-packaging';
+const padlock = (x: number, y: number, s = 1, c = 'g') => G(x, y, s, P('M-5.500 1v-6a5.500 5.500 0 0 1 11 0v6', 'sm', 3.2) + r(-9.5, 0, 19, 15, c, 2.5) + ci(0, 6, 2.5, 'n') + r(-1.1, 6, 2.2, 5.5, 'n'));
+/** Key: (x, y) is the middle of its ring, the shaft points down before `rot`. */
+const key = (x: number, y: number, s = 1, rot = 0, c = 'sg') => `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${s})"><circle r="4.800" class="${c}" style="stroke-width:3.4"/>${P('M0 5V19M0 18h5M0 13h4', c, 3.2)}</g>`;
+
+// 111: the new home help. One key at a time, the rest stays with the owner, the front door has two locks, the one outside only wears the mask
+const newHelp =
+  pa('M90 -8L204 -68L318 -8z', 'd') + r(98, -8, 212, 128, 'n', 1) + r(98, -8, 58, 128, 'b') + r(162, -4, 142, 124, 'c') +
+  r(107, 34, 40, 86, 'd', 2) + r(112, 40, 30, 26, 'a', 1.5) + r(112, 96, 30, 20, 'a', 1.5) + padlock(127, 76, 0.95) + r(110, 8, 34, 16, 'n', 2) + times(4, (i) => ci(116.5 + i * 7, 16, 2.1, i === 3 ? 'p' : 'g')) +
+  r(172, 32, 122, 5, 'n', 1) + r(178, 2, 34, 30, 'a', 2) + r(178, 2, 6, 30, 'd', 1) + padlock(200, 13, 0.72) + r(250, -2, 38, 34, 'n', 3) + r(254, 2, 30, 26, 'b', 2) + ci(269, 15, 8, 'n') + P('M269 9.500v11M263.500 15h11', 'sm', 2) +
+  bot(188, 120, { s: 1.5, arm: 'out' }) + G(264, 120, 1.9, person(0, 0, { top: 'g', skin: 1, hair: 1, arm: 'out', flip: true })) + key(230, 64, 1.05, 10) +
+  '<circle cx="284" cy="85" r="7.500" class="sm" style="stroke-width:2.600"/>' + key(278, 95, 0.66, 22) + key(285, 97, 0.66) + key(292, 94, 0.66, -22) + P('M273 82l9 -4', 'sk1', 5.6) +
+  K(BAD, '<path d="M58 30a13 13 0 0 1 17 0M53 23a21 21 0 0 1 27 0" class="sa" style="stroke-width:3"/>') +
+  G(36, 120, 1.85, person(0, 0, { top: 'a', skin: 2, arm: 'out' }) + pa('M-5.400 -29.500a5.400 5.400 0 0 1 10.800 0z', 'n') + r(-1.5, -29.6, 6, 2.6, 'n', 1)) + P('M62 86V72', 'sn', 3.4) + botHead(68, 78, 2.05);
+
+// 215: the same cook in a kitchen: what is in the fridge, which tools hang there, the house rules, the boss who nods first
+const kitchen =
+  r(4, -46, 66, 166, 'm', 6) + r(10, -40, 54, 104, 'night', 3) + times(3, (i) => r(10, -8 + i * 28, 54, 3, 'm')) + K('foundation-models', r(15, -30, 16, 22, 'a', 2) + r(34, -24, 11, 16, 'b', 2)) + ci(54, -14, 6, 'g') +
+  r(15, 4, 20, 16, 'p', 2) + r(18, 9, 14, 3, 'a', 1) + K(BAD, ci(45, 13, 6.5, 'a') + ci(56, 14, 5, 'a')) + K('networking-optics', r(15, 33, 13, 15, 'a', 2) + r(31, 28, 13, 20, 'b', 2)) + pa('M48 48c-2 -10 0 -16 6 -20c4 6 6 12 4 20z', 'leaf') + r(10, 70, 54, 44, 'p', 3) + r(26, 76, 22, 4, 'n', 2) +
+  P('M80 -52H128', 'sm', 4) + P('M90 -52v18M106 -52v10M121 -52v16', 'sn', 2.6) + ci(90, -24, 12, 'n') + ci(90, -24, 8, 'd') + pa('M102 -42h8v26c-6 -3 -8 -9 -8 -15z', 'p') + pa('M116 -36h10v7a5 6 0 0 1 -10 0z', 'm') +
+  bot(150, 104, { s: 2.05, arm: 'out', legs: false }) + ci(136, -9, 11, 'p') + ci(164, -9, 11, 'p') + ci(150, -16, 14, 'p') + r(132, -6, 36, 18, 'p', 2) + r(132, 5, 36, 6, 'a', 1.5) +
+  r(186, -56, 50, 62, 'n', 3) + r(190, -52, 42, 54, 'p', 1.5) + times(3, (i) => tick(195, -39 + i * 17, 0.95, 'sa') + r(210, -43 + i * 17, 17, 4, 'b', 1)) +
+  r(76, 84, 180, 8, 'p', 2) + r(80, 92, 172, 28, 'a', 2) + times(3, (i) => r(86 + i * 56, 98, 48, 16, 'd', 2) + r(101 + i * 56, 103, 18, 3.6, 'p', 1.5)) +
+  r(86, 79, 38, 5, 'b', 1.5) + times(4, (i) => ci(93 + i * 7, 76, 3.6, i % 2 ? 'g' : 'leaf')) + r(194, 78, 56, 6, 'n', 2) + times(3, (i) => pa(`M${206 + i * 13} 78c-3 -5 0 -9 3 -13c1 4 5 6 3 13z`, 'g')) + r(202, 50, 44, 12, 'n', 4) + P('M204 55L196 55', 'sn', 5) + K('foundation-models', ci(216, 38, 5, 'a')) + ci(230, 30, 5, 'g') + K(BAD, ci(236, 43, 4, 'a')) +
+  G(290, 120, 1.9, person(0, 0, { top: 'd', skin: 3, hair: 1, arm: 'up', flip: true })) + bubble(252, -8, 62, 40, 'p', -1) + tick(271, 12, 2.1, 'sa');
+
+// 216: office manuals. Titles on the spine, one binder taken out and opened, its steps followed
+const binder = (x: number, c: string, label: string) =>
+  r(x, -30, 22.5, 92, c, 2.5) + r(x + 3, -23, 16.5, 40, 'p', 2) + T(x + 11.3, -7.5, 13, label[0]!) + T(x + 11.3, 9.5, 13, label[1]!) + ci(x + 11.3, 41, 5.4, 'n') + ci(x + 11.3, 41, 2.4, 'p');
+const manuals =
+  r(2, 62, 172, 8, 'p', 2) + r(6, 70, 164, 50, 'd', 2) + times(2, (i) => r(12 + i * 78, 76, 74, 38, 'a', 2) + r(i ? 96 : 73, 91, 6, 9, 'p', 2)) +
+  binder(6, 'a', '會議') + binder(30, 'b', '報價') + binder(54, 'd', '客服') + '<rect x="79.500" y="-28.500" width="19.500" height="89" rx="2.500" class="scan"/>' + binder(102, 'a', '出差') + binder(126, 'b', '盤點') + `<g transform="rotate(7 160 62)">${binder(148, 'd', '採購')}</g>` +
+  P('M89 -38C98 -76 190 -84 206 28', 'flow', 3.2) + pa('M199 24h14l-7 13z', 'g') +
+  bot(252, 108, { s: 2.15, legs: false }) + P('M231 60L214 70M273 60L290 70', 'limb', 6) +
+  pa('M196 44c18 -7 40 -6 56 3c16 -9 38 -10 56 -3v48h-112z', 'g') + pa('M201 47c16 -5 34 -4 49 4v38c-15 -7 -33 -8 -49 -4zM254 51c15 -8 33 -9 49 -4v38c-16 -4 -34 -3 -49 4z', 'p') +
+  times(3, (i) => ci(210, 56.5 + i * 10, 4.2, 'a') + r(218, 54.5 + i * 10, [25, 20, 23][i]!, 4, 'b', 1)) + r(261, 53, 35, 22, 'c', 1.5) + pa('M265 72v-7h5v7zM273 72v-13h5v13zM281 72v-10h5v10z', 'a') + r(261, 79, 28, 3.6, 'b', 1) +
+  r(180, 90, 140, 8, 'p', 2) + r(186, 98, 7, 22, 'n') + r(307, 98, 7, 22, 'n') + r(208, 104, 84, 16, 'c', 2) + r(238, 109, 24, 4, 'd', 2);
+
+// 217: the secretary that cannot tell the owner's word from a line hidden in a letter
+const hiddenLine =
+  pa('M8 52L70 12L132 52z', 'd') + r(8, 52, 124, 68, 'd', 3) +
+  r(20, -64, 100, 150, 'p', 3) + r(30, -53, 46, 7, 'a', 2) + times(2, (i) => r(30, -38 + i * 11, [78, 64][i]!, 5, 'b', 1.5)) + times(2, (i) => r(30, 28 + i * 11, [78, 52][i]!, 5, 'b', 1.5)) +
+  pa('M8 54L70 92L132 54V117a3 3 0 0 1 -3 3H11a3 3 0 0 1 -3 -3z', 'a') + pa('M10 119L58 84.500L70 92L82 84.500L130 119z', 'b') +
+  P('M92 22L114 46', 'sn', 8) + ci(74, 3, 28, 'n') + ci(74, 3, 23, 'c') + K(BAD, r(56, -6, 36, 7, 'a', 2) + r(56, 5, 26, 7, 'a', 2) + P('M100 -8C130 -34 160 -34 186 -6', 'sa', 4.5) + pa('M182 -14l14 17l-20 -4z', 'a')) +
+  bot(212, 120, { s: 2.1 }) + P('M286 -22C268 -40 250 -36 240 -10', 'sg', 4.5) + pa('M247 -12l-13 14l-1 -20z', 'g') +
+  r(186, 66, 52, 34, 'g', 3) + r(186, 61, 22, 10, 'g', 2) + r(192, 72, 40, 22, 'p', 1.5) + padlock(212, 77, 0.8, 'a') + ci(184, 93, 4.8, 'm') + ci(240, 93, 4.8, 'm') +
+  G(292, 120, 1.9, person(0, 0, { top: 'd', skin: 1, hair: 2, arm: 'up', flip: true })) + bubble(264, -28, 52, 34, 'p') + r(272, -20, 34, 5, 'g', 1.5) + r(272, -11, 22, 5, 'g', 1.5);
+
+// 218: parcels written by strangers go through a scanner before the robot may use them
+const parcel = (x: number, y: number, w: number, h: number, c: string, inner: string) => r(x, y - h, w, h, c, 2) + r(x + w / 2 - 3, y - h, 6, h, 'c') + r(x + w / 2 - 12, y - h * 0.5 - 11, 24, 22, 'p', 2) + G(x + w / 2, y - h * 0.5, 1, inner);
+const PLUG = P('M-4 -7v4M4 -7v4', 'sn', 2.4) + r(-6.5, -3, 13, 6, 'n', 1.5) + P('M0 3v5', 'sn', 2.4);
+const BOOK = pa('M-8 -6c3 -1.500 6 -1 8 1c2 -2 5 -2.500 8 -1v11c-3 -1.500 -6 -1 -8 1c-2 -2 -5 -2.500 -8 -1z', 'n') + P('M0 -5v11', 'sp', 1.2);
+const PIECE = pa('M-7 -4h4.500a2.800 2.800 0 1 1 5 0h4.500v4a2.800 2.800 0 1 1 0 5v3h-14z', 'n');
+const bug = (x: number, y: number, s: number) =>
+  G(x, y, s, P('M-6 -3l-6 -4M-7 1h-7M-6 5l-6 5M6 -3l6 -4M7 1h7M6 5l6 5M-2.500 -9l-3 -5M2.500 -9l3 -5', 'sa', 2) + '<ellipse cx="0" cy="2" rx="7" ry="9" class="a"/>' + ci(0, -8, 4, 'a') + P('M0 -5v15', 'sn', 1.6));
+const scanner =
+  bot(290, 118, { s: 1.85, arm: 'down' }) +
+  times(4, (i) => r(18 + i * 77, 98, 9, 22, 'm')) + r(0, 88, 320, 14, 'n', 7) + times(16, (i) => ci(10 + i * 20, 95, 3.4, 'm')) +
+  r(150, -2, 20, 14, 'm') + r(106, 8, 108, 80, 'a', 5) + r(106, 8, 108, 15, 'd', 4) + times(3, (i) => ci(116 + i * 9, 15.5, 2.8, ['g', 'p', 'p'][i]!)) + r(122, 32, 76, 56, 'night', 3) +
+  parcel(136, 88, 48, 40, 'b', PLUG) + times(6, (i) => r(124 + i * 12.2, 32, 10, 13, i % 2 ? 'm' : 'c', 1)) +
+  r(74, -70, 172, 70, 'n', 5) + r(79, -65, 162, 60, 'night', 2) + '<rect x="129" y="-59" width="62" height="48" rx="4" class="sm" style="stroke-width:2.400"/>' + K(BAD, bug(160, -36, 1.4)) + P('M85 -35H121M199 -35H235', 'scan', 2.6) +
+  parcel(4, 88, 42, 38, 'a', PIECE) + parcel(54, 88, 44, 48, 'd', BOOK) + parcel(220, 88, 40, 38, 'a', PIECE) + ci(240, 38, 10.5, 'g') + tick(234, 39, 1.15, 'sn');
+
+// 315: a hundred temps on one day: a register, a badge each, a guarded vault, a camera
+const badge = (x: number, y: number, s: number, hue: SegmentId) => K(hue, G(x, y, s, P('M-5 -9L0 0L5 -9', 'sa', 2) + r(-7, 0, 14, 17, 'p', 2) + r(-7, 0, 14, 5, 'a', 2) + ci(0, 9, 2.6, 'n') + r(-4, 13, 8, 1.8, 'm')));
+const staffing =
+  r(4, -64, 126, 66, 'n', 4) + times(8, (i) => {
+    const x = 9 + (i % 4) * 29.6, y = -59 + Math.floor(i / 4) * 29;
+    return i === 6 ? `<rect x="${x + 1}" y="${y + 1}" width="25" height="24" rx="2" class="scan"/>` : r(x, y, 27, 26, 'c', 2) + botHead(x + 13.5, y + 18, 1) + r(x + 5, y + 21, 17, 2.4, 'a', 1);
+  }) +
+  G(40, 118, 1.85, person(0, 0, { top: 'd', skin: 1, hair: 1, arm: 'out' })) + r(4, 84, 84, 7, 'p', 2) + r(8, 91, 76, 29, 'a', 2) + sheet(14, 78, 30, 6, 1) + badge(74, 62, 1.05, 'apps-agents') +
+  pa('M186 -40L98 58H206z', 'halo') + K('apps-agents', bot(110, 120, { s: 1.4 })) + K('cloud-neocloud', bot(150, 120, { s: 1.4 })) + K('ai-accelerators', bot(190, 120, { s: 1.4 })) + badge(150, 88, 0.95, 'cloud-neocloud') + badge(190, 88, 0.95, 'ai-accelerators') +
+  r(218, -20, 98, 140, 'd', 3) + r(224, -14, 86, 134, 'b', 2) + ci(267, 52, 36, 'n') + ci(267, 52, 30, 'm') + P('M267 32V72M247 52H287M253 38L281 66M281 38L253 66', 'sn', 4) + ci(267, 52, 8, 'g') + padlock(243, 98, 0.8) + padlock(291, 98, 0.8) +
+  P('M212 -58L240 -58M240 -64V-20', 'sn', 5) + `<g transform="rotate(-42 200 -52)">${r(186, -61, 34, 17, 'n', 3)}${r(179, -58, 9, 11, 'm', 1)}${ci(212, -52.500, 2.6, 'g')}</g>`;
+
 // ───────────── /learn/ title band: three levels of giant books, each resting on the one below ─────────────
 const tome = (x: number, y: number, w: number, hue: SegmentId, label = '') =>
   K(hue, r(x, y, w, 28, 'a', 4) + r(x + 9, y, 5, 28, 'd') + r(x + w - 24, y, 5, 28, 'd') + r(x + w - 12, y + 4, 12, 20, 'p', 1) + r(x + w - 12, y + 9, 12, 1.4, 'b') + r(x + w - 12, y + 14, 12, 1.4, 'b') + r(x + w - 12, y + 19, 12, 1.4, 'b') +
@@ -393,6 +469,7 @@ export const LEARN_ART: Record<string, LearnDrawing> = {
   'data-centers-101': { hue: 'datacenter-infra', svg: dc101 },
   'cloud-and-ai-business': { hue: 'servers-systems', svg: cloudBiz },
   'ai-apps-and-agents-101': { hue: 'apps-agents', svg: helpers },
+  'ai-tools-safety-101': { hue: 'cloud-neocloud', svg: newHelp },
   'tokens-and-embeddings': { hue: 'networking-optics', svg: tokens },
   'transformer-and-attention': { hue: 'foundation-models', svg: attention },
   'pretraining-to-chat': { hue: 'cloud-neocloud', svg: chat },
@@ -407,6 +484,10 @@ export const LEARN_ART: Record<string, LearnDrawing> = {
   'advanced-packaging-intro': { hue: 'semi-equipment-materials', svg: packaging },
   'memory-and-hbm': { hue: 'memory-storage', svg: memWall },
   'networking-for-ai': { hue: 'networking-optics', svg: netAi },
+  'agent-harness': { hue: 'semi-equipment-materials', svg: kitchen },
+  'agent-skills': { hue: 'foundation-models', svg: manuals },
+  'prompt-injection': { hue: 'eda-ip-design', svg: hiddenLine },
+  'agent-supply-chain': { hue: 'datacenter-infra', svg: scanner },
   'scaling-laws': { hue: 'foundation-models', svg: scaling },
   'post-training-deep': { hue: 'cloud-neocloud', svg: postTrain },
   'mixture-of-experts': { hue: 'eda-ip-design', svg: moe },
@@ -421,5 +502,6 @@ export const LEARN_ART: Record<string, LearnDrawing> = {
   'ai-capex-economics': { hue: 'servers-systems', svg: capex },
   'ai-safety-and-regulation': { hue: 'physical-ai', svg: safety },
   'physical-ai-deep': { hue: 'physical-ai', svg: bike },
+  'enterprise-agent-security': { hue: 'servers-systems', svg: staffing },
 };
 export const LEARN_VIEWBOX = '0 -70 320 192';

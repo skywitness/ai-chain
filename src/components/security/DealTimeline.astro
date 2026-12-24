@@ -1,0 +1,156 @@
+---
+/**
+ * 併購: selected deals in announcement order, one column per year. The area of a circle is the amount at the announcement;
+ * a dashed ring means the amount was not published.
+ */
+import SecCite from './SecCite.astro';
+import { CATEGORY_HUE } from './security-art';
+import { DEAL_STATUS_LABEL, type SecurityCategories, type SecurityDeals } from '../../lib/security-data';
+import { formatDate, formatMoney } from '../../lib/format';
+import { companyHref } from '../../lib/paths';
+
+interface Props {
+  data: SecurityDeals;
+  categories: SecurityCategories | undefined;
+}
+const { data, categories } = Astro.props;
+const deals = [...data.deals].sort((a, b) => a.announced.localeCompare(b.announced));
+const years = [...new Set(deals.map((d) => d.announced.slice(0, 4)))].map((y) => ({ y, list: deals.filter((d) => d.announced.startsWith(y)) }));
+const top = Math.max(1, ...deals.map((d) => d.usdBillion ?? 0));
+const jobs = new Map(categories?.categories.map((c) => [c.id, c.name]));
+// company names next to Latin letters get a space on that side of the verb
+const before = (d: (typeof deals)[number]) => (/[\w)]$/.test(d.buyer.name) ? ' ' : '');
+const after = (d: (typeof deals)[number]) => (/^\w/.test(d.target.name) ? ' ' : '');
+---
+
+<div class="deals">
+  {
+    years.map(({ y, list }) => (
+      <section>
+        <h4>
+          {y} 年宣布
+          <small>{list.length} 筆</small>
+        </h4>
+        <ol role="list">
+          {list.map((d) => (
+            <li style={`--room: var(--hue-${CATEGORY_HUE[d.category]})`}>
+              <span class="deals__dot" aria-hidden="true">
+                <i class:list={{ none: !d.usdBillion }} style={d.usdBillion ? `--d: ${Math.sqrt(d.usdBillion / top).toFixed(3)}` : undefined} />
+              </span>
+              <div>
+                <p class="deals__meta">
+                  <time datetime={d.announced}>{formatDate(d.announced)}</time>
+                  <span>{jobs.get(d.category)}</span>
+                  <span class="deals__state" data-state={d.status}>
+                    {DEAL_STATUS_LABEL[d.status]}
+                    {d.closed && `（${formatDate(d.closed, 'ym')}）`}
+                  </span>
+                </p>
+                <h5>
+                  {d.buyer.company ? <a href={companyHref(d.buyer.company)}>{d.buyer.name}</a> : d.buyer.name}
+                  {before(d)}<span class="deals__verb">{d.status === 'completed' ? '買下' : '將買下'}</span>{after(d)}
+                  {d.target.company ? <a href={companyHref(d.target.company)}>{d.target.name}</a> : d.target.name}
+                </h5>
+                <p class="deals__sum">{d.usdBillion ? formatMoney(d.usdBillion * 1000, 'USD', { unit: '億' }) : '金額未公布'}</p>
+                <p class="deals__why">
+                  {d.why}
+                  <SecCite k={d.src} />
+                </p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </section>
+    ))
+  }
+</div>
+
+<style>
+  @layer components {
+    .deals {
+      --max: 4rem;
+      display: grid;
+      gap: var(--space-6) var(--space-7);
+    }
+    .deals > section {
+      min-width: 0;
+    }
+    h4 {
+      margin-block-end: var(--space-3);
+    }
+    h4 small {
+      margin-inline-start: 0.4em;
+      font-size: var(--fs-s);
+      font-weight: var(--fw-regular);
+      color: var(--c-fg-muted);
+    }
+    ol {
+      margin: 0;
+    }
+    li {
+      display: grid;
+      grid-template-columns: var(--max) minmax(0, 1fr);
+      gap: var(--space-4);
+      margin: 0;
+      padding-block-end: var(--space-5);
+    }
+    .deals__dot {
+      display: grid;
+      place-items: center;
+      block-size: var(--max);
+    }
+    .deals__dot i {
+      inline-size: max(0.4rem, calc(var(--d) * var(--max)));
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: var(--room);
+    }
+    .deals__dot i.none {
+      inline-size: 1.4rem;
+      border: 2px dashed var(--room);
+      background: none;
+    }
+    .deals__meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 0.9em;
+      font-size: var(--fs-s);
+      color: var(--c-fg-muted);
+    }
+    .deals__state[data-state='pending'] {
+      font-weight: var(--fw-semibold);
+      color: var(--c-warn);
+    }
+    h5 {
+      font-size: var(--fs-m);
+      line-height: 1.6;
+    }
+    .deals__verb {
+      white-space: nowrap;
+    }
+    .deals__sum {
+      font-size: var(--fs-l);
+      font-weight: var(--fw-semibold);
+      line-height: 1.5;
+      font-variant-numeric: tabular-nums;
+    }
+    .deals__why {
+      font-size: var(--fs-s);
+      line-height: 1.75;
+    }
+    @media (max-width: 479px) {
+      .deals {
+        --max: 3rem;
+      }
+      li {
+        gap: var(--space-3);
+      }
+    }
+    @media (min-width: 860px) {
+      .deals {
+        --max: 5.5rem;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+  }
+</style>

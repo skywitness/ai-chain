@@ -1,0 +1,86 @@
+---
+/** Security incidents and flaws of a tool, newest first: what happened, what the maker did. */
+import type { AiTool } from '../../lib/tools-data';
+import { getTools } from './tools-view';
+import Cited from './Cited.astro';
+import Phrases from './Phrases.astro';
+
+interface Props {
+  tool: AiTool;
+}
+const { tool: t } = Astro.props;
+const rows = [...t.incidents].sort((a, b) => b.date.localeCompare(a.date));
+const others = getTools().filter((x) => x.incidents.length > 0).length;
+---
+
+{
+  rows.length > 0 ? (
+    <ol class="in" role="list">
+      {rows.map((r) => (
+        <li>
+          <h3>
+            <time datetime={r.date}>{r.date}</time>
+            <Phrases text={r.title} />
+          </h3>
+          <p>
+            <Cited text={r.detail} keys={[r.src]} />
+          </p>
+          {r.response && (
+            <p>
+              <b>官方怎麼處理：</b>
+              {r.response}
+            </p>
+          )}
+        </li>
+      ))}
+    </ol>
+  ) : (
+    <p class="in__none">
+      截至 {t.asOf}，本站沒有查到它專屬的公開事故或漏洞公告。這不代表沒有問題：產品可能還很新、沒有公開，或我們沒有查到。其他工具出過的事也值得一起看，本站有 {others} 個工具頁列出事故。
+    </p>
+  )
+}
+
+<style>
+  @layer components {
+    .in {
+      display: grid;
+      gap: var(--space-4);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .in li {
+      margin: 0;
+      padding: var(--space-5);
+      border-radius: var(--radius-m);
+      background: var(--c-bg-elev);
+    }
+    .in h3 {
+      margin: 0 0 var(--space-2);
+      font-size: 1.0625rem;
+      line-height: 1.6;
+    }
+    .in time {
+      display: block;
+      font-size: var(--fs-s);
+      font-weight: var(--fw-regular);
+      color: var(--c-fg-muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .in p,
+    .in__none {
+      margin: 0;
+      max-width: 50em;
+      line-height: 1.8;
+    }
+    .in p + p {
+      margin-block-start: var(--space-2);
+    }
+    @media (min-width: 60rem) {
+      .in {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+  }
+</style>

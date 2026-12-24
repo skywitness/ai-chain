@@ -13,7 +13,7 @@
 | 項目 | 位置 |
 |---|---|
 | 資料基準日（全站「今天」） | `src/lib/seo.ts` 的 `DATA_DATE`；`docs/CONTENT-GUIDE.md` 與 `docs/STYLE-zh-TW.md` 開頭的日期；workflow args 的 `asOf` |
-| 公司名冊（710 家） | `src/data/roster/<環節>.yaml` |
+| 公司名冊（730 家） | `src/data/roster/<環節>.yaml` |
 | 其他名冊 | `src/data/curriculum.yaml`（學習文章）、`models-index.yaml`、`trends-index.yaml`、`glossary-index/*.yaml`、`benchmarks.yaml` |
 | 內容 | `src/content/{companies,financials,models,trends,learn,segments,glossary,pages,sources}/` |
 | 資料規格 | `src/schemas/index.ts`；寫作規範在 `docs/CONTENT-GUIDE.md` 與 `docs/STYLE-zh-TW.md` |
@@ -27,6 +27,8 @@
 ---
 
 ## 1. 標準更新流程（任何類型都適用）
+
+> `DATA_DATE` 代表「全站完整查核」的日期，只在做完整更新時才往前移。局部更新（例如只更新大模型或新增專題）不要改它；頁尾的「最近更新」會自動取 `src/data/updates.yaml` 第一筆的日期。
 
 1. **決定新的資料基準日**，例如 `2027-01-31`。
 2. **更新基準日**：修改 `src/lib/seo.ts` 的 `DATA_DATE`，以及 `docs/CONTENT-GUIDE.md`、`docs/STYLE-zh-TW.md` 開頭提到基準日的地方。
@@ -217,6 +219,24 @@ node scripts/plan/make-update-args.mjs --type refresh --collection companies --a
 
 ---
 
+### 2.11 「AI 工具」與「資安」專題（`/tools/`、`/security/`）
+
+| 檔案 | 內容 |
+|---|---|
+| `src/data/tools/<id>.yaml` | 一個工具一個檔：價格、台灣能不能用、能碰什麼、哪些動作會先問、harness 零件、資安事件（格式 `src/schemas/tools.ts`） |
+| `src/data/open-source-projects.yaml` | `/tools/` 頁「更多開源專案」表格，每個專案一行，不另開頁面 |
+| `src/data/security/categories.yaml` | 資安產業的九種分工與收錄的公司 |
+| `src/data/security/market.yaml`、`deals.yaml` | 全球與台灣市場規模（各機構口徑不同，不可畫成同一條線）、併購 |
+| `src/data/security/incidents.yaml` | AI 工具與 Agent 的資安事件；`evidence` 要分清楚真實事件、研究示範與曝險 |
+
+- 工具變化很快，**建議每月檢查一次**：價格、方案、推出地區、是否改名或停止。查證後更新 `asOf` 與 `lastVerified`；查不到的欄位寫 `unconfirmed`，不要猜。
+- `released` 是首次公開的日期（含預覽版），`status` 是**現在**的狀態：`preview` 預覽、`beta` 測試版、`ga` 正式版、`maintenance` 維護模式（還能用，但不再開發或不保證修補）、`retired` 已停止。中間的轉換日期寫在 `statusNote`。
+- 開源工具：`openSource.stars` 用 GitHub API 讀取並更新 `starsAsOf`；授權要讀 LICENSE 原文，fair-code 或加了條件的授權 `osiApproved` 填 `false`。星數只代表熱門程度，不代表品質或安全。
+- 新增工具：複製一個現有檔案改寫，`order` 接在最後，頁面 `/tools/<id>/` 會自動產生。開發商在名冊中時填 `maker.company`，公司頁會自動列出這個工具。
+- 新增資安公司：先照 §2.4 加進名冊與公司頁，再加到 `categories.yaml` 的 `companies`。
+- 文章在學習路徑的「資安線」與「模型線」（`src/data/curriculum.yaml`），更新方式同 §2.5。資安內容只寫防護，不放可以直接拿去攻擊的字串或步驟。
+- 驗證：`npx tsx scripts/check-topics.ts`（可加檔案路徑檢查暫存檔）。
+
 ## 3. 給新 session 的指令範本（直接貼上）
 
 > 請讀 `CLAUDE.md` 與 `docs/UPDATING.md`，把網站的資料基準日更新為 2027-01-31，執行 §2.1 的每季財報更新（一線上市公司），完成後跑 `docs/QA.md` §5 的完整驗證並回報。
@@ -240,5 +260,5 @@ node scripts/plan/make-update-args.mjs --type refresh --collection companies --a
 - **暫存區**：所有內容變更都要先寫在 `research/staging/content/…`，通過驗證後再用 `mv` 搬進 `src/content/`，避免讓開發伺服器讀到壞檔。workflow 的 agent 已內建這條規則。
 - **WebSearch 額度很少**：每個 workflow 共用約 200 次搜尋。agent 主要使用 WebFetch 讀一手來源，例如 IR、SEC、MOPS、官方定價頁、Hugging Face、Wikipedia。
 - **測試殘檔**：不可在 `src/content` 或 `src/pages` 留下測試檔，例如 `zz-*`。
-- **用量**：大型更新（例如全部 710 家公司）會消耗大量用量。請分批進行；若接近用量上限，可調低 `limit`。中斷後重新產生參數即可接續。
+- **用量**：大型更新（例如全部 730 家公司）會消耗大量用量。請分批進行；若接近用量上限，可調低 `limit`。中斷後重新產生參數即可接續。
 - **暫停**：要暫停時，用 TaskStop 停止 workflow，並關閉 4300–4699 埠上 agent 自行啟動的 node 開發伺服器。

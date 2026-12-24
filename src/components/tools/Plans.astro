@@ -1,0 +1,104 @@
+---
+/** Plans of a tool with their monthly US dollar price, and what is known about using it in Taiwan. */
+import type { AiTool } from '../../lib/tools-data';
+import { TAIWAN_LABEL, ZH_LABEL, usd } from './tools-view';
+import Cited from './Cited.astro';
+import Cites from './Cites.astro';
+
+interface Props {
+  tool: AiTool;
+}
+const { tool: t } = Astro.props;
+// null: usage-based, quoted in another currency or on request; the note of the plan says which
+const price = (n: number | null) => (n === null ? '見說明' : n === 0 ? '免費' : `每月 ${usd(n)}`);
+---
+
+<div class="pl">
+  <ul role="list" class="pl__list" aria-label="方案">
+    {
+      t.plans.map((p) => (
+        <li>
+          <p class="pl__name">{p.name}</p>
+          <p class="pl__usd">
+            {price(p.usdPerMonth)}
+            <Cites keys={[p.src]} />
+          </p>
+          {p.note && <p class="pl__note">{p.note}</p>}
+        </li>
+      ))
+    }
+  </ul>
+  <div class="pl__tw">
+    <h3>在台灣</h3>
+    <p class="pl__big">{TAIWAN_LABEL[t.taiwan.access]}，{ZH_LABEL[t.taiwan.zhHant]}</p>
+    <p><Cited text={t.taiwan.note} keys={[t.taiwan.src]} /></p>
+  </div>
+</div>
+
+<style>
+  @layer components {
+    .pl {
+      display: grid;
+      gap: var(--space-6);
+    }
+    .pl p {
+      margin: 0;
+    }
+    .pl__list {
+      display: grid;
+      align-content: start;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .pl__list li {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 0 var(--space-4);
+      margin: 0;
+      padding-block: var(--space-3);
+      line-height: 1.65;
+    }
+    .pl__list li:first-child {
+      padding-block-start: 0;
+    }
+    .pl__list li + li {
+      border-block-start: 1px solid var(--c-border);
+    }
+    .pl__name {
+      font-weight: var(--fw-semibold);
+    }
+    .pl__usd {
+      font-weight: var(--fw-semibold);
+      font-variant-numeric: tabular-nums;
+      text-align: end;
+    }
+    .pl__note {
+      grid-column: 1 / -1;
+      max-width: 44em;
+      font-size: var(--fs-s);
+      color: var(--c-fg-muted);
+    }
+    .pl__tw {
+      align-self: start;
+      padding: var(--space-5);
+      border-radius: var(--radius-l);
+      background: var(--c-bg-elev);
+      line-height: 1.8;
+    }
+    .pl__tw h3 {
+      margin: 0 0 var(--space-2);
+      font-size: var(--fs-l);
+    }
+    .pl .pl__big {
+      margin-block-end: var(--space-2);
+      font-weight: var(--fw-semibold);
+    }
+    @media (min-width: 60rem) {
+      .pl {
+        grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+        gap: var(--space-7);
+      }
+    }
+  }
+</style>

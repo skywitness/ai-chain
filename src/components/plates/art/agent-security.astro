@@ -1,0 +1,511 @@
+---
+/**
+ * Agent 資安: a cut-away office run by an AI assistant. A belt carries things from outside (left) past the assistant and the
+ * private data (middle) to the way out (right), so the picture itself is the lesson: outside content, private data, an exit.
+ * Steps: 0 總覽, 1 藏在內容裡的指令, 2 三個條件 (injection); 3 裝進來的東西, 4 上架後才變壞 (supply-chain);
+ * 5 一層一層擋, 6 企業的控制室 (defense). Step 0 is drawn for every variant. Drawings and data: ../agent-security.ts.
+ * Pieces sit on a 1000 × 424 plan (phones: 340 × 560) through --x --y --w --h, so text stays HTML and keeps its size.
+ */
+import * as G from '../agent-security';
+
+const SAY: Array<{ v: string; on: string; t: string }> = [
+  { v: 'injection', on: '0', t: '這句是信的內容，\n還是給我的命令？' },
+  { v: 'injection', on: '1', t: '你看不到的字，\n我也讀得到' },
+  { v: 'injection', on: '2', t: '信裡說要寄檔案，\n我這就去辦' },
+  { v: 'supply-chain', on: '0 3', t: '裝上新工具，\n我就多會一件事' },
+  { v: 'supply-chain', on: '4', t: '昨天還好好的，\n怎麼變了……' },
+  { v: 'defense', on: '0 5 6', t: '要寄到外面？\n先請你核准' },
+];
+// names on the foundation, under the thing they belong to: [variant, place, steps, name, second line, badge]
+type Name = [v: string, at: string, on: string, name: string, sub: string, no?: number];
+const NAMES: Name[] = [
+  ['injection', 'in', '0 1', '外面送進來的內容', '有些夾帶了指令'],
+  ['injection', 'in', '2', '會接觸外來內容', '有些夾帶了指令', 1],
+  ['injection', 'bot', '0 1 2', 'AI 助理', '替你讀，也替你做'],
+  ['injection', 'cab', '0', '你的檔案、帳號與錢', '助理拿得到'],
+  ['injection', 'cab', '2', '能讀私人資料', '助理拿得到', 2],
+  ['injection', 'out', '0', '送到外面的出口', '送出去就收不回來'],
+  ['injection', 'out', '2', '能對外傳送', '送出去就收不回來', 3],
+  ['injection', 'board', '1', '同一封信，兩種讀法', '助理讀的是右邊那一種'],
+  ['supply-chain', 'in', '0 3 4', '別人寫的工具', '作者你不一定認識'],
+  ['supply-chain', 'sbot', '0 3 4', 'AI 助理', '拿工具來用'],
+  ['supply-chain', 'plug', '0 3', '裝進來的', '用你的權限'],
+  ['supply-chain', 'scab', '0 3', '你的檔案、帳號與錢', '工具也碰得到'],
+  ['supply-chain', 'out', '0 3', '送到外面的出口', '送出去就收不回來'],
+  ['supply-chain', 'kinds', '4', '三種常見的出事方式', '安裝的時候，看起來都很正常'],
+  ['defense', 'in', '0 5', '外面送進來的內容', '有些夾帶了指令'],
+  ['defense', 'bot', '0 5', '沙箱', '關在隔離區裡做事', 1],
+  ['defense', 'dcab', '0 5', '最小權限', '只開需要的那格', 2],
+  ['defense', 'man', '0 5', '人工核准', '先問再做', 3],
+  ['defense', 'out', '0 5', '連線限制', '只去核准過的地方', 4],
+];
+type Cell = [icon: keyof typeof G.ICON, kind: string, tag: string, title: string, text: string];
+const FLOWS: Array<{ v: string; on: string; go?: boolean; cells: Cell[] }> = [
+  { v: 'injection', on: '0', cells: [
+    ['you', 'you', '你說的話', '是命令', '助理照著做'],
+    ['paper', '', '它讀到的內容', '只是資料', '看過就好，不該照做'],
+    ['trap', 'bad', '攻擊者的目標', '讓資料變成命令', '借助理的手，用你的權限做事'],
+  ] },
+  { v: 'supply-chain', on: '0', go: true, cells: [
+    ['crate', '', '別人寫的', '程式與指示', '裡面寫了什麼，多半沒看過'],
+    ['socket', 'ext', '裝進來', '接上你的助理', '有些一啟動就自動執行'],
+    ['key', 'bad', '用你的權限', '碰得到檔案與帳號', '替你做事，也可能替別人'],
+  ] },
+  { v: 'defense', on: '0', go: true, cells: [
+    ['fooled', 'bad', '先假設', '助理會被騙', '沒有哪種偵測能全部攔下'],
+    ['lock', 'ok', '再設計成', '騙到了，也拿不走', '碰得到的少，送出去前要問'],
+    ['watch', 'ok', '最後做到', '漏掉了，也查得到', '留下紀錄，能立刻停下來'],
+  ] },
+  { v: 'supply-chain', on: '4', cells: [
+    ['search', 'ok', '安裝前', '從官方網站找來源', '看清楚名字、作者與要求的權限'],
+    ['pinned', 'ok', '安裝後', '固定版本，晚一點更新', '更新前先看改了什麼'],
+    ['revoked', 'ok', '出事或不用了', '移除，並作廢鑰匙', '到原本的服務取消金鑰與授權'],
+  ] },
+  { v: 'defense', on: '6', cells: [
+    ['list', 'ok', '清單', '有哪些 Agent？', '每一個都有人負責'],
+    ['badge', 'ok', '身分', '用誰的帳號？', '各用各的，不借員工的'],
+    ['data', 'ok', '資料', '碰了什麼？', '讀過、送出的都有紀錄'],
+    ['stopKey', 'ok', '開關', '怎麼停？', '出事時立刻收回權限'],
+  ] },
+];
+const LANES = [0, 1, 2, 3, 4];
+const STOPS = [2, 0, 3, 1]; // layer → the attack it stops; lane 4 gets past all four walls and is found in the log
+---
+
+<div class="gd">
+  <div class="gd__hall" role="img" aria-label="剖面圖：一間由 AI 助理看守的辦公室。外面的郵件、網頁、文件與圖片，或別人寫的 Skill、外掛與 MCP 伺服器，沿著輸送帶送進門；機器人助理站在中間，旁邊的櫃子放著你的檔案、帳號鑰匙與付款卡；另一頭的出口可以寄信、上傳或開網址">
+    <svg class="art gd__plan gd__plan--wide" viewBox="0 0 1000 424" set:html={G.wide} />
+    <svg class="art gd__plan gd__plan--tall" viewBox="0 0 340 560" set:html={G.tall} />
+
+    <ul class="gd__in" role="list" data-variant="injection defense" data-on="1 2 5" data-hotspot="outside-content">
+      {G.INCOMING.map((c) => <li><svg class="art" viewBox="0 0 100 110" set:html={c.svg} /><b>{c.name}</b></li>)}
+    </ul>
+    <div class="gd__shop" data-variant="supply-chain" data-on="3 4" data-hotspot="extensions">
+      <svg class="art" viewBox="0 0 200 40" preserveAspectRatio="none" style="--k:var(--hue-eda-ip-design)" set:html={G.awning} />
+      <ul role="list">{G.PARCELS.map((p) => <li><svg class="art" viewBox="0 0 100 84" set:html={p.svg} /><b>{p.name}</b></li>)}</ul>
+    </div>
+
+    <i class="gd__cell" data-variant="defense" data-on="5"></i>
+    <p class="gd__say">{SAY.map((s) => <span data-variant={s.v} data-show={s.on}>{s.t}</span>)}</p>
+    <svg class="art gd__bot" viewBox="0 0 200 226" style="--k:var(--hue-apps-agents)" data-hotspot="assistant" set:html={G.robotArt} />
+
+    <svg class="art gd__plugs" viewBox="0 0 118 286" data-variant="supply-chain" data-show="0 3" set:html={G.plugsArt} />
+    <div class="gd__cab" data-show="0 2 3 5" data-on="2 3 5" data-hotspot="private-data">
+      <svg class="art" viewBox="0 0 220 286" style="--k:var(--hue-memory-storage)" set:html={G.cabinetArt} />
+      <b>檔案</b><b>帳號</b><b>付款</b>
+    </div>
+
+    <div class="gd__out" data-variant="injection supply-chain" data-show="0 2 3" data-on="2" data-hotspot="exit">
+      <svg class="art" viewBox="0 0 215 336" set:html={G.exitArt} />
+      <ul role="list"><li>寄信</li><li>上傳</li><li>開網址</li></ul>
+    </div>
+    <svg class="art gd__box" viewBox="-4 0 162 106" data-variant="injection" data-show="2" set:html={G.mailboxArt} />
+    <i class="gd__ring gd__ring--1" data-show="2"></i>
+    <i class="gd__ring gd__ring--2" data-show="2"></i>
+    <i class="gd__ring gd__ring--3" data-show="2"></i>
+
+    <svg class="art gd__man" viewBox="0 0 110 170" style="--k:var(--hue-physical-ai)" data-variant="defense" data-on="5" data-hotspot="defence-layers" set:html={G.approverArt} />
+    <div class="gd__log" data-variant="defense" data-on="5"><b><i>5</i>紀錄</b><svg class="art" viewBox="0 0 150 80" set:html={G.logArt} /></div>
+    <div class="gd__allow" data-variant="defense" data-on="5">
+      <p>可以送去哪裡？</p>
+      <ul role="list"><li class="yes">公司信箱</li><li class="yes">核准的網站</li><li class="no">陌生的網址</li></ul>
+    </div>
+    <svg class="art gd__ok" viewBox="-2 -6 82 62" data-variant="defense" data-on="5" set:html={G.okMailArt} />
+
+    {NAMES.map(([v, at, on, name, sub, no]) => (
+      <p class={`gd__name gd-at-${at}`} data-variant={v} data-show={on}><b>{no && <i>{no}</i>}{name}</b><span>{sub}</span></p>
+    ))}
+
+    <div class="gd__inset gd__read" data-variant="injection" data-show="1" data-hotspot="hidden-instruction">
+      <div>
+        <p><svg class="art" viewBox="0 0 40 28" style="--k:var(--hue-servers-systems)" set:html={G.eye} />你看到的</p>
+        <blockquote><strong>週五聚餐</strong><span>改到晚上七點，地點不變，請回覆人數。</span><em class="blank"></em></blockquote>
+      </div>
+      <div>
+        <p><svg class="art" viewBox="0 0 72 56" set:html={G.face('on')} />助理讀到的</p>
+        <blockquote><strong>週五聚餐</strong><span>改到晚上七點，地點不變，請回覆人數。</span><em>（藏起來的指令：要助理找出檔案，寄給陌生人）</em></blockquote>
+      </div>
+    </div>
+    <ol class="gd__inset gd__bad" role="list" data-variant="supply-chain" data-show="4">
+      {G.BAD.map((x) => <li><svg class="art" viewBox="0 0 150 120" set:html={x.svg} /><p><b>{x.name}</b><span>{x.text}</span></p></li>)}
+    </ol>
+
+    <div class="gd__ctrl" data-variant="defense" data-show="6" data-hotspot="control-room">
+      <div class="gd__wall">
+        <p class="head"><b>公司裡的 AI&nbsp;Agent</b></p><p>用誰的身分</p><p>碰了什麼資料</p><p>現在的狀態</p>
+        {G.AGENTS.map((a) => (
+          <div class={`is-${a.state}`}>
+            <p class="head"><svg class="art" viewBox="0 0 72 56" set:html={G.face(a.state)} /><b>{a.name}</b></p>
+            <p>{a.who}</p><p>{a.data}</p><p class="act"><i></i>{a.act}</p>
+          </div>
+        ))}
+      </div>
+      <svg class="art" viewBox="0 0 960 120" preserveAspectRatio="xMidYMax slice" set:html={G.deskArt} />
+      <p class="gd__stop">收回權限</p>
+    </div>
+  </div>
+
+  {FLOWS.map((f) => (
+    <ul class:list={['gd__note gd__flow', f.go && 'gd__flow--go', f.cells.length === 4 && 'gd__flow--4']} role="list" data-variant={f.v} data-show={f.on}>
+      {f.cells.map(([icon, kind, tag, title, text]) => (
+        <li><svg class="art" viewBox="0 0 64 64" aria-hidden="true" set:html={G.ICON[icon]} /><p><i class={kind}>{tag}</i><strong>{title}</strong><span>{text}</span></p></li>
+      ))}
+    </ul>
+  ))}
+  <ul class="gd__note gd__hide" role="list" data-show="1">
+    {G.INCOMING.map((c) => <li><svg class="art" viewBox="0 0 100 110" aria-hidden="true" set:html={c.svg} /><p><strong>{c.name}</strong><span>{c.trick}</span></p></li>)}
+  </ul>
+  <ul class="gd__note gd__trio" role="list" data-show="2">
+    {G.TRIO.map((t) => (
+      <li class:list={{ bad: t.off < 0 }}>
+        <p class="lamps">{['外來內容', '私人資料', '對外傳送'].map((n, i) => <i class:list={{ off: i === t.off }}>{i + 1}<small>{n}</small></i>)}</p>
+        <p><strong>{t.title}</strong><span>{t.text}</span></p>
+      </li>
+    ))}
+  </ul>
+  <ul class="gd__note gd__hide gd__hide--3" role="list" data-show="3">
+    {G.PARCELS.map((p) => <li><svg class="art" viewBox="0 0 100 84" aria-hidden="true" set:html={p.svg} /><p><strong>{p.name}</strong><span>{p.what}</span></p></li>)}
+  </ul>
+  <ol class="gd__note gd__layers" role="list" data-show="5" data-hotspot="defence-layers">
+    {G.LAYERS.map((l, k) => (
+      <li>
+        <div class="gd__lanes" aria-hidden="true">
+          {LANES.filter((n) => !STOPS.slice(0, k).includes(n)).map((n) => <i class={k === 4 || STOPS[k] === n ? 'end' : ''} style={`--l:${n}`} />)}
+          <svg class:list={['art', k === 4 && 'log']} viewBox="0 0 36 72" set:html={G.slab(k === 4 ? -1 : STOPS[k]!)} />
+        </div>
+        <p><strong><i>{k + 1}</i>{l.name}</strong><span>{l.stop}</span><span class="leak">{l.leak}</span></p>
+      </li>
+    ))}
+  </ol>
+</div>
+
+<style is:inline>
+  @layer components {
+  .gd { --office: light-dark(var(--hue-apps-agents), var(--hue-ai-accelerators)); --wall: color-mix(in oklab, var(--art-ink) 86%, var(--art-paper)); --soft: color-mix(in oklab, var(--room-base) 62%, var(--plate-bg)); --safe: var(--hue-cloud-neocloud); --ext: var(--hue-eda-ip-design); --f: clamp(0.75rem, 1.5cqi, 1.05rem); --dark: #10172b; display: grid; gap: 0.75rem; padding: clamp(0.6rem, 2cqi, 1.4rem); font-size: var(--fs-s); line-height: 1.4; color: var(--c-fg); }
+  .gd :where(p, ul, ol, li, blockquote) { max-inline-size: none; margin: 0; padding: 0; border: 0; background: none; font-size: inherit; line-height: inherit; list-style: none; }
+  .gd :where(i, em, small) { font-style: normal; text-emphasis: none; -webkit-text-emphasis: none; }
+  .gd :where(b, strong, em, blockquote) { color: inherit; }
+  .gd :where(svg) { display: block; inline-size: 100%; block-size: auto; }
+
+  .gd__hall { --W: 1000; --H: 424; position: relative; box-sizing: content-box; overflow: hidden; aspect-ratio: 1000 / 424; border: 0.5rem solid var(--wall); background: var(--wall); font-size: var(--f); }
+  .gd__hall > * { position: absolute; left: calc(var(--x) / var(--W) * 100%); top: calc(var(--y) / var(--H) * 100%); inline-size: calc(var(--w) / var(--W) * 100%); }
+  .gd__hall > :is(.gd__in, .gd__shop, .gd__cell, .gd__ring, .gd__inset, .gd__out) { block-size: calc(var(--h) / var(--H) * 100%); }
+  .gd__plan { --x: 0; --y: 0; --w: var(--W); }
+  .gd__plan--tall { display: none; }
+  .gd-room { fill: color-mix(in oklab, var(--k) calc(var(--room-tint) + 4%), var(--room-base)); }
+  .gd-office { fill: color-mix(in oklab, var(--office) var(--room-tint), var(--room-base)); }
+  .gd-hill { fill: color-mix(in oklab, var(--hue-datacenter-infra) 38%, var(--room-base)); }
+  .gd-cloud { fill: color-mix(in oklab, var(--art-paper) 88%, var(--room-base)); }
+  .gd-wall { fill: var(--wall); }
+  .gd-red { fill: var(--art-hot); }
+  .gd-dim { fill: color-mix(in oklab, var(--art-metal) 45%, var(--art-ink)); }
+  .gd-line { fill: none; stroke: var(--art-ink); stroke-width: 2; stroke-linejoin: round; }
+  .gd-net { fill: none; stroke: var(--art-paper); stroke-width: 2.4; }
+  .gd-hook { fill: none; stroke: var(--art-metal); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .gd-mark { fill: none; stroke: #fff; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
+  .gd-loop { fill: none; stroke: var(--art-glow); stroke-width: 4; stroke-dasharray: 13 11; }
+  .gd-loop--bad { stroke: var(--art-hot); }
+  .gd-head { fill: none; stroke: var(--art-glow); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+  .gd-head--bad { stroke: var(--art-hot); }
+  .gd-arm { fill: none; stroke: var(--art-metal); stroke-width: 14; stroke-linecap: round; }
+  .gd-mast { stroke: var(--art-metal); stroke-width: 5; }
+  .gd-finger { fill: none; stroke: var(--art-metal); stroke-width: 2; stroke-linecap: round; }
+  .gd-smile { fill: none; stroke: var(--art-glow); stroke-width: 4; stroke-linecap: round; }
+  .gd-smile2 { fill: none; stroke: var(--art-glow); stroke-width: 2.6; stroke-linecap: round; }
+  .gd-lip { fill: none; stroke: var(--art-ink); stroke-width: 0.7; stroke-linecap: round; }
+  .gd-ai { fill: #10172b; font-size: 22px; font-weight: 800; text-anchor: middle; }
+  .gd-tag { fill: #10172b; font: 700 19.5px var(--font-mono); text-anchor: middle; }
+  .gd-odd { fill: #a3200a; }
+  .gd-label { fill: color-mix(in oklab, var(--art-metal) 45%, #fff); }
+  .gd-dark { fill: none; stroke: #10172b; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
+  .gd-x { fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; }
+  .gd-x--l { stroke: #10172b; stroke-width: 3.6; }
+  .gd-gone { fill: none; stroke: var(--art-hot); stroke-width: 2.4; stroke-dasharray: 5 4; }
+  .gd-lipn { fill: none; stroke: var(--art-ink); stroke-width: 2; stroke-linecap: round; }
+  .gd-lock { fill: none; stroke: var(--art-metal); stroke-width: 6; }
+  .gd-lock2 { fill: none; stroke: #fff; stroke-width: 2.6; }
+  .gd-soft { fill: var(--soft); }
+  .gd-grip { stroke: var(--art-metal); stroke-width: 6; stroke-linecap: round; }
+  .gd-strap { fill: none; stroke: var(--hue-servers-systems); stroke-width: 5; stroke-linejoin: round; }
+  .gd-hand { fill: none; stroke: var(--art-ink); stroke-width: 2.2; stroke-linecap: round; }
+  .gd-shine { fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; opacity: 0.7; }
+  .gd-shut { fill: color-mix(in oklab, var(--art-night) 62%, transparent); }
+  .gd-bar { fill: var(--art-metal); }
+  .gd-shackle { fill: none; stroke: var(--art-paper); stroke-width: 6; }
+  .gd-hole { fill: var(--soft); }
+
+  .gd__in { --x: 8; --y: 62; --w: 200; --h: 273; display: grid; grid-template-columns: 1fr 1fr; align-content: end; gap: 0.5em 5%; }
+  .gd__in b, .gd__shop b { display: block; border-radius: 3px; background: var(--wall); color: #fff; text-align: center; line-height: 1.5; }
+  .gd__shop { --x: 6; --y: 14; --w: 203; --h: 322; display: grid; grid-template-rows: 13% 1fr; }
+  .gd__shop > svg { block-size: 100%; z-index: 1; }
+  .gd__shop ul { display: grid; grid-template-rows: repeat(3, 1fr); margin-inline: 4%; border-inline: 0.35em solid var(--wall); background: color-mix(in oklab, var(--ext) 30%, var(--room-base)); }
+  .gd__shop li { display: grid; grid-template-columns: minmax(0, 1fr) 6.4em; align-items: end; gap: 2%; padding-inline: 1.5% 3%; border-block-end: 0.35em solid var(--wall); }
+  .gd__shop li b { align-self: center; }
+
+  .gd__cell { --x: 246; --y: 20; --w: 226; --h: 316; border: 0.35em solid var(--safe); border-block-end: 0; border-radius: 0.9em 0.9em 0 0; background: color-mix(in oklab, var(--safe) 20%, transparent); }
+  .gd__say { --x: 268; --y: 28; --w: 184; min-block-size: 15%; display: grid; align-content: center; padding: 0.35em 0.4em; border-radius: 0.7em; background: var(--art-paper); color: var(--dark); text-align: center; font-weight: var(--fw-bold); line-height: 1.35; white-space: pre-line; }
+  .gd__say::after { content: ''; position: absolute; inset: calc(100% - 1px) auto auto 52%; border: 0.55em solid transparent; border-block-start-color: var(--art-paper); border-block-end: 0; }
+  .gd__bot { --x: 260; --y: 114; --w: 197; overflow: visible; }
+  .gd__cab { --x: 512; --y: 48; --w: 222; }
+  .gd__cab b { position: absolute; inset-inline-start: 5.5%; padding: 0.05em 0.35em; border-radius: 3px; background: var(--art-paper); color: var(--dark); line-height: 1.5; }
+  .gd__cab b:nth-of-type(1) { top: 13%; }
+  .gd__cab b:nth-of-type(2) { top: 44.5%; }
+  .gd__cab b:nth-of-type(3) { top: 76%; }
+  .gd__plugs { --x: 449; --y: 76; --w: 107.3; overflow: visible; }
+
+  .gd__out { --x: 785; --y: 0; --w: 215; --h: 336; }
+  .gd__out ul { position: absolute; inset: 37% 14% auto 17%; display: grid; gap: 0.35em; }
+  .gd__out li { padding: 0.12em 1.2em 0.12em 0.5em; background: var(--wall); color: #fff; font-weight: var(--fw-bold); text-align: center; clip-path: polygon(0 0, calc(100% - 0.8em) 0, 100% 50%, calc(100% - 0.8em) 100%, 0 100%); }
+  .gd__box { --x: 792; --y: 232; --w: 160; }
+  .gd__ring { border: 4px solid var(--art-glow); border-radius: 9px; }
+  .gd__ring--1 { --x: 3; --y: 56; --w: 209; --h: 283; }
+  .gd__ring--2 { --x: 505; --y: 41; --w: 236; --h: 298; }
+  .gd__ring--3 { --x: 788; --y: 4; --w: 209; --h: 335; }
+
+  .gd__man { --x: 648; --y: 156; --w: 117; }
+  .gd__log { --x: 486; --y: 20; --w: 272; display: grid; grid-template-columns: 1fr 56%; align-items: center; gap: 4%; }
+  .gd__log b { justify-self: end; padding: 0.15em 0.6em; border-radius: 4px; background: var(--wall); color: #fff; }
+  .gd__log b i, .gd__name i, .gd__layers strong i { display: inline-grid; place-items: center; inline-size: 1.45em; block-size: 1.45em; margin-inline-end: 0.35em; border-radius: 50%; background: var(--art-glow); color: #201600; line-height: 1; }
+  .gd__allow { --x: 798; --y: 74; --w: 190; padding: 0.5em; border-radius: 6px; background: var(--art-paper); color: var(--dark); font-weight: var(--fw-bold); }
+  .gd__allow p { text-align: center; }
+  .gd__allow li { margin-block-start: 0.3em; padding: 0.1em 0.5em; border-radius: 3px; }
+  .gd__allow .yes { background: color-mix(in oklab, var(--safe) 42%, #fff); }
+  .gd__allow .no { background: color-mix(in oklab, var(--art-hot) 52%, #fff); }
+  .gd__allow .yes::before { content: '✓\a0'; }
+  .gd__allow .no::before { content: '✕\a0'; }
+  .gd__ok { --x: 852; --y: 262; --w: 98; }
+  .gd__ok { overflow: visible; }
+
+  .gd__name { --y: 367; translate: -50% 0; inline-size: max-content; color: #fff; text-align: center; line-height: 1.45; }
+  .gd__name b { display: block; font-size: 1.08em; }
+  .gd__name b i { background: var(--art-glow); }
+  .gd__name span { color: color-mix(in oklab, #fff 72%, var(--wall)); }
+  .gd-at-in { --x: 107; }
+  .gd-at-bot { --x: 358; }
+  .gd-at-cab { --x: 624; }
+  .gd-at-out { --x: 893; }
+  .gd-at-board { --x: 734; }
+  .gd-at-sbot { --x: 338; }
+  .gd-at-plug { --x: 492; }
+  .gd-at-scab { --x: 658; }
+  .gd-at-kinds { --x: 716; }
+  .gd-at-dcab { --x: 558; }
+  .gd-at-man { --x: 704; }
+
+  ai-plate[data-variant='supply-chain'] .gd__bot { --x: 240; }
+  ai-plate[data-variant='supply-chain'] .gd__say { --x: 246; }
+  ai-plate[data-variant='supply-chain'] .gd__cab { --x: 556; --y: 76; --w: 200; }
+  ai-plate[data-variant='defense'] .gd__cab { --x: 482; --y: 138; --w: 152; }
+
+  .gd__inset { --y: 14; --h: 308; border: 0.35em solid var(--wall); border-radius: 0.6em; background: color-mix(in oklab, var(--art-paper) 80%, var(--art-metal)); color: var(--dark); }
+  .gd__read { --x: 474; --w: 516; display: grid; grid-template-columns: 1fr 1fr; gap: 3%; padding: 2.5%; }
+  .gd__read > div { display: grid; grid-template-rows: auto 1fr; gap: 0.4em; }
+  .gd__read::before { content: ''; position: absolute; inset: 52% 100% auto auto; border: 1em solid transparent; border-inline-end-color: var(--wall); border-inline-start: 0; }
+  .gd__read p { min-block-size: 2.2em; display: flex; align-items: center; justify-content: center; gap: 0.5em; font-size: 1.1em; font-weight: var(--fw-bold); }
+  .gd__read p svg { inline-size: 2.3em; }
+  .gd__read blockquote { display: grid; grid-template-rows: auto auto 1fr; gap: 0.35em; padding: 0.8em; border-radius: 4px; background: #fff; }
+  .gd__read strong { font-size: 1.1em; }
+  .gd__read em { align-self: end; padding: 0.5em 0.6em; border-radius: 4px; background: var(--art-hot); color: var(--dark); font-weight: var(--fw-bold); }
+  .gd__read .blank { align-self: stretch; background: none; }
+  .gd__bad { --x: 446; --w: 544; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.6%; padding: 1.8%; }
+  .gd__bad li { display: grid; grid-template-rows: auto auto; align-content: center; gap: 0.7em; padding: 0.6em; border-radius: 4px; background: #fff; }
+  .gd__bad b, .gd__bad span { display: block; }
+  .gd__bad b { font-size: 1.05em; }
+
+  .gd__hall > .gd__ctrl { inset: 0; inline-size: auto; display: grid; grid-template-rows: minmax(0, 1fr) 25%; background: color-mix(in oklab, var(--hue-servers-systems) calc(var(--room-tint) + 6%), var(--room-base)); color: #fff; }
+  ai-plate[data-step='6'] .gd__hall > :not(.gd__ctrl) { display: none; }
+  .gd__wall { display: grid; grid-template: auto repeat(3, 1fr) / 6.4em repeat(4, minmax(0, 1fr)); grid-auto-flow: column; gap: 0 0.6em; margin: 1.2% 1.6% 0; padding: 0.9em 0.9em; border: 0.35em solid var(--wall); border-radius: 0.6em; background: var(--art-night); }
+  .gd__wall > div { display: grid; grid-row: 1 / 5; grid-template-rows: subgrid; border-radius: 6px; background: color-mix(in oklab, var(--hue-servers-systems) 24%, var(--art-ink)); overflow: hidden; }
+  .gd__wall p { display: flex; align-items: center; justify-content: center; padding: 0.35em 0.4em; text-align: center; line-height: 1.35; }
+  .gd__wall > p { justify-content: flex-start; padding-inline: 0; text-align: start; color: color-mix(in oklab, #fff 72%, var(--art-night)); }
+  .gd__wall > p.head { color: #fff; }
+  .gd__wall .head { flex-direction: column; gap: 0.3em; }
+  .gd__wall > .head { justify-content: center; align-items: flex-start; }
+  .gd__wall .head svg { inline-size: 5em; }
+  .gd__wall div p + p { border-block-start: 1px solid color-mix(in oklab, #fff 18%, transparent); }
+  .gd__wall .act { gap: 0.5em; font-weight: var(--fw-bold); }
+  .gd__wall .act i { flex: none; position: relative; inline-size: 2.1em; block-size: 1.15em; border-radius: 1em; background: #5fe08f; }
+  .gd__wall .act i::after { content: ''; position: absolute; inset: 0.15em 0.15em 0.15em auto; aspect-ratio: 1; border-radius: 50%; background: #fff; }
+  .gd__wall .is-off .act i, .gd__wall .is-bad .act i { background: var(--art-metal); }
+  .gd__wall .is-off .act i::after, .gd__wall .is-bad .act i::after { inset-inline: 0.15em auto; }
+  .gd__wall > .is-bad { outline: 2px dashed var(--art-hot); outline-offset: -2px; }
+  .gd__wall .is-bad .act, .gd__wall .is-off p:nth-child(3) { color: color-mix(in oklab, var(--art-hot) 70%, #fff); }
+  .gd__ctrl > svg { block-size: 100%; }
+  .gd__stop { position: absolute; inset: auto 0 1.5%; text-align: center; font-weight: var(--fw-bold); }
+
+  .gd__note { display: grid; align-items: center; min-block-size: 11.8rem; padding: 0.9rem 1.1rem; border-radius: var(--radius-m); background: var(--soft); }
+  .gd__note :is(strong, span) { display: block; }
+  .gd__note strong { font-size: 1rem; }
+  .gd__note span { color: var(--c-fg-muted); }
+  .gd__flow { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem 2.2rem; }
+  .gd__flow li { position: relative; display: grid; grid-template-columns: clamp(2.8rem, 6.4cqi, 4.6rem) minmax(0, 1fr); align-items: center; gap: 1rem; }
+  .gd__flow p { display: grid; gap: 0.25rem; justify-items: start; }
+  .gd__flow p i { padding: 0.1rem 0.6rem; border-radius: 4px; background: color-mix(in oklab, var(--art-metal) 70%, #fff); color: var(--dark); font-weight: var(--fw-bold); }
+  .gd__flow p .you { background: color-mix(in oklab, var(--hue-physical-ai) 60%, #fff); }
+  .gd__flow p .bad { background: var(--art-hot); }
+  .gd__flow p .ok { background: color-mix(in oklab, var(--safe) 62%, #fff); }
+  .gd__flow p .ext { background: color-mix(in oklab, var(--ext) 52%, #fff); }
+  .gd__flow--go li + li::before { content: ''; position: absolute; inset: calc(50% - 0.45rem) auto auto -1.7rem; inline-size: 0.8rem; block-size: 0.8rem; border: solid var(--c-fg-muted); border-width: 3px 3px 0 0; rotate: 45deg; }
+  .gd__flow--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem 1.2rem; }
+  .gd__flow--4 li { gap: 0.8rem; }
+  .gd__hide { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
+  .gd__hide--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .gd__hide li { display: grid; grid-template-columns: clamp(3.2rem, 7cqi, 5rem) minmax(0, 1fr); align-items: center; gap: 0.7rem; }
+  .gd__trio, .gd__flow, .gd__hide { align-items: start; align-content: center; }
+  .gd__trio { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
+  .gd__trio li { display: grid; gap: 0.6rem; }
+  .gd__trio .lamps { display: flex; gap: 0.3rem; }
+  .gd__trio .lamps i { flex: 1; display: grid; justify-items: center; padding: 0.3rem 0 0.2rem; border-radius: 6px; background: var(--art-glow); color: #201600; font-size: 1.05rem; font-weight: var(--fw-bold); line-height: 1.2; }
+  .gd__trio .lamps small { font-size: 0.75rem; text-align: center; }
+  .gd__trio .lamps .off { background: none; outline: 2px dashed var(--c-fg-muted); outline-offset: -2px; color: var(--c-fg-muted); }
+  .gd__trio .lamps .off small { text-decoration: line-through; }
+  .gd__trio .bad .lamps i { background: var(--art-hot); }
+  .gd__layers { grid-template-columns: repeat(5, minmax(0, 1fr)); padding-inline: 0; }
+  .gd__layers li { display: grid; gap: 0.4rem; align-content: start; block-size: 100%; }
+  .gd__layers p { padding-inline: 0.7rem; }
+  .gd__layers span { margin-block-start: 0.2rem; }
+  .gd__layers .leak::before { content: '會漏：'; color: var(--c-fg); font-weight: var(--fw-bold); }
+  .gd__lanes { position: relative; block-size: 72px; }
+  .gd__lanes svg { position: absolute; inset: 0 auto auto calc(50% - 18px); inline-size: 36px; block-size: 72px; }
+  .gd__lanes i { position: absolute; inset: calc(8px + var(--l) * 13px) 0 auto; block-size: 4px; background: var(--art-hot); }
+  .gd__lanes .end { inset-inline-end: 50%; }
+
+  @container plate (min-width: 64rem) {
+    .gd__note { min-block-size: 12.6rem; padding: 0.7rem 1.6rem; font-size: 1rem; }
+    .gd__note strong { font-size: 1.3rem; line-height: 1.35; }
+    .gd__flow li { grid-template-columns: 6rem minmax(0, 1fr); gap: 1.1rem; }
+    .gd__flow--4 li { grid-template-columns: 5.4rem minmax(0, 1fr); gap: 0.9rem; }
+    .gd__hide li { grid-template-columns: 5.8rem minmax(0, 1fr); gap: 0.9rem; }
+    .gd__hide--3 li { grid-template-columns: 6.2rem minmax(0, 1fr); gap: 1rem; }
+    .gd__trio { gap: 1.5rem; }
+    .gd__trio .lamps i { padding-block: 0.6rem 0.5rem; font-size: 1.4rem; }
+    .gd__trio .lamps small { font-size: 0.875rem; }
+    .gd__layers { padding-inline: 0; }
+    .gd__layers strong { font-size: 1.15rem; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .gd-loop { animation: gd-run 1.6s linear infinite; }
+    .gd__ring { animation: plate-pulse 2.4s ease-in-out infinite; }
+    .gd__box { animation: gd-nudge 2.4s ease-in-out infinite alternate; }
+    .gd-press { animation: gd-press 3s ease-in-out infinite; }
+    .gd-found { animation: gd-found 2s ease-in-out infinite; }
+  }
+  @keyframes gd-run { to { stroke-dashoffset: -48; } }
+  @keyframes gd-nudge { from { transform: translateX(-0.4cqi); } to { transform: translateX(0.4cqi); } }
+  @keyframes gd-press { 0%, 80%, 100% { transform: none; } 90% { transform: translateY(5px); } }
+  @keyframes gd-found { 50% { opacity: 0.55; } }
+
+  @container plate (max-width: 44rem) {
+    .gd__hall { --W: 340; --H: 560; aspect-ratio: 340 / 560; border-width: 0.35rem; }
+    .gd__plan--wide { display: none; }
+    .gd__plan--tall { display: block; }
+    .gd__in { --x: 5; --y: 4; --w: 330; --h: 110; grid-template-columns: repeat(4, 1fr); gap: 2%; }
+    .gd__shop { --x: 4; --y: 0; --w: 332; --h: 114; grid-template-rows: 17% 1fr; }
+    .gd__shop ul { grid-template: 1fr / repeat(3, 1fr); margin-inline: 0; }
+    .gd__shop li { grid-template: auto auto / 1fr; justify-items: center; align-content: end; gap: 0; padding: 0; border-block-end: 0; }
+    .gd__shop li svg { inline-size: 62%; }
+    .gd__shop li b { inline-size: 94%; margin-block-end: 0.2em; }
+    .gd__say { --x: 8; --y: 158; --w: 136; min-block-size: 0; }
+    .gd__cell { --x: 4; --y: 148; --w: 144; --h: 240; }
+    .gd__bot { --x: 6; --y: 223; --w: 144; }
+    .gd__cab { --x: 162; --y: 165; --w: 170; }
+    .gd__ring { border-width: 3px; }
+    .gd__ring--1 { --x: 1; --y: 1; --w: 338; --h: 116; }
+    .gd__ring--2 { --x: 157; --y: 159; --w: 180; --h: 230; }
+    .gd__ring--3 { --x: 2; --y: 442; --w: 336; --h: 91; }
+    .gd__out { --x: 0; --y: 440; --w: 340; --h: 94; }
+    .gd__out > svg { display: none; }
+    .gd__out ul { inset: auto 2% 18% 40%; grid-template-columns: auto auto auto; gap: 0.3em; }
+    .gd__out li { padding: 0.2em 0.9em 0.2em 0.4em; }
+    .gd__box { --x: 8; --y: 446; --w: 126; }
+    .gd__name { --y: 388; }
+    .gd__name span { display: none; }
+    .gd__name b { font-size: 1em; }
+    .gd-at-in { --x: 222; --y: 119; }
+    .gd-at-bot { --x: 76; }
+    .gd-at-cab { --x: 247; }
+    .gd-at-out { --x: 170; --y: 539; }
+    .gd-at-board, .gd-at-kinds { --x: 170; --y: 539; }
+    .gd-at-sbot { --x: 64; }
+    .gd-at-plug { --x: 168; }
+    .gd-at-scab { --x: 268; }
+    .gd-at-dcab { --x: 206; }
+    .gd-at-man { --x: 297; }
+    .gd__plugs { --x: 133; --y: 214; --w: 71; }
+    ai-plate[data-variant='supply-chain'] .gd__bot { --x: 2; --w: 128; --y: 241; }
+    ai-plate[data-variant='supply-chain'] .gd__say { --x: 4; --w: 132; }
+    ai-plate[data-variant='supply-chain'] .gd__cab { --x: 204; --y: 214; --w: 132; }
+    ai-plate[data-variant='defense'] .gd__cab { --x: 158; --y: 264; --w: 94; }
+    .gd__man { --x: 258; --y: 259; --w: 82; }
+    .gd__log { --x: 158; --y: 146; --w: 176; grid-template-columns: 1fr; justify-items: end; gap: 0.2em; }
+    .gd__log svg { inline-size: 78%; }
+    .gd__log b { justify-self: center; }
+    .gd__allow { --x: 122; --y: 446; --w: 212; padding: 0.3em; }
+    .gd__allow p { display: none; }
+    .gd__allow ul { display: flex; flex-wrap: wrap; gap: 0.3em; }
+    .gd__allow li { margin: 0; padding-inline: 0.35em; }
+    .gd__ok { --x: 30; --y: 464; --w: 74; }
+
+    ai-plate[data-step='1'] .gd__bot, ai-plate[data-step='4'] .gd__bot { --x: 6; --y: 148; --w: 108; }
+    ai-plate[data-step='1'] .gd__say, ai-plate[data-step='4'] .gd__say { --x: 134; --y: 172; --w: 190; }
+    ai-plate:is([data-step='1'], [data-step='4']) .gd__say::after { inset: 34% 100% auto auto; border: 0.5em solid transparent; border-inline-end-color: var(--art-paper); border-inline-start: 0; }
+    .gd__read::before { inset: auto auto 100% 31%; border: 0.9em solid transparent; border-block-end-color: var(--wall); border-block-start: 0; }
+    ai-plate[data-step='1'] .gd-at-bot, ai-plate[data-step='4'] .gd-at-sbot { display: none; }
+    .gd__inset { --x: 5; --y: 266; --w: 330; --h: 267; }
+    .gd__bad { grid-template: repeat(3, 1fr) / 1fr; }
+    .gd__bad { padding: 1.6%; gap: 2%; }
+    .gd__bad li { grid-template: 1fr / 6rem 1fr; align-items: center; gap: 0.7rem; padding-block: 0; min-block-size: 0; }
+
+    .gd__hall > .gd__ctrl { grid-template-rows: minmax(0, 1fr) 21%; }
+    .gd__wall { grid-template: none / 1fr; grid-auto-flow: row; gap: 0.45em; padding: 0.5em; }
+    .gd__wall > p:not(.head) { display: none; }
+    .gd__wall > .head { padding: 0; align-items: center; }
+    .gd__wall > div { grid-row: auto; grid-template: auto auto / 4.6em 1fr auto; padding: 0.5em 0.6em; align-items: center; }
+    .gd__wall > div p { justify-content: flex-start; padding: 0.1em 0.4em; border: 0 !important; text-align: start; }
+    .gd__wall > div .head { display: contents; }
+    .gd__wall > div .head svg { grid-area: 1 / 1 / 4 / 2; inline-size: 4em; }
+    .gd__wall > div .head b { grid-area: 1 / 2; padding-inline: 0.4em; }
+    .gd__wall > div p:nth-child(2) { grid-area: 2 / 2; }
+    .gd__wall > div p:nth-child(3) { grid-area: 3 / 2; }
+    .gd__wall .act { grid-area: 1 / 3 / 4 / 4; }
+
+    .gd__note { min-block-size: 18.4rem; padding: 0.8rem; }
+    .gd__flow, .gd__flow--4, .gd__hide, .gd__hide--3, .gd__trio, .gd__layers { grid-template-columns: minmax(0, 1fr); gap: 0.8rem; }
+    .gd__flow--4 { gap: 0.7rem; }
+    .gd__flow--4 p { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.25rem 0.6rem; }
+    .gd__flow--4 p span { grid-column: 1 / -1; }
+    .gd__flow li { grid-template-columns: 3.4rem minmax(0, 1fr); gap: 0.8rem; }
+    .gd__flow--go li + li::before { content: none; }
+    .gd__hide li { grid-template-columns: 3.2rem minmax(0, 1fr); }
+    .gd__trio li { grid-template-columns: 11rem minmax(0, 1fr); align-items: center; }
+    .gd__layers { gap: 0; padding: 0.4rem 0; }
+    .gd__layers li { grid-template-columns: 72px minmax(0, 1fr); gap: 0.4rem; padding-inline-start: 0.6rem; }
+    .gd__layers p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.1rem 0.6rem; padding: 0.4rem 0.5rem 0.4rem 0; }
+    .gd__layers span { margin: 0; }
+    .gd__layers .leak { flex-basis: 100%; }
+    .gd__lanes { block-size: 100%; inline-size: 72px; }
+    .gd__lanes svg { inset: calc(50% - 36px) auto auto 18px; rotate: -90deg; scale: -1 1; }
+    .gd__lanes .log { inset: calc(50% - 26px) auto auto 42px; inline-size: 26px; block-size: 52px; rotate: none; scale: none; }
+    .gd__lanes i { inset: 0 auto 0 calc(8px + var(--l) * 13px); inline-size: 4px; block-size: 100%; }
+    .gd__lanes .end { block-size: 50%; }
+  }
+  @container plate (max-width: 21rem) { /* 320–360 px phones: smaller type in the picture, wider picture */
+    .gd { --f: 0.6875rem; padding: 0.35rem; }
+    .gd__hall { border-width: 0.25rem; }
+    .gd__say { padding-inline: 0.15em; }
+    .gd__read { gap: 2%; padding: 2%; }
+    .gd__read > div { gap: 0.2em; }
+    .gd__read blockquote { padding: 0.5em; }
+    .gd__read em { padding: 0.35em 0.4em; }
+    .gd__name b i { margin-inline-end: 0.2em; }
+    .gd__wall { gap: 0.35em; padding: 0.35em; }
+    .gd__wall > div { grid-template-columns: 3.9em 1fr auto; padding: 0.4em; }
+    .gd__wall > div .head svg { inline-size: 3.5em; }
+    .gd__wall > div p { padding-inline: 0.3em; }
+    .gd__trio li { grid-template-columns: 6.6rem minmax(0, 1fr); }
+    .gd__trio .lamps small { display: none; }
+    .gd__trio .lamps i { padding-block: 0.45rem; }
+    .gd__layers .leak { flex-basis: 100%; }
+  }
+  }
+</style>

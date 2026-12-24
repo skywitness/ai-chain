@@ -1,0 +1,132 @@
+---
+/**
+ * The four articles as a staircase from 入門 to 深入; each step guards something larger: your account, what the AI reads, what
+ * you install, the whole company. Titles, levels and minutes come from the curriculum and the articles themselves.
+ */
+import Cover from '../learn/Cover.astro';
+import Phrases from '../tools/Phrases.astro';
+import { getCurriculumArticle, levelMeta, safeEntry } from '../../lib/collections';
+import { learnHref } from '../../lib/paths';
+
+const STOPS = [
+  { slug: 'ai-tools-safety-101', scope: '你自己的帳號與資料' },
+  { slug: 'prompt-injection', scope: 'AI 讀到的內容' },
+  { slug: 'agent-supply-chain', scope: '裝進來的工具' },
+  { slug: 'enterprise-agent-security', scope: '整間公司的 Agent' },
+];
+const stops = (
+  await Promise.all(
+    STOPS.map(async (s) => {
+      const a = getCurriculumArticle(s.slug);
+      if (!a) return undefined;
+      const d = (await safeEntry('learn', s.slug))?.data as { estimatedMinutes?: number; keyTakeaways?: string[] } | undefined;
+      return { ...s, title: a.title, level: levelMeta(a.level).label, minutes: d?.estimatedMinutes, point: d?.keyTakeaways?.[0] };
+    }),
+  )
+).filter((s) => s !== undefined);
+---
+
+<ol class="route" role="list">
+  {
+    stops.map((s, i) => (
+      <li style={`--i: ${i}`}>
+        <Cover slug={s.slug} />
+        <p class="route__scope">
+          <b>{i + 1}</b>
+          {s.scope}
+        </p>
+        <h3>
+          <a href={learnHref(s.slug)}><Phrases text={s.title} /></a>
+        </h3>
+        {s.point && <p class="route__point">{s.point}</p>}
+        <p class="route__meta">
+          {s.level}
+          {s.minutes && `，約 ${s.minutes} 分鐘`}
+        </p>
+      </li>
+    ))
+  }
+</ol>
+
+<style>
+  @layer components {
+    .route {
+      display: grid;
+      gap: var(--space-6) var(--space-5);
+      margin: 0;
+    }
+    li {
+      position: relative;
+      display: grid;
+      grid-template-columns: clamp(6rem, 32%, 10rem) minmax(0, 1fr);
+      align-content: start;
+      gap: 0 var(--space-4);
+      margin: 0;
+    }
+    li > :global(.cover) {
+      grid-row: span 4;
+      align-self: start;
+    }
+    .route__scope {
+      display: flex;
+      align-items: baseline;
+      gap: 0.5em;
+      font-size: var(--fs-s);
+      color: var(--c-fg-muted);
+    }
+    .route__scope b {
+      font-size: var(--fs-xl);
+      line-height: 1.2;
+      color: var(--c-fg);
+      font-variant-numeric: tabular-nums;
+    }
+    h3 {
+      font-size: var(--fs-l);
+      line-height: 1.45;
+    }
+    h3 a {
+      color: var(--c-fg);
+      text-decoration: none;
+    }
+    /* the whole step is the link */
+    h3 a::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+    }
+    li:hover h3 a {
+      text-decoration: underline;
+      text-decoration-thickness: 2px;
+    }
+    .route__point {
+      margin-block-start: var(--space-2);
+      font-size: var(--fs-s);
+      line-height: 1.75;
+    }
+    .route__meta {
+      margin-block-start: var(--space-2);
+      font-size: var(--fs-s);
+      color: var(--c-fg-muted);
+    }
+    @media (min-width: 640px) {
+      .route {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      li {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      li > :global(.cover) {
+        grid-row: auto;
+        margin-block-end: var(--space-3);
+      }
+    }
+    @media (min-width: 1000px) {
+      .route {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+      li {
+        margin-block-start: calc(var(--i) * var(--space-6));
+      }
+    }
+  }
+</style>

@@ -184,6 +184,59 @@ const memHdd =
   r(16, 28, 128, 92, 'n', 5) + r(21, 33, 118, 82, 'm', 3) + ci(72, 74, 37, 'p') + ci(72, 74, 33, 'c') + ci(72, 74, 25, 'b') + ci(72, 74, 17, 'c') + ci(72, 74, 9, 'n') + ci(72, 74, 3.500, 'm') +
   pa('M124 102L88 66', 'arm') + ci(124, 102, 9, 'n') + ci(124, 102, 3.500, 'g') + r(82, 60, 10, 7, 'n', 1) + ci(27, 39, 2, 'n') + ci(133, 39, 2, 'n') + ci(27, 109, 2, 'n');
 
+// ───────────── AI 工具 and 資安: the robot of the learning covers at work, and the gate it has to pass ─────────────
+const line = (d: string, c: string, w: number) => `<path d="${d}" class="${c}" style="stroke-width:${w}"/>`;
+/** Whatever means harm is drawn in this hue (same as learn-art.ts). */
+const BAD = 'foundry-packaging';
+/** Robot helper, 53 units tall at s = 1; (x, y) is the point between the feet. */
+const bot = (x: number, y: number, s = 1, arms = 'M-10 -24l-4 7v5M10 -23l8 3l6 -3', legs = true) =>
+  at(x, y, s,
+    (legs ? r(-6.5, -10, 4.5, 8, 'm') + r(2, -10, 4.5, 8, 'm') + r(-9, -4, 8, 4, 'n', 2) + r(1, -4, 8, 4, 'n', 2) : '') +
+    r(-9.5, -28, 19, 19, 'a', 4.5) + r(-5.5, -24, 11, 7, 'p', 1.5) + ci(-2.4, -20.5, 1.3, 'g') + r(0, -21.5, 3.6, 2, 'm', 1) + r(-2, -31, 4, 4, 'm') +
+    r(-13, -42, 3, 8, 'a', 1.5) + r(10, -42, 3, 8, 'a', 1.5) + r(-11, -47, 22, 17.5, 'p', 6) + r(-8, -43, 16, 9.5, 'night', 4.5) + ci(-3.3, -38.2, 1.7, 'g') + ci(3.3, -38.2, 1.7, 'g') + pa('M0 -47v-4', 'sn') + ci(0, -52, 2.1, 'g') + pa(arms, 'sm'));
+const mail = (x: number, y: number, s: number, bad = false) =>
+  at(x, y, s, r(0, 0, 30, 21, 'p', 2) + line('M2 2l13 10l13 -10', 'sn', 1.8) + (bad ? hue(BAD, r(5, 14, 20, 4, 'a', 1)) : ''));
+const padlock = (x: number, y: number, s = 1, c = 'a') => at(x, y, s, line('M-5.500 1v-6a5.500 5.500 0 0 1 11 0v6', 'sm', 3) + r(-9, 0, 18, 14, c, 2.5) + ci(0, 5.5, 2.3, 'p') + r(-1, 5.5, 2, 5, 'p'));
+const shield = (x: number, y: number, s: number) =>
+  at(x, y, s, pa('M0 -24l19 7v14c0 14 -8 22 -19 27c-11 -5 -19 -13 -19 -27v-14z', 'd') + pa('M0 -18l14 5v10c0 11 -6 17 -14 21c-8 -4 -14 -10 -14 -21v-10z', 'a') + line('M-6 -1l4.500 5l8 -10', 'sp', 3.4));
+/** Browser, calendar and list: what the helper works in. */
+const browser = (x: number, y: number, w: number, h: number) =>
+  r(x, y, w, h, 'n', 3) + r(x + 3, y + 9, w - 6, h - 12, 'p', 1) + ci(x + 6, y + 4.6, 1.5, 'g') + ci(x + 11, y + 4.6, 1.5, 'a') + r(x + 7, y + 14, w * 0.36, h * 0.42, 'b', 1) + times(3, (i) => r(x + w * 0.36 + 11, y + 15 + i * 6, [w * 0.4, w * 0.3, w * 0.36][i]!, 3, i ? 'c' : 'd', 1)) + r(x + 7, y + 17 + h * 0.42, w - 16, 3, 'c', 1);
+const calendar = (x: number, y: number) =>
+  r(x, y, 44, 42, 'p', 3) + r(x, y, 44, 11, 'd', 3) + times(3, (i) => times(4, (j) => r(x + 5 + j * 9, y + 15 + i * 8.5, 6.5, 6, i === 1 && j === 2 ? 'g' : (i + j) % 3 ? 'c' : 'b', 1)));
+
+const dirTools =
+  // pegboard, workbench, helper
+  r(62, 12, 86, 50, 'n', 3) + r(65, 15, 80, 44, 'b', 1.5) + times(3, (i) => times(8, (j) => ci(71 + j * 10, 21 + i * 15, 0.9, 'd'))) +
+  line('M78 24v22', 'sm', 4) + pa('M71 19a8 8 0 0 1 14 0l-4 7h-6z', 'm') + r(96, 20, 6, 14, 'd', 2) + line('M99 34v14', 'sm', 2.6) + line('M119 41l7 9', 'sn', 3.4) + ci(115, 34, 8.5, 'n') + ci(115, 34, 5.8, 'p') + r(131, 22, 9, 22, 'g', 1.5) + r(131, 27, 9, 2, 'n') +
+  r(56, 86, 100, 5, 'n', 1) + r(62, 91, 5, 29, 'n') + r(145, 91, 5, 29, 'n') + r(80, 98, 54, 22, 'd', 2) + r(84, 102, 46, 6, 'b', 1) + r(84, 111, 46, 6, 'b', 1) +
+  r(92, 64, 40, 21, 'n', 2) + r(95, 67, 34, 15, 'night', 1) + r(98, 70, 16, 2.4, 'p', 1) + r(98, 75, 22, 2.4, 'a', 1) + r(86, 84, 52, 2.6, 'm', 1) + mail(62, 70, 0.72) + bot(32, 120, 1.62);
+const dirSecurity =
+  // a letter with a red line in it stops at the gate
+  shield(80, 40, 1.35) + r(56, 74, 48, 46, 'n', 2) + r(61, 79, 38, 41, 'c', 1) + padlock(80, 92, 1.1, 'a') + r(48, 68, 64, 7, 'd', 1.5) +
+  bot(24, 120, 1.3, 'M-10 -24l-4 7v5M9 -22l7 1l5 -4') + mail(42, 74, 0.62, true) +
+  person(130, 120, { top: 'a', skin: 2, arm: 'up', flip: true }) + ci(117, 84, 8, 'n') + ci(117, 84, 6.2, 'g') + r(114.2, 81, 2, 6, 'n') + r(117.8, 81, 2, 6, 'n') + plant(150, 120);
+
+/** 320 × 140: the helper at its desk, with the four things it can reach. */
+const helperAtWork = at(0, 20, 1,
+  browser(12, -10, 74, 52) + calendar(98, -14) + r(228, -12, 78, 54, 'n', 3) + r(231, -9, 72, 48, 'night', 1.5) + line('M238 -1l6 5l-6 5', 'sg', 2) + times(4, (i) => r(249, 2 + i * 9, [38, 26, 44, 20][i]!, 3, ['p', 'b', 'a', 'g'][i]!, 1)) +
+  bot(172, 92, 2.05, 'M-10 -23l-9 7l-8 -1M10 -23l9 7l8 -1', false) +
+  r(84, 84, 176, 7, 'n', 1.5) + r(92, 91, 6, 29, 'n') + r(246, 91, 6, 29, 'n') + r(148, 91, 48, 29, 'd', 2) + r(153, 96, 38, 7, 'b', 1) + r(153, 107, 38, 7, 'b', 1) +
+  mail(98, 62, 1.05) + r(212, 78, 34, 6, 'p', 1) + r(210, 72, 34, 6, 'c', 1) + r(214, 66, 32, 6, 'p', 1) + line('M222 58l4 4l8 -9', 'sa', 3) +
+  at(44, 120, 1.55, person(0, 0, { top: 'g', skin: 1, hair: 1, arm: 'out' })) + bubble(20, 44, 50, 16, 'p') + r(26, 50, 28, 3, 'a', 1) +
+  plant(290, 120));
+/** 320 × 140: outside content on the left, the approval gate, what stays locked on the right. */
+const helperAtGate = at(0, 20, 1,
+  mail(10, -8, 1.25) + mail(30, 26, 1.25, true) + line('M22 74C30 92 44 92 58 88', 'scan', 2.4) +
+  bot(92, 120, 1.9, 'M-10 -23l-8 5l-6 -4M10 -23l8 4l7 -3') + mail(44, 66, 0.95, true) +
+  // gate
+  r(150, -8, 10, 128, 'n', 1) + r(140, -18, 60, 12, 'n', 2) + shield(170, 12, 0.92) + r(154, 74, 60, 7, 'p', 2) + times(4, (i) => hue(BAD, pa(`M${160 + i * 14} 74h7l-4 7h-7z`, 'a'))) + r(146, 68, 18, 52, 'd', 2) + ci(155, 77.5, 3.4, 'g') +
+  at(192, 120, 1.55, person(0, 0, { top: 'a', skin: 2, arm: 'up' })) + ci(212, 62, 12, 'n') + ci(212, 62, 9.4, 'g') + r(208, 57, 3, 10, 'n') + r(213, 57, 3, 10, 'n') +
+  // cabinet: files open, accounts and cards locked
+  r(236, -10, 74, 130, 'd', 4) + times(3, (i) => r(241, -5 + i * 41, 64, 37, 'night', 2)) +
+  times(8, (i) => r(245 + i * 7, 32 - 26 + ((i * 5) % 9), 5.6, 26 - ((i * 5) % 9), ['a', 'p', 'b', 'g', 'a', 'c', 'p', 'b'][i]!, 0.8)) +
+  times(2, (k) => times(7, (i) => r(246 + i * 9, 36 + k * 41, 2.4, 37, 'm')) + padlock(273, 48 + k * 41, 1.15, 'a')));
+
 export const HOME_ART = {
   'level-1': { w: 320, svg: level1 },
   'level-2': { w: 320, svg: level2 },
@@ -194,6 +247,10 @@ export const HOME_ART = {
   models: { w: 160, svg: dirModels },
   trends: { w: 160, svg: dirTrends },
   glossary: { w: 160, svg: dirGlossary },
+  tools: { w: 160, svg: dirTools },
+  security: { w: 160, svg: dirSecurity },
+  helper: { w: 320, h: 140.5, svg: helperAtWork },
+  gate: { w: 320, h: 140.5, svg: helperAtGate },
   newsstand: { w: 320, h: 188.5, svg: newsstand },
   site: { w: 520, h: 150.5, svg: site },
   lookout: { w: 360, h: 328.5, svg: lookout },

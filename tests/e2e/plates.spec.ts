@@ -9,7 +9,9 @@ import { ROOT, urlFor } from '../helpers/env';
 
 /** One page that embeds each plate (add a line together with a new drawing). */
 const PAGES: Record<string, string> = {
+  'agent-harness': '/tools/',
   'agent-loop': '/chain/apps-agents/',
+  'agent-security': '/security/',
   attention: '/learn/transformer-and-attention/',
   'chain-panorama': '/chain/',
   'chip-floorplan': '/chain/eda-ip-design/',

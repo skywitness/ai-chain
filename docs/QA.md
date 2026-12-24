@@ -16,6 +16,7 @@
 | 內容規則 | `npm run lint:content` | — | 必要標題、層級段落 |
 | 記憶體專題資料 | `npx tsx scripts/check-memory.ts` | — | `src/data/memory/*.yaml` 的 schema、名冊 id、來源 key、市占與需求結構加總、佔位字 |
 | 財報模型資料 | `npx tsx scripts/check-forecast.ts` | — | `src/data/memory/forecast/`（價格、群聯、美光）與 `src/data/forecast/`（`<公司>-inputs.yaml`、`-drivers.yaml`、`-model.json`）的 schema（`src/schemas/forecast.ts`）、來源 key、季度連續與排序、佔位字，以及重跑 `scripts/models/*.ts` 後模型 JSON 是否與提交的一致；暫存區用 `--dir <資料夾>` |
+| AI 工具與資安專題資料 | `npx tsx scripts/check-topics.ts` | — | `src/data/tools/`、`src/data/security/` 的 schema、來源 key，以及名冊、文章、模型、名詞與工具 id |
 | 覆蓋率報告 | `npm run coverage` | — | 預設只報告；`--strict` 時缺檔即失敗 |
 | 建置 | `npm run build` | — | 建置失敗 |
 | 站內連結 | `npm run links` | `dist/` | 站內失效連結、`#錨點` 不存在 |
@@ -92,19 +93,19 @@ npm run test:e2e
 # 指定路由
 ROUTES="chain/,learn/what-is-ai/" npx playwright test tests/e2e
 
-# 建置後的全部路由，分 4 片平行執行（CI 每台機器跑一片）
-ROUTES_FROM=dist npx playwright test tests/e2e --shard=1/4
+# 建置後的全部路由（同一台電腦不要分片同時跑，見 §5.2）
+ROUTES_FROM=dist PW_WORKERS=4 npx playwright test tests/e2e
 ```
 
 PowerShell 寫法：`$env:ROUTES_FROM='dist'; npx playwright test tests/e2e`。
 
 ### 3.2 無障礙 `tests/a11y/axe.spec.ts`
 
-以 `@axe-core/playwright` 檢查**每種頁面範本各一個網址**，淺色與深色主題各一次（共 17 種範本 × 2 主題 × 2 專案）。
+以 `@axe-core/playwright` 檢查**每種頁面範本各一個網址**，淺色與深色主題各一次（共 22 種範本 × 2 主題 × 2 專案）。
 
 - 主題：先模擬 `prefers-color-scheme`，載入後再強制設定 `html[data-theme]`，並停用 CSS transition／animation，確保對比是以最終顏色計算。
 - 判定：WCAG 2.0／2.1／2.2 A 與 AA 規則中，影響程度為 serious 或 critical 的違規必須為 0。axe 的 best-practice 結果只列在測試註記與附件（`axe-<範本>-<主題>.json`），不判定失敗。
-- 代表頁面（`tests/helpers/routes.ts` 的 `TEMPLATES`）：首頁、學習路徑、學習文章（優先 `what-is-llm`）、產業鏈總覽、環節頁（優先 `foundry-packaging`）、公司資料庫、公司檔案（優先 `tsmc`）、大模型總覽、模型系列（優先 `anthropic-claude`）、模型比較、未來趨勢、趨勢文章、台灣供應鏈、名詞解釋、資料來源、關於本站、404 頁。詳細頁取自 `src/content/<collection>/` 的檔案；`ROUTES_FROM=dist` 時只挑 `dist/` 中真的存在的頁面。
+- 代表頁面（`tests/helpers/routes.ts` 的 `TEMPLATES`）：首頁、學習路徑、學習文章（優先 `what-is-llm`）、產業鏈總覽、環節頁（優先 `foundry-packaging`）、公司資料庫、公司檔案（優先 `tsmc`）、大模型總覽、模型系列（優先 `anthropic-claude`）、模型比較、AI 工具、兩種工具頁（`claude-duet`、`ollama`）、資安專題、未來趨勢、趨勢文章、台灣供應鏈、名詞解釋、資料來源、關於本站、最近更新、404 頁。詳細頁取自 `src/content/<collection>/` 的檔案；`ROUTES_FROM=dist` 時只挑 `dist/` 中真的存在的頁面。
 - 還沒有內容或還沒實作（404）的範本會被**略過**並註明原因；設定 `QA_STRICT=1` 則改為失敗。
 
 ```bash
@@ -160,7 +161,7 @@ A11Y_ROUTES="company-profile=companies/nvidia/" npx playwright test tests/a11y
 **HTML 例外（`HTML_EXCEPTIONS`）：** 只有「必須是單一頁、深連結指向頁內 `#錨點`」的頁面可以列為例外，例外清單與理由寫在腳本內，摘要表會逐頁列出。
 
 - `/companies/`：220 KB。完整公司表在伺服器端產生，篩選、排序與無 JavaScript 的檢視都不需要另外抓資料。
-- `/glossary/`：300 KB（2026-10-20 實測約 268 KB）。約 300 個名詞必須在同一頁，因為各頁的 `<Term>` 說明卡片、「完整解釋」連結與搜尋結果都連到 `/glossary/#<名詞 id>`，所以不拆頁。
+- `/glossary/`：300 KB（2026-10-20 實測約 268 KB；2026-12-25 有 320 個名詞，每個名詞最多列 12 個引用頁，約 299 KB，再大量增加名詞前要先想好怎麼分頁）。所有名詞必須在同一頁，因為各頁的 `<Term>` 說明卡片、「完整解釋」連結與搜尋結果都連到 `/glossary/#<名詞 id>`，所以不拆頁。
 - `/memory/`：210 KB（2026-12-24 改版後實測 209.6 KB，**幾乎沒有餘裕**；再加資料前先精簡標記，例如圖表的提示文字與資料表，不要直接調高上限）。`memory.css` 不再 `@import` `memory-core.css`，用到它的頁面要兩個都引用。記憶體與儲存專題把四大類別、59 座廠區、36 項擴產與約 213 筆合併來源放在同一頁：每個 [n] 引用都連到頁內的 `#src-<key>`，其他頁面的專題卡片也連到 `/memory/#<類別>`，所以不拆頁。
 - `/sources/bibliography.json`（約 2 MB，gzip 約 430 KB）不算頁面預算：`/sources/` 只有在讀者展開某個發布者群組（或網址帶有該群組的 `#錨點`）時才會抓取，一般瀏覽不會載入。
 
@@ -232,6 +233,7 @@ npm run lint:zh
 npm run lint:content
 npx tsx scripts/check-memory.ts
 npx tsx scripts/check-forecast.ts
+npx tsx scripts/check-topics.ts
 npm run coverage
 
 # 2. 建置（只有整合者可以執行；會同時建立 Pagefind 索引）
@@ -244,8 +246,8 @@ npx tsx scripts/capture-posters.ts --verify
 
 # 4. 以預覽伺服器跑瀏覽器測試（另開一個終端機，或改用 PW_WEBSERVER=preview）
 npx astro preview --port 4321 --host 127.0.0.1
-ROUTES_FROM=dist npx playwright test tests/e2e
-QA_STRICT=1 ROUTES_FROM=dist npx playwright test tests/a11y
+ROUTES_FROM=dist PW_WORKERS=4 npx playwright test tests/e2e
+QA_STRICT=1 ROUTES_FROM=dist PW_WORKERS=4 npx playwright test tests/a11y   # 等 e2e 跑完再開始
 npm run test:scene          # 3D agent 的場景測試（沙盒在開發伺服器上）
 
 # 5. 視覺檢查（交給 VIS agent）
@@ -277,7 +279,17 @@ BASE_PATH=ai-chain-atlas/ ROUTES_FROM=dist PW_WEBSERVER=preview npx playwright t
 
 ### 5.2 平行與分片
 
-路由測試每條路由是獨立測試，可直接分片：`--shard=1/4` … `--shard=4/4`。SwiftShader 很吃 CPU，3D 場景測試同時執行的 worker 建議不超過 CPU 核心數的一半（`PW_WORKERS=4`）。
+**同一台電腦上，瀏覽器測試的 worker 總數不要超過 5 個，也不要同時跑多個分片或同時跑 e2e 與 axe。** 測試中的 3D 場景與圖形由 CPU 計算（SwiftShader），開太多會讓所有頁面一起變慢，出現假性逾時：
+
+| 日期 | 做法 | 結果 |
+|---|---|---|
+| 2026-12-23 | 兩組分片加 axe，共 8 個 worker | 大量假性逾時，記憶體剩 0.6 GB |
+| 2026-12-23 | 單獨跑，4 個 worker | 1,755 項約 12 分鐘，全部通過 |
+| 2026-12-25 | 四組分片，共 12 個 worker | 超過 1 小時，16 項逾時；改用 4 個 worker 重跑全部通過 |
+
+看到「Test timeout of 60000ms exceeded」時，先用 `ROUTES="…" PW_WORKERS=4` 只重跑那些頁面；單獨跑也很慢才是頁面的問題（正常約 2～5 秒）。
+
+分片（`--shard=1/4` … `--shard=4/4`）適合多台機器的 CI，每台跑一片。
 
 ---
 

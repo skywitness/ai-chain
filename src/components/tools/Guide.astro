@@ -1,0 +1,139 @@
+---
+/** 「選擇前先問自己的問題」: from the job to the kind of tool, then six questions that hold for every tool. No ranking. */
+import Icon from '../ui/Icon.astro';
+import Phrases from './Phrases.astro';
+
+const WANTS = [
+  { kind: 'personal', want: '有人幫忙整理信件、行程與雜事', then: '個人助理', check: '寄信、付款前會不會先問你，內容會不會拿去訓練模型' },
+  { kind: 'coding', want: '寫程式，或請 AI 改一個專案', then: '寫程式的工具', check: '指令會不會直接執行，有沒有沙箱，能不能一鍵復原' },
+  { kind: 'self-hosted', want: '自己掌控助理的設定與資料', then: '自行架設的助理', check: '你有沒有時間更新，能不能把它和常用的電腦隔開' },
+  { kind: 'workflow', want: '每天重複的步驟自動跑完', then: '搭建流程的工具', check: '流程中途有沒有讓人確認的關卡，憑證放在哪裡' },
+  { kind: 'local', want: '內容不離開自己的電腦', then: '在自己電腦跑模型', check: '記憶體與顯示卡夠不夠，有沒有不小心接到雲端模型' },
+];
+const QUESTIONS = [
+  { q: '它最少要碰到哪些東西，才做得了這件事？', a: '只連接用得到的帳號與資料夾。能碰到的越多，出錯時牽連越廣。', href: '#cmp-reach', link: '看能碰到什麼' },
+  { q: '做錯了，能不能復原？', a: '草稿可以重寫；寄出的信、付出的錢、刪掉的檔案很難收回。這類動作要選會先問你的，或先關掉。', href: '#cmp-ask', link: '看哪些會先問' },
+  { q: '我的資料會送到哪裡，留多久？', a: '看內容會不會用於訓練、能不能關掉、刪除後多久清除。每個工具頁都有「資料怎麼處理」。', href: '#list', link: '找工具頁' },
+  { q: '費用是固定的，還是用多少付多少？', a: '背景工作與排程會一直消耗用量。按量計費的，先設上限再放手。', href: '#list', link: '看起始費用' },
+  { q: '出了問題，誰負責更新與修補？', a: '雲端產品由廠商更新；自己架的要自己來。停止維護的工具，漏洞可能不會再修。', href: '#open-source', link: '看開源的代價' },
+  { q: '公司允許嗎？', a: '工作信箱、客戶資料與公司程式碼，先問過公司規定再連接。', href: '#safety', link: '看企業怎麼管' },
+];
+---
+
+<div class="gd">
+  <div class="gd__want">
+    <h3>從想做的事開始</h3>
+    <ul role="list">
+      {
+        WANTS.map((w) => (
+          <li>
+            <p class="gd__job">{w.want}</p>
+            <p class="gd__then">
+              <Icon name="arrow-right" />
+              <a href={`#kind-${w.kind}`}>{w.then}</a>
+            </p>
+            <p class="gd__check">先確認：{w.check}</p>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+  <div class="gd__ask">
+    <h3>選哪一個都要問的六件事</h3>
+    <ol>
+      {
+        QUESTIONS.map((x) => (
+          <li>
+            <h4><Phrases text={x.q} /></h4>
+            <p>
+              {x.a}
+              <a href={x.href}>{x.link}</a>
+            </p>
+          </li>
+        ))
+      }
+    </ol>
+  </div>
+</div>
+
+<style>
+  @layer components {
+    .gd {
+      display: grid;
+      gap: var(--space-6);
+    }
+    .gd h3 {
+      margin: 0 0 var(--space-4);
+      font-size: var(--fs-xl);
+    }
+    .gd p {
+      margin: 0;
+      line-height: 1.75;
+    }
+    .gd__want {
+      padding: var(--space-5);
+      border-radius: var(--radius-l);
+      background: color-mix(in oklab, var(--hue-apps-agents) var(--room-tint), var(--room-base));
+    }
+    .gd__want ul {
+      display: grid;
+      gap: var(--space-4);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .gd__want li {
+      margin: 0;
+    }
+    .gd__then {
+      display: flex;
+      align-items: center;
+      gap: 0.5em;
+      font-weight: var(--fw-bold);
+    }
+    .gd__check {
+      font-size: var(--fs-s);
+    }
+    .gd__ask ol {
+      display: grid;
+      gap: var(--space-4) var(--space-6);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      counter-reset: q;
+    }
+    .gd__ask li {
+      display: grid;
+      grid-template-columns: 2rem minmax(0, 1fr);
+      column-gap: var(--space-2);
+      margin: 0;
+      counter-increment: q;
+    }
+    .gd__ask li::before {
+      content: counter(q);
+      grid-row: span 2;
+      font-size: var(--fs-xl);
+      font-weight: var(--fw-bold);
+      line-height: 1.25;
+      color: var(--c-accent);
+      font-variant-numeric: tabular-nums;
+    }
+    .gd__ask h4 {
+      margin: 0;
+      font-size: 1.0625rem;
+      line-height: 1.6;
+    }
+    .gd__ask p {
+      color: var(--c-fg-muted);
+    }
+    .gd__ask a {
+      white-space: nowrap;
+    }
+    @media (min-width: 60rem) {
+      .gd {
+        grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+        gap: var(--space-7);
+      }
+    }
+  }
+</style>

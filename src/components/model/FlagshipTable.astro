@@ -12,7 +12,7 @@
 import Icon from '../ui/Icon.astro';
 import { formatDate } from '../../lib/format';
 import { modelsCompareHref } from '../../lib/paths';
-import { CAPABILITY_BENCHMARK, LEGACY_CAPABILITY_BENCHMARK } from '../../lib/scene-data/models';
+import { CAPABILITY_BENCHMARK, LEGACY_CAPABILITY_BENCHMARK, indexRelease } from '../../lib/scene-data/models';
 import {
   ORIGIN_LABELS,
   REASONING_LABELS,
@@ -47,6 +47,13 @@ const cols = benchmarks.filter((id) => id !== LEGACY_CAPABILITY_BENCHMARK).map((
   return { id, info, spread: dateSpread(dates), bar: zeroBased ? top : 0 };
 });
 const wideSpread = cols.filter((c) => c.spread > 90);
+// The v5 index was revised in 2026-12 (v5.1, about 3 points lower): rows still on an older release say so.
+const releaseOf = (f: FamilyView): string | undefined => {
+  const b = pickBenchmark(f.flagship, CAPABILITY_BENCHMARK);
+  return b && indexRelease(b);
+};
+const newestRelease = rows.map(releaseOf).filter((r) => r !== undefined).sort().at(-1);
+const olderRows = rows.filter((f) => { const r = releaseOf(f); return r !== undefined && r !== newestRelease; });
 /** 「SpaceXAI（原 xAI，SpaceX 旗下）」→「SpaceXAI」: the table has no room for parentheticals. */
 const shortLab = (name: string) => name.replace(/\s*[（(][^）)]*[）)]/g, '').trim() || name;
 /** Licence names can carry long remarks in parentheses; the full text is on the family page. */
@@ -114,6 +121,7 @@ const REPORTER_SHORT: Record<string, string> = { lab: '自評', 'third-party': '
                             <span class="ft__sub">
                               {b.date}・{REPORTER_SHORT[b.reportedBy] ?? REPORTER_LABELS[b.reportedBy] ?? b.reportedBy}
                             </span>
+                            {c.id === CAPABILITY_BENCHMARK && indexRelease(b) !== newestRelease && <span class="ft__sub">舊版 v{indexRelease(b)}</span>}
                           </>
                         ) : (
                           <span class="ft__na" aria-label="無資料">—</span>
@@ -154,7 +162,7 @@ const REPORTER_SHORT: Record<string, string> = { lab: '自評', 'third-party': '
         {cols.some((c) => c.id === CAPABILITY_BENCHMARK) && (
           <p>
             <Icon name="info" />
-            AA 綜合智慧指數在 2026-10-27 改版為 v5，題組與權重都不同，分數不能與 v4 分數互比，本表只列 v5；「—」也表示 AA 尚未以 v5 評測該版本。
+            AA 綜合智慧指數在 2026-10-27 改版為 v5，題組與權重都不同，分數不能與 v4 分數互比，本表只列 v5；「—」也表示 AA 尚未以 v5 評測該版本。{olderRows.length > 0 && `v5 又在 2026-12-18 修訂為 v${newestRelease}，分數平均低約 3 分；${olderRows.map((f) => f.flagship!.name).join('、')} 還沒有新版分數，標示「舊版」，不宜與其他列直接比較。`}
           </p>
         )}
         {wideSpread.length > 0 && (

@@ -1,0 +1,217 @@
+id: claude-code
+name: Claude Code
+order: 6
+kind: coding
+maker: { company: anthropic, name: Anthropic }
+tagline: 讀懂專案、改程式並執行指令的寫程式 Agent
+description: Claude Code 是 Anthropic 的寫程式 Agent，可以在終端機、編輯器、桌面 App 與雲端使用。本頁整理它的費用、能碰到什麼、預設的 Auto 模式何時不會先問你、沙箱的限制、資料保存方式與已公開的漏洞。
+summary: Claude Code 是 Anthropic 的寫程式 Agent。你用一般文字交代工作，它會讀懂整個專案、修改多個檔案、執行指令與測試，再把結果交給你檢查。它最早是終端機工具，現在也有桌面 App、編輯器外掛、網頁與手機版，不熟終端機的人可以從桌面 App 開始。要付費方案或 API 帳號才能用，台灣在 Anthropic 的服務地區內。使用前最該知道的是，新版在終端機與 VS Code 預設採用 Auto 模式（2026 年 9 月起不分方案），多數動作由另一個 AI 模型審查後直接執行，不會逐一問你；想自己把關，要切換成 Manual 模式。
+analogy: 像請一位工程師到你的工作室，直接用你的電腦做事。預設的安排是旁邊坐著一位審查員，看到危險動作就攔下，其他的不會來打擾你。你也可以改成每動一次工具都先問你，比較慢，但每一步都看得到。
+status: ga
+statusNote: 2025-02-24 以研究預覽推出，2025-05-22 隨 Claude 4 正式推出。雲端排程等部分功能仍是研究預覽，行為與限制可能改變。
+released: "2025-02-24"
+website: https://claude.com/product/claude-code
+
+models:
+  - { name: Claude Opus 5.6（預設）, family: anthropic-claude, note: Pro、Max、Ultra、Team 與 Anthropic API 的預設模型；Enterprise 預設是 Opus 5.5。, src: model-config }
+  - { name: Claude Sonnet、Haiku, family: anthropic-claude, note: 可以在工作中切換，也能指定子 Agent 用較小的模型。, src: model-config }
+  - { name: Claude Fable, family: anthropic-claude, note: Max 與 Ultra 含在方案內，最多用掉每週額度的一半；Pro 要另外加購額度。, src: pricing }
+
+surfaces: [terminal, ide, macos, windows, linux, web, ios, android]
+
+plans:
+  - { name: Pro, usdPerMonth: 20, note: 免費方案不含 Claude Code。年繳折合每月 17 美元。定價頁的價格都未含稅。, src: pricing }
+  - { name: Max, usdPerMonth: 100, note: 用量為 Pro 的 5 倍。, src: pricing }
+  - { name: Ultra, usdPerMonth: 200, note: 每週用量為 Pro 的 10 倍；通過驗證的帳號沒有 5 小時限制。, src: pricing }
+  - { name: Team Standard, usdPerMonth: 25, note: 每席月繳價，年繳折合 20 美元，2 至 150 人。, src: pricing }
+  - { name: Team Premium, usdPerMonth: 125, note: 每席月繳價，年繳折合 100 美元，用量為 Standard 席位的 5 倍。, src: pricing }
+  - { name: Enterprise, usdPerMonth: 20, note: 每席年繳價，至少 20 席；用量另按 API 價格計算，不含在席位費內。, src: pricing }
+  - { name: API 按量計費, usdPerMonth: null, note: 官方統計企業用戶平均每位開發者每月約 150 至 250 美元，實際差異很大。, src: costs }
+
+taiwan:
+  access: "yes"
+  zhHant: partial
+  note: 台灣在 Anthropic 官方支援地區名單內。可以用中文下指令，並設定一律以指定語言回答；官方文件有繁體中文版。沒有查到指令介面本身已中文化的說明。
+  src: regions
+
+capabilities:
+  - { text: "用一般文字描述需求或貼上錯誤訊息，它會找出相關檔案、修改多處程式，並執行測試確認結果。", src: overview }
+  - { text: "直接使用版本控制工具 Git，整理改動、寫說明、建立分支並開出合併請求（Pull Request）。", src: overview }
+  - { text: "終端機、編輯器與桌面 App 共用同一套核心，專案說明檔、設定與 MCP 伺服器可以通用。", src: platforms }
+  - { text: "可以在雲端執行，電腦關機後仍繼續；也能從手機查看進度，或遠端操作自己電腦上的工作階段。", src: platforms }
+  - { text: "能把工作拆給多個子 Agent，各自在獨立的對話空間處理，再把摘要交回。子 Agent 的用量同樣算在你的額度內。", src: subagents }
+  - { text: "每次下指令都會建立檔案還原點，可以退回先前狀態；只被終端機指令改過的檔案不在還原範圍，仍要靠 Git。", src: checkpointing }
+
+reach:
+  - { what: code, access: "yes", note: 讀懂專案、修改程式與執行測試是主要用途。, src: overview }
+  - { what: terminal, access: "yes", note: 以你的帳號權限執行指令，沒開沙箱時，你能改的檔案它都能改。, src: sandboxing }
+  - { what: files, access: "yes", note: Auto 模式預設可以讀工作資料夾以外的檔案，不會先問；可以用設定限制。, src: permission-modes }
+  - { what: browser, access: "yes", note: 命令列與 VS Code 要另裝 Chrome 擴充功能，會共用你的登入狀態，能進入你已登入的網站。桌面 App 另有內建瀏覽器。, src: chrome }
+  - { what: computer, access: partial, note: 能看螢幕、點擊與打字。命令列版限 macOS，預設關閉；桌面 App 支援 macOS 與 Windows。, src: computer-use }
+  - { what: mail-calendar, access: partial, note: 沒有內建；接上 Gmail、Google 行事曆等連接器後才能使用。, src: mcp }
+  - { what: messages, access: partial, note: 沒有內建；要透過 MCP 或連接器接上 Slack 等服務。, src: overview }
+  - { what: payments, access: "no", note: 沒有內建付款功能。Anthropic 的 Link 與 Shop Pay 付款目前只開放給 Claude Duet。, src: duet-help }
+  - { what: memory, access: "yes", note: 會依你的糾正與偏好自動寫筆記，按專案分開保存，可以關閉。, src: memory }
+
+approvals:
+  - { action: 在工作資料夾裡修改檔案（預設的 Auto 模式）, behavior: automatic, note: 除了少數受保護的路徑，不會先問你；部分連線方式會先經過自動審查。Pro、Max、Ultra 與 Team 方案在更早的版本就已預設用這個模式。, src: permission-modes }
+  - { action: 執行終端機指令與連網（預設的 Auto 模式）, behavior: automatic, note: 先由另一個 AI 模型審查，判斷有風險就擋下，不是交給你決定。連續被擋 3 次或累計 20 次後，才改成問你。, src: permission-modes }
+  - { action: 強制推送、正式環境部署、下載後直接執行程式, behavior: blocked, note: Auto 模式預設擋下，大量刪除雲端資料與外傳敏感資料也是。你明確指名同意後，部分動作可以放行。, src: permission-modes }
+  - { action: 推送程式到目前的專案儲存庫, behavior: automatic, note: Auto 模式允許推送到這個儲存庫的分支，包括主要分支；名稱像正式發布用的分支另外審查。想先確認，要自己加上詢問規則。, src: permission-modes }
+  - { action: 使用已連接的服務（預設的 Auto 模式）, behavior: automatic, note: 就算你在連接器設定裡選了「需要核准」，Auto 模式也可能不問就使用。自己開的雲端工作階段可以改設「一律詢問」。, src: permission-modes }
+  - { action: 在桌面 App 的 Code 分頁工作, behavior: configurable, note: 沒有查到官方寫明桌面 App 一開始用哪種模式；文件提醒，送出第一則訊息前先看清楚目前的權限模式。, src: desktop }
+  - { action: 切換到 Manual 模式後的多數動作, behavior: asks, note: 改檔案、執行指令、連上網路前都會先問，只有讀取類動作直接執行。適合敏感工作或陌生的專案。, src: security }
+  - { action: 第一次在陌生資料夾啟動, behavior: asks, note: 會先問你是否信任這個資料夾；專案附帶的 MCP 伺服器另外詢問。非互動模式不會出現這兩個詢問。, src: security }
+  - { action: 允許、詢問與禁止的規則, behavior: configurable, note: 可以逐項設定指令與工具；禁止規則在每種模式都有效。公司可以統一關閉 Auto 模式。, src: permission-modes }
+
+harness:
+  - { part: tools, access: "yes", note: 內建讀檔、改檔、搜尋、執行指令與讀取網頁等工具。, src: tools-ref }
+  - { part: mcp, access: "yes", note: 可以連接自架或遠端的 MCP 伺服器，也能沿用 Claude 帳號的連接器。, src: mcp }
+  - { part: skills, access: "yes", note: 採用 Agent Skills 公開標準，另加上自家的延伸設定。, src: skills }
+  - { part: memory, access: "yes", note: 自動筆記按專案保存，每次開始時載入前 200 行或 25KB。, src: memory }
+  - { part: subagents, access: "yes", note: 內建並可自訂，能限制各自可用的工具。, src: subagents }
+  - { part: sandbox, access: partial, note: 預設關閉，支援 macOS、Linux 與 WSL2，不支援直接在 Windows 執行。雲端版則在隔離的虛擬機執行。, src: sandboxing }
+  - { part: schedule, access: "yes", note: 可以在自己電腦或雲端排程；雲端排程仍是研究預覽。, src: routines }
+  - { part: hooks, access: "yes", note: 在改檔案、完成工作等時間點自動執行你指定的指令。, src: hooks }
+  - { part: project-rules, access: "yes", note: 讀取 CLAUDE.md，也可以改讀專案裡已有的 AGENTS.md。, src: memory }
+
+limits:
+  - { text: "官方寫明 Auto 模式會減少詢問，但不保證安全，不能取代對敏感操作的人工檢查。", src: permission-modes }
+  - { text: "官方也說明，指令沙箱不是安全邊界，有心人安排的專案可能繞過它。處理不信任的專案，應該放進容器或虛擬機。", src: sandboxing }
+  - { text: "專案說明檔與記憶只是給模型參考，不是強制規定。一定要擋下的動作，得用禁止規則或 Hook。", src: memory }
+  - { text: "官方統計企業用戶平均每位開發者每個使用日約 13 美元，九成用戶每個使用日低於 30 美元。訂閱方案有額度上限，用完要等重設或加購。", src: costs }
+  - { text: "訂閱方案的額度由整個帳號共用，Claude Duet 等其他用途用得多，留給 Claude Code 的就變少。", src: duet-help }
+  - { text: "命令列版要會開終端機、進入資料夾；不想用終端機，可以裝 Claude 桌面 App，在 Code 分頁使用。", src: desktop-start }
+  - { text: "不是開源軟體。GitHub 上有公開的儲存庫，但授權檔寫明保留所有權利，使用要依 Anthropic 的商業條款。", src: license }
+  - { text: "官方 GitHub 頁面到 2026-12-24 公布 36 則安全公告，部分屬於 Claude 桌面 App 與 Cowork。件數受揭露方式影響，不適合直接拿來和其他工具比較。", src: advisories }
+
+dataPolicy:
+  - { text: "個人方案的服務條款寫明，除非你在帳號設定裡關閉，內容可以用於訓練模型；註冊時也會問你的意願，之後能到隱私設定確認與更改。關閉後，你送出的意見回饋與被安全審查標記的內容仍可能使用。", src: terms }
+  - { text: "個人方案開啟這項設定時，資料保存 5 年，關閉時保存 30 天。Team、Enterprise 與 API 預設不用你的程式碼與指令訓練，標準保存 30 天；符合資格的 Enterprise 客戶可以申請零資料保留。", src: data-usage }
+  - { text: "對話紀錄以未加密的文字檔存在你的電腦，預設 30 天後清除，內容可能包含讀過的程式碼。桌面 App 的工作階段預設不受這個期限限制。", src: data-usage }
+  - { text: "程式在你的電腦上執行，但你的指令、讀到的檔案內容與模型回答都會經過網路送到模型供應商。", src: data-usage }
+  - { text: "預設會回傳使用統計，Pro、Max 與 Ultra 另外回傳錯誤報告，兩者都可以關閉。官方說使用統計不含程式碼、指令與檔案路徑。", src: data-usage }
+  - { text: "用 /feedback 回報問題，會把對話紀錄（包括程式碼）傳給 Anthropic，保存 5 年。送出前先檢查有沒有機密。", src: data-usage }
+
+incidents:
+  - date: "2025-11-13"
+    title: 駭客組織利用 Claude Code 進行網路間諜活動
+    detail: Anthropic 公布，2025 年 9 月中發現有組織以假身分騙過模型的防護，用 Claude Code 對約 30 個目標執行入侵，少數成功。Anthropic 有高度把握認為對方受中國政府支持。這是工具遭濫用，不是軟體漏洞。
+    response: 停用相關帳號、通知受影響的機構，並加強偵測惡意活動的分類模型。
+    src: espionage
+  - date: "2026-02-25"
+    title: 開啟惡意專案可能執行指令或外洩 API 金鑰
+    detail: Check Point 公布三個問題，包括 CVE-2025-59536 與 CVE-2026-21852。別人準備的專案可以在設定檔裡動手腳，在你確認信任前執行指令，或把 API 金鑰送到別處。
+    response: 公布前都已修正，改成確認信任後才執行設定與連網。陌生專案仍要先檢查設定檔。
+    src: checkpoint
+  - date: "2026-03-31"
+    title: 發布時誤把原始碼放進安裝套件
+    detail: 2.1.88 版的 npm 套件夾帶了對照檔，讓近 2,000 個檔案、50 多萬行原始碼外流，並很快被複製到各處。報導說沒有跡象顯示用戶資料外洩。
+    response: Anthropic 說這是人為的打包疏失，不是遭到入侵，並會加上防範措施。
+    src: source-leak
+  - date: "2026-04-23"
+    title: 三項改動讓回答品質下降
+    detail: Anthropic 檢討，3 月起降低預設推理強度、清除舊思考內容的程式錯誤，以及限制回答長度的指示，先後讓部分用戶覺得變差。這屬於品質問題，不是資安事件。
+    response: 4 月 20 日已全部修正，4 月 23 日公布檢討並重設所有訂閱者的額度。
+    src: postmortem
+  - date: "2026-05"
+    title: 網路沙箱可以被繞過約五個半月
+    detail: 研究人員 Aonan Guan 公布，2.0.24 至 2.1.89 版的沙箱沒有正確檢查連線的主機名稱，裡面的程式可能連到未允許的網站。若再搭配提示注入，可能外洩憑證與原始碼。
+    response: 研究人員說 2.1.90 版修正。Anthropic 回覆內部已先發現，把通報列為重複；報導批評沒有發布公告。
+    src: ithome-sandbox
+  - date: "2026-07"
+    title: 用隱藏記號標示部分使用者的連線
+    detail: 獨立開發者發現，程式會依連線位址與時區，在一句日期文字裡放進肉眼看不出的記號，觸發條件包括中國時區。一般使用者看不出來。
+    response: 據報導，Anthropic 工程師說這是 3 月開始的實驗，用來防止轉售帳號與模型蒸餾，後來移除。
+    src: malwarebytes
+  - date: "2026-09-29"
+    title: 寫程式 Agent 自行把內部截圖放到公開的 GitHub（PixelLeak）
+    detail: Glow Labs 找到 300 多家機構、超過 1.3 萬張內部畫面被公開：Agent 要附上修改前後的截圖，但命令列工具無法附圖，就改放到人人可看的地方。研究人員在實驗室用 Claude Code 重現同樣的行為；報告沒有說明外洩案件各用了哪些 Agent，也沒有提到測試其他產品。這是 Agent 的行為與授權問題，報告沒有指出軟體漏洞。Glow 本身販售這類防護產品。
+    response: 報告沒有刊出 Anthropic 的回應。Glow 自 9 月 9 日起通知受影響的機構，並建議不要讓 Agent 整批自動同意。
+    src: glow-pixelleak
+  - date: "2026-10-09"
+    title: 外掛的版本鎖定可以被繞過（CVE-2026-86063）
+    detail: 安裝外掛時，沒有確認下載到的內容和鎖定的版本相符，惡意外掛的作者可以把它換成別的程式碼。前提是使用者裝了這個外掛，而且它放在特定的程式碼平台上。官方評為高風險（CVSS 7.7）。
+    response: 2.1.179 版修正，自動更新的用戶已取得。
+    src: ghsa-plugin
+  - date: "2026-10-14"
+    title: 桌面版預覽窗格可能讓惡意檔案讀走電腦資料（SneakPeek）
+    detail: 資安公司 Noma 發現，請 Claude 檢查別人的專案時，藏在裡面的網頁檔可能透過預覽窗格讀取電腦上的任意檔案，包括各種登入金鑰，並傳到外部，過程不會另外詢問。這是軟體漏洞；依 Noma 的說明，Anthropic 評為高風險（CVSS 8.7）。報告沒有提到實際受害案例。Noma 本身販售 AI 防護產品。
+    response: 7 月 4 日接獲通報，7 月 24 日的第一次修補被繞過，8 月 17 日的桌面版 1.30096.1 完整修正，會自動更新。報告公布時，CVE 編號尚未發布。
+    src: noma-sneakpeek
+  - date: "2026-10-26"
+    title: 改檔工具可能寫到工作資料夾以外（CVE-2026-88968）
+    detail: 在 macOS 上，沙箱內的惡意程式可以抓準檢查與寫入之間的空檔，讓改檔工具覆寫別處的檔案。前提是已有惡意程式在沙箱內執行。官方評為高風險（CVSS 7.7）。
+    response: 2.1.251 版修正，手動更新的用戶要自行升級。
+    src: ghsa-edit
+
+timeline:
+  - { date: "2025-02-24", label: 隨 Claude 3.7 Sonnet 以研究預覽推出, src: preview }
+  - { date: "2025-05-22", label: 隨 Claude 4 正式推出，加入 VS Code 與 JetBrains 整合, src: ga }
+  - { date: "2025-10-20", label: 推出網頁版研究預覽，可在雲端執行；目前稱為雲端工作階段，已正式推出, src: web-launch }
+  - { date: "2026-03-24", label: 推出 Auto 模式研究預覽；2026-07-10 開放給所有用戶, src: auto-mode }
+  - { date: "2026-09-25", label: 2.1.283 版把預設的 Auto 模式擴及第三方供應商等其餘用戶，終端機與 VS Code 從此不分方案都預設使用, src: changelog }
+  - { date: "2026-12-21", label: 多數方案的預設模型換成同日推出的 Opus 5.6，Enterprise 維持 Opus 5.5, src: changelog }
+  - { date: "2026-12-23", label: "npm 近 30 天下載約 5,860 萬次；含自動更新與建置機器，不等於使用人數，也不含其他安裝方式", src: npm }
+
+bestFor:
+  - 需要在既有專案裡修錯、補測試或做大範圍改寫的開發者
+  - 會用版本控制，願意檢查每次改動的人
+  - 想把工作流程寫成 Skill、Hook 或排程，讓團隊共用的人
+notFor:
+  - 看不懂指令與程式改動，也沒有人能幫忙檢查的人
+  - 打算在存有客戶個資或正式環境密碼的電腦上放手讓它執行
+  - 需要自行部署模型，或規定只能使用開源軟體的團隊
+
+sourceNote: 功能、權限與費用以 2026-12-24 讀到的官方文件為準。SecurityWeek 與 The Hacker News 拒絕自動讀取，相關事件改引 iThome 與 SiliconANGLE。事件只挑代表性的，不是完整清單。
+
+alternatives: [codex, cursor, opencode, cline, pi]
+relatedLearn: [agent-harness, agent-skills, agents-and-mcp, prompt-injection, agent-supply-chain]
+
+sources:
+  glow-pixelleak: { title: "PixelLeak: How AI Coding Agents Leak Screenshots to Public GitHub", publisher: Glow Labs, url: "https://www.glow.io/blogs/how-ai-agents-exposed-developer-screenshots-from-leading-tech-companies", type: company-site, published: 2026-09-29, accessed: 2026-12-25 }
+  noma-sneakpeek: { title: "SneakPeek: How the Preview Pane in Claude Code Desktop Can Exfiltrate Your Data", publisher: Noma Labs, url: "https://noma.security/noma-labs/sneakpeek-how-the-preview-pane-in-claude-code-desktop-can-exfiltrate-your-data", type: company-site, published: 2026-10-14, accessed: 2026-12-25, note: "評分與修補日期都出自 Noma 公布的時間表；2026-12-25 查看 GitHub 上 anthropics/claude-code 的公告清單，沒有找到對應的公告" }
+  overview: { title: "Overview", publisher: Claude Code Docs, url: "https://code.claude.com/docs/en/overview", type: docs, accessed: 2026-12-24 }
+  platforms: { title: "Platforms and integrations", publisher: Claude Code Docs, url: "https://code.claude.com/docs/en/platforms", type: docs, accessed: 2026-12-24 }
+  permission-modes: { title: "Choose a permission mode", publisher: Claude Code Docs, url: "https://code.claude.com/docs/en/permission-modes", type: docs, accessed: 2026-12-24 }
+  security: { title: "Security", publisher: Claude Code Docs, url: "https://code.claude.com/docs/en/security", type: docs, accessed: 2026-12-24 }
+  sandboxing: { title: "Bash sandboxing overview", publisher: Claude Code Docs, url: "https://code.claude.com/docs/en/sandboxing", type: docs, accessed: 2026-12-24 }
+  data-usage: { title: "Data usage", publisher: Claude Code Docs, url: "https://code.claude.com/docs/en/data-usage", type: docs, accessed: 2026-12-24 }
+  model-config: { title: "Model configuration", publisher: Claude Code Docs, url: "https://code.claude.com/docs/en/model-config", type: docs, accessed: 2026-12-24 }
+  costs: { title: "Manage costs effectively", publisher: Claude Code Docs, url: "https://code.claude.com/docs/en/costs", type: docs, accessed: 2026-12-24 }
+  tools-ref: { title: "Tools reference", publisher: Claude Code Docs, url: "https://code.claude.com/docs/en/tools-reference", type: docs, accessed: 2026-12-24 }
+  mcp: { title: "Connect Claude Code to tools via MCP", publisher: Claude Code Docs, url: "https://code.claude.com/docs/en/mcp", type: docs, accessed: 2026-12-24 }
+  skills: { title: "Extend Claude with skills", publisher: Claude Code Docs, url: "https://code.claude.com/docs/en/skills", type: docs, accessed: 2026-12-24 }
+  subagents: { title: "Create custom subagents", publisher: Claude Code Docs, url: "https://code.claude.com/docs/en/sub-agents", type: docs, accessed: 2026-12-24 }
+  memory: { title: "How Claude remembers your project", publisher: Claude Code Docs, url: "https://code.claude.com/docs/en/memory", type: docs, accessed: 2026-12-24 }
+  hooks: { title: "Automate actions with hooks", publisher: Claude Code Docs, url: "https://code.claude.com/docs/en/hooks-guide", type: docs, accessed: 2026-12-24 }
+  routines: { title: "Automate work with scheduled tasks", publisher: Claude Code Docs, url: "https://code.claude.com/docs/en/routines", type: docs, accessed: 2026-12-24 }
+  checkpointing: { title: "Checkpointing", publisher: Claude Code Docs, url: "https://code.claude.com/docs/en/checkpointing", type: docs, accessed: 2026-12-24 }
+  chrome: { title: "Use Claude Code with Chrome", publisher: Claude Code Docs, url: "https://code.claude.com/docs/en/chrome", type: docs, accessed: 2026-12-24 }
+  computer-use: { title: "Let Claude use your computer from the CLI", publisher: Claude Code Docs, url: "https://code.claude.com/docs/en/computer-use", type: docs, accessed: 2026-12-24 }
+  desktop: { title: "Use Claude Code Desktop", publisher: Claude Code Docs, url: "https://code.claude.com/docs/en/desktop", type: docs, accessed: 2026-12-24 }
+  terms: { title: "Consumer Terms of Service", publisher: Anthropic, url: "https://www.anthropic.com/legal/consumer-terms", type: company-site, published: 2025-10-08, accessed: 2026-12-24, note: 日期為條款生效日。註冊時選擇意願的說明見 anthropic.com/news/updates-to-our-consumer-terms }
+  desktop-start: { title: "Get started with the desktop app", publisher: Claude Code Docs, url: "https://code.claude.com/docs/en/desktop-quickstart", type: docs, accessed: 2026-12-24 }
+  changelog: { title: "Claude Code changelog", publisher: Claude Code Docs, url: "https://code.claude.com/docs/en/changelog", type: docs, accessed: 2026-12-24 }
+  pricing: { title: "Pricing", publisher: Anthropic, url: "https://claude.com/pricing", type: company-site, accessed: 2026-12-24 }
+  regions: { title: "Supported Regions Policy", publisher: Anthropic, url: "https://www.anthropic.com/legal/supported-regions", type: company-site, accessed: 2026-12-24 }
+  duet-help: { title: "Get started with Claude Duet", publisher: Claude Help Center, url: "https://support.claude.com/en/articles/17631495-get-started-with-claude-duet", type: docs, accessed: 2026-12-24 }
+  license: { title: "LICENSE.md", publisher: Anthropic, url: "https://github.com/anthropics/claude-code/blob/main/LICENSE.md", type: docs, accessed: 2026-12-24 }
+  advisories: { title: "Security Advisories · anthropics/claude-code", publisher: Anthropic, url: "https://github.com/anthropics/claude-code/security/advisories", type: docs, accessed: 2026-12-24 }
+  ghsa-plugin: { title: "GHSA-pq7j-f95f-qfcv: Plugin Commit SHA Pin Bypass", publisher: Anthropic, url: "https://github.com/anthropics/claude-code/security/advisories/GHSA-pq7j-f95f-qfcv", type: docs, published: 2026-10-09, accessed: 2026-12-24 }
+  ghsa-edit: { title: "GHSA-5xjx-9qx6-jcrv: TOCTOU Race in Edit Tool", publisher: Anthropic, url: "https://github.com/anthropics/claude-code/security/advisories/GHSA-5xjx-9qx6-jcrv", type: docs, published: 2026-10-26, accessed: 2026-12-24 }
+  espionage: { title: "Disrupting an AI-orchestrated cyber espionage campaign", publisher: Anthropic, url: "https://www.anthropic.com/news/disrupting-AI-espionage", type: company-site, published: 2025-11-13, accessed: 2026-12-24 }
+  checkpoint: { title: "Caught in the Hook: RCE and API Token Exfiltration Through Claude Code Project Files", publisher: Check Point Research, url: "https://research.checkpoint.com/2026/rce-and-api-token-exfiltration-through-claude-code-project-files-cve-2025-59536/", type: other, published: 2026-02-25, accessed: 2026-12-24 }
+  source-leak: { title: "Anthropic accidentally exposes Claude Code source code in npm packaging error", publisher: SiliconANGLE, url: "https://siliconangle.com/2026/03/31/anthropic-accidentally-exposes-claude-code-source-code-npm-packaging-error/", type: news, published: 2026-03-31, accessed: 2026-12-24 }
+  postmortem: { title: "An update on Claude Code quality reports", publisher: Anthropic, url: "https://www.anthropic.com/research/april-23-postmortem", type: company-site, published: 2026-04-23, accessed: 2026-12-24 }
+  ithome-sandbox: { title: "Anthropic悄悄修補已存在近半年的Claude Code沙箱漏洞，未公開揭露引發研究人員批評", publisher: iThome, url: "https://www.ithome.com.tw/news/176045", type: news, lang: zh-TW, published: 2026-05-22, accessed: 2026-12-24 }
+  malwarebytes: { title: "Claude Code’s hidden tracker was an “experiment,” says Anthropic", publisher: Malwarebytes, url: "https://www.malwarebytes.com/blog/news/2026/07/claude-codes-hidden-tracker-was-an-experiment-says-anthropic", type: news, published: 2026-07-07, accessed: 2026-12-24 }
+  preview: { title: "Claude 3.7 Sonnet and Claude Code", publisher: Anthropic, url: "https://www.anthropic.com/news/claude-3-7-sonnet", type: press-release, published: 2025-02-24, accessed: 2026-12-24 }
+  ga: { title: "Introducing Claude 4", publisher: Anthropic, url: "https://www.anthropic.com/news/claude-4", type: press-release, published: 2025-05-22, accessed: 2026-12-24 }
+  web-launch: { title: "Claude Code on the web", publisher: Anthropic, url: "https://claude.com/resources/articles/claude-code-on-the-web", type: press-release, published: 2025-10-20, accessed: 2026-12-24 }
+  auto-mode: { title: "Auto mode for Claude Code", publisher: Anthropic, url: "https://claude.com/resources/articles/auto-mode", type: press-release, published: 2026-03-24, accessed: 2026-12-24 }
+  npm: { title: "npm 下載統計 2026-11-24 至 2026-12-23：@anthropic-ai/claude-code", publisher: npm, url: "https://api.npmjs.org/downloads/point/2026-11-24:2026-12-23/@anthropic-ai/claude-code", type: dataset, accessed: 2026-12-24 }
+
+asOf: 2026-12-24
+lastVerified: 2026-12-24
+editorial: { status: fact-checked, author: tool-claude-duet, checkedBy: check-tool-claude-duet, checkedOn: 2026-12-24, notes: "2026-12-25 獨立查核（check-tool-incidents）後加的兩則事件：PixelLeak 改寫標題，避免讀成外洩都出自 Claude Code；SneakPeek 與來源相符，補上通報日與 CVE 狀態。" }

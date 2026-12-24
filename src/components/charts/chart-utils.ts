@@ -43,7 +43,7 @@ export function niceTicks(min: number, max: number, count = 4, opts: { includeZe
 /** Position of v within the domain as a percentage (0 = bottom/left, 100 = top/right), clamped. */
 export function pct(v: number, [a, b]: [number, number]): number {
   if (b === a) return 0;
-  return round(Math.max(0, Math.min(100, ((v - a) / (b - a)) * 100)), 3);
+  return round(Math.max(0, Math.min(100, ((v - a) / (b - a)) * 100)), 2);
 }
 
 export function round(n: number, d = 2): number {

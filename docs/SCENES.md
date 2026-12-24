@@ -36,6 +36,8 @@
 | `cloud-globe` | 2D | 雲端與新雲版圖 | `globe` | 環節 cloud-neocloud；learn 312 | 地球儀上的雲端區域與大型 AI 園區；資本支出柱狀 | custom（園區清單：名稱、經緯度、業者、MW） |
 | `model-galaxy` | 2D | 大模型定位圖 | `galaxy` | `/models/`、learn 208 | 語言模型系列的能力 × 價格（對數）散布圖：顏色是來源地區，越空心越開放；步驟依序是封閉與開放的最高分、效率前沿階梯、新舊版本箭頭、同能力降價 | models |
 | `agent-loop` | 2D | AI Agent 運作迴圈與 MCP | `loop` | 環節 apps-agents；learn 207 | 剖面工作室：機器人（LLM）規劃→工具呼叫沿管道通過防護欄到五台 MCP 伺服器→結果送回上下文視窗→長期記憶；含人工核准與提示注入 | none |
+| `agent-harness` | 2D | Harness 與 Skill：模型外面的那一層 | `anatomy`, `skills` | learn 215、216 | 剖開的房子：中央小艙是語言模型，左邊房間給它看資料（規則檔、記憶、Skill），右邊房間替它動手（工具、MCP、子 Agent），樓下把關（Hook、沙箱、權限閘門），屋頂是排程；`skills` 是圖書室：平常只看書背，需要時才翻開 SKILL.md | none |
+| `agent-security` | 2D | Agent 資安：從哪裡被騙、在哪裡擋住 | `injection`, `supply-chain`, `defense` | learn 217、218、315 | 一間由 AI 助理看守的辦公室，輸送帶從左到右：外來內容、私人資料、對外出口，三個條件湊齊才危險；接著看裝進來的 Skill、外掛與 MCP，最後是五道防線與企業控制室。只畫原理，不放可照抄的攻擊文字 | none |
 | `physical-ai` | 2D | 實體 AI：感知→模型→動作 | `robot`, `autonomy` | 環節 physical-ai；learn 314 | 人形機器人或機械臂的感知—決策—動作；光達點雲街景與自駕 | none |
 | `company-globe` | 2D | 全球 AI 企業地圖 | `globe` | `/companies/` | 一個點是一家公司的總部，依層著色，同一都會區聚成圓盤；最後一步改用圓面積表示營收 | companies |
 | `roadmap-tunnel` | 2D | AI 產業路線圖 2024–2031 | `tunnel` | `/trends/` | 興建中的大樓剖面：四層樓是四條軌道（硬體／軟體／市場／政策），一塊磚是一個里程碑，實心是已發生、空心是預期、虛線是推測 | trends |

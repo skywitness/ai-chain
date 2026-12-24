@@ -1,0 +1,316 @@
+---
+/**
+ * 最近的事件: every incident as a row (picture of its kind, date, evidence label, title, what we can learn). 「發生了什麼」 opens
+ * the account and the impact. The radio group filters by kind through CSS :has(), so it works without JavaScript; without a
+ * filter the first rows show until 「顯示全部」 is checked. A row that a link points to (#incident-…) always shows.
+ */
+import '../plates/plates.css';
+import SecCite from './SecCite.astro';
+import Phrases from '../tools/Phrases.astro';
+import { KIND_ART, KIND_HUE } from './security-art';
+import { EVIDENCE_LABEL, INCIDENT_KIND_LABEL, type SecurityIncidents } from '../../lib/security-data';
+import { getTool } from '../../lib/tools-data';
+import { formatDate } from '../../lib/format';
+import { toolHref } from '../../lib/paths';
+
+interface Props {
+  data: SecurityIncidents;
+}
+const { incidents } = Astro.props.data;
+const rows = [...incidents].sort((a, b) => b.date.localeCompare(a.date));
+type Kind = (typeof rows)[number]['kind'];
+type Evidence = (typeof rows)[number]['evidence'];
+const kinds = (Object.keys(INCIDENT_KIND_LABEL) as Kind[]).filter((k) => rows.some((r) => r.kind === k));
+const count = (f: (r: (typeof rows)[number]) => boolean) => rows.filter(f).length;
+const FIRST = 6;
+const EVIDENCE_NOTE: Record<Evidence, string> = {
+  real: '已經實際發生，或有人受害',
+  research: '研究人員做得到，沒有已知受害者',
+  exposure: '資料或系統露在外面，沒有證實有人利用',
+};
+const css = [
+  ...kinds.map((k) => `.inc:has(#inc-${k}:checked) .inc__list>li:not([data-kind='${k}'],:target)`),
+  `.inc:has(#inc-all:checked):not(:has(#inc-more:checked)) .inc__list>li:nth-child(n+${FIRST + 1}):not(:target)`,
+  '.inc:not(:has(#inc-all:checked)) .inc__more',
+].join(',') + '{display:none}';
+---
+
+<div class="inc">
+  <style is:inline set:html={css}></style>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false" set:html={kinds.map((k) => `<symbol id="ik-${k}" class="art" viewBox="0 0 60 60">${KIND_ART[k]}</symbol>`).join('')} />
+
+  <form class="inc__filter" aria-label="篩選事件">
+    <fieldset>
+      <legend>事件類型</legend>
+      <label>
+        <input type="radio" name="inc-kind" id="inc-all" value="all" checked />
+        <span>全部 {rows.length}</span>
+      </label>
+      {
+        kinds.map((k) => (
+          <label>
+            <input type="radio" name="inc-kind" id={`inc-${k}`} value={k} />
+            <span>
+              {INCIDENT_KIND_LABEL[k]} {count((r) => r.kind === k)}
+            </span>
+          </label>
+        ))
+      }
+    </fieldset>
+  </form>
+  <dl class="inc__key">
+    {
+      (Object.keys(EVIDENCE_LABEL) as Evidence[]).map((e) => (
+        <div>
+          <dt class={`ev ev--${e}`}>{EVIDENCE_LABEL[e]}</dt>
+          <dd>
+            {EVIDENCE_NOTE[e]}（{count((r) => r.evidence === e)} 起）
+          </dd>
+        </div>
+      ))
+    }
+  </dl>
+
+  <ol class="inc__list" role="list">
+    {
+      rows.map((r) => {
+        const tools = r.tools.flatMap((id) => getTool(id) ?? []);
+        return (
+          <li id={`incident-${r.id}`} data-kind={r.kind} style={`--room: var(--hue-${KIND_HUE[r.kind]})`}>
+            <svg class="inc__pic" viewBox="0 0 60 60" style={`--k: var(--hue-${KIND_HUE[r.kind]})`} aria-hidden="true" focusable="false">
+              <use href={`#ik-${r.kind}`} />
+            </svg>
+            <div class="inc__main">
+              <p class="inc__meta">
+                <time datetime={r.date}>{formatDate(r.date)}</time>
+                <span>{INCIDENT_KIND_LABEL[r.kind]}</span>
+                <span class={`ev ev--${r.evidence}`}>{EVIDENCE_LABEL[r.evidence]}</span>
+              </p>
+              <h3>
+                <Phrases text={r.title} />
+                <SecCite k={r.src} />
+              </h3>
+              <details>
+                <summary>發生了什麼、影響多大</summary>
+                <p>{r.what}</p>
+                <p>
+                  <b>影響：</b>
+                  {r.impact}
+                </p>
+                {tools.length > 0 && (
+                  <p>
+                    <b>本站的工具介紹：</b>
+                    {tools.map((t, i) => (
+                      <>
+                        {i > 0 && '、'}
+                        <a href={toolHref(t.id)}>{t.name}</a>
+                      </>
+                    ))}
+                  </p>
+                )}
+              </details>
+            </div>
+            <div class="inc__lesson">
+              <b>我們能學到什麼</b>
+              <p>{r.lesson}</p>
+            </div>
+          </li>
+        );
+      })
+    }
+  </ol>
+  <label class="inc__more">
+    <input type="checkbox" id="inc-more" />
+    <span class="inc__open">顯示全部 {rows.length} 起事件</span>
+    <span class="inc__close">只看最近 {FIRST} 起</span>
+  </label>
+</div>
+
+<style>
+  @layer components {
+    fieldset {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-2);
+      min-width: 0;
+      margin: 0;
+      padding: 0;
+      border: 0;
+    }
+    legend {
+      float: inline-start;
+      margin-inline-end: var(--space-2);
+      font-size: var(--fs-s);
+      font-weight: var(--fw-semibold);
+    }
+    .inc label {
+      position: relative;
+      display: inline-flex;
+    }
+    .inc input {
+      position: absolute;
+      inset: 0;
+      inline-size: 100%;
+      block-size: 100%;
+      margin: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+    .inc label > span {
+      display: inline-flex;
+      align-items: center;
+      min-block-size: 2.5rem;
+      padding: 0 1em;
+      border-radius: var(--radius-pill);
+      background: var(--c-chip);
+      font-size: var(--fs-s);
+      font-variant-numeric: tabular-nums;
+    }
+    .inc label:hover > span {
+      background: var(--c-chip-hover);
+    }
+    .inc input[type='radio']:checked + span {
+      background: var(--c-accent);
+      color: var(--c-accent-fg);
+      font-weight: var(--fw-semibold);
+    }
+    .inc input:focus-visible ~ span {
+      outline: 2px solid var(--c-focus);
+      outline-offset: 2px;
+    }
+
+    /* how solid the case is: filled, tinted, outlined; the word is always there */
+    .ev {
+      display: inline-block;
+      padding: 0 0.6em;
+      border: 1.5px solid transparent;
+      border-radius: var(--radius-s);
+      font-size: var(--fs-s);
+      font-weight: var(--fw-semibold);
+      line-height: 1.6;
+      white-space: nowrap;
+    }
+    .ev--real {
+      background: var(--c-fg);
+      color: var(--c-bg);
+    }
+    .ev--exposure {
+      background: color-mix(in oklab, var(--art-glow) 38%, var(--c-bg));
+      color: var(--c-fg);
+    }
+    .ev--research {
+      border-color: var(--c-border-strong);
+      color: var(--c-fg);
+    }
+    .inc__key {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2) var(--space-5);
+      margin-block: var(--space-4) var(--space-5);
+      font-size: var(--fs-s);
+      color: var(--c-fg-muted);
+    }
+    .inc__key > div {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 0 0.6em;
+    }
+
+    .inc__list {
+      margin: 0;
+    }
+    .inc__list > li {
+      display: grid;
+      grid-template-columns: 4.5rem minmax(0, 1fr);
+      gap: var(--space-3) var(--space-4);
+      margin: 0;
+      padding-block: var(--space-5);
+      border-block-start: 1px solid var(--c-border);
+      scroll-margin-block-start: 3.5rem;
+    }
+    .inc__pic {
+      inline-size: 100%;
+      block-size: auto;
+      padding: 0.3rem;
+      border-radius: var(--radius-m);
+      background: color-mix(in oklab, var(--room) var(--room-tint), var(--room-base));
+    }
+    .inc__main {
+      min-width: 0;
+    }
+    .inc__meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.2em 0.8em;
+      font-size: var(--fs-s);
+      color: var(--c-fg-muted);
+    }
+    h3 {
+      margin-block-start: var(--space-1);
+      font-size: var(--fs-l);
+      line-height: 1.5;
+    }
+    details {
+      font-size: var(--fs-s);
+      line-height: 1.8;
+    }
+    summary {
+      inline-size: fit-content;
+      padding-block: 0.55rem;
+      color: var(--c-link);
+      cursor: pointer;
+    }
+    details p {
+      max-width: 44em;
+      margin-block-end: var(--space-2);
+    }
+    .inc__lesson {
+      grid-column: 1 / -1;
+      align-self: start;
+      padding: var(--space-3) var(--space-4) var(--space-4);
+      border-radius: var(--radius-m);
+      background: color-mix(in oklab, var(--hue-cloud-neocloud) var(--room-tint), var(--room-base));
+    }
+    .inc__lesson b {
+      font-size: var(--fs-s);
+      font-weight: var(--fw-semibold);
+      color: var(--c-fg-muted);
+    }
+    .inc__lesson p {
+      font-weight: var(--fw-medium);
+      line-height: 1.75;
+    }
+    .inc__more {
+      margin-block-start: var(--space-3);
+    }
+    .inc__close,
+    .inc:has(#inc-more:checked) .inc__open {
+      display: none !important;
+    }
+    .inc:has(#inc-more:checked) .inc__close {
+      display: inline-flex !important;
+    }
+    @media (max-width: 479px) {
+      .inc__list > li {
+        grid-template-columns: 3.25rem minmax(0, 1fr);
+        column-gap: var(--space-3);
+      }
+      legend {
+        float: none;
+        padding: 0;
+      }
+    }
+    @media (min-width: 900px) {
+      .inc__list > li {
+        grid-template-columns: 5.5rem minmax(0, 1fr) minmax(0, 24rem);
+        column-gap: var(--space-5);
+      }
+      .inc__lesson {
+        grid-column: auto;
+      }
+    }
+  }
+</style>

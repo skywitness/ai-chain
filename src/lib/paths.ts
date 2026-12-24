@@ -68,6 +68,10 @@ export const ROUTES = {
   memoryMicron: '/memory/micron/',
   /** 財報模型: hub of every company model (src/pages/forecast/index.astro); pages /forecast/<id>/ and the two above */
   forecast: '/forecast/',
+  /** AI 工具: comparison hub (src/pages/tools/index.astro) and one page per tool (/tools/<id>/) */
+  tools: '/tools/',
+  /** 資安專題 (src/pages/security/index.astro) */
+  security: '/security/',
   glossary: '/glossary/',
   sources: '/sources/',
   about: '/about/',
@@ -86,6 +90,7 @@ export const learnHref = (slug: IdLike): string => withBase(`/learn/${idOf(slug)
 export const companyHref = (id: IdLike): string => withBase(`/companies/${idOf(id)}/`);
 export const modelHref = (id: IdLike): string => withBase(`/models/${idOf(id)}/`);
 export const segmentHref = (id: IdLike): string => withBase(`/chain/${idOf(id)}/`);
+export const toolHref = (id: IdLike): string => withBase(`/tools/${idOf(id)}/`);
 export const trendHref = (slug: IdLike): string => withBase(`/trends/${idOf(slug)}/`);
 /** '/glossary/' or '/glossary/#hbm' */
 export const glossaryHref = (termId?: IdLike): string =>
@@ -101,12 +106,14 @@ export interface NavItem {
   path: string;
 }
 export const NAV_ITEMS: readonly NavItem[] = [
-  { key: 'learn', label: '學習路徑', path: ROUTES.learn },
+  { key: 'learn', label: '學習', path: ROUTES.learn },
   { key: 'chain', label: '產業鏈', path: ROUTES.chain },
-  { key: 'companies', label: '公司資料庫', path: ROUTES.companies },
+  { key: 'companies', label: '公司', path: ROUTES.companies },
   { key: 'models', label: '大模型', path: ROUTES.models },
-  { key: 'trends', label: '未來趨勢', path: ROUTES.trends },
-  { key: 'taiwan', label: '台灣供應鏈', path: ROUTES.taiwan },
+  { key: 'tools', label: 'AI 工具', path: ROUTES.tools },
+  { key: 'security', label: '資安', path: ROUTES.security },
+  { key: 'trends', label: '趨勢', path: ROUTES.trends },
+  { key: 'taiwan', label: '台灣', path: ROUTES.taiwan },
   { key: 'memory', label: '記憶體', path: ROUTES.memory },
   { key: 'forecast', label: '財報模型', path: ROUTES.forecast },
   { key: 'glossary', label: '名詞', path: ROUTES.glossary },

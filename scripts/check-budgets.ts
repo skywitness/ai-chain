@@ -67,7 +67,7 @@ const HTML_EXCEPTIONS: Record<string, { budget: number; reason: string }> = {
   '/glossary/': {
     budget: 300 * KB,
     reason:
-      'all ~300 terms on one page: <Term> popovers, their 「完整解釋」 links and Pagefind results deep-link to /glossary/#<term-id>; measured ≈ 268 KB (2026-10-20)',
+      'all ~300 terms on one page: <Term> popovers, their 「完整解釋」 links and Pagefind results deep-link to /glossary/#<term-id>; measured ≈ 268 KB (2026-10-20), ≈ 299 KB with 320 terms (2026-12-25, at most 12 backlinks listed per term); split the page by category before adding many more terms',
   },
 };
 const htmlBudgetFor = (route: string): number => HTML_EXCEPTIONS[route]?.budget ?? BUDGETS.htmlPerPage;

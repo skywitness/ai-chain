@@ -57,7 +57,7 @@ const walk = drawings.map(({ key, d }) =>
                 <a
                   class:list={['lmt__stop', { 'is-right': s.right, 'is-end': s.wide[0] > m.wide.w * 0.85 }]}
                   href={withBase(s.a.href)}
-                  style={`--k:var(--hue-${TRACK_HUE[s.a.track]});${xy(s.wide, s.tall)}`}
+                  style={`--k:var(--hue-${TRACK_HUE[s.a.track]});--w:${Math.round((s.box / m.wide.w) * 1000) / 10}cqi;${xy(s.wide, s.tall)}`}
                   aria-label={s.more ? `${s.a.order} ${s.a.title}` : undefined}
                   data-on={s.on}
                 >
@@ -70,7 +70,7 @@ const walk = drawings.map(({ key, d }) =>
         </>
       ))
     }
-    <p class:list={['lmt__goal', { 'is-right': m.tall.goal[0] > m.tall.w / 2 }]} style={xy(m.wide.goal, m.tall.goal)} data-show="4">先讀這 {m.before} 篇</p>
+    <p class:list={['lmt__goal', { 'is-right': m.tall.goal[0] > m.tall.w / 2, 'is-last': m.tall.goalLast }]} style={xy(m.wide.goal, m.tall.goal)} data-show="4">先讀這 {m.before} 篇</p>
   </div>
 </div>
 
@@ -134,8 +134,7 @@ const walk = drawings.map(({ key, d }) =>
   .lmt__name b { font-size: clamp(1.6rem, 2.9cqi, 2.3rem); line-height: 1; color: var(--c); }
   .lmt__name span { font-size: clamp(0.95rem, 1.5cqi, 1.2rem); font-weight: 700; }
   .lmt__name small { font-size: clamp(0.78rem, 1.15cqi, 0.9rem); color: var(--c-fg-muted); }
-  .lmt__stop { --d: clamp(1.65rem, 2.9cqi, 2.2rem); position: absolute; inset-inline-start: var(--x); inset-block-start: calc(var(--y) - var(--d) / 2); inline-size: 9.4cqi; translate: -50% 0; display: grid; justify-items: center; gap: 0.2rem; color: var(--c-fg); text-decoration: none; text-align: center; }
-  .lmt__stops--1 .lmt__stop { inline-size: 8cqi; }
+  .lmt__stop { --d: clamp(1.65rem, 2.9cqi, 2.2rem); position: absolute; inset-inline-start: var(--x); inset-block-start: calc(var(--y) - var(--d) / 2); inline-size: var(--w); translate: -50% 0; display: grid; justify-items: center; gap: 0.2rem; color: var(--c-fg); text-decoration: none; text-align: center; }
   .lmt__stop b { display: grid; place-items: center; inline-size: var(--d); block-size: var(--d); border: 2.5px solid var(--art-paper); border-radius: 50%; background: color-mix(in oklab, var(--k) 78%, var(--art-paper)); color: var(--art-ink); font-size: clamp(0.75rem, 1.15cqi, 0.85rem); font-weight: 700; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
   .lmt__stop span { font-size: clamp(0.75rem, 1.25cqi, 0.95rem); font-weight: 600; line-height: 1.32; word-break: keep-all; text-wrap: balance; }
   .lmt__stop:is(:hover, :focus-visible) { z-index: 3; color: var(--c-fg); }
@@ -145,9 +144,10 @@ const walk = drawings.map(({ key, d }) =>
   .lmt__stop[aria-label]:is(:hover, :focus-visible)::after { content: attr(aria-label); position: absolute; inset-block-end: calc(100% + 0.4rem); inline-size: max-content; max-inline-size: 13rem; padding: 0.5rem 0.75rem; border-radius: 0.6rem; background: var(--art-ink); color: var(--art-paper); font-size: var(--fs-s); font-weight: 600; line-height: 1.5; text-align: start; pointer-events: none; }
   ai-plate[data-step='4'] .lmt__stop[data-on~='4'] b { border-color: var(--art-ink); box-shadow: 0 0 0 3px var(--art-glow); }
   .lmt__stop.is-end::after { inset-inline-end: 0; }
-  .lmt__goal { position: absolute; z-index: 2; inset-inline-start: var(--x); inset-block-start: var(--y); translate: -50% -210%; margin: 0; padding: 0.15rem 0.7rem; border-radius: var(--radius-pill); background: var(--art-glow); color: var(--art-ink); font-size: clamp(0.78rem, 1.2cqi, 0.9rem); font-weight: 700; white-space: nowrap; }
+  .lmt__goal { position: absolute; z-index: 2; inset-inline-start: var(--x); inset-block-start: var(--y); translate: -58% -210%; margin: 0; padding: 0.15rem 0.7rem; border-radius: var(--radius-pill); background: var(--art-glow); color: var(--art-ink); font-size: clamp(0.78rem, 1.2cqi, 0.9rem); font-weight: 700; white-space: nowrap; }
 
-  @container plate (max-width: 56rem) {
+  /* below 60rem a title of 1.25cqi would be smaller than 12px */
+  @container plate (max-width: 59.99rem) {
     .lmt__map { aspect-ratio: var(--rt); max-inline-size: 27rem; margin-inline: auto; }
     .lmt__wide { display: none; }
     .lmt__tall { display: block; }
@@ -157,14 +157,15 @@ const walk = drawings.map(({ key, d }) =>
     .lmt__name b { font-size: 1.5rem; }
     .lmt__name span { font-size: 1.05rem; }
     .lmt__name small { font-size: 0.78rem; }
-    .lmt__stop, .lmt__stops--1 .lmt__stop { --d: 1.65rem; inset-inline-start: calc(var(--u) + var(--d) / 2); inset-block-start: var(--v); inline-size: min(9.6rem, var(--u) + var(--d) / 2 - 0.4rem); min-block-size: 2.75rem; translate: -100% -50%; grid-template-columns: minmax(0, 1fr) auto; align-items: center; justify-items: end; gap: 0.4rem; text-align: end; }
-    .lmt__stop.is-right { inset-inline-start: calc(var(--u) - var(--d) / 2); inline-size: min(9.6rem, 100% - var(--u) + var(--d) / 2 - 0.4rem); translate: 0 -50%; grid-template-columns: auto minmax(0, 1fr); justify-items: start; text-align: start; }
+    .lmt__stop { --d: 1.65rem; inset-inline-start: calc(var(--u) + var(--d) / 2); inset-block-start: var(--v); inline-size: min(9.6rem, var(--u) + var(--d) / 2 - 0.15rem); min-block-size: 2.75rem; translate: -100% -50%; grid-template-columns: minmax(0, 1fr) auto; align-items: center; justify-items: end; gap: 0.4rem; text-align: end; }
+    .lmt__stop.is-right { inset-inline-start: calc(var(--u) - var(--d) / 2); inline-size: min(9.6rem, 100% - var(--u) + var(--d) / 2 - 0.15rem); translate: 0 -50%; grid-template-columns: auto minmax(0, 1fr); justify-items: start; text-align: start; }
     .lmt__stop:not(.is-right) b { order: 2; }
     .lmt__stop b { border-width: 2px; font-size: 0.6875rem; }
-    .lmt__stop span { font-size: 0.8rem; line-height: 1.28; }
+    .lmt__stop span { font-size: clamp(0.6875rem, 3.6cqi, 0.8rem); line-height: 1.28; }
     .lmt__stop[aria-label]:is(:hover, :focus-visible)::after { content: none; }
     .lmt__goal { inset-inline-start: calc(var(--u) - 1.2rem); inset-block-start: calc(var(--v) + 1.42rem); translate: -100% -50%; }
     .lmt__goal.is-right { inset-inline-start: calc(var(--u) + 1.2rem); translate: 0 -50%; }
+    .lmt__goal.is-last { inset-inline-start: calc(var(--u) + 1.75rem); inset-block-start: calc(var(--v) - 2.2rem); translate: 0 -50%; }
   }
   @media (prefers-reduced-motion: no-preference) {
     .lmt__hiker { transition: transform 1.1s var(--ease-in-out); }

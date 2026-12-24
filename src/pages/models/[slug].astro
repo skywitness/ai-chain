@@ -47,8 +47,9 @@ import {
 } from '../../components/model/model-data';
 import { getModelsIndex, getRosterCompany, levelMeta, segmentMeta } from '../../lib/collections';
 import { formatDate } from '../../lib/format';
-import { learnHref, modelsCompareHref, sectionHref } from '../../lib/paths';
+import { learnHref, modelsCompareHref, sectionHref, toolHref } from '../../lib/paths';
 import { articleJsonLd } from '../../lib/seo';
+import { KIND_META, getTools, type ToolKind } from '../../lib/tools-data';
 
 export function getStaticPaths() {
   return getModelsIndex().map((f) => ({ params: { slug: f.id } }));
@@ -142,6 +143,18 @@ const related = [
   { label: `其他${kindLabel}系列`, list: sameKind },
 ].filter((g) => g.list.length > 0);
 
+// ── AI tools that run on this family (src/data/tools/*.yaml, models[].family): the lab's own first, then by kind ──
+const tools = getTools().filter((t) => t.models.some((m) => m.family === family.id));
+const isOwn = (t: (typeof tools)[number]) => {
+  const maker = t.maker.company;
+  return !!maker && !!family.labId && (maker === family.labId || getRosterCompany(maker)?.parent === family.labId);
+};
+const toolGroups = [
+  { label: '自家工具', list: tools.filter(isOwn) },
+  ...(Object.keys(KIND_META) as ToolKind[]).map((k) => ({ label: KIND_META[k].label, list: tools.filter((t) => t.kind === k && !isOwn(t)) })),
+].filter((g) => g.list.length > 0);
+const toolsDate = tools.map((t) => t.asOf).sort().at(-1);
+
 // ── table of contents ──
 const toc: MarkdownHeading[] = d
   ? [
@@ -153,6 +166,7 @@ const toc: MarkdownHeading[] = d
       ...(benchGroups.length ? [{ depth: 2, slug: 'benchmarks', text: '評測分數' }] : []),
       ...(Content ? [{ depth: 2, slug: 'analysis', text: '特性分析全文' }] : []),
       ...mdxHeadings.filter((h) => h.depth === 2).map((h) => ({ ...h, depth: 3 })),
+      ...(tools.length ? [{ depth: 2, slug: 'tools', text: '能用這個系列的 AI 工具' }] : []),
       ...(learn.length || sameLab.length || sameKind.length ? [{ depth: 2, slug: 'related', text: '延伸閱讀' }] : []),
       { depth: 2, slug: 'sources', text: '資料來源' },
     ]
@@ -380,6 +394,27 @@ const jsonLd = d
             <div class="prose">
               <Content components={mdxComponents} />
             </div>
+          </section>
+        )}
+
+        {tools.length > 0 && (
+          <section class="mp-sec" aria-labelledby="tools">
+            <h2 id="tools">能用這個系列的 AI 工具</h2>
+            <p class="mp-lede">
+              下列工具預設使用，或可以選用這個系列的模型。能用哪些版本、怎麼計費，各工具不同，請看工具頁與所附來源。資料截至 {toolsDate}。
+            </p>
+            <dl class="mf-tools">
+              {toolGroups.map((g) => (
+                <div>
+                  <dt>{g.label}</dt>
+                  <dd>
+                    {g.list.map((t) => (
+                      <a href={toolHref(t.id)}>{t.name}</a>
+                    ))}
+                  </dd>
+                </div>
+              ))}
+            </dl>
           </section>
         )}
 
@@ -755,6 +790,40 @@ const jsonLd = d
   }
   .mp-analysis :global(.prose > h2:first-child) {
     margin-block-start: 0;
+  }
+
+  /* tools that run on this family */
+  .mf-tools {
+    display: grid;
+    margin: 0;
+  }
+  .mf-tools > div {
+    display: grid;
+    gap: 0 var(--space-5);
+    padding-block: var(--space-3);
+    border-block-end: 1px solid var(--c-border);
+  }
+  .mf-tools > div:last-child {
+    border-block-end: 0;
+  }
+  .mf-tools dt {
+    font-size: var(--fs-s);
+    line-height: 2;
+    font-weight: var(--fw-semibold);
+    color: var(--c-fg-muted);
+  }
+  .mf-tools dd {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-5);
+    margin: 0;
+    line-height: 2;
+  }
+  @media (min-width: 640px) {
+    .mf-tools > div {
+      grid-template-columns: 11rem minmax(0, 1fr);
+      align-items: baseline;
+    }
   }
 
   /* related */

@@ -1,0 +1,347 @@
+---
+/**
+ * /tools/<id>/ one AI tool, the same questions for every maker: 一分鐘看懂 → 能做什麼 → 能碰到什麼 → 哪些事會先問你 →
+ * 費用與台灣 → 模型與 harness 零件 → 限制與資料 → 事故與時間軸 → 適合誰 → 相近的工具與文章 → 資料來源.
+ * Data: src/data/tools/<id>.yaml (schema src/schemas/tools.ts). Empty sections are left out, so the building blocks
+ * (workflow, local) without reach or approvals get a shorter page.
+ */
+import { existsSync } from 'node:fs';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Button from '../../components/ui/Button.astro';
+import DataAsOf from '../../components/ui/DataAsOf.astro';
+import PageHero from '../../components/ui/PageHero.astro';
+import Callout from '../../components/content/Callout.astro';
+import LearnLink from '../../components/content/LearnLink.astro';
+import SourcesList from '../../components/content/SourcesList.astro';
+import { registerSources } from '../../components/content/page-state';
+import ArticleCards from '../../components/tools/ArticleCards.astro';
+import AskList from '../../components/tools/AskList.astro';
+import Cited from '../../components/tools/Cited.astro';
+import Cites from '../../components/tools/Cites.astro';
+import FactList from '../../components/tools/FactList.astro';
+import History from '../../components/tools/History.astro';
+import Incidents from '../../components/tools/Incidents.astro';
+import Parts from '../../components/tools/Parts.astro';
+import Plans from '../../components/tools/Plans.astro';
+import ReachGrid from '../../components/tools/ReachGrid.astro';
+import Sec from '../../components/tools/Sec.astro';
+import SourceMark from '../../components/tools/SourceMark.astro';
+import ToolArt from '../../components/tools/ToolArt.astro';
+import ToolPanel from '../../components/tools/ToolPanel.astro';
+import TopicBar from '../../components/tools/TopicBar.astro';
+import { AGENT_KINDS, getTools, plain, sourcesOf } from '../../components/tools/tools-view';
+import { sectionHref, toolHref } from '../../lib/paths';
+import { KIND_META, STATUS_LABEL, getTool, type AiTool } from '../../lib/tools-data';
+import { articleJsonLd, ogImageFor } from '../../lib/seo';
+
+export function getStaticPaths() {
+  return getTools().map((t) => ({ params: { tool: t.id } }));
+}
+
+const t = getTool(Astro.params.tool!) as AiTool;
+const kind = KIND_META[t.kind];
+const sources = sourcesOf(t);
+registerSources(Astro, sources);
+
+const name = plain(t.name);
+const isAgent = (AGENT_KINDS as readonly string[]).includes(t.kind);
+const alternatives = t.alternatives.flatMap((id) => getTool(id) ?? []);
+const og = existsSync('public/og/tools.png') ? ogImageFor('tools') : undefined;
+const has = { reach: t.reach.length > 0, ask: t.approvals.length > 0, parts: t.harness.length > 0, models: t.models.length > 0, data: t.dataPolicy.length > 0 };
+
+const toc = [
+  { href: '#about', label: '一分鐘看懂' },
+  { href: '#do', label: '能做什麼' },
+  has.reach && { href: '#reach', label: '能碰到什麼' },
+  has.ask && { href: '#ask', label: '先問你什麼' },
+  { href: '#price', label: '費用與台灣' },
+  (has.parts || has.models) && { href: '#parts', label: has.parts ? 'Harness 零件' : '模型' },
+  { href: '#limits', label: '限制' },
+  has.data && { href: '#data', label: '資料' },
+  { href: '#incidents', label: '事故' },
+  { href: '#fit', label: '適合誰' },
+  { href: '#sources', label: '資料來源' },
+].filter((x) => !!x);
+
+const jsonLd = [
+  articleJsonLd({
+    title: `${name}：能做什麼、能碰什麼、先問你什麼`,
+    description: t.description,
+    path: Astro.url,
+    site: Astro.site,
+    dateModified: t.asOf,
+    section: 'AI 工具',
+    keywords: [t.name, plain(t.maker.name), kind.label, 'AI 工具', 'AI Agent'],
+  }),
+];
+---
+
+<BaseLayout
+  title={`${t.name}：費用、台灣能不能用、能碰什麼`}
+  description={t.description}
+  image={og}
+  imageAlt={`AI 產業鏈全景：${t.name}`}
+  type="article"
+  breadcrumbs={[{ label: 'AI 工具', href: sectionHref('tools') }, { label: name }]}
+  section="tools"
+  jsonLd={jsonLd}
+  sources={sources}
+  modifiedTime={t.asOf}
+>
+  <span hidden data-pagefind-filter="類型:AI 工具"></span>
+  <span hidden data-pagefind-sort={`updated:${t.asOf}`}></span>
+
+  <PageHero title={t.name} kicker={kind.label} lede={t.tagline} accent={`var(--hue-${kind.hue})`}>
+    <ToolArt kind={t.kind} slot="art" />
+    {
+      (t.openSource || t.status !== 'ga') && (
+        <p class="tool-marks">
+          <SourceMark tool={t} />
+          {t.status !== 'ga' && <span>{STATUS_LABEL[t.status]}</span>}
+        </p>
+      )
+    }
+    <DataAsOf date={t.asOf} />
+    <Button href={t.website} variant="secondary" icon="external" iconPosition="end">{name} 官方網站</Button>
+  </PageHero>
+
+  <TopicBar items={toc} />
+
+  <Sec id="about" title="一分鐘看懂">
+    <div class="tool-about">
+      <div>
+        <p class="tool-about__sum">{t.summary}</p>
+        <Callout type="analogy"><p>{t.analogy}</p></Callout>
+        {t.statusNote && <p class="tool-about__note">{t.statusNote}</p>}
+      </div>
+      <ToolPanel tool={t} />
+    </div>
+  </Sec>
+
+  <Sec id="do" title="它能做什麼">
+    <FactList items={t.capabilities} mark="check" />
+  </Sec>
+
+  {
+    has.reach && (
+      <Sec id="reach" title="它能碰到什麼" lede="能碰到的東西越多，能幫的忙越多，被騙或出錯時牽連也越廣。「未證實」是沒有查到官方說明，不代表做不到。">
+        <ReachGrid tool={t} />
+      </Sec>
+    )
+  }
+
+  {
+    has.ask && (
+      <Sec id="ask" title="哪些事會先問你" lede="以預設值為準，內容整理自官方文件與公開報導，不是本站實測。更新後可能改變，第一次使用時自己再確認一次。">
+        <AskList tool={t} />
+      </Sec>
+    )
+  }
+
+  <Sec id="price" title="費用與台灣能不能用" lede="價格以美元計，多半未含稅；用量上限與加購另計。">
+    <Plans tool={t} />
+  </Sec>
+
+  {
+    (has.parts || has.models) && (
+      <Sec id="parts" title={has.parts ? '模型與 harness 零件' : '可以用哪些模型'}>
+        {has.parts && (
+          <p slot="lede">
+            模型負責想，harness 負責讓它動手。每種零件的作用見<LearnLink id="agent-harness">《Harness：讓模型能做事的外層軟體》</LearnLink>。
+          </p>
+        )}
+        {has.models && (
+          <ul class="tool-models" role="list">
+            {t.models.map((m) => (
+              <li>
+                <b>{m.name}</b>
+                <Cites keys={[m.src]} />
+                {m.note && <span>{m.note}</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+        {has.parts && <Parts tool={t} />}
+      </Sec>
+    )
+  }
+
+  <Sec id="limits" title="限制">
+    <FactList items={t.limits} mark="warn" />
+  </Sec>
+
+  {
+    has.data && (
+      <Sec id="data" title="資料怎麼處理">
+        <FactList items={t.dataPolicy} />
+      </Sec>
+    )
+  }
+
+  <Sec id="incidents" title="事故與漏洞">
+    <Incidents tool={t} />
+  </Sec>
+
+  <Sec id="history" title="時間軸">
+    <History rows={t.timeline} />
+  </Sec>
+
+  <Sec id="fit" title="適合誰、不適合誰">
+    <div class="tool-fit">
+      <div>
+        <h3>比較適合</h3>
+        <ul>{t.bestFor.map((x) => <li>{x}</li>)}</ul>
+      </div>
+      <div>
+        <h3>先想一想，或改用別的</h3>
+        <ul>{t.notFor.map((x) => <li>{x}</li>)}</ul>
+      </div>
+    </div>
+    {t.openSource?.note && <p class="tool-note"><b>關於授權與專案：</b><Cited text={t.openSource.note} keys={[t.openSource.src]} /></p>}
+  </Sec>
+
+  {
+    alternatives.length > 0 && (
+      <Sec id="alternatives" title="相近的工具" lede="用途相近，不代表比較好，也不是推薦順序。">
+        <ul class="tool-alt" role="list">
+          {alternatives.map((a) => (
+            <li>
+              <a href={toolHref(a.id)}>{a.name}</a>
+              <span>{a.tagline}</span>
+            </li>
+          ))}
+        </ul>
+        <p class="tool-alt__more">
+          <Button href={`${sectionHref('tools')}#${isAgent ? 'compare' : `kind-${t.kind}`}`} variant="secondary" icon="arrow-right" iconPosition="end">
+            {isAgent ? '和其他工具比較' : '看同類工具'}
+          </Button>
+        </p>
+      </Sec>
+    )
+  }
+
+  {
+    t.relatedLearn.length > 0 && (
+      <Sec id="learn" title="想懂更多">
+        <ArticleCards items={t.relatedLearn.map((slug) => ({ slug }))} />
+      </Sec>
+    )
+  }
+
+  <section class="container">
+    <SourcesList sources={sources} note={t.sourceNote} />
+  </section>
+</BaseLayout>
+
+<style>
+  .tool-marks {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+    font-size: var(--fs-s);
+  }
+  .tool-about {
+    display: grid;
+    gap: var(--space-6);
+  }
+  .tool-about__sum {
+    margin: 0 0 var(--space-5);
+    font-size: var(--fs-l);
+    line-height: 1.85;
+  }
+  .tool-about__note {
+    margin: var(--space-4) 0 0;
+    font-size: var(--fs-s);
+    line-height: 1.75;
+    color: var(--c-fg-muted);
+  }
+  @media (min-width: 64rem) {
+    .tool-about {
+      grid-template-columns: minmax(0, 1fr) 24rem;
+      gap: var(--space-7);
+      align-items: start;
+    }
+  }
+  .tool-models {
+    display: grid;
+    gap: var(--space-3) var(--space-6);
+    margin: 0 0 var(--space-6);
+    padding: var(--space-5);
+    border-radius: var(--radius-l);
+    background: var(--c-bg-elev);
+    list-style: none;
+    line-height: 1.7;
+  }
+  .tool-models li {
+    margin: 0;
+  }
+  .tool-models span {
+    display: block;
+    font-size: var(--fs-s);
+    color: var(--c-fg-muted);
+  }
+  .tool-fit {
+    display: grid;
+    gap: var(--space-5);
+  }
+  .tool-fit > div {
+    padding: var(--space-5);
+    border-radius: var(--radius-l);
+    background: color-mix(in oklab, var(--hue-foundation-models) var(--room-tint), var(--room-base));
+  }
+  .tool-fit > div + div {
+    background: color-mix(in oklab, var(--hue-apps-agents) var(--room-tint), var(--room-base));
+  }
+  .tool-fit h3 {
+    margin: 0 0 var(--space-2);
+    font-size: var(--fs-l);
+  }
+  .tool-fit ul {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding-inline-start: 1.25em;
+    line-height: 1.7;
+  }
+  .tool-note {
+    margin: var(--space-4) 0 0;
+    max-width: 50em;
+    line-height: 1.8;
+  }
+  .tool-alt {
+    display: grid;
+    gap: var(--space-4) var(--space-6);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .tool-alt li {
+    margin: 0;
+  }
+  .tool-alt a {
+    display: inline-block;
+    padding-block: 0.15em;
+    font-size: 1.0625rem;
+    font-weight: var(--fw-bold);
+  }
+  .tool-alt span {
+    display: block;
+    font-size: var(--fs-s);
+    line-height: 1.65;
+    color: var(--c-fg-muted);
+  }
+  .tool-alt__more {
+    margin: var(--space-5) 0 0;
+  }
+  @media (min-width: 48rem) {
+    .tool-fit,
+    .tool-models {
+      grid-template-columns: 1fr 1fr;
+    }
+    .tool-alt {
+      grid-template-columns: repeat(3, 1fr);
+    }
+  }
+</style>

@@ -57,6 +57,8 @@ interface BenchLike {
   score: number;
   reportedBy: string;
   date: string;
+  /** v5 rows start with the index release (「v5.1.1，Max 推理強度」), see CONTENT-GUIDE §4.5 */
+  setting?: string | undefined;
 }
 interface VersionLike {
   id: string;
@@ -103,11 +105,17 @@ function latestPrice(v: VersionLike): PriceLike | undefined {
   return best;
 }
 
-/** The independent (third-party / leaderboard) v5 index score of a version, latest first. */
-function indexScore(v: VersionLike): number | undefined {
-  const list = (v.benchmarks ?? []).filter((b) => b.benchmark === CAPABILITY_BENCHMARK && b.reportedBy !== 'lab');
-  if (!list.length) return undefined;
-  return [...list].sort((a, b) => day(b.date).localeCompare(day(a.date)))[0]!.score;
+/**
+ * Minor release of the v5 index a row was measured with (「v5.1.1，…」 → '5.1'). v5.1 (2026-12) scores run about 3 points
+ * below v5.0.x, so scores of different minor releases are never compared (CONTENT-GUIDE §4.5).
+ */
+export const indexRelease = (b: { setting?: string | undefined }): string => /v(5\.\d+)/.exec(b.setting ?? '')?.[1] ?? '5.0';
+
+/** The independent (third-party / leaderboard) v5 index row of a version, latest first; `release` keeps one index release only. */
+function indexRow(v: VersionLike, release?: string): BenchLike | undefined {
+  return (v.benchmarks ?? [])
+    .filter((b) => b.benchmark === CAPABILITY_BENCHMARK && b.reportedBy !== 'lab' && (!release || indexRelease(b) === release))
+    .sort((a, b) => day(b.date).localeCompare(day(a.date)))[0];
 }
 
 /**
@@ -121,15 +129,16 @@ export function familyHistory(d: FamilyLike): ModelGalaxyPoint[] {
   if ((d.kind ?? 'llm') !== 'llm') return [];
   const flagship = d.versions.find((v) => v.id === d.flagshipVersion);
   if (!flagship) return [];
-  const flagScore = indexScore(flagship);
-  if (flagScore === undefined || Math.abs(flagScore - d.positioning.capability) > 1.5) return [];
+  const flagRow = indexRow(flagship);
+  if (!flagRow || Math.abs(flagRow.score - d.positioning.capability) > 1.5) return [];
+  const release = indexRelease(flagRow);
   const until = day(flagship.released);
   const cap = d.positioning.capability;
   // The main line only: a small or mid model is not where the family stood at that time.
   const tiers = new Set(['flagship', 'reasoning', flagship.tier ?? 'flagship']);
   const pts = d.versions
     .filter((v) => v.id !== flagship.id && day(v.released) < until && tiers.has(v.tier ?? 'flagship'))
-    .map((v) => ({ v, score: indexScore(v), price: latestPrice(v) }))
+    .map((v) => ({ v, score: indexRow(v, release)?.score, price: latestPrice(v) }))
     .filter((x): x is { v: VersionLike; score: number; price: PriceLike } => x.score !== undefined && !!x.price)
     .sort((a, b) => day(a.v.released).localeCompare(day(b.v.released)));
   const out: ModelGalaxyPoint[] = [];

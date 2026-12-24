@@ -11,6 +11,7 @@ import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { parse as parseYaml } from 'yaml';
 import { SCENE_IDS, SEGMENT_IDS } from '../src/schemas/common';
+import { TOOL_KINDS } from '../src/schemas/tools';
 import { ROOT } from '../tests/helpers/env';
 import { readEntry, registries, type RosterCo } from './lib/registry';
 
@@ -26,7 +27,7 @@ const { values: args } = parseArgs({
 
 const STATUSES = ['stub', 'draft', 'researched', 'fact-checked'] as const;
 type Status = (typeof STATUSES)[number] | 'invalid';
-const PAGE_SINGLETONS = ['home', 'chain', 'taiwan', 'methodology', 'about', 'models-intro', 'learn-intro'];
+const PAGE_SINGLETONS = ['home', 'chain', 'taiwan', 'methodology', 'about', 'models-intro', 'learn-intro', 'memory', 'tools', 'security'];
 const SAMPLE = args.all ? Infinity : 12;
 
 // ───────────────────────── loading ─────────────────────────
@@ -50,6 +51,22 @@ function listFiles(collection: string, ext: RegExp): Entry[] {
       try {
         const { data } = readEntry(file);
         return { id, file, data: data && typeof data === 'object' ? (data as Record<string, unknown>) : null };
+      } catch (e) {
+        return { id, file, data: null, error: (e as Error).message };
+      }
+    });
+}
+
+function listYaml(dir: string): Entry[] {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
+    .filter((f) => /\.ya?ml$/.test(f) && !f.startsWith('_'))
+    .sort()
+    .map((f) => {
+      const file = `${dir}/${f}`;
+      const id = f.replace(/\.ya?ml$/, '');
+      try {
+        return { id, file, data: parseYaml(readFileSync(file, 'utf8')) as Record<string, unknown> | null };
       } catch (e) {
         return { id, file, data: null, error: (e as Error).message };
       }
@@ -135,6 +152,10 @@ const files = {
   sources: listFiles('sources', /\.ya?ml$/),
   pages: listFiles('pages', /\.mdx$/),
 };
+// Topic data (src/data/<topic>/*.yaml) is not a content collection and has no registry: only the files and their editorial
+// status are counted here. check-topics.ts validates the data itself.
+const topics = { tools: listYaml('src/data/tools'), security: listYaml('src/data/security') };
+const toolKinds = TOOL_KINDS.map((kind) => ({ kind, ids: topics.tools.filter((e) => e.data?.['kind'] === kind).map((e) => e.id) }));
 const idsOf = (es: Entry[]) => new Set(es.map((e) => e.id));
 
 const roster = R.roster as Map<string, RosterCo>;
@@ -212,9 +233,10 @@ const editorial = Object.fromEntries(
     .filter((k) => !NO_EDITORIAL.has(k) && (k !== 'pages' || files.pages.length))
     .map((k) => [k, statusCounts(files[k])]),
 ) as Record<string, Record<Status, number>>;
+for (const [k, es] of Object.entries(topics)) if (es.length) editorial[`${k} (src/data)`] = statusCounts(es);
 const tier1 = files.companies.filter((e) => roster.get(e.id)?.tier === 1);
 const tier1Status = statusCounts(tier1);
-const parseErrors = Object.values(files).flat().filter((e) => e.error).map((e) => `${e.file}: ${e.error}`);
+const parseErrors = [...Object.values(files), ...Object.values(topics)].flat().filter((e) => e.error).map((e) => `${e.file}: ${e.error}`);
 
 const sections = [rosterBySegment, rosterByTier, rosterByProfile, learn, segments, models, trends, glossary, pages, scenes];
 const report = {
@@ -231,7 +253,10 @@ const report = {
     sources: files.sources.length,
     pages: files.pages.length,
     sceneFolders: folders.length,
+    tools: topics.tools.length,
+    security: topics.security.length,
   },
+  topics: { tools: toolKinds, security: topics.security.map((e) => e.id) },
   companies: { bySegment: rosterBySegment, byTier: rosterByTier, byProfile: rosterByProfile, thinSegments },
   financials,
   learn,
@@ -311,6 +336,12 @@ else {
 
   for (const s of [learn, segments, models, trends, glossary, pages]) printSection(s);
   if (!R.glossary.size) console.log('  (glossary-index is empty — src/data/glossary-index/*.yaml)');
+
+  if (topics.tools.length || topics.security.length) {
+    console.log(`\n■ topics: ${topics.tools.length} AI tools · ${topics.security.length} security files (validate with check-topics.ts)`);
+    console.log(table(['kind', 'files', 'tools'], toolKinds.map((k) => [k.kind, String(k.ids.length), k.ids.join(', ') || '·']), [false, true, false]));
+    if (topics.security.length) console.log(`  security: ${topics.security.map((e) => e.id).join(', ')}`);
+  }
 
   console.log(`\n■ scenes: ${scenes.present}/${scenes.expected} folders`);
   console.log(

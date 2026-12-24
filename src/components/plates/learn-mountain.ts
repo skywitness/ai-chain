@@ -45,6 +45,12 @@ export function words(title: string): string[] {
   }
   return out;
 }
+/** Width of a piece of a label in em (estimate): Han characters are square, Latin letters about 0.6, capitals 0.72. */
+const ems = (s: string) => [...s].reduce((n, c) => n + (c === ' ' ? 0.28 : c.charCodeAt(0) > 0x2e7f ? 1 : /[A-Z]/.test(c) ? 0.72 : 0.6), 0);
+/** Lines a label needs in a box of `max` em (greedy, like the browser), and the narrowest box that holds it in two. */
+const lineCount = (ws: readonly string[], max: number) =>
+  ws.reduce(({ n, w }, s) => (w && w + ems(s) > max ? { n: n + 1, w: ems(s) } : { n, w: w + ems(s) }), { n: 1, w: 0 }).n;
+const twoLines = (ws: readonly string[]) => Math.min(...ws.map((_, i) => Math.max(ems(ws.slice(0, i + 1).join('')), ems(ws.slice(i + 1).join('')))));
 
 // ── drawing pieces ──
 /** Pines as two paths (sunny side, shaded side); every tree stands on its (x, y). */
@@ -200,6 +206,8 @@ export interface Stop {
   /** data-on steps */
   on: string;
   wide: Pt;
+  /** wide drawing: width of the title in drawing units */
+  box: number;
   tall: Pt;
   /** tall drawing: the title sits right of the marker */
   right: boolean;
@@ -220,7 +228,7 @@ export function buildLearnMountain(data: unknown) {
     tall: tall.names[l.level - 1]!,
     stops: l.list.map((a): Stop => {
       const p = tall.pos.get(a.slug)!;
-      return { a, words: words(a.title), more: shortTitle(a.title) !== a.title.trim(), on: `${a.level}${way.on.has(a.slug) ? ' 4' : ''}`, wide: wide.pos.get(a.slug)!, tall: p, right: p[0] > tall.w / 2 };
+      return { a, words: words(a.title), more: shortTitle(a.title) !== a.title.trim(), on: `${a.level}${way.on.has(a.slug) ? ' 4' : ''}`, wide: wide.pos.get(a.slug)!, box: wide.box.get(a.slug)!, tall: p, right: p[0] > tall.w / 2 };
     }),
   }));
   return { levels, wide, tall, total: articles.length, before: way.on.size - 1 };
@@ -237,19 +245,27 @@ function wideDrawing(levels: readonly (readonly Article[])[], way: ReturnType<ty
   const R = 1088; // right end of every row
   const wave = [-4, -11, -2, -12, -3, -10, 0, -11, -3, -12, -1, -9];
   const pos = new Map<string, Pt>();
-  /** One row of stops; `dir` -1 walks from right to left. Stops above each other rise and fall together. */
-  const row = (list: readonly Article[], x0: number, y: number, dir: 1 | -1 = 1): Pt[] =>
-    list.map((a, i) => {
+  const box = new Map<string, number>();
+  const em = 15; // one em of a title in drawing units (1.25cqi of 1200)
+  /** One row of stops; `dir` -1 walks from right to left. Counted from the right end, where all rows line up, stops above each other rise and fall together. */
+  const row = (list: readonly Article[], x0: number, y: number, dir: 1 | -1 = 1): Pt[] => {
+    const pitch = (R - x0) / Math.max(1, list.length - 1);
+    return list.map((a, i) => {
       const col = dir > 0 ? i : list.length - 1 - i;
-      const p: Pt = [x0 + ((R - x0) * col) / Math.max(1, list.length - 1), y + wave[col % wave.length]!];
+      const p: Pt = [x0 + pitch * col, y + wave[(list.length - 1 - col) % wave.length]!];
       pos.set(a.slug, p);
+      // a title keeps to its own column; one that would run into the row below gets the width that fits it in two lines
+      const own = Math.min(113, pitch - 5);
+      const ws = words(a.title);
+      box.set(a.slug, lineCount(ws, own / em) > 2 ? Math.max(own, Math.min(150, twoLines(ws) * em + 4)) : own);
       return p;
     });
+  };
   const halves = (l: readonly Article[]) => [l.slice(0, Math.ceil(l.length / 2)), l.slice(Math.ceil(l.length / 2))] as const;
   const [a1, a2, a3] = [levels[0]!, halves(levels[1]!), halves(levels[2]!)];
   const t1 = row(a1, 216, 655);
   const t2 = [...row(a2[0], 276, 521, -1), ...row(a2[1], 276, 437)];
-  const t3 = [...row(a3[0], 336, 304, -1), ...row(a3[1], 336, 220)];
+  const t3 = [...row(a3[0], 336, 305, -1), ...row(a3[1], 336, 217)];
 
   const walk = (ps: Pt[], turnAt = -1): Cubic[] => ps.slice(1).map((p, i) => (i + 1 === turnAt ? hairpin(ps[i]!, p, -78) : level(ps[i]!, p)));
   const up1 = hairpin(t1.at(-1)!, t2[0]!, 92);
@@ -308,8 +324,8 @@ function wideDrawing(levels: readonly (readonly Article[])[], way: ReturnType<ty
     lit([...c1, ...c2, ...c3], way, 'lmw5');
   const goal = way.goal ? pos.get(way.goal)! : top;
   const names: Pt[] = [[40, 630], [40, 452], [40, 262]];
-  const walker: Pt[] = [[134, 706], [265, 648], [1152, 512], [908, 90], [goal[0] + 74, goal[1] + 2]];
-  return { w, h, svg, pos, names, goal, hiker: { at: walker, scale: 1.4 } };
+  const walker: Pt[] = [[134, 706], [260, 648], [1160, 553], [908, 90], [goal[0] + 80, goal[1] + 2]];
+  return { w, h, svg, pos, box, names, goal, hiker: { at: walker, scale: 1.4 } };
 }
 
 /** Phones: 360 units wide. Stops alternate left and right of the trail; every terrace runs across the full width. */
@@ -387,5 +403,6 @@ function tallDrawing(levels: readonly (readonly Article[])[], way: ReturnType<ty
     lit([...c1, ...c2, ...c3], way, 'lmt5');
   const goal = way.goal ? pos.get(way.goal)! : top;
   const names: Pt[] = [[12, B1.top + 12], [12, B2.top + 6], [12, B3.top + 12]];
-  return { w, h, svg, pos, names, goal, hiker: { at: [[196, h - 8], [180, p1[4]![1] - 6], [180, p2[6]![1] - 6], [186, 62], [180, goal[1] - pitch / 2 + 6]] as Pt[], scale: 0.95 } };
+  // the last stop has free ground above it: its note goes there, clear of a title of two lines
+  return { w, h, svg, pos, names, goal, goalLast: way.index === B3.list.length + B2.list.length + B1.list.length - 1, hiker: { at: [[196, h - 8], [180, p1[4]![1] - 6], [180, p2[6]![1] - 6], [186, 62], [180, goal[1] - pitch / 2 + 6]] as Pt[], scale: 0.95 } };
 }

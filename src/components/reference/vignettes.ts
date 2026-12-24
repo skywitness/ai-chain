@@ -47,10 +47,11 @@ export const CATEGORY_HUES: Record<string, string> = {
   energy: 'energy-power',
   'cloud-business': 'cloud-neocloud',
   policy: 'eda-ip-design',
+  security: 'datacenter-infra',
   robotics: 'physical-ai',
   other: 'servers-systems',
 };
-const HUES = Object.values(CATEGORY_HUES).slice(0, 14);
+const HUES = Object.values(CATEGORY_HUES).slice(0, 15);
 const drawer = (x: number, y: number, h: string) =>
   hue(h, r(x, y, 46, 47, 'b', 2) + r(x, y + 41, 46, 6, 'a', 2) + r(x + 11, y + 8, 24, 14, 'p', 1.5) + r(x + 15, y + 12, 16, 1.8, 'a') + r(x + 15, y + 16, 10, 1.8, 'm') + r(x + 15, y + 29, 16, 4, 'n', 2));
 const CX = 122, CY = -58;
@@ -60,8 +61,8 @@ const [ox, oy] = slot(OPEN);
 const cabinet =
   r(CX - 5, CY - 6, 262, 9, 'd', 2) + r(CX, CY, 252, 172, 'n', 2) + r(CX + 6, 114, 14, 6, 'n') + r(CX + 232, 114, 14, 6, 'n') +
   HUES.map((h, i) => (i === OPEN ? '' : drawer(...slot(i), h))).join('') +
-  // the last slot is an open niche with books and a plant
-  r(slot(14)[0], slot(14)[1], 46, 47, 'night', 2) + hue('apps-agents', r(slot(14)[0] + 5, slot(14)[1] + 15, 6, 32, 'a')) + hue('cloud-neocloud', r(slot(14)[0] + 12, slot(14)[1] + 11, 5, 36, 'a')) + hue('memory-storage', r(slot(14)[0] + 18, slot(14)[1] + 18, 7, 29, 'b')) + plant(slot(14)[0] + 36, slot(14)[1] + 47) +
+  // on top: a plant and the books that did not fit
+  plant(CX + 210, CY - 6) + hue('foundry-packaging', r(CX + 160, CY - 12, 34, 6, 'a', 1)) + hue('cloud-neocloud', r(CX + 163, CY - 18, 30, 6, 'a', 1)) + hue('apps-agents', r(CX + 161, CY - 24, 27, 6, 'a', 1)) +
   // the open drawer: dark slot, index cards, then the front panel hanging lower and wider
   r(ox, oy, 46, 47, 'night', 2) +
   hue(HUES[OPEN]!, times(5, (i) => r(ox + 3 + (4 - i) * 0.8, oy + 3 + i * 5, 40 - (4 - i) * 1.6, 28, i % 2 ? 'c' : 'p', 1) + r(ox + 6 + i * 6.500, oy - 1 + i * 5, 10, 5, ['a', 'g', 'a', 'g', 'a'][i]!, 1)) +
@@ -190,7 +191,7 @@ const robot =
   hue('cloud-neocloud', pa('M40 120v-52a9 9 0 0 1 18 0v52zM40 96h-10a6 6 0 0 1 -6 -6v-14a5 5 0 0 1 10 0v9h6zM58 88h8v-14a5 5 0 0 1 10 0v18a6 6 0 0 1 -6 6h-12z', 'a') + pa('M46 66v48M52 66v48', 'sp'));
 
 export const VIGNETTES = {
-  cabinet: { viewBox: '0 -80 380 202', hue: 'var(--hue-networking-optics)', svg: cabinet },
+  cabinet: { viewBox: '0 -90 380 212', hue: 'var(--hue-networking-optics)', svg: cabinet },
   kiosk: { viewBox: '0 -84 380 206', hue: 'var(--hue-physical-ai)', svg: kiosk },
   library: { viewBox: '0 -80 380 202', hue: 'var(--hue-servers-systems)', svg: library },
   atlas: { viewBox: '0 -80 380 202', hue: 'var(--hue-cloud-neocloud)', svg: atlas },
@@ -207,6 +208,29 @@ const policy =
   hue('foundry-packaging', r(226, 78, 74, 34, 'a', 1) + times(8, (i) => r(231 + i * 8.400, 82, 3, 26, 'd'))) + r(222, 112, 82, 4, 'n') + ci(236, 117, 4, 'n') + ci(290, 117, 4, 'n') +
   r(206, 74, 7, 46, 'n', 1) + times(6, (i) => r(207 + i * 14, 70, 14, 6, i % 2 ? 'p' : 'a')) + ci(209.500, 73, 5, 'g') +
   person(195, 120, { top: 'p', skin: 2, hair: 2, arm: 'out' }) + r(249, 85, 28, 20, 'p', 1.5) + r(253, 90, 14, 2, 'm') + r(253, 95, 10, 2, 'm') + ci(270, 97, 4, 'g');
+// 資訊安全: what comes from outside, a wall with one guarded gate, and the people who watch the screens. Red means harm.
+const WX = 100;
+const security =
+  // two attempts that end at the wall, and a letter on a fishing hook
+  hue('foundry-packaging',
+    pw('M8 57H84M24 76H84', 'sa', 4) + times(2, (i) => pa(`M82 ${49 + i * 19}l14 8l-14 8z`, 'a')) +
+    pw('M46 6v8M46 36v5a6 6 0 0 1 -12 0v-4', 'sn', 2.2) + r(28, 14, 36, 23, 'a', 2) + pw('M29 16l17 12l17 -12', 'sp', 1.8)) +
+  // the wall: running bond with merlons
+  r(WX, 22, 44, 98, 'n') + times(3, (i) => r(WX - 2 + i * 17, 10, 14, 13, 'd', 1)) + r(WX - 3, 20, 50, 5, 'p', 1) +
+  times(9, (i) => (i % 2 ? r(WX + 1, 26 + i * 10.4, 10, 9, 'b', 1) + r(WX + 12.500, 26 + i * 10.4, 19, 9, 'a', 1) + r(WX + 33, 26 + i * 10.4, 10, 9, 'd', 1) : r(WX + 1, 26 + i * 10.4, 20, 9, 'a', 1) + r(WX + 22.500, 26 + i * 10.4, 20.500, 9, 'b', 1))) +
+  // the gate: whoever shows a badge walks through
+  pa(`M${WX + 6} 120V88a16 16 0 0 1 32 0v32z`, 'n') + pa(`M${WX + 10} 120V89a12 12 0 0 1 24 0v31z`, 'night') + ci(WX + 22, 66, 5, 'g') +
+  person(62, 120, { top: 'g', skin: 2, hair: 1, arm: 'out' }) + r(76, 94, 8, 10, 'p', 1) + r(76, 94, 8, 3.4, 'a', 1) + pw('M88 112H158', 'flow', 2.6) +
+  // the watch room: a shield, a radar and an alert on the wall screen
+  r(158, 12, 104, 60, 'n', 3) + r(162, 16, 96, 52, 'night', 1.5) +
+  ci(180, 42, 13.5, 'd') + ci(180, 42, 8, 'a') + pa('M180 42V28.500a13.500 13.500 0 0 1 11.700 6.750z', 'g') + ci(180, 42, 2, 'p') + ci(173, 48, 1.8, 'g') +
+  pa('M214 22c6 4 11 5 16 5c1 15 -4 26 -16 34c-12 -8 -17 -19 -16 -34c5 0 10 -1 16 -5z', 'b') + pw('M206.500 42l5.500 6.500l10.500 -12.500', 'sn', 3.4) +
+  times(4, (i) => r(237, 24 + i * 10, [16, 11, 16, 8][i]!, 4.500, i === 2 ? 'g' : 'b', 1)) +
+  person(184, 116, { top: 'a', skin: 1, hair: 1, arm: 'type' }) + person(232, 116, { top: 'p', skin: 3, hair: 0, arm: 'type', flip: true }) +
+  r(154, 98, 112, 5, 'p', 1) + r(158, 103, 104, 17, 'd', 1) + r(196, 88, 24, 10, 'n', 1) + times(3, (i) => r(166 + i * 32, 108, 24, 7, 'b', 1)) +
+  // what is protected: servers behind a lock
+  r(272, 34, 36, 86, 'n', 2) + times(7, (i) => r(275, 38 + i * 11, 30, 8.500, i % 2 ? 'b' : 'c', 1) + r(278, 41.500 + i * 11, 4 + ((i * 5) % 8), 1.8, 'a')) +
+  pw('M284 78v-6a6 6 0 0 1 12 0v6', 'sm', 3.4) + r(279.500, 77, 21, 17, 'g', 2.5) + ci(290, 84, 2.6, 'n') + r(288.8, 84, 2.4, 6, 'n');
 const room = (id: SegmentId, viewBox = `0 14 ${ROOM_ART[id].w} 108`): VignetteDrawing => ({ viewBox, hue: `var(--hue-${id})`, svg: ROOM_ART[id].svg });
 export const CATEGORY_ART: Record<string, VignetteDrawing> = {
   'ai-basics': room('foundation-models'),
@@ -222,5 +246,6 @@ export const CATEGORY_ART: Record<string, VignetteDrawing> = {
   energy: room('energy-power', '342 14 336 108'),
   'cloud-business': room('cloud-neocloud'),
   policy: { viewBox: '10 6 306 116', hue: 'var(--hue-eda-ip-design)', svg: policy },
+  security: { viewBox: '4 0 306 120', hue: 'var(--hue-datacenter-infra)', svg: security },
   robotics: room('physical-ai', '200 14 276 108'),
 };

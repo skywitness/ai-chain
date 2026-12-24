@@ -1,0 +1,509 @@
+---
+title: "Harness：讓模型能做事的外層軟體"
+subtitle: "同一個模型，放進不同產品，表現可能不同：差別來自模型外面的那一層"
+description: "語言模型只會讀文字、寫文字，真正替它準備資料、執行工具、守住權限的是外層軟體，稱為 harness。本文拆解一輪工作的流程與九種零件，說明同一個模型為什麼在不同產品裡表現不同，並用只換 harness 的第三方評測看差距有多大。"
+level: 2
+order: 215
+track: models
+prerequisites: [agents-and-mcp]
+next: [agent-skills, prompt-injection, model-evaluation]
+relatedSegments: [apps-agents, devtools-data-mlops, foundation-models, ai-accelerators]
+relatedCompanies: [openai, anthropic, alphabet, spacex, anysphere, deepseek, langchain, zhipu-ai]
+relatedModels: [openai-gpt, anthropic-claude, zhipu-glm]
+relatedTrends: [agentic-ai-standards, ai-coding, inference-demand]
+glossary:
+  - harness
+  - llm
+  - agent
+  - token
+  - context-window
+  - context-engineering
+  - mcp
+  - agent-skill
+  - subagent
+  - sandbox
+  - human-in-the-loop
+  - least-privilege
+  - prompt-caching
+  - benchmark
+scenes:
+  - { id: agent-harness, variant: anatomy }
+keyTakeaways:
+  - "Agent = 模型 + harness：模型負責讀與寫，harness 負責準備資料、執行工具、守權限、管記憶。"
+  - "同一個模型在不同產品裡表現不同，常見原因是看到的資料、手上的工具、檢查步驟與權限預設不同。"
+  - "Harness 的常見零件有九種：內建工具、MCP、Skill、記憶、子 Agent、沙箱、排程、Hook、專案規則檔。"
+  - "AA 讓 GPT-6 Luna 換上 15 套 harness，綜合分數從 17.2 到 25.9，每題費用相差約 8.6 倍。"
+  - "差距多大要看模型與任務：另有研究發現成功率相近、成本卻差到 5 倍，所以分數和花費要一起看。"
+  - "選工具時，除了問用哪個模型，也要問它看得到什麼、能動什麼、哪些動作會先問你。"
+estimatedMinutes: 16
+sources:
+  - key: langchain-anatomy
+    title: "The Anatomy of an Agent Harness"
+    publisher: LangChain
+    url: "https://www.langchain.com/blog/the-anatomy-of-an-agent-harness"
+    type: company-site
+    lang: en
+    published: "2026-03-10"
+    accessed: "2026-12-24"
+    note: "定義 Agent = Model + Harness；harness 是模型以外的所有程式碼、設定與執行邏輯，包括系統提示、工具／Skill／MCP 與其說明、檔案系統與沙箱等基礎設施、子 Agent 等協調邏輯、Hook。模型本身不能跨互動保存狀態、執行程式、取得即時知識、架設環境。Claude Code 與 Codex 這類產品的模型是連同 harness 一起做後訓練；隨著模型進步，harness 的部分功能會被模型吸收。"
+  - key: langchain-tb
+    title: "Improving Deep Agents with harness engineering"
+    publisher: LangChain
+    url: "https://www.langchain.com/blog/improving-deep-agents-with-harness-engineering"
+    type: company-site
+    lang: en
+    published: "2026-02-17"
+    accessed: "2026-12-24"
+    note: "模型固定為 gpt-5.2-codex，只調整 harness，開源的 deepagents-cli 在 Terminal-Bench 2.0（89 題）從 52.8 提高到 66.5，增加 13.7 個百分點，由 30 名外進到前 5 名。改動包括要求測試與自我驗證的系統提示、開工前注入目錄與工具資訊、結束前的檢查清單、重複修改同一檔案時的提醒、時間預算提醒與推理強度配置。Claude Opus 4.6 以較早版本的 harness 測得 59.6%，作者說明沒有替它跑同樣的改進流程。成績為廠商自行公布。"
+  - key: codex-loop
+    title: "Unrolling the Codex agent loop"
+    publisher: OpenAI
+    url: "https://openai.com/index/unrolling-the-codex-agent-loop/"
+    type: company-site
+    lang: en
+    published: "2026-01-23"
+    accessed: "2026-12-24"
+    note: "說明 Codex 的 harness：模型不是給出最終回覆，就是要求呼叫工具，由 Agent 執行後把結果附加到提示，再問模型，直到不再呼叫工具。使用者訊息之前會先放入：與模型對應的指令、工具清單（shell、計畫、網路搜尋、MCP 工具）、沙箱與權限說明、開發者指令（選用）、AGENTS.md 內容（預設上限 32 KiB）與 Skill 清單、目前資料夾與 shell。沙箱只管 Codex 自己的 shell 工具，MCP 工具要自己設防。Token 超過門檻時自動壓縮對話；工具順序不固定會讓提示快取失效。"
+  - key: cc-how
+    title: "How Claude Code works"
+    publisher: Claude Code Docs（Anthropic）
+    url: "https://code.claude.com/docs/en/how-claude-code-works"
+    type: docs
+    lang: en
+    accessed: "2026-12-24"
+    note: "Claude Code 是包在模型外面、提供工具並管理模型所見上下文的一層，文件稱為 agentic harness。內建工具分為檔案操作、搜尋、執行、網路、程式碼智慧五類；沒有工具時，Claude 只能回覆文字。上下文將滿時自動壓縮，對話早期的指令可能遺失，長期規則應寫進 CLAUDE.md。MCP 工具定義預設延後載入。"
+  - key: cc-memory
+    title: "How Claude remembers your project"
+    publisher: Claude Code Docs（Anthropic）
+    url: "https://code.claude.com/docs/en/memory"
+    type: docs
+    lang: en
+    accessed: "2026-12-24"
+    note: "CLAUDE.md 由使用者撰寫、每次工作階段開始時讀入；自動記憶由 Claude 自己記錄。兩者都是上下文，不是強制設定；要無論如何都擋下某個動作，應使用 PreToolUse hook。專案沒有 CLAUDE.md 而有 AGENTS.md 時，會讀 AGENTS.md。"
+  - key: cc-sandbox
+    title: "Bash sandboxing overview"
+    publisher: Claude Code Docs（Anthropic）
+    url: "https://code.claude.com/docs/en/sandboxing"
+    type: docs
+    lang: en
+    accessed: "2026-12-24"
+    note: "沙箱預設關閉，需自行開啟；支援 macOS、Linux 與 WSL2。官方提醒 Bash 沙箱不是安全邊界，能決定 Claude 執行哪些指令的人可以繞過。權限先決定指令能不能執行，沙箱再限制執行中的指令能寫哪些檔案、連哪些網站。"
+  - key: codex-sandbox
+    title: "Sandbox"
+    publisher: ChatGPT Learn（OpenAI）
+    url: "https://learn.chatgpt.com/docs/sandboxing"
+    type: docs
+    lang: en
+    accessed: "2026-12-24"
+    note: "在 ChatGPT 桌面 App、Codex CLI 與 IDE 擴充功能中，本機指令在受限環境內執行，預設權限模式會自動套用沙箱。沙箱決定能碰哪些檔案與網路，核准設定決定何時需要審查、由誰審查；桌面 App 在使用者沒有設定時預設為 Approve for me（由另一個 AI 審查）。"
+  - key: openclaw-sandbox
+    title: "Sandboxing"
+    publisher: OpenClaw Docs
+    url: "https://docs.openclaw.ai/gateway/sandboxing"
+    type: docs
+    lang: en
+    accessed: "2026-12-24"
+    note: "OpenClaw 可以把 Agent 的工具放進沙箱執行，預設關閉；官方說明沙箱不是完美的安全邊界，但能大幅限制工具可碰到的檔案與程序。"
+  - key: openclaw-runtimes
+    title: "Agent runtimes"
+    publisher: OpenClaw Docs
+    url: "https://docs.openclaw.ai/concepts/agent-runtimes"
+    type: docs
+    lang: en
+    accessed: "2026-12-24"
+    note: "把供應商、模型、Agent 執行環境（runtime）、訊息管道列為四個獨立的選擇。模型不變，執行環境可以選內建的 openclaw、codex、copilot、muse，或以 claude-cli 執行。"
+  - key: openclaw-memory
+    title: "Memory overview"
+    publisher: OpenClaw Docs
+    url: "https://docs.openclaw.ai/concepts/memory"
+    type: docs
+    lang: en
+    accessed: "2026-12-24"
+    note: "OpenClaw 把記憶寫成工作區裡的 Markdown 純文字檔（USER.md、MEMORY.md 與每日筆記）；模型只記得存到磁碟上的內容。"
+  - key: codex-subagents
+    title: "Subagents"
+    publisher: ChatGPT Learn（OpenAI）
+    url: "https://learn.chatgpt.com/docs/agent-configuration/subagents"
+    type: docs
+    lang: en
+    accessed: "2026-12-24"
+    note: "ChatGPT 與 Codex 可以平行派出專門的子 Agent，再把結果彙整成一份回覆；每個子 Agent 各自使用模型與工具，因此比單一 Agent 消耗更多 Token。"
+  - key: chatgpt-schedule
+    title: "Scheduled tasks"
+    publisher: ChatGPT Learn（OpenAI）
+    url: "https://learn.chatgpt.com/docs/automations"
+    type: docs
+    lang: en
+    accessed: "2026-12-24"
+    note: "可以排定在背景重複執行的任務。桌面 App 的排程任務若要用到本機檔案，電腦與 App 必須保持開啟；Codex CLI 不提供排程管理介面。"
+  - key: gemini-sunset
+    title: "Gemini Code Assist consumer accounts"
+    publisher: "Google for Developers"
+    url: "https://developers.google.com/gemini-code-assist/docs/deprecations/code-assist-individuals"
+    type: docs
+    lang: en
+    published: "2026-12-05"
+    accessed: "2026-12-24"
+    note: "2026-06-18 起停止服務個人免費版、Google AI Pro 與 Google AI Ultra，Gemini CLI 也適用。"
+  - key: gemini-hooks
+    title: "Gemini CLI hooks"
+    publisher: Gemini CLI（Google）
+    url: "https://geminicli.com/docs/hooks/"
+    type: docs
+    lang: en
+    accessed: "2026-12-24"
+    note: "Hook 是在 Agent 迴圈的特定時點執行的腳本或程式，同步執行，Gemini CLI 會等它完成才繼續；可以加入上下文、檢查工具參數並擋下危險操作、記錄稽核。頁首公告：未付費與 Google One 使用者的 Gemini CLI 已於 2026-06-18 由 Antigravity CLI 取代。"
+  - key: agentskills
+    title: "Agent Skills Overview"
+    publisher: Agent Skills
+    url: "https://agentskills.io/home"
+    type: standard
+    lang: en
+    accessed: "2026-12-24"
+    note: "Skill 是含有 SKILL.md 的資料夾，啟動時只載入名稱與描述，任務符合時才讀完整說明。格式最初由 Anthropic 開發，後來以開放標準釋出，已有多家 Agent 產品採用。"
+  - key: agents-md
+    title: "AGENTS.md"
+    publisher: "AGENTS.md（Agentic AI Foundation）"
+    url: "https://agents.md/"
+    type: standard
+    lang: en
+    accessed: "2026-12-24"
+    note: "寫給程式 Agent 看的說明檔格式，形容為「給 Agent 的 README」，超過 6 萬個開源專案使用，由 Linux 基金會旗下的 Agentic AI Foundation 管理。"
+  - key: grok-rules
+    title: "Rules"
+    publisher: Grok Build Docs（SpaceXSI）
+    url: "https://docs.grok.com/build/agents-window/rules"
+    type: docs
+    lang: en
+    accessed: "2026-12-24"
+    note: "Cursor 的說明文件網址現在轉到這裡。專案規則放在 .cursor/rules，也支援專案根目錄與子目錄的 AGENTS.md。"
+  - key: cursor-harness
+    title: "Continually improving our agent harness"
+    publisher: Cursor
+    url: "https://cursor.com/blog/continually-improving-agent-harness"
+    type: company-site
+    lang: en
+    published: "2026-04-30"
+    accessed: "2026-12-24"
+    note: "OpenAI 的模型受過以 patch 格式改檔的訓練，Anthropic 的模型受過字串取代的訓練；兩者都能用另一種工具，但會多花推理 Token、犯更多錯，因此替每個模型配上訓練時用過的工具格式。取得新模型的搶先測試後，會花數週調整 harness。2024 年底時加了許多護欄（例如限制一輪能呼叫的工具數），隨模型進步大多已拿掉。頁首公告：Cursor is now Grok Build。"
+  - key: cursor-codex
+    title: "Improving Cursor's agent for OpenAI Codex models"
+    publisher: Cursor
+    url: "https://cursor.com/blog/codex-model-harness"
+    type: company-site
+    lang: en
+    published: "2025-12-04"
+    accessed: "2026-12-24"
+    note: "Cursor 內部評測 Cursor Bench 中，拿掉工具呼叫之間保留的推理紀錄，GPT-5-Codex 的表現下降 30%。另一個例子：提示中要求節省 Token，曾讓模型不願意執行規模較大的任務。同文引述 OpenAI 的測試：GPT-5 省略推理紀錄後，在 SWE-bench 上只下降 3%。"
+  - key: cursor-spacex
+    title: "Cursor is now a part of SpaceX"
+    publisher: Cursor
+    url: "https://cursor.com/blog/joining-spacex"
+    type: company-site
+    lang: en
+    published: "2026-08-14"
+    accessed: "2026-12-24"
+    note: "Cursor 宣布 SpaceX 已完成收購。"
+  - key: grok-cli2
+    title: "The new Grok Build CLI"
+    publisher: Grok Build Docs（SpaceXSI）
+    url: "https://docs.grok.com/build/whats-new"
+    type: docs
+    lang: en
+    accessed: "2026-12-24"
+    note: "版本號以 2. 開頭的新版 CLI 保留 Grok 的終端機介面，底下改用新的、改良過的 Grok Build Agent harness。"
+  - key: duet
+    title: "Claude Duet"
+    publisher: Anthropic
+    url: "https://claude.com/product/claude-duet"
+    type: company-site
+    lang: en
+    accessed: "2026-12-24"
+    note: "Claude App 由使用者開啟對話後提問；Claude Duet 會主動傳訊息，關閉 App 後仍繼續工作，使用自己的雲端電腦，預設以 Claude Opus 執行。兩者共用同一套記憶、Skill、外掛與 artifacts。"
+  - key: duet-safety
+    title: "Claude Duet safety, privacy, and security"
+    publisher: Anthropic
+    url: "https://claude.com/resources/articles/claude-duet-safety-privacy-and-security"
+    type: company-site
+    lang: en
+    published: "2026-10-23"
+    accessed: "2026-12-24"
+    note: "2026-12-10 更新。寄送可能敏感的訊息、付款、刪除之前會先顯示動作、對象與內容並等待核准；核准卡與另一道自動檢查放在模型外面，Agent 讀到的內容無法代替使用者按下核准；但官方也說，網頁裡的隱藏文字可能試圖影響自動檢查，所以它只是多道防護之一。使用者排定的例行工作不一定每次都先問。買賣證券、在帳戶之間轉帳等動作即使使用者同意也不會執行。"
+  - key: dots
+    title: "Meet dots"
+    publisher: ChatGPT Learn（OpenAI）
+    url: "https://learn.chatgpt.com/docs/dots"
+    type: docs
+    lang: en
+    accessed: "2026-12-24"
+    note: "ChatGPT 的 dots 是常駐 Agent，在雲端有自己的電腦與瀏覽器，使用者關機後仍能繼續；可以自己決定何時暫停、何時醒來繼續，會依工作的不同部分使用不同模型，並保留自己的筆記。"
+  - key: dots-controls
+    title: "Control your dot"
+    publisher: ChatGPT Learn（OpenAI）
+    url: "https://learn.chatgpt.com/docs/dots/controls"
+    type: docs
+    lang: en
+    accessed: "2026-12-24"
+    note: "可能影響帳號或分享資訊的動作，執行前先由自動審查對照使用者的指示、權限、自訂規則與內建安全要求，決定放行、需要核准，或必須由使用者自己做。使用者可以替特定動作設定規則，但規則是 dot 盡量遵守的指示，它可能出錯。"
+  - key: dsh
+    title: "DeepSeek Harness（README）"
+    publisher: "DeepSeek（GitHub）"
+    url: "https://github.com/deepseek-ai/deepseek-harness"
+    type: company-site
+    lang: en
+    accessed: "2026-12-24"
+    note: "DeepSeek AI 開發的開源 agent harness，MIT 授權；README 註明為 developer preview，會有不相容的變更。"
+  - key: aa-coding
+    title: "AI Coding Agent Benchmarks & Leaderboard（Harness Comparisons）"
+    publisher: Artificial Analysis
+    url: "https://artificialanalysis.ai/agents/coding-agents"
+    type: leaderboard
+    lang: en
+    accessed: "2026-12-24"
+    note: "Coding Agent Index v2.1，由 FrontierCode-AA 2.0（132 題）、Terminal-Bench 4.1（66 題）、SWE-Atlas-QnA-AA（124 題）等權平均，每題跑 3 次。Harness Comparisons 以同一模型、最高推理強度分別放進 15 套 harness。分數與費用取自頁面圖表資料，四捨五入。GPT-6 Luna：Codex 25.9、Grok Build 24.8、OpenCode 22.9、Claude Code 22.2、DeepSeek Harness 21.9、Pi 21.2、ZCode 21.1，最低為 Qwen Code 17.2；每題費用最低 Pi 0.114 美元、最高 ZCode 0.976 美元。GLM-5.3-Flash：Claude Code 38.9、OpenCode 38.5、DeepSeek Harness 37.4、Grok Build 35.4、Pi 29.8，最低為 Codex 27.8；每題費用 0.381（Mistral Vibe）至 0.906 美元（Devin CLI）。費用是依 API 計價的平均值。GPT-6 Luna 每題平均輸出 Token：ZCode 876,739、Pi 69,457。選擇 GLM-5.3-Flash 時，圖表註明在 Codex 中觀察到電報式的簡短推理，其他 harness 都是完整句子。Grok Build 測的是 1.0.30（Luna）與 1.0.70（GLM）版。"
+  - key: aa-coding-method
+    title: "Artificial Analysis Coding Agent Index v2.1 Methodology"
+    publisher: Artificial Analysis
+    url: "https://artificialanalysis.ai/methodology/coding-agents-benchmarking"
+    type: docs
+    lang: en
+    accessed: "2026-12-24"
+    note: "每一列是一組 Agent 設定，不是一個模型。各 harness 採預設設定，或採智譜（Z.ai）或 harness 開發商替 GLM-5.3-Flash 公布的設定；GPT-6 Luna 沿用同樣設定，只改連線所需部分。兩個模型都用最高推理強度。GLM-5.3-Flash 由 AA 自行架設；Devin CLI 的兩個模型由 Cognition 代管。"
+  - key: harness-tax
+    title: "HarnessTax: How Much Does the Harness Matter for Coding Agents?"
+    publisher: Arena
+    url: "https://arena.ai/blog/coding-agents-harness-tax"
+    type: company-site
+    lang: en
+    published: "2026-09-16"
+    accessed: "2026-12-24"
+    note: "7 個模型 × 3 套 harness（Claude Code、Codex CLI、Pi），SWE-bench Lite 與 Terminal-Bench 2.0 各抽 30 題、每題 3 次。Harness 對成功率的平均影響分別在 ±2% 與約 ±5% 以內，同一模型成本最多差 5 倍。Claude Code 的平均初始上下文超過 Pi 的 10 倍；成本比值的幾何平均在 SWE-bench Lite 約為 Pi 的 2.0 倍，在 Terminal-Bench 2.0 約 1.5 倍。Anthropic 與 OpenAI 的 6 個模型在兩項評測共 12 組比較中，有 9 組是其他家的 harness 成功率最高。"
+  - key: harness-bench
+    title: "Harness-Bench: Evaluating Agent Harnesses across Models and Realistic Workflows"
+    publisher: "arXiv（Yao et al., Peking University、Qiyuan Tech）"
+    url: "https://arxiv.org/abs/2605.27922"
+    type: paper
+    lang: en
+    published: "2026-10-15"
+    accessed: "2026-12-24"
+    note: "以 v2（2026-10-15）為準。300 個在沙箱中執行的工作任務，其中 274 題一般任務以 7 套 harness 搭配 10 個模型測試，每種組合每題只跑一次。沒有任何一套 harness 在 10 個模型上都最好；GLM-5.3 完全做對的比例在不同 harness 之間相差 13.5 個百分點（OpenCode 高於 Codex）；平均分數越高的模型，在各 harness 之間的平均分數差異越小。"
+  - key: infra-noise
+    title: "Quantifying infrastructure noise in agentic coding evals"
+    publisher: Anthropic
+    url: "https://www.anthropic.com/research/infrastructure-noise"
+    type: company-site
+    lang: en
+    published: "2026-02-05"
+    accessed: "2026-12-24"
+    note: "同一個 Claude 模型、同一套 harness、同一組題目，只改變執行環境分配到的運算資源，Terminal-Bench 2.0 的成績最多相差 6 個百分點。"
+updated: "2026-12-24"
+lastVerified: "2026-12-24"
+editorial: { status: fact-checked, author: learn-agent-harness, checkedBy: check-learn-agent-harness, checkedOn: "2026-12-24" }
+---
+
+## 一句話解釋
+
+<Term id="harness">Harness</Term> 是包在語言模型外面的那一層軟體。模型只會讀文字、寫文字；harness 替它準備資料、執行工具、守住權限、保存記憶，模型才真的能「做事」。
+
+開發工具公司 LangChain 把這件事寫成一條簡單的式子：**Agent = 模型 + harness**，只要不是模型本身，其他程式碼、設定與執行邏輯都算 harness<Cite k="langchain-anatomy" />。<LearnLink id="agents-and-mcp">上一篇</LearnLink>談過 <Term id="agent">Agent</Term> 如何在迴圈裡使用工具，這一篇要看的是：那個迴圈由誰來轉、又是誰決定模型能看到什麼、能碰什麼。
+
+## 生活化比喻
+
+<Callout type="analogy" title="同一位廚師，換一間廚房">
+把語言模型想成一位功夫很好的廚師，但他被關在一個小房間裡，只能透過窗口遞紙條。他寫「幫我切洋蔥」，外面要有人真的去切，再把結果遞回來。
+
+Harness 就是這間廚房和裡面的規矩：冰箱裡有什麼食材（資料）、有哪些刀具和爐子（工具）、牆上貼的店規（規則檔）、上次客人的口味筆記（記憶）、動用瓦斯前要店長點頭（權限），以及出菜前要不要先試味道（檢查）。
+
+同一位廚師，換到設備齊全、流程清楚的廚房，端出來的菜就可能不一樣。廚師沒有變，變的是廚房。
+</Callout>
+
+Harness 這個英文字原本指套在馬身上的挽具：馬有力氣，但要靠挽具才能把力氣接到車上，也靠它控制方向。中文還沒有統一的譯名，也有人譯作「執行框架」，本文直接使用原文。
+
+## 模型自己做不到的事
+
+先看最單純的情況。<Term id="llm">語言模型</Term>收到一段文字（或圖片、聲音），輸出另一段文字，事情就結束了。單靠它自己，沒辦法在不同對話之間保存狀態、執行程式、查到最新的資訊，也沒辦法架設工作環境<Cite k="langchain-anatomy" />。
+
+連最普通的「聊天」都需要 harness。模型不會記得你上一句說了什麼，是外層軟體把先前的對話存起來，連同新訊息一起再送進去，看起來才像在對話<Cite k="langchain-anatomy" />。所以每一個 AI 產品其實都有 harness，差別只在厚薄：聊天視窗的很薄，能改程式、訂餐廳、整理信箱的就厚得多。
+
+<Scene3D id="agent-harness" variant="anatomy" caption="剖開一個 AI 工具：中間是語言模型，外面依序包著工具與迴圈、上下文與記憶、權限與沙箱，合起來就是 harness。可切換導覽步驟逐層觀察，也能看同一個模型換進另一套 harness 的樣子。圖中層次與元件為示意。" />
+
+### 一輪工作怎麼進行
+
+以 OpenAI 公開的 Codex 運作方式為例：模型每次回應，不是給出最後答案，就是提出「我要用某個工具」；harness 執行後把結果接到對話後面，再問一次模型，如此反覆，直到模型不再要求工具為止<Cite k="codex-loop" />。
+
+<FlowSteps
+  title="Harness 裡的一輪工作"
+  steps={[
+    { title: "組好提示", detail: "把指令、規則檔、工具清單、先前的紀錄和你的話排在一起，送給模型" },
+    { title: "模型回應", detail: "寫出答案，或提出想用的工具與參數" },
+    { title: "檢查權限", detail: "依規則放行、先問你，或直接擋下" },
+    { title: "執行工具", detail: "由外層軟體真的去讀檔、跑程式或操作網頁" },
+    { title: "接回結果", detail: "把結果附加到紀錄，回到第一步，直到完成" },
+  ]}
+  caption="檢查權限的細節依產品與設定而不同。"
+/>
+
+這五步裡，模型只負責第二步，其他四步都是 harness 的工作。
+
+### 你只說一句話，模型讀到的是一大疊
+
+最容易被忽略的是第一步。你在 Codex 裡輸入「幫我在說明文件加一張架構圖」，在這句話之前，harness 已經放好好幾層內容<Cite k="codex-loop" />：
+
+- 針對這個模型寫好的操作指令
+- 工具清單，包括執行指令、列計畫、搜尋網路，以及使用者接上的 <Term id="mcp">MCP</Term> 工具
+- <Term id="sandbox">沙箱</Term>與權限說明：哪些資料夾可以寫、何時該先問人
+- 專案規則檔 AGENTS.md 的內容（合計上限預設為 32 KiB），以及可用的 Skill 清單
+- 目前所在的資料夾與環境
+
+不同產品塞進去的量差很多。Arena 在 2026 年 9 月的測試中發現，Claude Code 一開始送進模型的內容，平均是主打精簡的 [Pi](../../tools/pi/) 的 10 倍以上<Cite k="harness-tax" />。多不一定好：說明完整能少走冤枉路，但也比較花 <Term id="token">Token</Term>，還會占掉<Term id="context-window">上下文視窗</Term>。
+
+工作拉長之後，對話遲早會塞滿。Codex 與 Claude Code 都會在快滿時自動把舊內容壓縮成摘要<Cite k="codex-loop" /><Cite k="cc-how" />。Claude Code 的文件也提醒，對話早期交代的細節可能在壓縮時遺失，長期規則要寫進規則檔<Cite k="cc-how" />。決定留什麼、丟什麼、何時補什麼，就是<Term id="context-engineering">上下文工程</Term>。LangChain 認為，今天的 harness 主要就是在做這件事<Cite k="langchain-anatomy" />。
+
+## Harness 的九種零件
+
+迴圈與提示是骨架，再往外就是各家產品常見的九種零件。本站的 AI 工具介紹頁也用同一套名稱，方便你逐項對照。
+
+| 零件 | 做什麼 | 例子 |
+|---|---|---|
+| 內建工具 | 讀寫檔案、執行指令、搜尋網路等基本動作 | Claude Code 分成檔案、搜尋、執行、網路、程式碼智慧五類<Cite k="cc-how" /> |
+| MCP | 用共通標準接上外部服務與資料 | Codex 使用者自己加的工具，多半經由 MCP 接上<Cite k="codex-loop" /> |
+| Skill | 把一套做事方法寫成資料夾，需要時才讀 | 平常只載入名稱與描述，任務符合才讀全文<Cite k="agentskills" /> |
+| 記憶 | 把偏好與紀錄存下來，下次再放進提示 | OpenClaw 寫成純文字檔，模型只記得存進磁碟的內容<Cite k="openclaw-memory" /> |
+| 子 Agent | 把子任務交給另一個獨立的上下文 | Codex 可平行派工再彙整，代價是用掉更多 Token<Cite k="codex-subagents" /> |
+| 沙箱 | 限制程式能碰到的檔案與網路 | Codex 的預設權限模式會自動套用<Cite k="codex-sandbox" /> |
+| 排程 | 時間到了自動開工，不必有人在場 | ChatGPT 可排定背景重複執行的任務<Cite k="chatgpt-schedule" /> |
+| Hook | 在固定時點自動執行你寫的檢查程式 | Gemini CLI 可在工具執行前檢查參數，擋下危險操作<Cite k="gemini-hooks" /> |
+| 專案規則檔 | 每次開工都先讀的說明書 | AGENTS.md 有超過 6 萬個開源專案使用<Cite k="agents-md" /> |
+
+其中三種很容易混淆：
+
+- **MCP 是接頭，<Term id="agent-skill">Skill</Term> 是教戰手冊。** 前者讓模型碰得到外部系統，後者告訴模型怎麼做才對，詳見<LearnLink id="agent-skills">Agent Skill</LearnLink>。
+- **規則檔是叮嚀，Hook 是門禁。** 規則檔寫「不要刪除測試資料」，模型大多會照做，但沒有保證。Claude Code 的文件就說明，CLAUDE.md 只是上下文，不是強制設定；要無論如何都擋下某個動作，建議改用 Hook<Cite k="cc-memory" />。
+- **權限問「可不可以做」，沙箱管「最多能碰到哪裡」。** 前者在動作之前把關，後者在執行時設下範圍，兩者要搭配使用<Cite k="cc-sandbox" />。
+
+規則檔也是各家逐漸靠攏的例子。Codex 與 Grok Build 讀 AGENTS.md<Cite k="codex-loop" /><Cite k="grok-rules" />；Claude Code 讀自己的 CLAUDE.md，專案裡沒有這個檔案時，也會改讀 AGENTS.md<Cite k="cc-memory" />。
+
+## 為什麼同一個模型，在不同產品裡不一樣
+
+### 看到的資料不同
+
+模型只能根據眼前的內容作答。有的產品會先告訴它資料夾裡有哪些檔案、電腦裝了什麼軟體，有的讓它自己去找<Cite k="langchain-tb" /><Cite k="cursor-harness" />。漏看一份關鍵文件，再聰明的模型也只能猜。
+
+### 手上的工具不同，順不順手也不同
+
+工具不只是有沒有，還有合不合手。Cursor 的工程團隊說明，OpenAI 的模型在訓練時習慣用「補丁」格式修改檔案，Anthropic 的模型則習慣「找到這段字、換成那段字」。兩種模型都能用對方的方式，但會多花推理 Token，也更容易出錯，所以他們替每個模型配上訓練時用過的工具格式<Cite k="cursor-harness" />。（Cursor 官網目前公告，Cursor 已改為 Grok Build<Cite k="cursor-harness" />。）
+
+### 何時收工、要不要檢查不同
+
+LangChain 分析自家程式 Agent 的失敗紀錄，最常見的情況是：模型寫完程式，自己讀一遍覺得沒問題，就停了，沒有真的執行測試。他們在 harness 裡加了一道關卡，模型想結束時會先被攔下，提醒它對照題目再驗證一次<Cite k="langchain-tb" />。模型沒有變聰明，只是多了一位會追問「你測過了嗎」的同事。
+
+### 權限的預設值不同
+
+同樣是「讓 AI 在你的電腦上執行指令」，沙箱的預設值就不一樣：
+
+- **Codex**：預設的權限模式會自動套用沙箱<Cite k="codex-sandbox" />；沙箱管的是它執行的指令，外接的 MCP 工具不在範圍內<Cite k="codex-loop" />。
+- **Claude Code**：Bash 沙箱預設關閉，要自己打開；文件也註明它不是安全邊界，惡意的專案就可能繞過<Cite k="cc-sandbox" />。
+- **OpenClaw**：沙箱預設關閉，文件同樣提醒它不是完美的防線<Cite k="openclaw-sandbox" />。
+
+沙箱只是防護的一部分，各家還有權限詢問、自動審查等其他機制，不能只憑這一項判斷誰比較安全。重點是：這些差別全都來自 harness，和模型的聰明程度無關。
+
+### 角色不同：等你開口，還是自己上工
+
+同一家公司的模型，放進兩種 harness 就成了兩種產品。Anthropic 的 Claude App 由你開啟對話提問；[Claude Duet](../../tools/claude-duet/) 則會主動傳訊息給你，關掉 App 也繼續工作，兩者還共用同一套記憶、Skill 與外掛<Cite k="duet" />。OpenAI 的 [ChatGPT dots](../../tools/chatgpt-dots/) 走類似的路線：在雲端有自己的電腦與瀏覽器，能自己決定何時暫停、何時醒來繼續<Cite k="dots" />。
+
+<Compare
+  title="兩種 harness，兩種工作方式"
+  left={{ title: "一問一答的對話", items: ["你開口，它才開始", "一輪做完就停下來等你", "主要在對話視窗裡工作", "你多半在場，可以隨時打斷"] }}
+  right={{ title: "常駐的 Agent", items: ["可以主動找你，也能依排程上工", "關掉 App 後仍在雲端繼續", "有自己的雲端電腦與瀏覽器", "你多半不在場，核准機制格外重要"] }}
+  caption="依 Claude Duet 與 ChatGPT dots 的官方說明整理，屬概略對照；許多產品介於兩者之間。"
+/>
+
+因為你不在場，常駐型 Agent 的 harness 要把更多力氣花在把關。Claude Duet 在寄出敏感訊息、付款或刪除之前，設計上會先請你核准，而且核准卡放在模型外面，網頁或郵件裡的文字沒辦法代替你按下同意；不過你排定的例行工作，不一定每次都會先問<Cite k="duet-safety" />。dots 則先由自動審查對照你的指示、權限與規則，再決定放行、請你核准，或要你自己動手<Cite k="dots-controls" />。兩家也都提醒，自動把關不是萬無一失：Anthropic 說網頁裡的隱藏文字可能影響自動檢查<Cite k="duet-safety" />，OpenAI 說 dots 不一定每次都照自訂規則做<Cite k="dots-controls" />。這種<Term id="human-in-the-loop">人工核准</Term>要設在模型之外才有意義，原因見<LearnLink id="prompt-injection">提示注入</LearnLink>。
+
+## 只換 harness，差距有多大
+
+光說理不夠，來看數字。評測機構 Artificial Analysis（AA）做了一組對照：模型固定、推理強度都開到最高，分別放進 15 套 harness，跑同一批程式任務<Cite k="aa-coding" /><Cite k="aa-coding-method" />。下表只列本站有介紹頁的六套，依英文字母排序，不代表名次。
+
+| Harness | GPT-6 Luna 分數 | 每題費用（美元） | GLM-5.3-Flash 分數 | 每題費用（美元） |
+|---|---|---|---|---|
+| [Claude Code](../../tools/claude-code/) | 22.2 | 0.18 | 38.9 | 0.58 |
+| [Codex](../../tools/codex/) | 25.9 | 0.19 | 27.8 | 0.59 |
+| [DeepSeek Harness](../../tools/deepseek-harness/) | 21.9 | 0.36 | 37.4 | 0.70 |
+| [Grok Build](../../tools/grok-build/) | 24.8 | 0.28 | 35.4 | 0.59 |
+| [OpenCode](../../tools/opencode/) | 22.9 | 0.16 | 38.5 | 0.60 |
+| [Pi](../../tools/pi/) | 21.2 | 0.11 | 29.8 | 0.41 |
+| 15 套的範圍 | 17.2–25.9 | 0.11–0.98 | 27.8–38.9 | 0.38–0.91 |
+
+資料為 AA 的程式 Agent 指數 v2.1，2026-12-24 讀取；費用依 API 用量計價，不是訂閱方案的月費<Cite k="aa-coding" />。Grok Build 測的是 1.0 版，後來的 2.0 版保留介面、換了改良過的 harness，成績可能不同<Cite k="grok-cli2" />。這張表有三個看點：
+
+1. **模型沒換，分數會動。** GPT-6 Luna 最低 17.2、最高 25.9，GLM-5.3-Flash 最低 27.8、最高 38.9<Cite k="aa-coding" />。
+2. **沒有一套通吃。** Codex 配 OpenAI 自家的 GPT-6 Luna 是 15 套裡最高，配智譜的 GLM-5.3-Flash 卻是最低。AA 沒有解釋原因，只註明一項觀察：GLM-5.3-Flash 在 Codex 裡的推理文字像電報一樣簡短，在其他 harness 裡都是完整句子<Cite k="aa-coding" />。這是否拉低了分數還沒有定論，前面提到的「工具合不合手」也只是可能的解釋之一。
+3. **花費差得更多。** 同樣用 GPT-6 Luna，最省的 Pi 每題 0.11 美元，最貴的 ZCode 每題 0.98 美元，相差約 8.6 倍，分數卻幾乎一樣（21.2 與 21.1）。模型單價相同，差的是用量：ZCode 平均每題輸出約 88 萬個 Token，Pi 約 7 萬個。換成 GLM-5.3-Flash，最省與最貴的差距縮小到約 2.4 倍<Cite k="aa-coding" />。
+
+LangChain 也公布過自己的實驗：模型固定為 GPT-5.2-Codex，只改系統提示、工具與檢查流程，Terminal-Bench 2.0 的成績就從 52.8% 提高到 66.5%<Cite k="langchain-tb" />。這是廠商自行公布的成績，而且是看著同一套考題的失敗紀錄來改的，換成別的工作不一定有同樣幅度。
+
+### 也有研究說：成功率差不多，差的是錢
+
+結論並不一致。Arena 用 7 個模型搭配 Claude Code、Codex CLI、Pi 三套 harness，發現 harness 對成功率的平均影響很小，在兩項評測中分別為 ±2% 與約 ±5% 以內，但同一個模型的成本最多差到 5 倍；以平均來看，Claude Code 在這兩項評測的花費，分別約是 Pi 的 2 倍與 1.5 倍。Anthropic 與 OpenAI 的模型也不一定在自家 harness 裡表現最好：12 組比較中，有 9 組是別家的 harness 成功率最高，只是差距多半不大<Cite k="harness-tax" />。
+
+北京大學等團隊的 Harness-Bench 則提供了一個折衷的線索：平均分數越高的模型，在不同 harness 之間的平均分數差異越小；但若只看「完全做對」的比例，同一個 GLM-5.3 換 harness 仍可相差 13.5 個百分點<Cite k="harness-bench" />。
+
+比較穩妥的說法是：**harness 對成績的影響有多大，要看模型與任務；對花費的影響，則在多項測試中都很明顯。** 看到「某模型得幾分」時，先問一句：是配哪一套 harness 測的？AA 的方法說明也寫明，表上每一列是一組 Agent 設定，不是一個模型<Cite k="aa-coding-method" />。
+
+<DeepDive title="深入一點：harness 為什麼要配合模型調校？">
+
+**模型和 harness 會一起長大。** Claude Code 與 Codex 這類產品，模型在後訓練階段就把 harness 納入。好用的零件先出現在 harness 裡，接著成為下一代模型的訓練環境，模型用起來越來越順手。副作用是模型可能「認床」：工具的運作方式一改，表現就變差<Cite k="langchain-anatomy" />。
+
+**所以換模型不是改個名稱就好。** Cursor 表示，取得新模型的搶先測試資格後，會花數週調整 harness<Cite k="cursor-harness" />。它公開過兩個有意思的細節<Cite k="cursor-codex" />：
+
+- 推理模型在兩次工具呼叫之間會留下思考紀錄。把這些紀錄丟掉，GPT-5-Codex 在 Cursor 內部評測的表現掉了 30%，因為模型得重新猜自己剛才在想什麼。影響大小因模型與評測而異：OpenAI 用 GPT-5 在 SWE-bench 上測，只下降 3%。
+- 提示裡有一句「節省 Token」，結果模型遇到大工程時不肯繼續做，說不該浪費。一句話就能改變行為。
+
+LangChain 的實驗也有類似的現象：為 GPT-5.2-Codex 調校的流程，沒有替 Claude Opus 4.6 重做一遍，後者以較早版本的 harness 拿到 59.6%，低於調校後的 66.5%<Cite k="langchain-tb" />。
+
+**這一層甚至可以整個換掉。** 開源助理 [OpenClaw](../../tools/openclaw/) 把「用哪家供應商、哪個模型、哪套執行環境、哪個訊息管道」列為四個獨立的選擇；執行環境可以用內建的，也可以換掉：OpenAI 的模型改由 Codex 來跑，或 Anthropic 的模型改由 Claude 的命令列工具來跑<Cite k="openclaw-runtimes" />。
+
+**快取也會影響設計。** 每一輪都要把整段紀錄重送一次，<Term id="prompt-caching">提示快取</Term>能省下重複計算，前提是開頭完全相同。Codex 早期支援 MCP 時，工具清單的順序沒有固定，快取因此失效<Cite k="codex-loop" />。這也是不同 harness 花費差很多的可能原因之一。
+
+</DeepDive>
+
+<DeepDive title="深入一點：幾分的差距，有多少是真的？">
+
+AA 的比較表沒有附誤差範圍，相差一兩分不宜解讀成優劣。會讓成績浮動的，還有模型與 harness 以外的因素：Anthropic 做過一個實驗，同一個 Claude 模型、同一套 harness、同一組題目，只改變執行環境分配到的運算資源，Terminal-Bench 2.0 的成績最多就差了 6 個百分點<Cite k="infra-noise" />。
+
+另外還有三點要留意：
+
+- **樣本大小不同。** Arena 的研究每項評測只抽 30 題，每題跑 3 次<Cite k="harness-tax" />；Harness-Bench 有 300 題，但每種組合只跑一次<Cite k="harness-bench" />；AA 三項評測合計 322 題，每題跑 3 次<Cite k="aa-coding" />。
+- **設定不完全相同。** AA 採用各 harness 的預設值，或智譜與 harness 開發商公布給 GLM-5.3-Flash 的設定；其中 Devin CLI 的模型由開發商 Cognition 代管，其他則不是<Cite k="aa-coding-method" />。
+- **多半是寫程式的題目。** AA、Arena 與 LangChain 用的是程式與終端機任務，不能直接推論到整理郵件或訂行程的助理。
+
+怎麼讀懂各種<Term id="benchmark">評測</Term>，見<LearnLink id="model-evaluation">模型評測</LearnLink>。
+
+</DeepDive>
+
+## 模型越強，harness 會消失嗎？
+
+會變，但不太可能消失。Cursor 在 2024 年底做程式 Agent 時，要替模型加很多護欄，例如限制一輪最多能呼叫幾次工具、每次改完檔案就主動回報錯誤；隨著模型進步，這些大多拿掉了，改成提供更多管道讓模型自己去找資料<Cite k="cursor-harness" />。LangChain 也認為，規劃、自我檢查這類能力會逐漸被模型吸收，但預期 harness 仍會有用<Cite k="langchain-anatomy" />。
+
+留下來的，多半是模型再聰明也無法自己提供的東西：連到你帳號的權限、執行程式的環境、跨對話的記憶，以及「這一步要先問過本人」的關卡。工具能做的事越多，後者越重要。
+
+## 選工具時可以問的六個問題
+
+知道 harness 的零件後，看 AI 工具就不會只看「用哪個模型」：
+
+1. **它看得到什麼？** 只有你貼上的文字，還是整個資料夾、信箱、瀏覽器？
+2. **它能動什麼？** 只能建議，還是能寄信、付款、刪檔？照<Term id="least-privilege">最小權限</Term>原則，用不到的先不要開。
+3. **哪些動作會先問你？** 排程與背景任務是否也一樣？
+4. **程式在哪裡執行？** 在你的電腦還是雲端？沙箱預設開著還是關著？
+5. **記憶存在哪裡？** 能不能查看、修改、刪除？
+6. **費用怎麼算？** 同一個模型，換一套 harness，用量可能差好幾倍。
+
+各工具的答案整理在 [AI 工具](../../tools/)專題；開始授權之前，建議先讀<LearnLink id="ai-tools-safety-101">用 AI 工具前要懂的資安</LearnLink>。
+
+## 與產業鏈的連結
+
+- **模型公司往上做產品** → <SegmentChip id="foundation-models" />：<CompanyChip id="openai" /> 的 Codex、<CompanyChip id="anthropic" /> 的 Claude Code、<CompanyChip id="alphabet" /> 旗下 Google 的 Gemini CLI（免費與 Google AI Pro、Ultra 的個人帳號已改用 Antigravity CLI<Cite k="gemini-sunset" />），主要都是自家模型配自家 harness。<CompanyChip id="deepseek" /> 也推出了開源的 DeepSeek Harness，目前是開發者預覽版<Cite k="dsh" />。模型換起來容易，習慣的工作環境搬起來難，這可能是各家重視 harness 的原因之一。
+- **工具公司讓模型可以替換** → <SegmentChip id="devtools-data-mlops" />：<CompanyChip id="anysphere" /> 的 Cursor 同時支援多家模型，並替每個模型調整工具與提示<Cite k="cursor-harness" />；公司在 2026 年 8 月由 <CompanyChip id="spacex" /> 收購<Cite k="cursor-spacex" />，產品後來改名為 [Grok Build](../../tools/cursor/)<Cite k="cursor-harness" />。<CompanyChip id="langchain" /> 提供開源的 Deep Agents，讓開發者搭建自己的 harness<Cite k="langchain-tb" />。
+- **開放權重模型多了出路** → <CompanyChip id="zhipu-ai" /> 的 GLM-5.3-Flash 能放進十多套 harness 執行<Cite k="aa-coding" />，使用者不一定要用模型開發商自己的產品。模型介紹見 <ModelChip id="zhipu-glm" />。
+- **企業與個人的 Agent 應用** → <SegmentChip id="apps-agents" />：權限、核准、紀錄這些 harness 功能，決定一個 Agent 能不能放心交辦工作。相關風險見[資安專題](../../security/)。
+- **最後都變成算力需求** → <SegmentChip id="ai-accelerators" />：harness 決定送多少 Token、跑幾輪、派幾個<Term id="subagent">子 Agent</Term>，同一個任務的運算量可以差好幾倍。延伸閱讀：<TrendLink id="agentic-ai-standards">Agent 生態與標準化</TrendLink>、<TrendLink id="ai-coding">AI 寫程式</TrendLink>與<TrendLink id="inference-demand">推論需求超越訓練</TrendLink>。

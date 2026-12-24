@@ -1,0 +1,98 @@
+---
+/** What the tool can touch: one tile per thing, with the word, the reason and the source. */
+import { REACH_LABEL, SUPPORT_LABEL, type AiTool, type ToolReach } from '../../lib/tools-data';
+import Cited from './Cited.astro';
+import ToolArt from './ToolArt.astro';
+
+interface Props {
+  tool: AiTool;
+}
+const { tool: t } = Astro.props;
+const order = Object.keys(REACH_LABEL) as ToolReach[];
+const rows = order.flatMap((w) => t.reach.filter((r) => r.what === w));
+---
+
+<ul class="rg" role="list">
+  {
+    rows.map((r) => (
+      <li class={r.access}>
+        <ToolArt reach={r.what} class="rg__icon" />
+        <div>
+          <h3>
+            {REACH_LABEL[r.what]}
+            <b>{SUPPORT_LABEL[r.access]}</b>
+          </h3>
+          <p>
+            <Cited text={r.note} keys={[r.src]} />
+          </p>
+        </div>
+      </li>
+    ))
+  }
+</ul>
+
+<style>
+  @layer components {
+    .rg {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+      gap: var(--space-4);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .rg li {
+      --state: color-mix(in oklab, var(--hue-servers-systems) 46%, var(--room-base));
+      display: grid;
+      grid-template-columns: 2.75rem minmax(0, 1fr);
+      gap: var(--space-4);
+      margin: 0;
+      padding: var(--space-4) var(--space-5) var(--space-4) var(--space-4);
+      border-radius: var(--radius-m);
+      background: var(--c-bg-elev);
+    }
+    .rg .partial {
+      --state: color-mix(in oklab, var(--hue-servers-systems) 18%, var(--room-base));
+    }
+    .rg :global(.rg__icon) {
+      display: block;
+      inline-size: 2.75rem;
+      block-size: 2.75rem;
+    }
+    .rg :is(.no, .unconfirmed) :global(.rg__icon) {
+      opacity: 0.5;
+    }
+    .rg h3 {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.25em 0.6em;
+      margin: 0 0 var(--space-1);
+      font-size: 1.0625rem;
+      line-height: 1.5;
+    }
+    .rg b {
+      padding: 0.1em 0.65em;
+      border-radius: var(--radius-s);
+      background: var(--state);
+      font-size: var(--fs-xs);
+      font-weight: var(--fw-semibold);
+      line-height: 1.6;
+      white-space: nowrap;
+    }
+    .rg .no b {
+      background: var(--c-chip);
+    }
+    .rg .unconfirmed b {
+      background: none;
+      outline: 1px dashed var(--c-border-strong);
+      outline-offset: -1px;
+      color: var(--c-fg-muted);
+    }
+    .rg p {
+      margin: 0;
+      font-size: var(--fs-s);
+      line-height: 1.7;
+    }
+  }
+</style>

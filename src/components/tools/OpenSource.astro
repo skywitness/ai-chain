@@ -1,0 +1,328 @@
+---
+/**
+ * 「熱門開源工具」: what open source does and does not promise, the tools of this topic by GitHub stars, and the short
+ * list of projects without a page of their own (src/data/open-source-projects.yaml).
+ */
+import { KIND_META, moreOpenSource } from '../../lib/tools-data';
+import { toolHref } from '../../lib/paths';
+import { openSourceTools, plain, wan, type HubSources } from './tools-view';
+import Cites from './Cites.astro';
+import Icon from '../ui/Icon.astro';
+import Phrases from './Phrases.astro';
+
+interface Props {
+  cite: HubSources['cite'];
+}
+const { cite } = Astro.props;
+const tools = openSourceTools();
+const max = tools[0]?.openSource?.stars ?? 1;
+const read = tools.map((t) => t.openSource!.starsAsOf).sort().at(-1) ?? '';
+const more = moreOpenSource();
+---
+
+<ul class="osp" role="list">
+  <li>
+    <h3>程式免費，用起來不一定免費</h3>
+    <p>
+      下載不用錢，模型用量、主機與電費要自己付。例如 OpenClaw 用 API 金鑰時按 Token 計費<Cites keys={cite('openclaw', ['token-use'])} />，用 Ollama 在自己的電腦跑模型，成本則是硬體與電費<Cites keys={cite('ollama', ['pricing'])} />。
+    </p>
+  </li>
+  <li>
+    <h3>授權不同，能做的事就不同</h3>
+    <p>
+      MIT、Apache-2.0 與 GPL-3.0 都是開放原始碼促進會（OSI）認可的授權<Cites keys={['osi-licenses']} />，也都允許商業使用；GPL 的程式改作後再散布，要一併公開原始碼<Cites keys={cite('comfyui', ['repo'])} />。n8n、Dify 與 Open WebUI 的程式看得到，但授權另有商業用途或品牌的限制<Cites keys={[...cite('n8n', ['license']), ...cite('dify', ['license']), ...cite('open-webui', ['license-file'])]} />，不符合 OSI 對用途不設限的定義<Cites keys={['osi-osd']} />，本站標成「公開原始碼」。
+    </p>
+  </li>
+  <li>
+    <h3>更新與防護由你負責</h3>
+    <p>
+      自己架的版本出現漏洞，要自己更新，也要自己決定它碰得到哪些資料。Hermes Agent 的資安政策就寫明，核准與掃描只是輔助，真正的防線是把它隔離在作業系統的環境裡<Cites keys={cite('hermes-agent', ['security-policy'])} />。
+    </p>
+  </li>
+</ul>
+
+<div class="osl">
+  <div class="osl__head">
+    <h3 id="stars-h"><Phrases text={`${tools.length} 個公開原始碼的工具，依 GitHub 星數排列`} /></h3>
+    <p>
+      <Icon name="info" />
+      <span>星數是在 GitHub 上按星號收藏的帳號數，反映的是關注程度，不能證明品質、安全或使用人數，也不是推薦順序。讀取日 <time datetime={read}>{read}</time>。</span>
+    </p>
+  </div>
+  <ol role="list">
+    {
+      tools.map((t) => {
+        const os = t.openSource!;
+        return (
+          <li style={`--w: ${(os.stars / max).toFixed(3)}`}>
+            <p class="osl__name">
+              <a href={toolHref(t.id)}>{plain(t.name)}</a>
+              <small>{KIND_META[t.kind].label}</small>
+            </p>
+            <p class="osl__bar">
+              <i aria-hidden="true" />
+              <span>
+                {wan(os.stars)}
+                <span class="sr-only">顆星</span>
+              </span>
+            </p>
+            <p class="osl__lic">
+              <a href={os.repo} rel="noopener noreferrer">{plain(os.license)}</a>
+              <Cites keys={cite(t.id, [os.src])} />
+              {!os.osiApproved && <small>公開原始碼，授權有限制</small>}
+            </p>
+          </li>
+        );
+      })
+    }
+  </ol>
+</div>
+
+{
+  more && (
+    <div class="osm">
+      <h3>更多開源專案</h3>
+      <p class="osm__note">
+        沒有獨立頁面的專案，一個一行。多數是給開發者的零件，用來做出上面那類工具。星數讀取日 <time datetime={more.starsAsOf}>{more.starsAsOf}</time>。
+      </p>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">專案</th>
+            <th scope="col">做什麼</th>
+            <th scope="col">適合</th>
+            <th scope="col">授權</th>
+            <th scope="col">星數</th>
+          </tr>
+        </thead>
+        <tbody>
+          {more.projects.map((p) => (
+            <tr>
+              <th scope="row">
+                <a href={p.repo} rel="noopener noreferrer">{p.name}</a>
+                <Cites keys={cite('oss', [p.src])} />
+              </th>
+              <td>{p.role}</td>
+              <td>{p.audience === 'everyone' ? '一般人也能用' : '開發者'}</td>
+              <td>{p.license}</td>
+              <td class="num">
+                {wan(p.stars)}<span class="osm__unit">顆星</span>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+<style>
+  @layer components {
+    .osp {
+      display: grid;
+      gap: var(--space-5) var(--space-6);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .osp h3 {
+      margin: 0 0 var(--space-2);
+      font-size: var(--fs-l);
+    }
+    .osp p {
+      margin: 0;
+      line-height: 1.8;
+    }
+    @media (min-width: 60rem) {
+      .osp {
+        grid-template-columns: 5fr 7fr 5fr;
+      }
+    }
+    .osl {
+      margin-block-start: var(--space-7);
+      padding: var(--space-5);
+      border-radius: var(--radius-l);
+      background: var(--c-bg-elev);
+    }
+    .osl h3,
+    .osm h3 {
+      margin: 0;
+      font-size: var(--fs-xl);
+    }
+    .osl__head p {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 0.5em;
+      margin: var(--space-2) 0 var(--space-4);
+      max-width: 48em;
+      font-size: var(--fs-s);
+      line-height: 1.7;
+    }
+    .osl time,
+    .osm time {
+      white-space: nowrap;
+    }
+    .osl__head p > :global(svg) {
+      margin-block-start: 0.35em;
+    }
+    .osl ol {
+      display: grid;
+      gap: var(--space-3);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      font-size: var(--fs-s);
+      line-height: 1.5;
+    }
+    .osl li {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 0.1rem var(--space-4);
+      margin: 0;
+    }
+    .osl li p {
+      margin: 0;
+    }
+    .osl__name a {
+      font-weight: var(--fw-bold);
+    }
+    .osl small {
+      margin-inline-start: 0.5em;
+      font-size: var(--fs-xs);
+      color: var(--c-fg-muted);
+    }
+    .osl__bar {
+      grid-column: 1 / -1;
+      grid-row: 2;
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      font-weight: var(--fw-semibold);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .osl__bar i {
+      flex: none;
+      inline-size: calc((100% - 4.5rem) * var(--w));
+      block-size: 0.85rem;
+      border-radius: 0 var(--radius-s) var(--radius-s) 0;
+      background: var(--hue-foundation-models);
+    }
+    .osl__lic {
+      justify-self: end;
+      text-align: end;
+    }
+    .osl__lic small {
+      display: block;
+      margin: 0;
+    }
+    /* long licence names would squeeze the tool's name: the licence gets its own line */
+    @media (max-width: 29.99rem) {
+      .osl li {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .osl__lic {
+        justify-self: start;
+        text-align: start;
+      }
+    }
+    @media (min-width: 52rem) {
+      .osl li {
+        grid-template-columns: 14rem minmax(0, 1fr) 15rem;
+        align-items: center;
+      }
+      .osl__bar {
+        grid-column: 2;
+        grid-row: 1;
+      }
+      .osl__lic {
+        grid-column: 3;
+        justify-self: start;
+        text-align: start;
+      }
+      .osl__name {
+        display: grid;
+      }
+      .osl__name small {
+        margin: 0;
+      }
+    }
+    .osm {
+      margin-block-start: var(--space-7);
+    }
+    .osm__note {
+      margin: var(--space-2) 0 var(--space-4);
+      max-width: 46em;
+      font-size: var(--fs-s);
+      color: var(--c-fg-muted);
+    }
+    .osm table {
+      inline-size: 100%;
+      border-collapse: collapse;
+      font-size: var(--fs-s);
+      line-height: 1.65;
+    }
+    .osm th {
+      text-align: start;
+      font-weight: var(--fw-semibold);
+    }
+    .osm th a {
+      display: inline-block;
+      padding-block: 0.15em;
+    }
+    .osm .num {
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    @media (min-width: 48rem) {
+      .osm :is(th, td) {
+        padding: var(--space-3) var(--space-4) var(--space-3) 0;
+        border-block-end: 1px solid var(--c-border);
+        vertical-align: top;
+      }
+      .osm thead th {
+        padding-block-start: 0;
+        border-block-end-color: var(--c-border-strong);
+      }
+      .osm tbody th {
+        white-space: nowrap;
+      }
+      .osm td:nth-child(3) {
+        white-space: nowrap;
+      }
+      .osm :is(th, td):last-child {
+        padding-inline-end: 0;
+        text-align: end;
+      }
+      .osm__unit {
+        display: none;
+      }
+    }
+    @media (max-width: 47.99rem) {
+      .osm :is(table, tbody, tr, th, td) {
+        display: block;
+      }
+      .osm thead {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+      .osm tr {
+        padding-block: var(--space-3);
+        border-block-end: 1px solid var(--c-border);
+      }
+      .osm tbody th {
+        font-size: 1.0625rem;
+      }
+      .osm td:nth-child(n + 3) {
+        display: inline;
+        color: var(--c-fg-muted);
+      }
+      .osm td:nth-child(n + 4)::before {
+        content: '，';
+      }
+    }
+  }
+</style>

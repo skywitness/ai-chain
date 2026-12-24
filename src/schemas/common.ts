@@ -51,6 +51,8 @@ export const SCENE_IDS = [
   'roadmap-tunnel',
   'taiwan-map',
   'memory-fab-map',
+  'agent-harness',
+  'agent-security',
 ] as const;
 export type SceneId = (typeof SCENE_IDS)[number];
 export const SceneIdSchema = z.enum(SCENE_IDS);
@@ -70,6 +72,7 @@ export const GLOSSARY_CATEGORIES = [
   'energy',
   'cloud-business',
   'policy',
+  'security',
   'robotics',
 ] as const;
 

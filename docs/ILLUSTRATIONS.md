@@ -21,6 +21,8 @@
 
 `src/components/plates/draw.ts` 有現成的零件：`person`、`rack`、`plant`、`wafer`、`hbmStack`、`tower`、`pylon`、`turbine`、`solar`、`cyl`、`bubble`，以及 `r`（矩形）、`ci`（圓）、`pa`（路徑）、`times`（重複）。14 個環節的插畫在 `room-art.ts`，用 `<RoomArt id="…" />` 取用。先用現成零件，不夠再在自己的檔案裡加。
 
+AI Agent 一律畫成同一個機器人，讀者在不同頁面才認得出是同一個角色：`agent-loop`、`agent-harness`、`agent-security` 三張圖解與首頁的小插畫（`src/components/home/home-art.ts` 的 `bot`）都用這個造型。**代表危險的東西**（惡意指令、有問題的工具、沒登記的 Agent）用紅色 `--hue-foundry-packaging`，而且一定要同時有形狀或文字說明，不能只靠顏色分辨。資安圖解只畫原理，不放看起來能直接使用的攻擊文字。
+
 文字在圖裡只用 `var(--c-fg)`、`var(--c-fg-muted)`，或放在淺色標籤上的深色字。每張圖最多三級字級。
 
 ## 2. 2D 圖解的寫法
@@ -46,6 +48,7 @@
 ### 版面與手機
 
 - 舞台寬度在電腦約 1,040px，在手機約 350px。**優先用 HTML 格線排版，把 SVG 當成格子裡的插圖，文字用 HTML**，窄螢幕就能換行重排（範例：`chain-panorama.astro`）。
+- 同一個場面要講好幾個步驟時，把零件放在固定的平面座標上，用 CSS 變數 `--x --y --w --h` 定位，手機另給一組座標；文字仍是 HTML，字級不會跟著縮放（範例：`agent-security.astro`，電腦 1000 × 424、手機 340 × 560）。
 - 地圖、散布圖這類必須是一整張 SVG 的，用 `@container plate (max-width: 44rem)` 放大重要標籤、隱藏次要標籤（範例：`company-globe.astro`）。
 - 電腦上高度約 420–640px。畫面要填滿，主角占大部分面積，不要留大片空白。
 - 字級：電腦至少 12px，手機至少 11px（實際顯示大小）。標籤不可以互疊、被切掉或壓在主角上。

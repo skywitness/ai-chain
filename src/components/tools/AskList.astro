@@ -1,0 +1,98 @@
+---
+/** Which actions wait for you, grouped by what the tool does: asks, depends on settings, acts, refuses. */
+import type { AiTool } from '../../lib/tools-data';
+import { BEHAVIORS } from './tools-view';
+import Cited from './Cited.astro';
+
+interface Props {
+  tool: AiTool;
+}
+const { tool: t } = Astro.props;
+const groups = BEHAVIORS.map((b) => ({ ...b, rows: t.approvals.filter((a) => a.behavior === b.id) })).filter((g) => g.rows.length > 0);
+---
+
+<div class="al">
+  {
+    groups.map((g) => (
+      <section class={`al__g al__g--${g.id}`} aria-labelledby={`ask-${g.id}`}>
+        <h3 id={`ask-${g.id}`}>
+          {g.label}
+          <small>{g.hint}</small>
+        </h3>
+        <dl>
+          {g.rows.map((a) => (
+            <div>
+              <dt>{a.action}</dt>
+              <dd>
+                <Cited text={a.note} keys={[a.src]} />
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+    ))
+  }
+</div>
+
+<style>
+  @layer components {
+    .al {
+      display: grid;
+      gap: var(--space-4);
+    }
+    .al__g {
+      --ask: var(--hue-servers-systems);
+      padding: var(--space-5);
+      border-radius: var(--radius-l);
+      background: color-mix(in oklab, var(--ask) var(--room-tint), var(--room-base));
+    }
+    .al__g--asks {
+      --ask: var(--hue-foundation-models);
+    }
+    .al__g--configurable {
+      --ask: var(--hue-apps-agents);
+    }
+    .al__g--automatic {
+      --ask: var(--hue-ai-accelerators);
+    }
+    .al__g--blocked {
+      background: var(--c-bg-elev);
+    }
+    .al h3 {
+      margin: 0 0 var(--space-3);
+      font-size: var(--fs-l);
+    }
+    .al small {
+      display: block;
+      font-size: var(--fs-s);
+      font-weight: var(--fw-regular);
+    }
+    .al dl {
+      display: grid;
+      gap: var(--space-4) var(--space-6);
+      margin: 0;
+    }
+    .al dt {
+      font-weight: var(--fw-semibold);
+      line-height: 1.6;
+    }
+    .al dd {
+      margin: 0;
+      font-size: var(--fs-s);
+      line-height: 1.7;
+    }
+    @media (min-width: 60rem) {
+      .al__g {
+        display: grid;
+        grid-template-columns: 11rem minmax(0, 1fr);
+        gap: var(--space-5);
+      }
+      .al h3 {
+        margin: 0;
+      }
+      .al dl {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+  }
+</style>

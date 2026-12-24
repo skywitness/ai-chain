@@ -1,0 +1,233 @@
+---
+/**
+ * 台灣資安產業: two agencies' output figures side by side but separate (different definitions), sourced points, and the Taiwan
+ * companies of the roster that the categories file covers. Under 60rem the table rows become cards.
+ */
+import AgencyBars from './AgencyBars.astro';
+import FactList from './FactList.astro';
+import SecCite from './SecCite.astro';
+import { CATEGORY_HUE } from './security-art';
+import { listingOf, marketByAgency, periodText, type SecurityCategories, type SecurityMarket } from '../../lib/security-data';
+import { getRosterCompany } from '../../lib/collections';
+import { companyHref } from '../../lib/paths';
+
+interface Props {
+  market: SecurityMarket | undefined;
+  categories: SecurityCategories | undefined;
+}
+const { market, categories } = Astro.props;
+const agencies = market ? marketByAgency(market, 'taiwan') : [];
+const max = Math.max(1, ...agencies.flatMap((a) => a.rows.map((r) => r.value)));
+const companies = (categories?.companies ?? []).filter((c) => getRosterCompany(c.company)?.region === 'TW');
+const jobs = new Map(categories?.categories.map((c) => [c.id, c.name]));
+// founded by Taiwanese, listed in Tokyo: named under the table, not counted as a Taiwan company
+const abroad = categories?.companies.find((c) => c.company === 'trend-micro');
+---
+
+{
+  agencies.length > 0 && (
+    <>
+      <h3>產值：兩組不能混用的數字</h3>
+      <div class="tw__money">
+        {agencies.map((a) => (
+          <AgencyBars agency={a.agency} rows={a.rows} growth={a.growth} max={max} what="統計的台灣產值" digits={1} />
+        ))}
+      </div>
+      <h3>台灣的位置與政策</h3>
+    </>
+  )
+}
+{market && <FactList items={market.taiwan.points} />}
+{
+  companies.length > 0 && (
+    <>
+      <h3>本站收錄的 {companies.length} 家台灣資安公司</h3>
+      <table>
+        <caption class="sr-only">台灣資安公司的分工、特色與最近公布的指標</caption>
+        <thead>
+          <tr>
+            <th scope="col">公司</th>
+            <th scope="col">分工</th>
+            <th scope="col">在做什麼</th>
+            <th scope="col">最近公布的指標</th>
+          </tr>
+        </thead>
+        <tbody>
+          {companies.map((c) => (
+            <tr>
+              <th scope="row">
+                <a href={companyHref(c.company)}>{getRosterCompany(c.company)?.nameZh ?? c.company}</a>
+                <small>{listingOf(c.company)}</small>
+              </th>
+              <td class="tw__jobs">
+                {c.categories.map((id, i) => (
+                  <a href={`#job-${id}`} class:list={{ main: i === 0 }} style={`--room: var(--hue-${CATEGORY_HUE[id]})`}>
+                    {jobs.get(id)}
+                  </a>
+                ))}
+              </td>
+              <td>
+                {c.focus}
+                <SecCite k={c.src} />
+              </td>
+              <td class="tw__num">
+                {c.metric ? (
+                  <>
+                    <b>{c.metric.value}</b>
+                    <small>
+                      {c.metric.label}，{periodText(c.metric.period)}
+                      <SecCite k={c.metric.src} />
+                    </small>
+                  </>
+                ) : (
+                  <small>沒有公布可比較的數字</small>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
+  )
+}
+{
+  abroad && (
+    <p class="tw__foot">
+      顏色較深的是主力分工。另外，<a href={companyHref(abroad.company)}>{getRosterCompany(abroad.company)?.nameZh}</a>
+      由台灣人創辦，總部與上市地點都在東京，所以沒有列在表裡。各公司的營收口徑不同，不能直接相比。
+    </p>
+  )
+}
+
+<style>
+  @layer components {
+    .tw__money {
+      --room: var(--hue-servers-systems);
+      display: grid;
+      gap: var(--space-6);
+      margin-block-end: var(--space-7);
+    }
+    h3 {
+      margin-block: var(--space-6) var(--space-3);
+    }
+    table {
+      inline-size: 100%;
+      font-size: var(--fs-s);
+      line-height: 1.7;
+    }
+    th,
+    td {
+      padding: var(--space-3) var(--space-4) var(--space-3) 0;
+      text-align: start;
+      vertical-align: top;
+    }
+    thead th {
+      padding-block: var(--space-2);
+      color: var(--c-fg-muted);
+      font-weight: var(--fw-semibold);
+      white-space: nowrap;
+    }
+    tr {
+      border-block-end: 1px solid var(--c-border);
+    }
+    tbody th a {
+      display: inline-block;
+      padding-block: 0.15em;
+      font-size: var(--fs-m);
+      font-weight: var(--fw-bold);
+    }
+    small {
+      display: block;
+      font-size: var(--fs-xs);
+      font-weight: var(--fw-regular);
+      color: var(--c-fg-muted);
+    }
+    .tw__num {
+      font-variant-numeric: tabular-nums;
+    }
+    .tw__jobs a {
+      display: inline-block;
+      margin: 0 0.35em 0.35em 0;
+      padding: 0 0.5em;
+      border-radius: var(--radius-s);
+      background: color-mix(in oklab, var(--room) 14%, var(--room-base));
+      color: var(--c-fg);
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .tw__jobs a.main {
+      background: color-mix(in oklab, var(--room) 42%, var(--room-base));
+      font-weight: var(--fw-semibold);
+    }
+    .tw__jobs a:hover {
+      text-decoration: underline;
+    }
+    .tw__foot {
+      max-width: 46em;
+      margin-block-start: var(--space-4);
+      font-size: var(--fs-s);
+      color: var(--c-fg-muted);
+    }
+    @media (min-width: 768px) {
+      .tw__money {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: var(--space-7);
+      }
+    }
+    @media (min-width: 960px) {
+      th[scope='row'] {
+        inline-size: 10rem;
+      }
+      td.tw__jobs {
+        inline-size: 17rem;
+      }
+      td.tw__num {
+        inline-size: 14rem;
+        padding-inline-end: 0;
+      }
+    }
+    @media (max-width: 959px) {
+      thead {
+        position: absolute;
+        clip-path: inset(50%);
+      }
+      table,
+      tbody,
+      tr,
+      th,
+      td {
+        display: block;
+      }
+      tr {
+        padding-block: var(--space-4);
+      }
+      tbody :is(th, td) {
+        padding: 0 0 var(--space-2);
+      }
+      tbody th small {
+        display: inline;
+        margin-inline-start: 0.6em;
+      }
+      .tw__num {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 0 0.6em;
+      }
+    }
+    @media (min-width: 600px) and (max-width: 959px) {
+      tr {
+        display: grid;
+        grid-template: auto 1fr / 15rem minmax(0, 1fr);
+        column-gap: var(--space-5);
+      }
+      th,
+      .tw__jobs {
+        grid-column: 1;
+      }
+      td:nth-of-type(2) {
+        grid-area: 1 / 2;
+      }
+    }
+  }
+</style>

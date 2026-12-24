@@ -1,0 +1,312 @@
+---
+/**
+ * 「它能碰什麼、哪些事會先問我」 and the harness parts of every tool that acts on its own. Three tables share one filter
+ * (radio buttons read by :has(), so it works without JavaScript; a browser without :has() shows every row).
+ */
+import { HARNESS_LABEL, KIND_META, REACH_LABEL, SUPPORT_LABEL, type HarnessPart, type ToolReach } from '../../lib/tools-data';
+import { toolHref } from '../../lib/paths';
+import { AGENT_KINDS, BEHAVIORS, HAS_LABEL, REACH_SHORT, agentTools, plain } from './tools-view';
+import SupportMatrix from './SupportMatrix.astro';
+
+const tools = agentTools();
+const reach = (Object.keys(REACH_LABEL) as ToolReach[]).map((id) => ({ id, label: REACH_SHORT[id], icon: id }));
+const parts = (Object.keys(HARNESS_LABEL) as HarnessPart[]).map((id) => ({ id, label: HARNESS_LABEL[id] }));
+const tabs = [...AGENT_KINDS.map((k) => ({ id: k as string, label: KIND_META[k].label, n: tools.filter((t) => t.kind === k).length })), { id: 'all', label: '全部', n: tools.length }];
+---
+
+<div class="cmp">
+  <fieldset class="cmp__filter">
+    <legend>要比較哪一類？</legend>
+    {
+      tabs.map((t, i) => (
+        <label>
+          <input type="radio" name="cmp-kind" value={t.id} checked={i === 0} />
+          <span>
+            {t.label} <small>{t.n}</small>
+          </span>
+        </label>
+      ))
+    }
+  </fieldset>
+
+  <h3 id="cmp-reach">能碰到什麼</h3>
+  <ul class="cmp__key" role="list">
+    <li><b>可以</b>：官方文件寫明能做到，多半要你先連接或允許。</li>
+    <li><b>部分</b>：只限某些版本、服務或情況。</li>
+    <li><b>不行</b>：官方說明做不到，或沒有這項功能。</li>
+    <li><b>未證實</b>：沒有查到官方說明，不代表做不到。</li>
+  </ul>
+  <SupportMatrix
+    id="cmp-reach"
+    caption="各工具能不能碰到郵件行程、檔案、瀏覽器、電腦、程式碼、終端機、訊息、付款與長期記憶"
+    tools={tools}
+    cols={reach}
+    value={(t, c) => t.reach.find((r) => r.what === c)?.access ?? 'unconfirmed'}
+    labels={SUPPORT_LABEL}
+    hash="reach"
+  />
+
+  <h3 id="cmp-ask">動手前會不會先問</h3>
+  <p class="cmp__note">以預設值為準。列得多不代表比較安全，各家文件寫得詳細的程度不同；點工具名稱看每一項的說明與出處。</p>
+  <div class="ap">
+    <table aria-labelledby="cmp-ask">
+      <thead>
+        <tr>
+          <th scope="col">工具</th>
+          {
+            BEHAVIORS.map((b) => (
+              <th scope="col">
+                {b.label}
+                <small>{b.hint}</small>
+              </th>
+            ))
+          }
+        </tr>
+      </thead>
+      {
+        AGENT_KINDS.map((k) => (
+          <tbody data-kind={k}>
+            <tr class="kind-row">
+              <th scope="rowgroup" colspan={BEHAVIORS.length + 1}>
+                {KIND_META[k].label}
+              </th>
+            </tr>
+            {tools
+              .filter((t) => t.kind === k)
+              .map((t) => (
+                <tr>
+                  <th scope="row">
+                    <a href={`${toolHref(t.id)}#ask`}>{plain(t.name)}</a>
+                  </th>
+                  {BEHAVIORS.map((b) => {
+                    const list = t.approvals.filter((a) => a.behavior === b.id);
+                    return (
+                      <td class={b.id} data-label={b.label} data-empty={list.length === 0 ? '' : undefined}>
+                        {list.length > 0 ? (
+                          <ul role="list">
+                            {list.map((a) => (
+                              <li>{a.action}</li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <span>沒有列出</span>
+                        )}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+          </tbody>
+        ))
+      }
+    </table>
+  </div>
+
+  <h3 id="cmp-parts">裝了哪些 harness 零件</h3>
+  <p class="cmp__note">零件多，能做的事多，要留意的設定也多。九種零件各在做什麼，見上面的圖解。</p>
+  <SupportMatrix
+    id="cmp-parts"
+    caption="各工具有沒有內建工具、MCP、Skill、記憶、子 Agent、沙箱、排程、Hook 與專案規則檔"
+    tools={tools}
+    cols={parts}
+    value={(t, c) => t.harness.find((h) => h.part === c)?.access ?? 'unconfirmed'}
+    labels={HAS_LABEL}
+    hash="parts"
+  />
+</div>
+
+<style>
+  @layer components {
+    .cmp h3 {
+      margin: var(--space-7) 0 var(--space-2);
+      font-size: var(--fs-xl);
+      scroll-margin-block-start: calc(var(--header-h) + 4.5rem);
+    }
+    .cmp__filter {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-2);
+      margin: 0;
+      padding: 0;
+      border: 0;
+    }
+    .cmp__filter legend {
+      float: inline-start;
+      margin-inline-end: var(--space-2);
+      padding: 0;
+      font-size: var(--fs-s);
+      font-weight: var(--fw-semibold);
+    }
+    .cmp__filter label {
+      position: relative;
+      cursor: pointer;
+    }
+    .cmp__filter input {
+      position: absolute;
+      inset: 0;
+      inline-size: 100%;
+      block-size: 100%;
+      margin: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+    .cmp__filter span {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4em;
+      min-block-size: 2.75rem;
+      padding: 0 1.1rem;
+      border-radius: var(--radius-pill);
+      background: var(--c-chip);
+      font-size: var(--fs-s);
+      font-weight: var(--fw-medium);
+    }
+    .cmp__filter small {
+      font-size: 1em;
+      opacity: 0.8;
+    }
+    .cmp__filter label:hover span {
+      background: var(--c-chip-hover);
+    }
+    .cmp__filter input:checked + span {
+      background: var(--c-accent);
+      color: var(--c-accent-fg);
+    }
+    .cmp__filter input:focus-visible + span {
+      outline: 2px solid var(--c-focus);
+      outline-offset: 2px;
+    }
+    .cmp:has(input[value='personal']:checked) :global(tbody:not([data-kind='personal'])),
+    .cmp:has(input[value='coding']:checked) :global(tbody:not([data-kind='coding'])),
+    .cmp:has(input[value='self-hosted']:checked) :global(tbody:not([data-kind='self-hosted'])),
+    .cmp:has(input:checked:not([value='all'])) :global(.kind-row) {
+      display: none;
+    }
+    .cmp__key {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 var(--space-5);
+      margin: 0 0 var(--space-4);
+      padding: 0;
+      list-style: none;
+      font-size: var(--fs-s);
+      color: var(--c-fg-muted);
+    }
+    .cmp__key b {
+      color: var(--c-fg);
+    }
+    .cmp__note {
+      margin: 0 0 var(--space-4);
+      max-width: 60em;
+      font-size: var(--fs-s);
+      color: var(--c-fg-muted);
+    }
+
+    .ap table {
+      inline-size: 100%;
+      border-collapse: collapse;
+      font-size: var(--fs-s);
+      line-height: 1.6;
+    }
+    .ap th {
+      text-align: start;
+      font-weight: var(--fw-semibold);
+    }
+    .ap thead small {
+      display: block;
+      font-size: var(--fs-xs);
+      font-weight: var(--fw-regular);
+      color: var(--c-fg-muted);
+    }
+    .ap ul {
+      display: grid;
+      gap: 0.35em;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .ap [data-empty] {
+      color: var(--c-fg-subtle);
+    }
+    @media (min-width: 60rem) {
+      .ap table {
+        table-layout: fixed;
+      }
+      .ap thead th:first-child {
+        inline-size: 10.5rem;
+      }
+      .ap thead th {
+        padding: 0 var(--space-4) var(--space-2) 0;
+        border-block-end: 1px solid var(--c-border-strong);
+        vertical-align: bottom;
+      }
+      .ap :is(td, th[scope='row']) {
+        padding: var(--space-3) var(--space-4) var(--space-4) 0;
+        border-block-end: 1px solid var(--c-border);
+        vertical-align: top;
+      }
+      .ap .kind-row th {
+        padding-block: var(--space-5) var(--space-1);
+        color: var(--c-fg-muted);
+      }
+      .ap .asks li {
+        font-weight: var(--fw-semibold);
+      }
+    }
+    .ap th[scope='row'] a {
+      display: inline-block;
+      padding-block: 0.2em;
+    }
+    /* narrow: one block per tool, the column names move into the cells */
+    @media (max-width: 59.99rem) {
+      .ap :is(table, tbody, tr, th, td) {
+        display: block;
+      }
+      .ap thead {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+      .ap tbody {
+        display: grid;
+        gap: var(--space-4);
+        margin-block-end: var(--space-4);
+      }
+      .ap .kind-row th {
+        padding-block-start: var(--space-3);
+        color: var(--c-fg-muted);
+      }
+      .ap tr:not(.kind-row) {
+        display: grid;
+        gap: var(--space-3) var(--space-5);
+        padding: var(--space-4) var(--space-5) var(--space-5);
+        border-radius: var(--radius-m);
+        background: var(--c-bg-elev);
+      }
+      .ap th[scope='row'] {
+        grid-column: 1 / -1;
+        font-size: 1.0625rem;
+      }
+      .ap td::before {
+        content: attr(data-label);
+        display: block;
+        font-weight: var(--fw-semibold);
+        color: var(--c-fg);
+      }
+      .ap td li {
+        color: var(--c-fg-muted);
+      }
+      .ap [data-empty] {
+        display: none;
+      }
+    }
+    @media (min-width: 38rem) and (max-width: 59.99rem) {
+      .ap tr:not(.kind-row) {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+  }
+</style>

@@ -1,0 +1,182 @@
+---
+/**
+ * Link to the two topics 「AI 工具」 (/tools/) and 「資安」 (/security/) on the home page: one cut-away floor with two
+ * rooms, the helper at its desk and the gate it has to pass. Counts come from src/data/tools and src/data/security;
+ * renders nothing while there are no tool files.
+ *   <ToolsSecurityCallout />
+ */
+import Button from '../ui/Button.astro';
+import HomeArt from './HomeArt.astro';
+import { getCurriculum } from '../../lib/collections';
+import { learnHref, sectionHref, toolHref } from '../../lib/paths';
+import { getSecurity } from '../../lib/security-data';
+import { KIND_META, getTools, toolsAsOf, type ToolKind } from '../../lib/tools-data';
+
+const tools = getTools();
+const personal = tools.filter((t) => t.kind === 'personal');
+const others = (Object.keys(KIND_META) as ToolKind[])
+  .filter((k) => k !== 'personal')
+  .map((k) => ({ label: KIND_META[k].label, n: tools.filter((t) => t.kind === k).length }))
+  .filter((k) => k.n > 0);
+const { categories, incidents } = getSecurity();
+const asOf = [toolsAsOf(), categories?.asOf, incidents?.asOf].filter((d): d is string => !!d).sort().at(-1);
+
+const articles = getCurriculum().articles;
+const reads = [
+  { slug: 'ai-tools-safety-101', label: '用 AI 工具前要懂的資安' },
+  { slug: 'prompt-injection', label: '提示注入：藏在內容裡的指令' },
+  { slug: 'enterprise-agent-security', label: '企業導入 Agent 的防護' },
+].filter((a) => articles.some((x) => x.slug === a.slug));
+---
+
+{
+  tools.length > 0 && (
+    <section class="tsc" aria-label="AI 工具與資安專題" data-pagefind-ignore>
+      <div class="tsc__room" style="--k: var(--hue-apps-agents)">
+        <h2>AI 工具：請它做事之前，先看懂它</h2>
+        <p class="tsc__lede">{tools.length} 個工具各一頁，都回答同一組問題：費用、台灣能不能用、碰得到哪些資料、哪些動作會先問你。</p>
+        <div class="tsc__more">
+          <p>
+            {personal.length > 0 && (
+              <>
+                個人助理：
+                {personal.map((t, i) => (
+                  <>
+                    {i > 0 && '、'}
+                    <a href={toolHref(t.id)}>{t.name.replace(/（.*）$/, '')}</a>
+                  </>
+                ))}
+                。
+              </>
+            )}
+            {others.length > 0 && <>另有{others.map((k) => `${k.label} ${k.n} 個`).join('、')}。</>}
+          </p>
+          <Button href={sectionHref('tools')} variant="primary" icon="arrow-right" iconPosition="end">
+            看懂 AI 工具
+          </Button>
+        </div>
+        <HomeArt id="helper" hue="apps-agents" class="tsc__art" />
+      </div>
+      <div class="tsc__room" style="--k: var(--hue-networking-optics)">
+        <h2>資安：看好資料與權限</h2>
+        <p class="tsc__lede">
+          AI 助理怎麼會被騙、個人與公司怎麼防{categories && `，以及資安產業的 ${categories.categories.length} 種分工`}
+          {incidents && `與 ${incidents.incidents.length} 起事件的教訓`}。
+        </p>
+        <div class="tsc__more">
+          <ul role="list">
+            {reads.map((a) => (
+              <li>
+                <a href={learnHref(a.slug)}>{a.label}</a>
+              </li>
+            ))}
+          </ul>
+          <Button href={sectionHref('security')} variant="primary" icon="arrow-right" iconPosition="end">
+            前往資安專題
+          </Button>
+        </div>
+        <HomeArt id="gate" hue="networking-optics" class="tsc__art" />
+      </div>
+      {asOf && <p class="tsc__asof">資料截至 {asOf}</p>}
+    </section>
+  )
+}
+
+<style>
+  .tsc {
+    --wall: color-mix(in oklab, var(--art-ink) 86%, var(--art-paper));
+    position: relative;
+    display: grid;
+    gap: 0;
+  }
+  .tsc__room {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-5) var(--space-5) 0;
+    border-block-end: 0.45rem solid var(--wall);
+    background: color-mix(in oklab, var(--k) var(--room-tint), var(--room-base));
+  }
+  .tsc__room:first-child {
+    border-radius: var(--radius-l) var(--radius-l) 0 0;
+  }
+  .tsc h2 {
+    font-size: var(--fs-xl);
+    line-height: 1.4;
+  }
+  .tsc__lede {
+    max-width: 34em;
+    line-height: 1.75;
+    color: var(--c-fg-muted);
+  }
+  .tsc__more {
+    display: grid;
+    align-content: start;
+    justify-items: start;
+    gap: var(--space-4);
+    font-size: var(--fs-s);
+    line-height: 1.8;
+    color: var(--c-fg-muted);
+  }
+  .tsc__more a:not([class]) {
+    color: var(--c-fg);
+    white-space: nowrap;
+  }
+  .tsc__more li a {
+    display: inline-block;
+    padding-block: 0.15em;
+  }
+  .tsc__more ul {
+    display: grid;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .tsc :global(.tsc__art) {
+    display: block;
+    inline-size: 100%;
+    max-inline-size: 24rem;
+    margin-inline: auto;
+  }
+  .tsc__asof {
+    padding-block-start: var(--space-2);
+    font-size: var(--fs-s);
+    color: var(--c-fg-muted);
+    text-align: end;
+  }
+  /* the text on the left, the drawing standing on the floor beside it */
+  @media (min-width: 560px) {
+    .tsc__room {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+      grid-template-rows: auto auto 1fr;
+      padding-inline: var(--space-6) var(--space-5);
+    }
+    .tsc__room > :is(h2, .tsc__lede) {
+      grid-column: 1 / -1;
+    }
+    .tsc__more {
+      padding-block-end: var(--space-5);
+    }
+    .tsc :global(.tsc__art) {
+      align-self: end;
+      margin-inline: auto 0;
+    }
+  }
+  @media (min-width: 1000px) {
+    .tsc {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .tsc__room:first-child {
+      border-start-end-radius: 0;
+      border-inline-end: 0.45rem solid var(--wall);
+    }
+    .tsc__room:nth-child(2) {
+      border-start-end-radius: var(--radius-l);
+    }
+    .tsc__asof {
+      grid-column: 1 / -1;
+    }
+  }
+</style>

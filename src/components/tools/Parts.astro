@@ -1,0 +1,92 @@
+---
+/** Harness parts of a tool: name, what the part is for, whether this tool has it, with reason and source. */
+import { HARNESS_LABEL, type AiTool, type HarnessPart } from '../../lib/tools-data';
+import { HAS_LABEL, PART_HINT } from './tools-view';
+import Cited from './Cited.astro';
+
+interface Props {
+  tool: AiTool;
+}
+const { tool: t } = Astro.props;
+const rows = (Object.keys(HARNESS_LABEL) as HarnessPart[]).flatMap((p) => t.harness.filter((h) => h.part === p));
+---
+
+<dl class="pt">
+  {
+    rows.map((h) => (
+      <div class={h.access}>
+        <dt>
+          {HARNESS_LABEL[h.part]}
+          <small>{PART_HINT[h.part]}</small>
+        </dt>
+        <dd>
+          <b>{HAS_LABEL[h.access]}</b>
+          <span>
+            <Cited text={h.note} keys={[h.src]} />
+          </span>
+        </dd>
+      </div>
+    ))
+  }
+</dl>
+
+<style>
+  @layer components {
+    .pt {
+      display: grid;
+      margin: 0;
+      font-size: var(--fs-s);
+      line-height: 1.7;
+    }
+    .pt > div {
+      display: grid;
+      gap: var(--space-1) var(--space-5);
+      padding-block: var(--space-3);
+    }
+    .pt > div + div {
+      border-block-start: 1px solid var(--c-border);
+    }
+    .pt dt {
+      font-size: var(--fs-m, 1rem);
+      font-weight: var(--fw-semibold);
+    }
+    .pt small {
+      display: block;
+      font-size: var(--fs-s);
+      font-weight: var(--fw-regular);
+      color: var(--c-fg-muted);
+    }
+    .pt dd {
+      display: grid;
+      grid-template-columns: 4rem minmax(0, 1fr);
+      gap: var(--space-3);
+      align-items: start;
+      margin: 0;
+    }
+    .pt b {
+      padding: 0.1em 0;
+      border-radius: var(--radius-s);
+      background: color-mix(in oklab, var(--hue-servers-systems) 46%, var(--room-base));
+      font-size: var(--fs-xs);
+      font-weight: var(--fw-semibold);
+      text-align: center;
+    }
+    .pt .partial b {
+      background: color-mix(in oklab, var(--hue-servers-systems) 18%, var(--room-base));
+    }
+    .pt .no b {
+      background: var(--c-chip);
+    }
+    .pt .unconfirmed b {
+      background: none;
+      outline: 1px dashed var(--c-border-strong);
+      outline-offset: -1px;
+      color: var(--c-fg-muted);
+    }
+    @media (min-width: 48rem) {
+      .pt > div {
+        grid-template-columns: 17rem minmax(0, 1fr);
+      }
+    }
+  }
+</style>

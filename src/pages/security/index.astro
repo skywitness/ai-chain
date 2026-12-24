@@ -1,0 +1,317 @@
+---
+/**
+ * /security/ 「資安專題」: hero → 兩件不同的事 (intro prose + the two rooms) → 保護自己 (agent-security plate + four articles)
+ * → 最近的事件 → 資安產業分工 (nine rooms) → 台灣資安產業 → 市場規模與併購 → 觀察指標 → 資料來源.
+ * Data: src/data/security/*.yaml through src/lib/security-data.ts (schemas src/schemas/security.ts, check with
+ * npx tsx scripts/check-topics.ts). A missing file only removes its section. Intro prose: src/content/pages/security.mdx.
+ */
+import { render } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Scene3D from '../../components/scene/Scene3D.astro';
+import DataAsOf from '../../components/ui/DataAsOf.astro';
+import PageHero from '../../components/ui/PageHero.astro';
+import NextSteps from '../../components/content/NextSteps.astro';
+import SourcesList from '../../components/content/SourcesList.astro';
+import { mdxComponents } from '../../components/content/mdx-components';
+import { registerSources } from '../../components/content/page-state';
+import AgencyBars from '../../components/security/AgencyBars.astro';
+import DealTimeline from '../../components/security/DealTimeline.astro';
+import FactList from '../../components/security/FactList.astro';
+import IncidentList from '../../components/security/IncidentList.astro';
+import ProtectRoute from '../../components/security/ProtectRoute.astro';
+import SecHead from '../../components/security/SecHead.astro';
+import SecurityMap from '../../components/security/SecurityMap.astro';
+import SecurityNav from '../../components/security/SecurityNav.astro';
+import TaiwanSecurity from '../../components/security/TaiwanSecurity.astro';
+import TwoSides from '../../components/security/TwoSides.astro';
+import WatchList from '../../components/security/WatchList.astro';
+import { HERO, HERO_VIEWBOX } from '../../components/security/security-art';
+import '../../components/plates/plates.css';
+import { safeEntry } from '../../lib/collections';
+import { sectionHref } from '../../lib/paths';
+import { getSecurityTopic, marketByAgency } from '../../lib/security-data';
+import { articleJsonLd, datasetJsonLd } from '../../lib/seo';
+import type { SourceT } from '../../schemas/common';
+
+// ── intro prose and data ──
+const page = await safeEntry('pages', 'security');
+let Intro: Awaited<ReturnType<typeof render>>['Content'] | undefined;
+if (page) {
+  try {
+    Intro = (await render(page)).Content;
+  } catch (err) {
+    console.warn(`[security] could not render pages/security: ${(err as Error).message}`);
+  }
+}
+const pageData = page?.data as { description?: string; sources?: SourceT[] } | undefined;
+const { incidents, categories, market, deals, sources, asOf } = getSecurityTopic(pageData?.sources ?? []);
+// The intro renders before BaseLayout's frontmatter: register here so that every number follows the merged list.
+registerSources(Astro, sources);
+
+// ── copy ──
+const h1 = '資安專題：用 AI 保護系統，也保護 AI 本身';
+const description =
+  pageData?.description ?? '從使用 AI 工具的自保方法、提示注入與外掛風險，到最近的事件、資安產業的九種分工、台灣廠商、市場規模與併購。';
+const global = market ? marketByAgency(market, 'global') : [];
+const globalMax = Math.max(1, ...global.flatMap((a) => a.rows.map((r) => r.value)));
+const nav = [
+  { href: '#two', label: '兩件不同的事' },
+  { href: '#protect', label: '保護自己' },
+  ...(incidents ? [{ href: '#incidents', label: '最近的事件' }] : []),
+  ...(categories ? [{ href: '#map', label: '產業分工' }] : []),
+  ...(market || categories ? [{ href: '#taiwan', label: '台灣' }] : []),
+  ...(market || deals ? [{ href: '#market', label: '市場與併購' }] : []),
+  ...(market ? [{ href: '#watch', label: '觀察指標' }] : []),
+  ...(sources.length ? [{ href: '#sources', label: '資料來源' }] : []),
+];
+const facts = [
+  [4, '篇自保文章'],
+  [incidents?.incidents.length, '起事件'],
+  [categories?.companies.length, '家公司'],
+  [sources.length, '筆來源'],
+].filter((f): f is [number, string] => !!f[0]);
+
+const jsonLd = [
+  articleJsonLd({
+    title: h1,
+    description,
+    path: Astro.url,
+    site: Astro.site,
+    dateModified: asOf,
+    section: '專題',
+    keywords: ['資安', 'AI Agent', '提示注入', '供應鏈攻擊', '資安產業', '台灣資安'],
+  }),
+  ...(incidents
+    ? [
+        datasetJsonLd({
+          name: 'AI 工具與 AI Agent 的資安事件',
+          description: `${incidents.incidents.length} 起事件的日期、類型、證據程度、影響與教訓，每起附來源。`,
+          path: Astro.url,
+          site: Astro.site,
+          dateModified: incidents.asOf,
+          keywords: ['資安事件', 'AI Agent', '提示注入', '供應鏈攻擊'],
+        }),
+      ]
+    : []),
+];
+---
+
+<BaseLayout
+  title="資安專題"
+  description={description}
+  imageAlt="AI 產業鏈全景：資安專題"
+  type="article"
+  breadcrumbs={[{ label: '資安專題' }]}
+  section="security"
+  jsonLd={jsonLd}
+  sources={sources}
+  modifiedTime={asOf}
+>
+  <span hidden data-pagefind-filter="類型:專題"></span>
+  <span hidden data-pagefind-sort={`updated:${asOf}`}></span>
+
+  <PageHero
+    title={h1}
+    lede="先學會保護自己：哪些東西不要交給 AI，外掛與信件裡藏著什麼風險。再看最近發生的事件，最後認識資安產業的分工、台灣廠商與市場規模。"
+    accent="var(--hue-cloud-neocloud)"
+  >
+    <span slot="title" class="h1"><span>資安專題：</span><span>用 AI 保護系統，</span><span>也保護 AI 本身</span></span>
+    <svg slot="art" class="art" viewBox={HERO_VIEWBOX} style="--k: var(--hue-cloud-neocloud)" aria-hidden="true" focusable="false" set:html={HERO} />
+    <ul class="facts" role="list" aria-label="本頁收錄範圍">
+      {facts.map(([n, label]) => <li><strong>{n}</strong> {label}</li>)}
+    </ul>
+    <DataAsOf date={asOf} note="以防護為目的，不提供攻擊步驟，也不構成投資建議" />
+  </PageHero>
+
+  <SecurityNav items={nav} />
+
+  <section class="container section" id="two" aria-label="兩件不同的事">
+    <div class="prose intro">
+      {
+        Intro ? (
+          <Intro components={mdxComponents} />
+        ) : (
+          <>
+            <h2>兩件不同的事</h2>
+            <p>「用 AI 保護系統」和「保護 AI 本身」名字很像，做法與負責的人卻不同。先分清楚，看新聞或選工具時就不容易混淆。</p>
+          </>
+        )
+      }
+    </div>
+    <TwoSides data={categories} />
+  </section>
+
+  <section class="container section" id="protect" aria-labelledby="protect-h">
+    <SecHead id="protect" title="保護自己：從你的帳號，到整間公司">
+      先看圖：把 AI 助理想成一間辦公室，東西從外面送進來，再從另一頭送出去，中間放著你的檔案與帳號。用圖下的按鈕，依序看它怎麼被騙、裝進來的工具有什麼風險，以及可以在哪裡擋住。
+    </SecHead>
+    <Scene3D id="agent-security" variant="injection" />
+    <h3 class="route-h">想看懂細節，依序讀這四篇</h3>
+    <ProtectRoute />
+  </section>
+
+  {
+    incidents && (
+      <section class="container section" id="incidents" aria-labelledby="incidents-h">
+        <SecHead id="incidents" title="最近的事件">
+          這些是挑選過的案例，由新到舊排列，不是完整的統計。每一起都標明證據程度：研究人員在實驗室示範，和真的有人受害，是兩回事。
+        </SecHead>
+        <IncidentList data={incidents} />
+      </section>
+    )
+  }
+
+  {
+    categories && (
+      <section class="container section" id="map" aria-labelledby="map-h">
+        <SecHead id="map" title="資安產業的九種分工">
+          把一家公司剖開來看，每一種資安工作守著一個地方，也回答一個問題。點選任何一間，下面會說明它在做什麼、AI 帶來什麼改變，以及有哪些公司。
+        </SecHead>
+        <SecurityMap data={categories} />
+      </section>
+    )
+  }
+
+  {
+    (market || categories) && (
+      <section class="container section" id="taiwan" aria-labelledby="taiwan-h">
+        <SecHead id="taiwan" title="台灣資安產業">{market?.taiwan.summary ?? '本站收錄的台灣資安公司與分工。'}</SecHead>
+        <TaiwanSecurity market={market} categories={categories} />
+      </section>
+    )
+  }
+
+  {
+    (market || deals) && (
+      <section class="container section" id="market" aria-labelledby="market-h">
+        <SecHead id="market" title="市場規模與併購">{market?.summary ?? '近兩年資安產業的代表性併購。'}</SecHead>
+        {market && (
+          <>
+            <h3 class="sub-h">三家機構，三種計算範圍</h3>
+            <p class="sub-lede">長條用同一個尺度畫，方便看出差距；但每家算進去的項目不同，只有同一家機構、同一版本的數字才能互相比較。</p>
+            <div class="agencies">
+              {global.map((a) => (
+                <AgencyBars agency={a.agency} rows={a.rows} growth={a.growth} max={globalMax} what="估計的全球支出" digits={0} />
+              ))}
+            </div>
+            <h3 class="sub-h">讀懂這些數字</h3>
+            <FactList items={market.keyPoints} />
+          </>
+        )}
+        {deals && (
+          <>
+            <h3 class="sub-h">併購：平台越買越大</h3>
+            <p class="sub-lede">圓圈面積代表宣布時的金額，虛線圓圈是金額未公布，顏色對應上面的九種分工。這是挑選過的代表性交易，不是完整清單。</p>
+            <DealTimeline data={deals} categories={categories} />
+          </>
+        )}
+      </section>
+    )
+  }
+
+  {
+    market && (
+      <section class="container section" id="watch" aria-labelledby="watch-h">
+        <SecHead id="watch" title="接下來看什麼">
+          下面幾件事的結果，會改變前面的分工與數字。本頁只整理公開資料，不預測股價，也不構成投資建議。
+        </SecHead>
+        <WatchList items={market.watch} />
+      </section>
+    )
+  }
+
+  <section class="container section end">
+    <NextSteps
+      title="繼續探索"
+      items={[
+        { href: sectionHref('tools'), title: 'AI 工具：每個工具碰得到什麼、怎麼設定', kicker: 'AI 工具專題', art: { learn: 'agent-harness' } },
+        { learn: 'ai-safety-and-regulation', kicker: '誰在管 AI、怎麼管' },
+        { trend: 'frontier-cyber-capabilities', kicker: '模型的攻防能力走到哪裡' },
+        { trend: 'agentic-ai-standards', kicker: 'Agent 的共同規格與治理' },
+      ]}
+    />
+    <SourcesList sources={sources} note={`共 ${sources.length} 筆，方括號編號對應頁面上的引用；資安公司自己做的調查與統計，也標明了出處。清單可以上下捲動。`} />
+  </section>
+</BaseLayout>
+
+<style>
+  /* the title breaks between phrases, never inside 「用 AI 保護系統」 */
+  .h1 > span {
+    display: inline-block;
+  }
+  .facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-5);
+    margin: var(--space-2) 0 0;
+    font-size: var(--fs-s);
+    color: var(--c-fg-muted);
+  }
+  .facts li {
+    margin: 0;
+  }
+  .facts strong {
+    font-size: var(--fs-xl);
+    line-height: 1.2;
+    color: var(--c-fg);
+    font-variant-numeric: tabular-nums;
+  }
+  section[id] {
+    scroll-margin-block-start: 2.25rem; /* with the page's scroll-padding this clears the sticky bar */
+  }
+  .section + .section {
+    padding-block-start: var(--space-6);
+  }
+  .intro {
+    margin-block-end: var(--space-6);
+  }
+  .intro > :global(:first-child) {
+    margin-block-start: 0;
+  }
+  @media (min-width: 860px) {
+    /* the reason for each job stands above its room */
+    .intro {
+      row-gap: var(--space-4);
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: calc(2 * var(--space-6));
+      max-width: none;
+    }
+    .intro > :global(:is(h2, p:first-of-type, p:last-of-type)) {
+      grid-column: 1 / -1;
+      max-width: 46em;
+    }
+    .intro > :global(p) {
+      margin-block-start: 0;
+    }
+  }
+  .route-h,
+  .sub-h {
+    margin-block: var(--space-7) var(--space-4);
+  }
+  .sub-h:first-of-type {
+    margin-block-start: 0;
+  }
+  .sub-lede {
+    max-width: 46em;
+    margin-block: calc(-1 * var(--space-2)) var(--space-5);
+    color: var(--c-fg-muted);
+  }
+  .agencies {
+    display: grid;
+    gap: var(--space-7) var(--space-6);
+  }
+  @media (min-width: 860px) {
+    .agencies {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  .end :global(.sources__list) {
+    max-block-size: 40rem;
+    padding: var(--space-4) var(--space-5);
+    border-radius: var(--radius-l);
+    background: var(--c-bg-elev);
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+</style>

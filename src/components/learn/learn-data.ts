@@ -67,6 +67,7 @@ export const LEVEL_BLURBS: Record<Level, string> = {
 export const PATH_BLURBS: Record<string, string> = {
   models: '從 AI 的基本觀念出發，一路讀到 Transformer、推理模型、混合專家模型與模型評測。',
   hardware: '從「為什麼需要 GPU」開始，深入製程節點、先進封裝、HBM、微影與晶片互連。',
+  security: '從日常使用 AI 工具的習慣開始，看懂提示注入、外掛與 Skill 的風險，再到企業導入 Agent 的防護。',
   business: '從產業鏈全貌與資料中心出發，看懂雲端商業模式、訓練與推論成本、資本支出與實體 AI。',
 };
 
@@ -172,7 +173,7 @@ export interface SuggestedPath {
   items: LearnItem[];
 }
 
-/** The three suggested routes from curriculum.yaml, resolved to items (unknown slugs dropped). */
+/** The suggested routes from curriculum.yaml, resolved to items (unknown slugs dropped). */
 export function getSuggestedPaths(items: readonly LearnItem[]): SuggestedPath[] {
   const map = new Map(items.map((i) => [i.slug, i]));
   return getCurriculum()
@@ -206,6 +207,8 @@ const SCENE_SEGMENT: Partial<Record<SceneId, SegmentId>> = {
   'cloud-globe': 'cloud-neocloud',
   'model-galaxy': 'foundation-models',
   'agent-loop': 'apps-agents',
+  'agent-harness': 'apps-agents',
+  'agent-security': 'apps-agents',
   'physical-ai': 'physical-ai',
 };
 export const TRACK_SEGMENT: Record<TrackId, SegmentId> = {

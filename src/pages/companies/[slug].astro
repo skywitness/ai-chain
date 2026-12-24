@@ -43,7 +43,9 @@ import {
 import { getRoster, getRosterCompany, isSegmentId, layerMeta, segmentMeta, type SegmentId } from '../../lib/collections';
 import { findEntry } from '../../components/company/lookup';
 import { joinZh, zhConcat } from '../../lib/format';
-import { companyHref, sectionHref, segmentHref } from '../../lib/paths';
+import { companyHref, sectionHref, segmentHref, toolHref } from '../../lib/paths';
+import { getSecurity } from '../../lib/security-data';
+import { KIND_META, STATUS_LABEL, getTools } from '../../lib/tools-data';
 import { DATA_DATE, clampDescription, companyOgImage, datasetJsonLd, organizationJsonLd, type JsonLd } from '../../lib/seo';
 import type { FinancialsInput } from '../../lib/financial-metrics';
 import type { SourceT } from '../../schemas/common';
@@ -130,6 +132,16 @@ const timeline = d?.timeline ?? [];
 const units = d?.units ?? [];
 const models = (d?.models ?? []).map(refId).filter((x): x is string => !!x);
 
+// ── AI tools made by this company or by a subsidiary (src/data/tools/*.yaml, maker.company), and its place in the security topic ──
+const tools = getTools().flatMap((t) => {
+  const maker = t.maker.company;
+  if (!maker || (maker !== slug && getRosterCompany(maker)?.parent !== slug)) return [];
+  return [{ ...t, via: maker === slug ? undefined : getRosterCompany(maker)?.nameZh }];
+});
+const toolsDate = tools.map((t) => t.asOf).sort().at(-1);
+const security = getSecurity().categories;
+const guards = security?.companies.find((c) => c.company === slug)?.categories.flatMap((id) => security.categories.find((c) => c.id === id)?.name ?? []) ?? [];
+
 let Content: Awaited<ReturnType<typeof render>>['Content'] | null = null;
 if (entry && entry.body && entry.body.trim().length > 0) {
   try {
@@ -169,6 +181,7 @@ const toc = [
   { id: 'metrics', label: '關鍵指標', on: keyMetrics.length > 0 },
   { id: 'position', label: '在產業鏈中的位置', on: true },
   { id: 'products', label: '產品', on: products.length > 0 },
+  { id: 'tools', label: 'AI 工具', on: tools.length > 0 },
   { id: 'technologies', label: '關鍵技術', on: technologies.length > 0 },
   { id: 'revenue', label: '營收表現', on: showRevenue },
   { id: 'moat', label: '優勢與風險', on: moat.length + risks.length > 0 },
@@ -308,6 +321,13 @@ const revenueLede = !fin
       <div class="cpos__text">
         <p>{positionText}</p>
         {
+          guards.length > 0 && (
+            <p>
+              在資安產業的分工：{guards.join('、')}。<a href={sectionHref('security')}>看資安專題</a>
+            </p>
+          )
+        }
+        {
           !chainRole && segEntry && (
             <div class="cpos__seg">
               <p class="cpos__seg-k">這一環在做什麼</p>
@@ -328,6 +348,31 @@ const revenueLede = !fin
     products.length > 0 && (
       <ProfileSection id="products" title="產品" aside={`${products.length} 項`}>
         <ProductsTable products={products} caption={nz('的主要產品與服務')} />
+      </ProfileSection>
+    )
+  }
+
+  {
+    tools.length > 0 && (
+      <ProfileSection
+        id="tools"
+        title="AI 工具"
+        aside={`${tools.length} 個`}
+        lede={`每個工具各有一頁，整理費用、碰得到哪些資料、哪些動作會先問你，並附來源。資料截至 ${toolsDate}。`}
+      >
+        <ul class="co-tools" role="list">
+          {tools.map((t) => (
+            <li>
+              <a href={toolHref(t.id)}>{t.name}</a>
+              <span class="co-tools__kind">
+                {KIND_META[t.kind].label}
+                {t.status !== 'ga' && `・${STATUS_LABEL[t.status]}`}
+                {t.via && `・旗下 ${t.via}`}
+              </span>
+              <span class="co-tools__tag">{t.tagline}</span>
+            </li>
+          ))}
+        </ul>
       </ProfileSection>
     )
   }
@@ -542,6 +587,45 @@ const revenueLede = !fin
   .cpos__text .cpos__seg-tag {
     font-weight: var(--fw-bold);
     color: var(--c-fg);
+  }
+
+  .co-tools {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .co-tools li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.1rem var(--space-5);
+    padding-block: var(--space-3);
+    border-block-end: 1px solid var(--c-border);
+    line-height: 1.7;
+  }
+  .co-tools li:last-child {
+    border-block-end: 0;
+  }
+  .co-tools a {
+    justify-self: start;
+    font-weight: var(--fw-bold);
+  }
+  .co-tools__kind {
+    font-size: var(--fs-s);
+    color: var(--c-fg-muted);
+  }
+  @media (min-width: 720px) {
+    .co-tools li {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    }
+    .co-tools__kind {
+      grid-row: 2;
+    }
+    .co-tools__tag {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+      align-self: center;
+    }
   }
 
   .co-empty {

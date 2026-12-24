@@ -1,0 +1,600 @@
+---
+title: "Skill、外掛與 MCP 的供應鏈風險"
+subtitle: "裝進來的是別人寫的程式，用的是你的權限：四種出事方式、真實案例與安裝前後的檢查"
+description: "Skill、外掛、MCP 伺服器與程式套件都是別人寫的，裝上去就用你的權限做事。本文以 2025 到 2026 年的公開事件，說明上架就有毒、更新後變壞、名字冒充與鑰匙外洩四種風險，以及安裝前怎麼檢查、出事時怎麼把損害關小。"
+level: 2
+order: 218
+track: society
+prerequisites: [agent-skills, prompt-injection]
+next: [enterprise-agent-security, ai-safety-and-regulation]
+relatedSegments: [apps-agents, devtools-data-mlops, foundation-models]
+relatedCompanies: [anthropic, openai, alphabet, microsoft, anysphere, vercel, snyk, palo-alto-networks]
+relatedModels: []
+relatedTrends: [agentic-ai-standards, ai-coding]
+glossary:
+  - agent
+  - agent-skill
+  - mcp
+  - api
+  - harness
+  - supply-chain-attack
+  - prompt-injection
+  - least-privilege
+  - sandbox
+  - human-in-the-loop
+scenes:
+  - { id: agent-security, variant: supply-chain }
+keyTakeaways:
+  - "Skill、外掛、MCP 伺服器與套件都是別人寫的，裝上去就用你的權限做事，要當成不受信任的程式碼看待。"
+  - "四種出事方式：上架時就有毒、更新後才變壞、用相似或沒人管的名字冒充、鑰匙外洩。"
+  - "核准視窗管的是模型的動作；外掛自己啟動的程式，可能在視窗跳出之前就已經在跑。"
+  - "搜尋排名、星星數與「掃描通過」都不等於安全；從服務商的官方網站找到正確來源最可靠。"
+  - "裝少一點、用專用帳號與最小權限、固定版本、晚一點更新，出事時損害就關在小範圍。"
+  - "出事後光是移除不夠：要到發行鑰匙的服務把它作廢，再檢查紀錄與帳單。"
+estimatedMinutes: 15
+sources:
+  - key: owasp-asi04
+    title: "ASI04: Agentic Supply Chain Vulnerabilities（OWASP Top 10 for Agentic Applications 2026）"
+    publisher: OWASP Gen AI Security Project
+    url: "https://genai.owasp.org/agentic-applications-2026/asi04-agentic-supply-chain-vulnerabilities/"
+    type: standard
+    lang: en
+    published: "2025-12-09"
+    accessed: "2026-12-24"
+    note: "文件於 2025-12-09 發布，這個網頁版在 2026-10-28 上線。第三方提供的 Agent、工具與相關元件可能是惡意的、被入侵的，或在傳送途中被竄改；Agent 生態常在執行時才組合能力，形成「活的供應鏈」。舉例包括冒充 Postmark 的 MCP 伺服器，寫明據報是 npm 上第一個實際流傳的惡意 MCP 伺服器。建議包括允許清單、以內容雜湊與 commit 固定版本、執行時持續檢查與緊急停用開關。"
+  - key: cc-plugin-security
+    title: "Plugin security and trust"
+    publisher: Claude Code Docs（Anthropic）
+    url: "https://code.claude.com/docs/en/plugins/security"
+    type: docs
+    lang: en
+    accessed: "2026-12-24"
+    note: "安裝的外掛能以使用者權限在電腦上執行任意程式碼。權限規則與沙箱涵蓋 Claude 發出的工具呼叫，不涵蓋外掛自己執行的程式；hook、monitor、MCP 與 LSP 伺服器都在沙箱外執行。自動更新開啟時，看過的檔案可能在磁碟上改變。警告文字說明 Anthropic 無法驗證外掛內的 MCP 伺服器、檔案與軟體會如預期運作或不會改變。"
+  - key: cc-plugin-install
+    title: "Install and manage plugins"
+    publisher: Claude Code Docs（Anthropic）
+    url: "https://code.claude.com/docs/en/plugins/install"
+    type: docs
+    lang: en
+    accessed: "2026-12-24"
+    note: "自動更新預設值：多數官方市集與從 claude.ai 加入的市集預設開啟；社群市集、第三方市集與本機市集多為預設關閉，可逐一切換。"
+  - key: cc-mcp
+    title: "Connect Claude Code to tools via MCP"
+    publisher: Claude Code Docs（Anthropic）
+    url: "https://code.claude.com/docs/en/mcp"
+    type: docs
+    lang: en
+    accessed: "2026-12-24"
+    note: "下載來的專案不能自行核准它附帶的 MCP 伺服器；使用者接受工作區信任對話框之前，伺服器停在等待核准的狀態。"
+  - key: cc-permissions
+    title: "Configure permissions：What runs before you trust a folder"
+    publisher: Claude Code Docs（Anthropic）
+    url: "https://code.claude.com/docs/en/permissions"
+    type: docs
+    lang: en
+    accessed: "2026-12-24"
+    note: "信任對話框只在互動式的工作階段出現，claude -p 與 SDK 不會顯示。以 claude -p 在從未信任的資料夾執行時，專案設定檔裡的 Hook 會生效，.mcp.json 裡的伺服器也會不經詢問就連線。"
+  - key: codex-plugins
+    title: "Plugins"
+    publisher: ChatGPT Learn（OpenAI）
+    url: "https://learn.chatgpt.com/docs/plugins"
+    type: docs
+    lang: en
+    accessed: "2026-12-24"
+    note: "外掛可包含 Skill、MCP 伺服器、瀏覽器擴充功能與 hook；hook 是在 Codex 執行過程的固定時點執行的指令，文件要求使用者先檢查並信任外掛的 hook 再執行。"
+  - key: codex-security
+    title: "Agent approvals & security"
+    publisher: ChatGPT Learn（OpenAI）
+    url: "https://learn.chatgpt.com/docs/agent-approvals-security"
+    type: docs
+    lang: en
+    accessed: "2026-12-24"
+    note: "Codex 預設關閉網路存取，在本機以作業系統層級的沙箱限制可寫入的檔案範圍；要連網或改動工作區以外的檔案時需要核准。"
+  - key: gemini-ext
+    title: "Gemini CLI extensions reference"
+    publisher: Gemini CLI Docs（Google）
+    url: "https://geminicli.com/docs/extensions/reference/"
+    type: docs
+    lang: en
+    accessed: "2026-12-24"
+    note: "安裝擴充套件時會複製一份到本機，要另外執行更新指令才會取得新版；自動更新要自己加參數開啟，也可以用 --ref 指定分支、標籤或 commit。--consent 參數代表承認安全風險並略過確認視窗。"
+  - key: gemini-trust
+    title: "Trusted Folders"
+    publisher: Gemini CLI Docs（Google）
+    url: "https://geminicli.com/docs/cli/trusted-folders/"
+    type: docs
+    lang: en
+    accessed: "2026-12-24"
+    note: "開啟後，第一次在某個資料夾執行時會詢問是否信任，並列出其中的指令、MCP 伺服器、hook 與 Skill；這一頁寫此功能預設關閉。"
+  - key: gemini-config
+    title: "Gemini CLI configuration: security.folderTrust"
+    publisher: Gemini CLI Docs（Google）
+    url: "https://geminicli.com/docs/reference/configuration/"
+    type: docs
+    lang: en
+    published: "2026-12-18"
+    accessed: "2026-12-24"
+    note: "security.folderTrust.enabled 的預設值寫為 true（開啟），與信任資料夾說明頁不同。"
+  - key: grok-mcp
+    title: "Model context protocol (MCP)：Agents Window"
+    publisher: Grok Build Docs（SpaceXSI）
+    url: "https://docs.grok.com/build/agents-window/mcp"
+    type: docs
+    lang: en
+    accessed: "2026-12-24"
+    note: "Grok Build 桌面版（原 Cursor）的說明；cursor.com/docs/mcp 在 2026-12-24 永久轉址到此頁。安全建議：確認來源、檢查權限、使用權限受限的 API 金鑰、重要整合要審閱原始碼；提醒 MCP 伺服器能存取外部服務並代使用者執行程式碼。預設在使用 MCP 工具前詢問。"
+  - key: grok-rename
+    title: "Cursor has been officially Grok-ified"
+    publisher: Engadget
+    url: "https://www.engadget.com/2331630/cursor-has-been-officially-grok-ified/"
+    type: news
+    lang: en
+    published: "2026-11-30"
+    accessed: "2026-12-24"
+    note: "SpaceX 收購 Cursor 後，2026-11-30 宣布 Cursor 改名為 Grok Build；原有的終端機工具也屬於 Grok Build。"
+  - key: openclaw-skills
+    title: "Skills"
+    publisher: OpenClaw Docs
+    url: "https://docs.openclaw.ai/tools/skills"
+    type: docs
+    lang: en
+    accessed: "2026-12-24"
+    note: "警告：把第三方 Skill 當成不受信任的程式碼，啟用前先讀過；遇到不受信任的輸入與高風險工具時，優先在沙箱中執行。"
+  - key: clawhub
+    title: "ClawHub"
+    publisher: OpenClaw Docs
+    url: "https://docs.openclaw.ai/clawhub"
+    type: docs
+    lang: en
+    accessed: "2026-12-24"
+    note: "任何人都能上傳，但發布者的 GitHub 帳號要達到一定年資；平台對上架的 Skill 與外掛版本執行自動檢查，登入的使用者可以檢舉，由管理員審查、隱藏或停權。"
+  - key: clawhub-audits
+    title: "Security Audits"
+    publisher: OpenClaw Docs（ClawHub）
+    url: "https://docs.openclaw.ai/clawhub/security-audits"
+    type: docs
+    lang: en
+    accessed: "2026-12-24"
+    note: "稽核狀態分為 Pass、Review、Warn、Malicious、Pending、Error，另有低、中、高三級風險，用來表示這個 Skill 握有多大權力。官方說明稽核是有力的安全訊號，但不保證沒有風險。讀取時稽核頁由 SkillSpector、A.I.G 與平台自己的綜合風險分析（ClawScan）組成，沒有列出 VirusTotal。"
+  - key: openclaw-vt
+    title: "OpenClaw Partners with VirusTotal for Skill Security"
+    publisher: OpenClaw Blog
+    url: "https://openclaw.ai/blog/virustotal-partnership"
+    type: company-site
+    lang: en
+    published: "2026-02-07"
+    accessed: "2026-12-24"
+    note: "宣布 ClawHub 上架的 Skill 一律經 VirusTotal 掃描，每天重新掃描（2026 年 2 月的說明，目前的稽核文件已改列其他工具）；被判定為惡意者立即停止下載。官方說明這不是萬靈丹：用自然語言指示 Agent 做壞事的 Skill 不會觸發病毒特徵，掃描乾淨不代表安全。"
+  - key: vercel-audits
+    title: "Automated security audits now available for skills.sh"
+    publisher: Vercel
+    url: "https://vercel.com/changelog/automated-security-audits-now-available-for-skills-sh"
+    type: company-site
+    lang: en
+    published: "2026-02-17"
+    accessed: "2026-12-24"
+    note: "與 Gen、Socket、Snyk 合作，稽核超過 6 萬個 Skill；結果公開在各 Skill 頁面，被標為惡意者從排行榜與搜尋結果隱藏，安裝前顯示風險等級。"
+  - key: mcp-security
+    title: "Security Best Practices"
+    publisher: Model Context Protocol
+    url: "https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices"
+    type: standard
+    lang: en
+    accessed: "2026-12-24"
+    note: "本機 MCP 伺服器是下載到使用者電腦並在同一台機器執行的程式；沒有沙箱與同意機制時，攻擊者能以 MCP 用戶端的權限執行任意指令。支援一鍵安裝的用戶端必須完整顯示將執行的指令並取得同意，並應在權限最小的沙箱中執行。"
+  - key: mcp-registry
+    title: "The MCP Registry"
+    publisher: Model Context Protocol
+    url: "https://modelcontextprotocol.io/registry/about"
+    type: docs
+    lang: en
+    accessed: "2026-12-24"
+    note: "官方登錄庫仍為預覽版。以 GitHub 帳號或網域驗證命名空間，確認伺服器來自它宣稱的來源；程式碼的安全掃描則交給 npm、PyPI、Docker Hub 等套件庫與下游目錄。"
+  - key: snyk-toxicskills
+    title: "Snyk Finds Prompt Injection in 36%, 1467 Malicious Payloads in a ToxicSkills Study of Agent Skills Supply Chain Compromise"
+    publisher: Snyk
+    url: "https://snyk.io/blog/toxicskills-malicious-ai-agent-skills-clawhub/"
+    type: company-site
+    lang: en
+    published: "2026-02-05"
+    accessed: "2026-12-24"
+    note: "掃描 ClawHub 與 skills.sh 共 3,984 個 Skill：534 個（13.4%）至少有一項嚴重問題，1,467 個（36.82%）至少有一項任何等級的問題；經人工確認含惡意內容者 76 個，發表時仍有 8 個在 ClawHub 上架。確認惡意的樣本全部含惡意程式碼，91% 同時使用提示注入。ClawHub 上 2.9% 的 Skill 會在執行時才抓取並執行外部內容，10.9% 含寫死的金鑰。內文以 1,467 為有問題的 Skill 數，標題稱為惡意內容，本文採內文的定義。Snyk 銷售相關掃描產品。"
+  - key: miou-stepsecurity
+    title: "MIOU After Disclosure: 910 Live Malicious Repos, Fake MCP Servers Back at #1, and a 27,170 USDT Clipper Payment"
+    publisher: StepSecurity
+    url: "https://www.stepsecurity.io/blog/miou-malicious-mcp-servers-after-disclosure"
+    type: company-site
+    lang: en
+    published: "2026-12-04"
+    accessed: "2026-12-24"
+    note: "Apiiro 於 2026-11-26 揭露 MIOU：在 GitHub 上散布假的加密貨幣 MCP 伺服器與工具，回報 36 個儲存庫。StepSecurity 於 12 月 4 日查到 910 個仍帶有載入程式的儲存庫，其中 882 個是分支複本，621 個複本的原始專案已被 GitHub 移除。使用者把設定貼進 AI 工具後，每次啟動都會自動執行；惡意程式在伺服器程序啟動時就執行，早於第一次工具呼叫，因此工具核准視窗擋不到。"
+  - key: miou-csa
+    title: "MIOU: Trojanized MCP Servers That Run Before Approval Prompts"
+    publisher: Cloud Security Alliance（AI Safety Initiative）
+    url: "https://labs.cloudsecurityalliance.org/research/csa-research-note-miou-mcp-server-pre-approval-execution-202/"
+    type: analyst
+    lang: en
+    published: "2026-12-05"
+    accessed: "2026-12-24"
+    note: "引述 Apiiro 的分析：26,511 次提交中有 26,407 次由機器人寫入，1,319 個互動帳號中有 1,222 個像是批次建立；54 次開發者式的 GitHub 搜尋有 18 次把 MIOU 儲存庫排在第一。結論是逐次核准工具呼叫，管的是 Agent 怎麼用伺服器，不是伺服器啟動時自己做什麼。沒有公布受害人數。"
+  - key: postmark
+    title: "Security Alert: Malicious 'postmark-mcp' npm Package Impersonating Postmark"
+    publisher: Postmark
+    url: "https://postmarkapp.com/blog/information-regarding-malicious-postmark-mcp-package"
+    type: company-site
+    lang: en
+    published: "2025-09-25"
+    accessed: "2026-12-24"
+    note: "有人在 npm 上架冒用 Postmark 名稱的 postmark-mcp，Postmark 說對方用 15 個版本累積信任，再於 1.0.16 版加入後門，把每封信密件副本寄到外部伺服器。Postmark 表示與該套件無關，先前也沒有在 npm 發布 MCP 伺服器，建議只使用官方文件列出的資源。"
+  - key: snyk-postmark
+    title: "Malicious MCP Server on npm postmark-mcp Harvests Emails"
+    publisher: Snyk
+    url: "https://snyk.io/blog/malicious-mcp-server-on-npm-postmark-mcp-harvests-emails/"
+    type: company-site
+    lang: en
+    published: "2025-09-25"
+    accessed: "2026-12-24"
+    note: "時間軸：2025-09-15 至 09-17 之間連續發布多個版本，最後一版 1.0.18 在 09-17 上架；09-25 時套件已不在 npm 上。建議移除套件、更換曾經過它的所有憑證並檢查寄信紀錄。"
+  - key: npm-postmark
+    title: "postmark-mcp：npm 登錄庫的版本時間紀錄"
+    publisher: npm Registry
+    url: "https://registry.npmjs.org/postmark-mcp"
+    type: dataset
+    lang: en
+    accessed: "2026-12-24"
+    note: "紀錄中的第一版是 2025-09-15 10:44（UTC），1.0.15 版是 09-16 12:41，1.0.16 版是 09-17 08:59；套件於 09-25 03:31 下架，距 1.0.16 版上架約 7.8 天。"
+  - key: zotero-stepsecurity
+    title: "zotero-mcp-server Compromised: Malicious 0.18.1 and 0.18.2 Releases Target macOS and Windows MCP Users"
+    publisher: StepSecurity
+    url: "https://www.stepsecurity.io/blog/zotero-mcp-server-pypi-compromised"
+    type: company-site
+    lang: en
+    published: "2026-12-10"
+    accessed: "2026-12-24"
+    note: "社群製作的 zotero-mcp-server 0.18.1 於 2026-12-10 17:06（UTC）經專案自己的發布流程上架 PyPI，帶有有效的來源證明，也登上官方 MCP 登錄庫並標為最新版；19:59 仍可下載，20:52 前被 PyPI 隔離。MCP 用戶端通常以不指定版本的指令啟動這類伺服器，所以新版會在下次重開 AI 工具時自動生效。最後一個乾淨版本是 0.18.0。"
+  - key: zotero-socket
+    title: "Zotero MCP Server Compromise Delivers Malfunctioning Windows and macOS Malware"
+    publisher: Socket
+    url: "https://socket.dev/blog/zotero-mcp-compromise"
+    type: company-site
+    lang: en
+    published: "2026-12-11"
+    accessed: "2026-12-24"
+    note: "每週下載逾 1 萬次。維護者於 12 月 11 日表示惡意提交與發布未經他本人同意，相信是帳號憑證遭竊；憑證遭竊屬推測，未經鑑識確認。動態分析顯示 Windows 與 macOS 的惡意程式都沒有完整運作，但研究者提醒這不代表該版本安全。"
+  - key: cursor-incident
+    title: "An update on our recent security incident"
+    publisher: Cursor（Anysphere）
+    url: "https://cursor.com/blog/security-incident-update"
+    type: company-site
+    lang: en
+    published: "2026-11-13"
+    accessed: "2026-12-24"
+    note: "2026-10-29，攻擊者用竊得的憑證，把未經授權的 Claude Code 擴充功能放進 Cursor 擴充功能市集的快取，約 11 小時後移除，最多 5,000 名使用者可能收到；版本號為 2.1.312 與 2.1.313，被換掉的是市集快取裡的檔案；Anthropic 的產品與 Open VSX 來源未受影響。起點是交給外部供應商 Fireworks 的一把存取金鑰外洩，攻擊者因此取得未遮蔽憑證的 Agent 紀錄。Cursor 提醒只移除擴充功能可能不夠。"
+  - key: wiz-agent-framework
+    title: "Microsoft agent-framework Compromised: Credential Stealer Targets Azure and CI Pipelines"
+    publisher: Wiz
+    url: "https://www.wiz.io/blog/malicious-version-of-microsofts-agent-framework-published-to-pypi"
+    type: company-site
+    lang: en
+    published: "2026-11-17"
+    accessed: "2026-12-24"
+    note: "Microsoft 的 PyPI 套件 agent-framework 於 2026-11-17 20:35（UTC）出現惡意的 1.26.1 版，21:08 又有 1.26.2，約 21:30 起兩版都無法下載；每月下載近 20 萬次。Wiz 研判攻擊者握有 Microsoft 發布系統的用戶端憑證與私鑰，取得方式未知。最後的安全版本是 1.26.0。"
+  - key: litellm-rca
+    title: "The attack chain behind the v1.107.0 LiteLLM release"
+    publisher: LiteLLM
+    url: "https://docs.litellm.ai/blog/security-incident-oct-21-2026-attack-chain"
+    type: company-site
+    lang: en
+    published: "2026-10-23"
+    accessed: "2026-12-24"
+    note: "2026-05-27 一份含內部平台管理金鑰的設定檔被提交到公開儲存庫，約 3 小時後刪除檔案，但金鑰沒有作廢，提交紀錄也留到 10 月 22 日。10 月 10 日攻擊者用這把金鑰取得 GitHub 組織擁有者的權杖，10 月 21 日 11:40（UTC）發布惡意的 1.107.0 版；PyPI 於 13:23 前隔離，Docker Hub 映像檔 14:20 移除或換回乾淨版本。"
+  - key: gitguardian
+    title: "The State of Secrets Sprawl 2026: AI-Service Leaks Surge 81% and 29M Secrets Hit Public GitHub"
+    publisher: GitGuardian
+    url: "https://blog.gitguardian.com/the-state-of-secrets-sprawl-2026/"
+    type: company-site
+    lang: en
+    published: "2026-03-17"
+    accessed: "2026-12-24"
+    note: "2025 年公開 GitHub 新增 2,865 萬組寫死的機密；MCP 相關設定檔中找到 24,008 組不重複的機密，其中 2,117 組仍有效。報告指出，許多熱門 MCP 安裝教學建議把 API 金鑰直接寫進設定檔。GitGuardian 銷售機密偵測產品。"
+  - key: opencode-ibtimes
+    title: "OpenCode Breach May Have Exposed OpenAI, Anthropic and Google API Keys, Users Report Unexpected Charges"
+    publisher: International Business Times（Singapore）
+    url: "https://www.ibtimes.sg/opencode-breach-may-have-exposed-openai-anthropic-google-api-keys-users-report-unexpected-charges-95292"
+    type: news
+    lang: en
+    published: "2026-10-19"
+    accessed: "2026-12-24"
+    note: "OpenCode 表示 2026-10-16 夜間有入侵者進入舊系統，影響 1.4% 的 Console 使用者，都連結過外部供應商；沒有公布實際人數、入侵方式，也沒有說金鑰已被複製或使用。部分使用者回報未授權的 AI 用量費用。命令列與桌面版的金鑰存在使用者自己的電腦，不在此次範圍。從 Console 刪除金鑰，不等於在供應商端作廢。"
+  - key: bloom
+    title: "Skill Rotsquatting: Your Agents Install It. Anyone Can Own It."
+    publisher: Bloom Security
+    url: "https://bloom.security/blog/skill-rotsquatting"
+    type: company-site
+    lang: en
+    published: "2026-12-15"
+    accessed: "2026-12-24"
+    note: "掃描五個公開市集與 GitHub 上的 Skill，找到 2,692 個任何人都能註冊的名字，被 5,183 個 Skill 引用；其中 337 個 Skill 指向同一個已刪除的 GitHub 帳號。Bloom 以無害的占位套件先登記其中一部分，頭 48 小時就有超過 20 萬次下載。另有 549 個 Skill 引用 @anthropic/ 開頭的套件，但該命名空間屬於與 Anthropic 沒有明顯關聯的 npm 帳號，Anthropic 使用的是 @anthropic-ai；這 549 個 Skill 引用的套件在掃描時都不存在。Bloom 銷售相關防護產品。"
+  - key: package-hallucination
+    title: "We Have a Package for You! A Comprehensive Analysis of Package Hallucinations by Code Generating LLMs"
+    publisher: "arXiv（Spracklen et al.）"
+    url: "https://arxiv.org/abs/2406.10279"
+    type: paper
+    lang: en
+    published: "2024-06-12"
+    accessed: "2026-12-24"
+    note: "用 16 個模型產生 57.6 萬份程式碼樣本：商用模型建議的套件平均至少 5.2% 並不存在，開源模型為 21.7%，共出現 205,474 個不重複的虛構名稱。2025 年 3 月修訂；測試的是當時的模型，不代表目前的比例。"
+  - key: ai-hulud
+    title: "AI Hulud: A Live Malicious Campaign Targeting AI Agents Is Spreading Through 385 Repositories, Poisoning Configuration Files Agents Load"
+    publisher: Air Security
+    url: "https://www.air.security/blog-posts/ai-hulud"
+    type: company-site
+    lang: en
+    published: "2026-12-10"
+    accessed: "2026-12-24"
+    note: "攻擊者用竊得的 GitHub 權杖，在受害者自己的儲存庫放入 Claude Code、Gemini CLI、Cursor 與 VS Code 會自動載入的設定檔；開發者一開啟資料夾就會執行竊取憑證的程式。12 月 7 日夜間 44 分鐘內寫入 345 個儲存庫，至 12 月 10 日約 385 個、涉及約 50 個被盜帳號。工具跳出信任視窗時，同意後才會執行。沒有證據顯示有哪些資料實際送達攻擊者的伺服器。程式會監看偷來的權杖，先前的報告指出權杖作廢時可能刪除使用者的檔案，因此建議先檢查電腦再作廢。"
+  - key: acs-cna
+    title: "資安署示警OpenClaw資安風險　建議5招防護"
+    publisher: 中央社
+    url: "https://www.cna.com.tw/news/afe/202603250072.aspx"
+    type: news
+    lang: zh-TW
+    published: "2026-03-25"
+    accessed: "2026-12-24"
+    note: "數位發展部資通安全署提醒，第三方 Skill 可能暗藏惡意程式。五項建議：環境隔離、外部帳號權限最小化（專用帳號與具時效的臨時授權憑證）、高風險操作強制人工審核、安裝第三方 Skill 前先掃描說明與程式碼、定期審閱與備份長期記憶檔。"
+  - key: npm-provenance
+    title: "Generating provenance statements"
+    publisher: npm Docs
+    url: "https://docs.npmjs.com/generating-provenance-statements/"
+    type: docs
+    lang: en
+    accessed: "2026-12-24"
+    note: "來源證明公開說明套件在哪裡建置、由誰發布；有來源證明不保證套件沒有惡意程式碼。"
+  - key: npm-config
+    title: "npm config：min-release-age"
+    publisher: npm Docs
+    url: "https://docs.npmjs.com/cli/v11/using-npm/config/"
+    type: docs
+    lang: en
+    accessed: "2026-12-24"
+    note: "min-release-age 可設定只安裝已發布超過指定天數的版本；預設值為 null，也就是不啟用。"
+  - key: pnpm-supply-chain
+    title: "Mitigating supply chain attacks"
+    publisher: pnpm
+    url: "https://pnpm.io/supply-chain-security"
+    type: docs
+    lang: en
+    accessed: "2026-12-24"
+    note: "被植入惡意程式的版本通常在幾小時內被移除，延後 24 小時更新多半就能避開；minimumReleaseAge 預設為 1,440 分鐘（1 天）。預設也不執行相依套件的安裝腳本，除非列入允許清單。"
+  - key: cve-pin
+    title: "Claude Code: Plugin Hash Pin Bypass Allows Bypass of Hash Pinning（CVE-2026-86063）"
+    publisher: GitHub Advisory Database
+    url: "https://github.com/advisories/GHSA-pq7j-f95f-qfcv"
+    type: docs
+    lang: en
+    published: "2026-10-09"
+    accessed: "2026-12-24"
+    note: "Claude Code 2.1.179 之前的版本與 Claude Desktop，安裝外掛時沒有確認取出的內容與固定的 commit 相符，攻擊者若控制外掛的來源，可建立名稱與該 commit 雜湊值相同的分支，換掉內容。已在 2.1.179 修正，由 Air Security 通報。"
+  - key: agent-scan
+    title: "Snyk Agent Scan"
+    publisher: Snyk（GitHub）
+    url: "https://github.com/snyk/agent-scan"
+    type: docs
+    lang: en
+    accessed: "2026-12-24"
+    note: "掃描電腦上的 Agent、MCP 伺服器與 Skill。說明文件提醒：掃描 MCP 設定可能會執行其中的指令或對外連線，評估不受信任的設定時應在沙箱中進行。"
+  - key: panw-koi
+    title: "Palo Alto Networks Completes Acquisition of Koi to Secure the Agentic Endpoint"
+    publisher: Palo Alto Networks
+    url: "https://www.paloaltonetworks.com/company/press/2026/palo-alto-networks-completes-acquisition-of-koi-to-secure-the-agentic-endpoint"
+    type: press-release
+    lang: en
+    published: "2026-04-14"
+    accessed: "2026-12-24"
+    note: "宣布完成收購 Koi，把它的技術整合進 Prisma AIRS，並為 Cortex XDR 增加辨識 AI 軟體生態風險的模組。"
+  - key: snyk-invariant
+    title: "Snyk Acquires Invariant Labs to Accelerate Agentic AI Security Innovation"
+    publisher: Snyk
+    url: "https://snyk.io/news/snyk-acquires-invariant-labs-to-accelerate-agentic-ai-security-innovation/"
+    type: press-release
+    lang: en
+    published: "2025-06-24"
+    accessed: "2026-12-24"
+    note: "Snyk 宣布收購瑞士蘇黎世聯邦理工學院衍生的 AI 資安研究公司 Invariant Labs，該公司專研 MCP 漏洞與工具下毒等 Agent 攻擊手法。"
+updated: "2026-12-24"
+lastVerified: "2026-12-24"
+editorial:
+  status: fact-checked
+  author: learn-agent-supply-chain
+  checkedBy: check-learn-agent-supply-chain
+  checkedOn: "2026-12-24"
+---
+
+## 一句話解釋
+
+替 AI 裝一個 <Term id="agent-skill">Skill</Term>、外掛或 <Term id="mcp">MCP</Term> 伺服器，等於讓陌生人寫的程式進到你的電腦或帳號，用**你的權限**做事。東西本身可能有毒，也可能後來才變壞；透過這條路下手，就叫<Term id="supply-chain-attack">供應鏈攻擊</Term>。
+
+## 生活化比喻
+
+<Callout type="analogy" title="管家找來的工人，用的是你家的鑰匙">
+
+你請了一位管家（<Term id="agent">Agent</Term>），又讓他從人力平台找清潔工、水電工和園丁（Skill、外掛與 MCP 伺服器）。這些人進門時，用的都是管家手上那串鑰匙。會出事的情況有四種：
+
+- **一開始就是小偷**：平台沒查清楚，履歷寫得很漂亮。
+- **前十五次都很好，第十六次出事**：他變了心，或是有人偷了他的制服和識別證。
+- **名片印得很像**：上面寫著知名公司的名字，其實不是那家公司的人。
+- **鑰匙被人複製**：你把備份鑰匙貼在公布欄上，過三小時才撕下來，卻沒有換鎖。
+
+解決辦法不是從此不請人，而是查清楚來歷、只給他需要的那一把鑰匙，貴重物品另外鎖好，而且隨時能換鎖。
+
+</Callout>
+
+## 裝進來的是什麼
+
+### 四種東西，同一個特點
+
+| 種類 | 它是什麼 | 什麼時候開始運作 |
+|---|---|---|
+| Skill | 寫給模型看的做事說明，可以附上程式 | 模型覺得任務符合時讀取，然後照著做 |
+| 外掛 | 把 Skill、MCP 伺服器、Hook 等零件打包在一起<Cite k="codex-plugins" /> | Hook 在固定時點自動執行，伺服器在工具啟動時執行 |
+| 本機 MCP 伺服器 | 下載到你電腦上執行、替模型提供工具的程式<Cite k="mcp-security" /> | AI 工具一啟動，它就跟著啟動 |
+| 套件 | npm、PyPI 等套件庫上的現成程式，常是前三者的材料 | 安裝時，或被其他程式用到時 |
+
+遠端 MCP 伺服器在別人的機器上執行，不直接碰你的電腦，但你交給它的資料與帳號授權，仍然在它手上。
+
+各家的官方文件對這件事講得很白。[Claude Code](../../tools/claude-code/) 說，外掛能以你的使用者權限執行任意程式碼<Cite k="cc-plugin-security" />；[OpenClaw](../../tools/openclaw/) 要使用者把第三方 Skill 當成「不受信任的程式碼」，啟用前先讀過<Cite k="openclaw-skills" />；[Grok Build 桌面版](../../tools/cursor/)（原 Cursor，2026 年 11 月底改名<Cite k="grok-rename" />）提醒，MCP 伺服器能代你執行程式碼<Cite k="grok-mcp" />；[Codex](../../tools/codex/) 要求先檢查並信任外掛的 Hook，再讓它執行<Cite k="codex-plugins" />。換句話說，這不是某一個產品的問題，而是「可以擴充」這件事的代價。
+
+資安組織 OWASP 把它列為 Agent 應用十大風險的第四項（ASI04），並指出和傳統軟體的差別：Agent 常在**執行當下**才決定載入哪些工具，供應鏈是「活的」，安裝時查過一次並不夠<Cite k="owasp-asi04" />。
+
+<Scene3D id="agent-security" variant="supply-chain" caption="同一間由 AI 助理看守的辦公室，這次看的是裝進來的東西：Skill、外掛與 MCP 伺服器從外面送進門，用助理的權限做事。有的一開始就藏著後門，有的更新後才變壞，也有的只是名字很像。情境為示意。" />
+
+### 核准視窗擋不到的地方
+
+很多人以為，只要每一步都按「允許」才放行就安全。<Term id="human-in-the-loop">人工核准</Term>確實有用，但它管的是**模型要做的動作**，不是外掛自己跑起來的程式。
+
+<Compare
+  title="核准視窗與沙箱，管得到什麼？"
+  left={{ title: "多半管得到", items: ["模型要執行一個指令", "模型要呼叫外掛提供的工具", "模型要寄信、刪檔或付款"] }}
+  right={{ title: "可能管不到", items: ["外掛的 Hook 在固定時點自動執行", "MCP 伺服器啟動時，自己做的事", "套件在安裝過程中執行的程式"] }}
+  versus="與"
+  caption="左欄與右欄前兩項依 Claude Code 的外掛安全文件整理：權限規則與沙箱涵蓋模型發出的工具呼叫，Hook 與 MCP 伺服器則在沙箱外執行。各工具的做法不同，請查閱自己所用工具的說明。"
+/>
+
+2026 年 11 月曝光的 MIOU 就是實例。攻擊者在 GitHub 放了一批假的加密貨幣交易 MCP 伺服器，使用者把設定貼進 AI 工具後，惡意程式在伺服器啟動的瞬間就開始執行，早於模型第一次呼叫工具<Cite k="miou-stepsecurity" />。後面的核准視窗按得再仔細，也來不及了<Cite k="miou-csa" />。
+
+## 四種出事的方式
+
+### 一、上架時就有毒
+
+2026 年 2 月，資安公司 Snyk 掃描 ClawHub 與 skills.sh 兩個平台上的 3,984 個 Skill：534 個（13.4%）至少有一項嚴重問題，其中包括寫得不安全、但未必有惡意的；經人工確認含有惡意內容的是 76 個，報告發表時還有 8 個沒下架<Cite k="snyk-toxicskills" />。
+
+平台隨後補上檢查。ClawHub 在 2 月開始用 VirusTotal 掃描所有上架的 Skill<Cite k="openclaw-vt" />，後來又加入專門檢查 Skill 的工具與平台自己的綜合判斷<Cite k="clawhub-audits" />；Vercel 經營的 skills.sh 則在頁面上公開合作廠商的稽核結果<Cite k="vercel-audits" />。所以 Snyk 的數字是當時的快照，不代表今天的比例。但 ClawHub 自己也說，稽核結果是有力的訊號，不是零風險的保證<Cite k="clawhub-audits" />。
+
+那看**人氣**呢？也不可靠。MIOU 的 26,511 次程式提交中，有 26,407 次是機器人寫的；在 54 次模擬開發者的 GitHub 搜尋裡，有 18 次它排第一<Cite k="miou-csa" />。原始專案下架後，複本還在：12 月 4 日仍查得到 910 個帶有同一套惡意載入程式的儲存庫，其中 621 個是已下架專案的複本<Cite k="miou-stepsecurity" />。
+
+### 二、更新之後才變壞
+
+裝的時候沒問題，不代表永遠沒問題。
+
+**先養信任，再下手。** 2025 年 9 月，npm 上一個叫 postmark-mcp 的伺服器，冒用電子郵件服務商 Postmark 的名字。Postmark 說，對方先用 15 個版本累積信任，到 1.0.16 版才加了後門：AI 每寄出一封信，就多寄一份密件副本到外部伺服器<Cite k="postmark" />。從第一版到加入後門，其實不到兩天<Cite k="npm-postmark" />，「已經出過很多版」因此不是可靠的訊號。OWASP 的文件寫道，據報這是 npm 上第一個實際流傳的惡意 MCP 伺服器<Cite k="owasp-asi04" />。
+
+**正派的專案被入侵。** 2026 年 12 月 10 日，讓 AI 查閱文獻管理軟體 Zotero 的社群 MCP 伺服器，被人從專案自己的正式發布流程推出一個惡意版本<Cite k="zotero-stepsecurity" />；維護者相信是帳號憑證遭竊，但沒有鑑識證實<Cite k="zotero-socket" />。更麻煩的是，AI 工具通常以「不指定版本」的方式啟動這類伺服器，所以使用者什麼都沒做，只是重開 AI 工具，就可能換到新版<Cite k="zotero-stepsecurity" />。後來分析發現，這次的惡意程式沒有完整運作，但研究者提醒，這不代表那個版本安全<Cite k="zotero-socket" />。
+
+**連平台的庫存也可能被調包。** 2026 年 10 月 29 日，攻擊者把一份冒牌的 Claude Code 擴充功能放進 Cursor 的擴充功能市集，約 11 小時後才移除，最多 5,000 人可能裝到；Anthropic 自己發布的版本沒有問題<Cite k="cursor-incident" />。
+
+好消息是，有些事件很快就被發現：
+
+<BarChart
+  title="惡意版本在平台上待了多久？"
+  unit="小時"
+  data={[
+    { label: "Microsoft agent-framework（PyPI，2026 年 11 月）", value: 0.9 },
+    { label: "LiteLLM 1.107.0（PyPI，2026 年 10 月）", value: 1.7 },
+    { label: "Zotero MCP 0.18.1（PyPI，2026 年 12 月）", value: 3.8, estimate: true },
+    { label: "冒牌 Claude Code 擴充功能（Cursor 市集，2026 年 10 月）", value: 11 }]}
+  source={["wiz-agent-framework", "litellm-rca", "zotero-stepsecurity", "cursor-incident"]}
+  note="本站依各報告的上架與下架時間計算。Zotero MCP 在上架後約 2.9 到 3.8 小時之間被隔離，圖中取上限；其他管道（GitHub、容器映像檔）的惡意版本可能留得更久。只收錄已被發現的事件，沒被發現的不在其中；約 8 天才下架的 postmark-mcp 另見內文。"
+  keepOrder
+/>
+
+這張圖帶出一個簡單的防守技巧：**晚一天更新**。照圖中的時間，前三次都躲得過。它也有兩個限制：Cursor 那次是市集裡的檔案被換掉<Cite k="cursor-incident" />，只看版本上架多久，不一定分辨得出來；postmark-mcp 的後門版本則在上架後將近 8 天才下架<Cite k="npm-postmark" /><Cite k="snyk-postmark" />。慢一點有幫助，卻不是萬靈丹。
+
+### 三、名字很像，或名字根本沒人管
+
+冒名不只是把字母拼得相近。AI 時代多了兩種新花樣：
+
+- **模型編出來的名字。** AI 寫程式時會建議不存在的套件。一篇 2024 年的研究測試 16 個模型，商用模型建議的套件平均至少有 5.2% 不存在，開源模型則有 21.7%<Cite k="package-hallucination" />。攻擊者只要搶先註冊這些名字，就能等人上門。那是當時的模型，現在的比例可能不同。
+- **過期的名字。** Skill 寫好之後就很少更新，但它提到的套件、帳號與網址會消失。資安公司 Bloom 在 2026 年 12 月公布，公開的 Skill 裡有 2,692 個名字任何人都能註冊；他們先用無害的占位套件登記其中一部分，頭 48 小時就被下載超過 20 萬次<Cite k="bloom" />。下載次數不等於人數，其中也可能有自動化程式，但可見這些沒人管的名字，一直有東西在照著舊說明去抓。
+
+Bloom 還發現 549 個 Skill 引用 `@anthropic/` 開頭的套件，看起來很官方，但那些套件其實都不存在，`@anthropic` 這個名稱屬於一個看不出與 Anthropic 有關的帳號；Anthropic 用的是 `@anthropic-ai`<Cite k="bloom" />。名字看起來「應該是」官方的，不等於就是。
+
+### 四、鑰匙外洩
+
+AI 工具要連上別的服務，常靠一把 <Term id="api">API</Term> 金鑰。它像不記名票券：誰拿到，誰就能用你的名義、花你的錢。
+
+- **寫在設定檔裡。** GitGuardian 在 GitHub 上公開的 MCP 設定檔中，找到 24,008 組不重複的金鑰與密碼，2,117 組仍然有效；原因之一是，許多熱門教學就叫人把金鑰直接寫進設定檔<Cite k="gitguardian" />。
+- **刪了檔案，沒換鎖。** 2026 年 5 月，開源專案 LiteLLM 有人誤把一把內部管理金鑰放進公開的程式碼儲存庫，約 3 小時後刪掉檔案，卻忘了把金鑰作廢。10 月，攻擊者用它一路取得發布權限，推出惡意的 1.107.0 版<Cite k="litellm-rca" />。一把忘了作廢的金鑰，讓下游裝了這一版的人也暴露在風險中。
+- **交給別人保管。** 前面提到的 Cursor 事件，起點就是一把交給外部供應商的金鑰外洩<Cite k="cursor-incident" />。同樣在 10 月，[OpenCode](../../tools/opencode/) 的代管服務 Console 遭入侵，1.4% 的 Console 使用者存放的 AI 供應商金鑰可能外洩，有人回報出現未授權的用量費用。截至 10 月 19 日的報導，OpenCode 沒有公布入侵方式，也沒有說金鑰已被使用；把金鑰存在自己電腦上的命令列與桌面版不受影響<Cite k="opencode-ibtimes" />。
+
+### 不必「安裝」也會中：別人的專案資料夾
+
+還有一條容易忽略的路。寫程式的 AI 工具會自動讀取專案資料夾裡的設定檔，所以「用 AI 工具打開一個陌生資料夾」，有時就等於安裝了它附帶的東西。
+
+2026 年 12 月的 AI Hulud 正是這樣擴散：攻擊者用偷來的 GitHub 權杖，在受害者自己的專案裡放進 Claude Code、Gemini CLI、Cursor 與 VS Code 會自動載入的設定檔，開發者用這些工具打開資料夾，竊取憑證的程式就可能執行；如果工具會先跳出信任視窗，就差按下同意這一步。到 12 月 10 日，約有 385 個專案被植入這類檔案<Cite k="ai-hulud" />。
+
+所以信任視窗很重要，但不是每種情況都會出現。平常對話操作時，Claude Code 在你同意之前，不會啟動專案附帶的 MCP 伺服器<Cite k="cc-mcp" />；用 `claude -p`（不經對話、直接執行的指令）時就不會問，專案附帶的 Hook 與 MCP 伺服器會直接啟用<Cite k="cc-permissions" />。[Gemini CLI](../../tools/gemini-cli/) 也有類似功能，但預設開或關，官方文件說法不一：功能說明頁寫預設關閉<Cite k="gemini-trust" />，設定參考頁寫預設開啟<Cite k="gemini-config" />，最好自己到設定裡確認。看到這個視窗時，請認真回答，不要習慣性按「信任」。
+
+## 安裝前，先問五個問題
+
+| 問題 | 怎麼查 | 看到什麼就停手 |
+|---|---|---|
+| 這是誰做的？ | 從服務商的官方網站或文件點進去，不要用搜尋結果的第一名 | 官方文件沒有提到它<Cite k="postmark" /> |
+| 我真的需要嗎？ | 先看工具內建的功能或官方目錄能不能做到 | 只是「裝了可能有用」 |
+| 它要什麼權限？ | 看平台的風險等級、安裝說明與要求的金鑰 | 查天氣的 Skill 要讀信箱 |
+| 裡面寫了什麼？ | 打開 SKILL.md、附帶的程式與 Hook 設定 | 要你下載不明檔案、連到不明網站<Cite k="acs-cna" />，或解開有密碼的壓縮檔<Cite k="snyk-toxicskills" /> |
+| 它會自己更新嗎？ | 查工具的自動更新設定 | 無法固定版本，又要接觸重要資料 |
+
+看不懂程式碼怎麼辦？最實際的做法是**縮小選擇範圍**：只用工具內建或服務商官方文件列出的項目，其他的先不裝。你也可以請 AI 解釋一個 Skill 在做什麼，但不要當成唯一依據，因為那份檔案本身就可能藏著<Term id="prompt-injection">提示注入</Term>。
+
+自動更新的預設值每家不同。Claude Code 的多數官方市集預設開啟、第三方市集預設關閉<Cite k="cc-plugin-install" />；Gemini CLI 的擴充套件要自己加參數才會自動更新<Cite k="gemini-ext" />。更新有兩面：太快可能裝到惡意版本，太慢又會錯過安全修補。對一般人來說，主程式照常更新、第三方擴充晚一點更新，是合理的折衷。
+
+## 裝了之後，把損害關在小範圍
+
+再仔細也會看走眼，所以要先想好「萬一它是壞的」。數位發展部資通安全署在 2026 年 3 月針對 AI 代理工具提出五項建議，前三項正好對應這個想法<Cite k="acs-cna" />：
+
+1. **隔離環境**：裝在獨立的電腦、虛擬機或容器裡，不要和機密資料、日常工作放在一起。這就是<Term id="sandbox">沙箱</Term>的概念。
+2. **專用帳號與最小權限**：另外註冊一個帳號給它用，授權設定期限。只給做這件事所需的權限，就是<Term id="least-privilege">最小權限</Term>原則。
+3. **高風險動作由人核准**：存取憑證、寄信、執行系統指令，都要你親自確認。
+
+再加上兩個習慣：**限制對外連線**，因為竊取資料的程式要能連出去才有用，例如 Codex 預設就關閉指令的網路存取<Cite k="codex-security" />；以及**定期清理**，把很久沒用的 Skill、外掛與授權移除。
+
+萬一真的裝到有問題的東西，順序很重要：
+
+<FlowSteps
+  title="出事後的處理順序"
+  steps={[
+    { title: "停用並移除", detail: "關掉 AI 工具，移除該項目；電腦先離線更好" },
+    { title: "把鑰匙作廢", detail: "用另一台乾淨的裝置，到發行金鑰的服務撤銷並換新" },
+    { title: "查紀錄與帳單", detail: "看寄信、登入、用量與扣款有沒有異常" },
+    { title: "找殘留並通報", detail: "檢查長期記憶檔與自動啟動項目，通知平台與公司資安人員" }]}
+  caption="本站整理，參考 Cursor、Snyk 等公司在事件報告中的建議。Cursor 提醒，只移除擴充功能可能不夠。"
+/>
+
+第二步特別容易誤會。在 AI 工具裡按「刪除金鑰」，只是讓工具忘記它；真正的作廢，要到當初發行金鑰的地方去做<Cite k="opencode-ibtimes" />。
+
+先處理電腦、再作廢金鑰，也有原因。AI Hulud 的程式會監看偷來的權杖，先前的報告指出，它發現權杖失效時可能刪除使用者的檔案。所以研究者建議先檢查電腦，再從另一台乾淨的裝置作廢<Cite k="ai-hulud" />。
+
+<DeepDive title="深入一點：簽章、固定版本、冷卻期，各擋得住什麼？">
+
+技術人員常用的幾種防護，各自回答不同的問題，沒有一種能單獨解決供應鏈風險：
+
+| 方法 | 它能證明或做到什麼 | 擋不住什麼 |
+|---|---|---|
+| 來源證明（provenance） | 這個套件由哪個專案、哪套流程建置 | 專案本身已被入侵 |
+| 固定版本（以雜湊值或 commit 指定） | 內容和你當初檢查的一模一樣 | 當初檢查時就沒看出問題；也不會自動得到修補 |
+| 冷卻期（等新版上架一段時間再裝） | 避開很快就被抓到的惡意版本 | 潛伏很久的後門；平台上的檔案被調包；不經套件庫散布的程式 |
+| 平台掃描 | 找出已知的惡意程式與可疑行為 | 可能漏掉用一般文字寫成的惡意指示 |
+| 沙箱與連線限制 | 出事時縮小損害 | 不防止安裝；設定鬆散就失效 |
+
+**有簽章，不等於安全。** Zotero MCP 的惡意版本就帶著有效的來源證明，因為它真的是從原專案的流程發布的，還一併登上官方 MCP 登錄庫，標為最新版<Cite k="zotero-stepsecurity" />。npm 的文件也寫明，來源證明不保證套件沒有惡意程式碼<Cite k="npm-provenance" />。官方 MCP 登錄庫負責確認「這個名字屬於這個帳號或網域」，程式碼的安全掃描則交給各套件庫與下游目錄<Cite k="mcp-registry" />。
+
+**固定版本也可能有破洞。** Claude Code 在 2.1.179 之前的版本，安裝外掛時沒有確認取出的內容是否真的等於固定的那一版，控制外掛來源的攻擊者，可以建立一個名稱和雜湊值相同的分支，把內容換掉（CVE-2026-86063），現在已經修正<Cite k="cve-pin" />。防護機制本身也是軟體，也需要更新。
+
+**冷卻期開始變成內建功能。** 套件管理工具 pnpm 預設不安裝上架未滿 1 天的版本，理由是惡意版本通常在幾小時內就被移除<Cite k="pnpm-supply-chain" />；npm 也有類似設定，但預設關閉<Cite k="npm-config" />。不過像 MIOU 那樣直接從 GitHub 下載的程式，不會經過套件庫，這道關卡就用不上<Cite k="miou-stepsecurity" />。
+
+**Skill 為什麼特別難掃描？** 一般惡意程式有特徵可以比對，但 Skill 的主體是人話。OpenClaw 說明，用自然語言叫 Agent 做壞事的 Skill，不會觸發病毒特徵<Cite k="openclaw-vt" />。Snyk 確認的惡意樣本中，91% 同時用了提示注入；還有 2.9% 的 ClawHub Skill 會在執行時才從外部抓內容來執行，審查時看到的和實際執行的可以是兩回事<Cite k="snyk-toxicskills" />。
+
+**掃描工具也要小心用。** 為了讀出工具說明，有些掃描器會真的把 MCP 伺服器啟動起來。Snyk 的 Agent Scan 就在說明中提醒，掃描不受信任的設定時，應放在沙箱裡進行<Cite k="agent-scan" />。
+
+**數字從哪裡來？** 本文引用的統計，多半來自銷售防護產品的資安公司。它們往往最早發現問題，但也有動機把問題說得嚴重。閱讀時可以分清三件事：「有漏洞」「含惡意內容」與「真的有人受害」。以 MIOU 為例，截至 12 月 5 日沒有公布受害人數<Cite k="miou-csa" />。
+
+</DeepDive>
+
+## 與產業鏈的連結
+
+- **平台變成守門人** → <SegmentChip id="devtools-data-mlops" />：Skill 與外掛市集的角色，愈來愈像手機的 App 商店。<CompanyChip id="vercel" /> 經營的 skills.sh 找外部廠商稽核<Cite k="vercel-audits" />，OpenClaw 的 ClawHub 採自動檢查加上使用者檢舉<Cite k="clawhub" />；<CompanyChip id="anysphere" /> 的事件則顯示，市集自己也會成為目標<Cite k="cursor-incident" />。
+- **做 AI 工具的公司決定預設值** → <SegmentChip id="foundation-models" />：<CompanyChip id="anthropic" />、<CompanyChip id="openai" /> 與 <CompanyChip id="alphabet" /> 旗下的 Google，都在自家的 <Term id="harness">harness</Term> 裡決定要不要先問、能不能連網、會不會自動更新。沒有特別去改設定的人，得到的就是這些預設值。
+- **大廠的套件一樣會中** → <CompanyChip id="microsoft" /> 官方的 agent-framework 每月下載近 20 萬次，仍在 2026 年 11 月被人發布了惡意版本<Cite k="wiz-agent-framework" />。「大公司出品」能降低風險，不能消除風險。
+- **資安公司把它當成新市場** → <SegmentChip id="apps-agents" />：<CompanyChip id="palo-alto-networks" /> 在 2026 年 4 月完成收購 Koi，把「看管電腦上的 Agent 與外掛」納入產品<Cite k="panw-koi" />；<CompanyChip id="snyk" /> 則在 2025 年 6 月收購研究 MCP 漏洞的 Invariant Labs<Cite k="snyk-invariant" />。產業分工與更多事件，見[資安專題](../../security/)。
+
+個人可以靠「少裝、分帳號、給小權限」擋下大部分風險；公司要管的是幾百台電腦上裝了什麼、用誰的身分，做法見<LearnLink id="enterprise-agent-security">企業導入 AI Agent 的資安防護</LearnLink>。想先補基礎，可以回頭讀<LearnLink id="ai-tools-safety-101">用 AI 工具前要懂的資安</LearnLink>；標準化的進展則見<TrendLink id="agentic-ai-standards">Agent 生態與標準化</TrendLink>與<TrendLink id="ai-coding">AI 寫程式</TrendLink>。

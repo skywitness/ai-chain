@@ -1,0 +1,251 @@
+---
+/**
+ * /tools/ 「AI 工具」, 由淺入深: hero → 先懂兩個概念（harness 與 Skill：pages entry "tools" + agent-harness plate）→
+ * the tools by kind (KindGroup) → what each agent can reach, what it asks first and its harness parts (CompareTables) →
+ * 熱門開源工具 (OpenSource) → 選擇前先問自己的問題 (Guide) → 使用前先看資安 → 資料來源.
+ * Data: src/data/tools/*.yaml and src/data/open-source-projects.yaml via src/lib/tools-data.ts (check with
+ * npx tsx scripts/check-topics.ts). A tool without a valid file simply does not appear.
+ */
+import { existsSync } from 'node:fs';
+import { render } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Scene3D from '../../components/scene/Scene3D.astro';
+import DataAsOf from '../../components/ui/DataAsOf.astro';
+import PageHero from '../../components/ui/PageHero.astro';
+import SourcesList from '../../components/content/SourcesList.astro';
+import { mdxComponents } from '../../components/content/mdx-components';
+import { registerSources } from '../../components/content/page-state';
+import ArticleCards from '../../components/tools/ArticleCards.astro';
+import CompareTables from '../../components/tools/CompareTables.astro';
+import Guide from '../../components/tools/Guide.astro';
+import KindGroup from '../../components/tools/KindGroup.astro';
+import OpenSource from '../../components/tools/OpenSource.astro';
+import SafetyLinks from '../../components/tools/SafetyLinks.astro';
+import Sec from '../../components/tools/Sec.astro';
+import ToolArt from '../../components/tools/ToolArt.astro';
+import TopicBar from '../../components/tools/TopicBar.astro';
+import { KINDS, getTools, hubSources, openSourceTools } from '../../components/tools/tools-view';
+import { safeEntry } from '../../lib/collections';
+import { toolsAsOf } from '../../lib/tools-data';
+import { articleJsonLd, ogImageFor } from '../../lib/seo';
+import type { SourceT } from '../../schemas/common';
+
+const tools = getTools();
+const asOf = toolsAsOf() || '2026-12-24';
+const groups = KINDS.map((kind) => ({ kind, tools: tools.filter((t) => t.kind === kind) })).filter((g) => g.tools.length > 0);
+const nOpen = openSourceTools().length;
+
+const page = await safeEntry('pages', 'tools');
+let Intro: Awaited<ReturnType<typeof render>>['Content'] | undefined;
+if (page) {
+  try {
+    Intro = (await render(page)).Content;
+  } catch (err) {
+    console.warn(`[tools] could not render pages/tools: ${(err as Error).message}`);
+  }
+}
+const pageData = page?.data as { description?: string; sources?: SourceT[] } | undefined;
+const src = hubSources(pageData?.sources ?? [], [
+  ['openclaw', 'token-use'],
+  ['ollama', 'pricing'],
+  ['hermes-agent', 'security-policy'],
+]);
+// The intro renders before BaseLayout's frontmatter: register here so that every number follows the merged list.
+registerSources(Astro, src.list);
+
+const h1 = 'AI 工具：它能做什麼、能碰什麼、哪些事先問你';
+const description =
+  pageData?.description ?? '用同一組問題看每個 AI 工具：費用、台灣能不能用、碰得到什麼、哪些動作會先問你，並說明 harness、Skill 與開源的意思。';
+const og = existsSync('public/og/tools.png') ? ogImageFor('tools') : undefined;
+
+const toc = [
+  { href: '#basics', label: '兩個概念' },
+  { href: '#list', label: '工具一覽' },
+  { href: '#compare', label: '能碰什麼、先問什麼' },
+  { href: '#open-source', label: '開源工具' },
+  { href: '#choose', label: '怎麼選' },
+  { href: '#safety', label: '資安' },
+  { href: '#sources', label: '資料來源' },
+];
+const jsonLd = [
+  articleJsonLd({
+    title: h1,
+    description,
+    path: Astro.url,
+    site: Astro.site,
+    dateModified: asOf,
+    section: '專題',
+    keywords: ['AI 工具', 'AI Agent', 'harness', 'Agent Skill', '開源', ...tools.map((t) => t.name)],
+  }),
+];
+---
+
+<BaseLayout
+  title="AI 工具"
+  description={description}
+  image={og}
+  imageAlt="AI 產業鏈全景：AI 工具"
+  type="article"
+  breadcrumbs={[{ label: 'AI 工具' }]}
+  section="tools"
+  jsonLd={jsonLd}
+  sources={src.list}
+  modifiedTime={asOf}
+>
+  <span hidden data-pagefind-filter="類型:專題"></span>
+  <span hidden data-pagefind-sort={`updated:${asOf}`}></span>
+
+  <PageHero
+    title={h1}
+    lede="有些 AI 不只聊天，還會替你讀信、改檔案、開網頁、付錢。這一頁用同一組問題看每個工具：要多少錢、台灣能不能用、碰得到什麼、動手前會不會先問你。"
+    accent="var(--hue-apps-agents)"
+  >
+    <span slot="title">AI 工具：它能做什麼、<wbr />能碰什麼、<wbr />哪些事先問你</span>
+    <ToolArt hub slot="art" />
+    <ul class="hub-facts" role="list" aria-label="本頁收錄範圍">
+      <li><strong>{tools.length}</strong> 個工具</li>
+      <li><strong>{groups.length}</strong> 種用途</li>
+      <li><strong>{nOpen}</strong> 個公開原始碼</li>
+    </ul>
+    <DataAsOf date={asOf} note="不排名、不推薦特定產品" />
+  </PageHero>
+
+  <TopicBar items={toc} />
+
+  <section class="container section hub-basics" id="basics" aria-label="先懂兩個概念">
+    <div class="hub-basics__top">
+      <div class="prose">
+        {
+          Intro ? (
+            <Intro components={mdxComponents} />
+          ) : (
+            <>
+              <h2>先懂兩個概念</h2>
+              <p>模型只會讀文字、寫文字。替它準備資料、執行工具、守住權限的軟體叫 harness；Skill 是一份需要時才翻開的做事手冊。</p>
+            </>
+          )
+        }
+      </div>
+      <aside aria-label="延伸閱讀">
+        <ArticleCards
+          stacked
+          items={[
+            { slug: 'agent-harness', text: '拆開一輪工作，看九種零件各在做什麼。' },
+            { slug: 'agent-skills', text: '一份 Skill 的內容、寫法與安裝風險。' },
+          ]}
+        />
+      </aside>
+    </div>
+    <Scene3D
+      id="agent-harness"
+      variant="anatomy"
+      caption="黃色的房子就是 harness。左邊的房間給模型看資料，右邊的房間替模型動手，樓下替你把關。用圖下的按鈕看權限、沙箱與 Skill。"
+    />
+  </section>
+
+  <Sec id="list" title={`${tools.length} 個工具，分成${['零', '一', '兩', '三', '四', '五'][groups.length] ?? groups.length}類`}>
+    <p slot="lede">
+      點名稱看完整說明。費用是最低的起始價，以美元計、多半未含稅。「開源」指授權經開放原始碼促進會認可；「公開原始碼」指程式看得到，但授權另有限制。排列順序不代表推薦。
+    </p>
+    <div class="hub-groups">
+      {
+        groups.map((g) => (
+          <div class={g.tools.length > 4 ? 'hub-groups__wide' : undefined}>
+            <KindGroup kind={g.kind} tools={g.tools} cite={src.cite} />
+          </div>
+        ))
+      }
+    </div>
+  </Sec>
+
+  <Sec
+    id="compare"
+    title="它能碰什麼、哪些事會先問你"
+    lede={`會自己動手的 ${tools.filter((t) => ['personal', 'coding', 'self-hosted'].includes(t.kind)).length} 個工具放在一起比。每一格的說明與出處在工具頁，點名稱就會跳到那一段。`}
+  >
+    <CompareTables />
+  </Sec>
+
+  <Sec id="open-source" title="熱門開源工具" lede="開源代表程式碼公開，任何人都能檢查、修改、自己架設。它換來自由，也換來責任。">
+    <OpenSource cite={src.cite} />
+  </Sec>
+
+  <Sec id="choose" title="選擇前先問自己的問題" lede="沒有一個工具適合所有人。先想清楚要交給它的事，再看它該碰到什麼。">
+    <Guide />
+  </Sec>
+
+  <Sec id="safety" title="使用前先看資安" lede="能替你做事的 AI，也可能被別人的文字帶著走。這四篇由淺入深，從個人習慣講到公司怎麼管。">
+    <SafetyLinks />
+  </Sec>
+
+  <section class="container hub-sources">
+    <SourcesList
+      sources={src.list}
+      note="方括號編號對應下列順序，日期為讀取日。這裡列的是本頁的概念、費用、台灣可用情形與授權；比較表各格的來源在各工具頁。清單可以上下捲動。"
+    />
+  </section>
+</BaseLayout>
+
+<style>
+  .hub-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-5);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--fs-s);
+    color: var(--c-fg-muted);
+  }
+  .hub-facts strong {
+    margin-inline-end: 0.15em;
+    font-size: 1.75rem;
+    font-weight: var(--fw-semibold);
+    line-height: 1.3;
+    color: var(--c-fg);
+    font-variant-numeric: tabular-nums;
+  }
+  .hub-basics {
+    scroll-margin-block-start: calc(var(--header-h) + 2.5rem);
+  }
+  .hub-basics__top {
+    display: grid;
+    gap: var(--space-6);
+  }
+  @media (min-width: 68.75rem) {
+    .hub-basics__top {
+      grid-template-columns: minmax(0, 43rem) minmax(20rem, 27rem);
+      justify-content: space-between;
+      align-items: end;
+    }
+    /* each card beside the paragraph it continues */
+    .hub-basics__top :global(.ac--stacked) {
+      gap: 3rem;
+    }
+  }
+  .hub-groups {
+    display: grid;
+    gap: var(--space-5);
+  }
+  .hub-groups > div {
+    display: grid;
+    min-width: 0;
+  }
+  @media (min-width: 60rem) {
+    .hub-groups {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .hub-groups__wide {
+      grid-column: 1 / -1;
+    }
+  }
+  /* a long list of prices and licences: it scrolls inside its own box */
+  .hub-sources :global(.sources__list) {
+    max-block-size: 40rem;
+    padding: var(--space-4) var(--space-5);
+    border-radius: var(--radius-l);
+    background: var(--c-bg-elev);
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+</style>

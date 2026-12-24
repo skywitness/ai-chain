@@ -2,10 +2,11 @@
 
 繁體中文（台灣用語）的 AI 產業鏈教學網站，以 Astro 7.3 靜態輸出製作，圖解以 2D 插畫（SVG）為主，另有 5 個 three.js r186 互動 3D 場景。網站已在 2026-10-20 完成，資料基準日是 `src/lib/seo.ts` 的 `DATA_DATE`。
 
-- 內容規模：14 個產業鏈環節、710 家公司（99 家完整檔案含財報）、47 個模型系列、40 篇趨勢、38 篇學習文章、299 個名詞、19 張 2D 圖解與 5 個 3D 場景（2026-12-23 全站改版），以及記憶體與儲存專題 `/memory/`（2026-10-23 加入）。
+- 內容規模：14 個產業鏈環節、730 家公司（99 家完整檔案含財報）、49 個模型系列、40 篇趨勢、44 篇學習文章、320 個名詞、22 個 AI 工具、21 張 2D 圖解與 5 個 3D 場景（2026-12-23 全站改版），以及記憶體與儲存專題 `/memory/`（2026-10-23 加入）。
 - 記憶體專題的資料在 `src/data/memory/*.yaml`（格式見 `src/schemas/memory.ts`），更新方式見 `docs/UPDATING.md` §2.8。
 - 記憶體專題有兩個財報模型子頁：`/memory/phison/`「群聯財報模型」與 `/memory/micron/`「美光財報模型」（路由 `src/pages/memory/[company].astro`，元件 `src/components/memory/forecast/`）。輸入在 `src/data/memory/forecast/*.yaml`，模型結果 `*-model.json` 由 `scripts/models/<公司>.ts` 產生、不要手改（格式見 `src/schemas/forecast.ts`），更新方式見 `docs/UPDATING.md` §2.9。
 - 財報模型專題 `/forecast/`「財報模型」（2026-11-17 加入，導覽列「財報模型」）：專題首頁 `src/pages/forecast/index.astro` 列出所有模型頁（含群聯、美光），公司頁 `/forecast/<公司>/`（`src/pages/forecast/[company].astro`：台積電、聯發科、輝達、SpaceX、特斯拉、Anthropic；有模型檔才產生頁面）。資料在 `src/data/forecast/<公司>-inputs.yaml`、`<公司>-drivers.yaml`（驅動因子）與 `<公司>-model.json`（由 `scripts/models/<公司>.ts` 產生、不要手改）；每家公司的標題、期間與口徑設定在 `src/lib/forecast-config.ts`（`FC_META`），讀取在 `src/lib/forecast-data.ts`，公司專屬段落放在 `src/components/forecast/<公司>/`（`Basics`、`Drivers`、`Volume`…，見 `src/components/forecast/registry.ts`）。更新與新增公司見 `docs/UPDATING.md` §2.9。
+- 「AI 工具」`/tools/`（每個工具一頁 `/tools/<id>/`）與「資安」`/security/` 專題（2026-12-24 起製作）：資料在 `src/data/tools/*.yaml`、`src/data/security/*.yaml`（格式見 `src/schemas/tools.ts`、`src/schemas/security.ts`），讀取在 `src/lib/tools-data.ts`、`src/lib/security-data.ts`，用 `npx tsx scripts/check-topics.ts` 驗證；harness、Skill 與資安文章在學習路徑。更新方式見 `docs/UPDATING.md` §2.11。
 - 「最近更新」`/updates/` 與 RSS `/rss.xml`（2026-12-23 加入）：本站更新寫在 `src/data/updates.yaml`（**每次上線都要加一筆**），近期產業大事自動取自公司頁的 `timeline`；公司分享圖 `/og/companies/<id>.jpg` 在建置時產生。說明見 `docs/UPDATING.md` §2.10。
 - 完成狀態與歷程見 `PROGRESS.md`；驗證結果、已知限制與部署方式見 `docs/QA-REPORT.md`。
 
@@ -50,6 +51,7 @@ npx tsx scripts/models/phison.ts           # 重跑群聯財報模型 → src/da
 npx tsx scripts/models/micron.ts           # 重跑美光財報模型 → src/data/memory/forecast/micron-model.json
 npx tsx scripts/models/<公司>.ts           # 重跑 /forecast/ 的財報模型（tsmc、mediatek、nvidia、spacex、tesla、anthropic）→ src/data/forecast/<公司>-model.json
 npx tsx scripts/check-forecast.ts          # 財報模型資料檢查（schema、來源、季度連續，並確認模型 JSON 可重現）
+npx tsx scripts/check-topics.ts            # AI 工具與資安專題資料檢查（src/data/tools、src/data/security）
 npx tsx scripts/check-links.ts             # 站內連結檢查（需要先建置）
 node scripts/plan/make-update-args.mjs ... # 產生更新 workflow 的參數（見 docs/UPDATING.md）
 ```

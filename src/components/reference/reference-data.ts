@@ -63,6 +63,7 @@ const CATEGORY_TEXT: Record<GlossaryCategory, Omit<CategoryMeta, 'id'>> = {
   energy: { zh: '能源與電力', en: 'Energy & Power', blurb: '電網、發電、儲能與 AI 的用電需求。' },
   'cloud-business': { zh: '雲端與商業模式', en: 'Cloud & Business', blurb: '雲端服務、資本支出與 AI 的商業指標。' },
   policy: { zh: '政策與地緣政治', en: 'Policy & Geopolitics', blurb: '出口管制、產業政策與 AI 治理。' },
+  security: { zh: '資訊安全', en: 'Security', blurb: '攻擊手法、防護做法與資安產業的常見縮寫。' },
   robotics: { zh: '機器人與實體 AI', en: 'Robotics & Physical AI', blurb: '機器人、自駕車與邊緣裝置。' },
 };
 

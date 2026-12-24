@@ -1,0 +1,399 @@
+---
+/**
+ * 資安產業分工: the nine jobs as nine places in one company building (upstairs five, ground floor four). Choosing a room opens
+ * its panel: what it does, products, what AI changes, and the companies whose main job it is (roster listing, focus, latest
+ * figure). Rooms are radio buttons and the panels follow through CSS :has(): no JavaScript needed. The script only lets
+ * links such as #job-identity choose a room.
+ */
+import '../plates/plates.css';
+import SecCite from './SecCite.astro';
+import { CATEGORY_HUE, ROOMS } from './security-art';
+import { STATUS_WORD, listingOf, periodText, type SecurityCategories, type SecurityCategoryId } from '../../lib/security-data';
+import { getGlossaryIndexEntry, getRosterCompany } from '../../lib/collections';
+import { companyHref, glossaryHref } from '../../lib/paths';
+
+interface Props {
+  data: SecurityCategories;
+}
+const { data } = Astro.props;
+const FLOORS: SecurityCategoryId[][] = [
+  ['endpoint', 'data', 'cloud', 'secops', 'ai-security'],
+  ['identity', 'network', 'offensive', 'services'],
+];
+const START: SecurityCategoryId = 'ai-security';
+const byId = new Map(data.categories.map((c) => [c.id, c]));
+const order = FLOORS.flat().flatMap((id) => byId.get(id) ?? []);
+const nameOf = (id: string) => getRosterCompany(id)?.nameZh ?? id;
+const css = order.map((c) => `.map:has(#pick-${c.id}:checked) .map__panel:not([data-job='${c.id}'])`).join(',') + '{display:none}';
+---
+
+<div class="map" data-sec-map>
+  <style is:inline set:html={css}></style>
+  <fieldset class="map__house">
+    <legend class="sr-only">選一種分工，看它做什麼、有哪些公司</legend>
+    {
+      FLOORS.map((f, fi) => (
+        <div class="map__floor" data-n={f.length} data-floor={fi}>
+          {f.map((id) => {
+            const c = byId.get(id);
+            return (
+              c && (
+                <label class="map__room" id={`job-${id}`} style={`--room: var(--hue-${CATEGORY_HUE[id]}); --k: var(--room)`}>
+                  <input type="radio" name="sec-job" id={`pick-${id}`} value={id} checked={id === START} />
+                  <span class="map__name">{c.name}</span>
+                  <span class="map__ask">{c.question}</span>
+                  <svg class="art" viewBox="0 0 200 122" preserveAspectRatio="xMidYMax meet" aria-hidden="true" focusable="false" set:html={ROOMS[id]} />
+                </label>
+              )
+            );
+          })}
+        </div>
+      ))
+    }
+  </fieldset>
+
+  {
+    order.map((c) => {
+      const main = data.companies.filter((x) => x.categories[0] === c.id);
+      const also = data.companies.filter((x) => x.categories.indexOf(c.id) > 0);
+      return (
+        <section class="map__panel" data-job={c.id} style={`--room: var(--hue-${CATEGORY_HUE[c.id]})`} aria-labelledby={`panel-${c.id}`}>
+          <div class="map__top">
+            <div class="map__what">
+              <h3 id={`panel-${c.id}`}>
+                {c.name}
+                <small lang="en">{c.nameEn}</small>
+              </h3>
+              <p class="map__q">{c.question}</p>
+              <p>{c.summary}</p>
+              {c.glossary.length > 0 && (
+                <p class="map__terms">
+                  相關名詞：
+                  {c.glossary.map((g, i) => {
+                    const t = getGlossaryIndexEntry(g);
+                    return (
+                      <>
+                        {i > 0 && '、'}
+                        <a href={glossaryHref(g)}>{t?.zh ?? t?.term ?? g}</a>
+                      </>
+                    );
+                  })}
+                </p>
+              )}
+            </div>
+            <div>
+              <h4>常見產品</h4>
+              <ul class="map__list">
+                {c.products.map((p) => <li>{p}</li>)}
+              </ul>
+            </div>
+            <div class="map__ai">
+              <h4>AI 帶來的改變</h4>
+              <ul class="map__list">
+                {c.aiShift.map((f) => (
+                  <li>
+                    {f.text}
+                    <SecCite k={f.src} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+          <h4 class="map__h">以這一類為主的公司</h4>
+          <ul class="map__cos" role="list">
+            {main.map((x) => (
+              <li>
+                <p class="map__co">
+                  <a href={companyHref(x.company)}>{nameOf(x.company)}</a>
+                  <small>{listingOf(x.company)}</small>
+                </p>
+                <p class="map__focus">
+                  {x.focus}
+                  <SecCite k={x.src} />
+                </p>
+                {x.metric && (
+                  <p class="map__metric">
+                    <small>
+                      {x.metric.label}
+                      {x.metric.status !== 'actual' && `（${STATUS_WORD[x.metric.status]}）`}
+                    </small>
+                    <b>{x.metric.value}</b>
+                    <small>
+                      {periodText(x.metric.period)}
+                      <SecCite k={x.metric.src} />
+                    </small>
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
+          {also.length > 0 && (
+            <p class="map__also">
+              <span>也做這一類：</span>
+              {also.map((x) => <a href={companyHref(x.company)}>{nameOf(x.company)}</a>)}
+            </p>
+          )}
+        </section>
+      );
+    })
+  }
+  <p class="map__foot">圖中的位置只是比喻，方便記住每一類守在哪裡。公司依「主力分工」歸類，同一家常常跨好幾類；名單是本站收錄的公司，不是排名或推薦。各公司的指標口徑、幣別與會計年度不同，不能直接相比。</p>
+</div>
+
+<script>
+  // #job-<id> (links in the text above) chooses the room; without JavaScript the link still scrolls to it.
+  const pick = () => {
+    const input = document.querySelector<HTMLInputElement>(`[data-sec-map] #pick-${CSS.escape(location.hash.replace(/^#job-/, ''))}`);
+    if (input && location.hash.startsWith('#job-')) input.checked = true;
+  };
+  pick();
+  addEventListener('hashchange', pick);
+  // the same link again: no hashchange fires
+  document.addEventListener('click', (e) => {
+    if ((e.target as Element).closest?.('a[href^="#job-"]')) setTimeout(pick);
+  });
+</script>
+
+<style>
+  @layer components {
+    .map {
+      --wall: color-mix(in oklab, var(--art-ink) 86%, var(--art-paper));
+    }
+    .map__house {
+      min-width: 0;
+      margin: 0;
+      padding: 0;
+      border: solid var(--wall);
+      border-width: 0.55rem 0.4rem 0;
+    }
+    .map__floor {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+    .map__room {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      grid-column: span 3;
+      min-width: 0;
+      padding: var(--space-2) var(--space-2) 0;
+      border-block-end: 0.4rem solid var(--wall);
+      background: color-mix(in oklab, var(--room) var(--room-tint), var(--room-base));
+      cursor: pointer;
+      scroll-margin-block-start: 3.75rem;
+      transition: background-color var(--dur-2) ease;
+    }
+    .map__room + .map__room {
+      border-inline-start: 0.22rem solid var(--wall);
+    }
+    .map__room:hover {
+      background: color-mix(in oklab, var(--room) calc(var(--room-tint) + 14%), var(--room-base));
+    }
+    .map__room input {
+      position: absolute;
+      inset: 0;
+      inline-size: 100%;
+      block-size: 100%;
+      margin: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+    .map__name {
+      font-weight: var(--fw-bold);
+      line-height: 1.4;
+    }
+    .map__ask {
+      display: none;
+      font-size: var(--fs-s);
+      line-height: 1.5;
+      color: var(--c-fg-muted);
+    }
+    .map__room svg {
+      inline-size: 100%;
+      block-size: 5.25rem;
+      margin-block: auto -1px;
+    }
+    /* the chosen room has its lights on */
+    .map__room:has(input:checked) {
+      background: color-mix(in oklab, var(--art-lamp) 60%, var(--art-glow));
+      color: #201600;
+    }
+    .map__room:has(input:checked) .map__ask {
+      color: #4a3a10;
+    }
+    .map__room:has(input:focus-visible) {
+      outline: 3px solid var(--c-focus);
+      outline-offset: -3px;
+    }
+    /* phones: 2 + 3 rooms upstairs, 2 + 2 below */
+    @media (max-width: 759px) {
+      .map__floor[data-n='5'] .map__room:nth-child(n + 3) {
+        grid-column: span 2;
+      }
+      .map__room:is([data-n='5'] > :nth-child(3), [data-n='4'] > :nth-child(3)) {
+        border-inline-start: 0;
+      }
+      .map__name {
+        font-size: var(--fs-s);
+      }
+    }
+    @media (min-width: 760px) {
+      .map__floor[data-n='5'] {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+      }
+      .map__floor[data-n='4'] {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+      .map__room {
+        grid-column: auto;
+        padding-inline: var(--space-3);
+      }
+      .map__ask {
+        display: block;
+      }
+      .map__room svg {
+        block-size: clamp(6rem, 12vw, 9.25rem);
+        margin-block-start: auto;
+      }
+    }
+
+    .map__panel {
+      padding: var(--space-5) var(--space-4);
+      border-radius: 0 0 var(--radius-l) var(--radius-l);
+      background: color-mix(in oklab, var(--room) calc(var(--room-tint) * 0.55), var(--room-base));
+    }
+    .map__top {
+      display: grid;
+      gap: var(--space-5) var(--space-6);
+    }
+    .map__panel h3 small {
+      margin-inline-start: 0.4em;
+      font-size: var(--fs-s);
+      font-weight: var(--fw-regular);
+      color: var(--c-fg-muted);
+    }
+    .map__q {
+      margin-block: var(--space-1) var(--space-2);
+      font-size: var(--fs-l);
+      line-height: 1.5;
+      color: var(--c-fg-muted);
+    }
+    .map__terms {
+      margin-block-start: var(--space-3);
+      font-size: var(--fs-s);
+    }
+    h4 {
+      margin-block-end: var(--space-2);
+      font-size: var(--fs-m);
+    }
+    .map__list {
+      display: grid;
+      gap: var(--space-2);
+      margin: 0;
+      padding-inline-start: 1.15em;
+      font-size: var(--fs-s);
+      line-height: 1.75;
+    }
+    .map__list li::marker {
+      color: var(--room);
+    }
+    .map__h {
+      margin-block: var(--space-6) var(--space-1);
+    }
+    .map__cos {
+      margin: 0;
+    }
+    .map__cos > li {
+      display: grid;
+      gap: var(--space-1) var(--space-5);
+      margin: 0;
+      padding-block: var(--space-3);
+      font-size: var(--fs-s);
+      line-height: 1.7;
+    }
+    .map__cos > li + li {
+      border-block-start: 1px solid color-mix(in oklab, var(--room) 28%, var(--c-border));
+    }
+    .map__co a {
+      font-size: var(--fs-m);
+      font-weight: var(--fw-bold);
+    }
+    .map__co small,
+    .map__metric small {
+      color: var(--c-fg-muted);
+      font-size: var(--fs-xs);
+    }
+    .map__co small {
+      margin-inline-start: 0.6em;
+      white-space: nowrap;
+    }
+    .map__metric {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 0 0.6em;
+      font-variant-numeric: tabular-nums;
+    }
+    .map__also {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-2);
+      margin-block-start: var(--space-4);
+      font-size: var(--fs-s);
+    }
+    .map__also a {
+      display: inline-flex;
+      align-items: center;
+      min-block-size: 2rem;
+      padding: 0 0.7em;
+      border-radius: var(--radius-s);
+      background: color-mix(in oklab, var(--room) 22%, var(--room-base));
+      color: var(--c-fg);
+      font-weight: var(--fw-semibold);
+      text-decoration: none;
+    }
+    .map__also a:hover {
+      background: color-mix(in oklab, var(--room) 36%, var(--room-base));
+    }
+    .map__foot {
+      max-width: 58em;
+      margin-block-start: var(--space-4);
+      font-size: var(--fs-s);
+      color: var(--c-fg-muted);
+    }
+    @media (min-width: 760px) {
+      .map__panel {
+        padding: var(--space-6);
+      }
+      .map__cos > li {
+        grid-template-columns: 9rem minmax(0, 1fr) 11.5rem;
+      }
+      .map__co small {
+        display: block;
+        margin: 0;
+      }
+      .map__metric {
+        display: grid;
+        align-content: start;
+        line-height: 1.55;
+      }
+      .map__metric b {
+        font-size: var(--fs-m);
+      }
+    }
+    @media (min-width: 1000px) {
+      .map__top {
+        grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) minmax(0, 7fr);
+      }
+      .map__cos > li {
+        grid-template-columns: 11rem minmax(0, 1fr) 15rem;
+      }
+    }
+    @media print {
+      .map__panel {
+        display: block !important;
+      }
+    }
+  }
+</style>

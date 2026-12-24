@@ -6,7 +6,7 @@ level: 2
 order: 207
 track: models
 prerequisites: [pretraining-to-chat, rag-and-vector-search]
-next: [model-evaluation, inference-optimization, physical-ai-deep]
+next: [agent-harness, prompt-injection, model-evaluation]
 relatedSegments: [apps-agents, devtools-data-mlops, foundation-models, cloud-neocloud, ai-accelerators]
 relatedCompanies: [anthropic, openai, alphabet, microsoft, amazon, cloudflare, anysphere, langchain, openrouter, servicenow, salesforce, atlassian, sap, nvidia]
 relatedModels: [anthropic-claude, openai-gpt, google-gemini]
@@ -27,6 +27,8 @@ glossary:
   - a2a
   - prompt-caching
   - prompt-injection
+  - harness
+  - agent-skill
 scenes:
   - { id: agent-loop, variant: loop }
 keyTakeaways:
@@ -217,6 +219,15 @@ sources:
     lang: en
     accessed: "2026-10-15"
     note: "2025 年 12 月發表；分析 OpenRouter 平台逾 100 兆個 Token 的匿名請求中繼資料（模型層級分析期間 2024-11-03 至 2025-11-30）。平均提示長度從約 1,500 個 Token 增至 6,000 個以上，輸出從約 150 增至 400 個 Token；程式相關請求常超過 2 萬個輸入 Token；程式類占總 Token 量從 2025 年初約 11% 升至近期超過 50%。報告註明企業內部使用、本地部署與封閉的內部系統不在資料範圍內。"
+  - key: grok-rename
+    title: "Cursor has been officially Grok-ified"
+    publisher: Engadget
+    url: "https://www.engadget.com/2331630/cursor-has-been-officially-grok-ified/"
+    type: news
+    lang: en
+    published: "2026-11-30"
+    accessed: "2026-12-24"
+    note: "SpaceX 於 2026 年 8 月收購 Cursor，11 月 30 日宣布 Cursor 改名為 Grok Build，與原有的終端機工具同名"
 updated: "2026-10-06"
 lastVerified: "2026-10-06"
 editorial:
@@ -224,7 +235,7 @@ editorial:
   author: learn-09
   checkedBy: "learn-09-check"
   checkedOn: "2026-10-06"
-  notes: "內容以 2026-10-06 為資料基準日；各來源的 accessed 為實際讀取日 2026-10-15。MCP 規格以 2026-07-28 版為準。SDK 下載量的兩個時間點統計範圍不同（Python 與 TypeScript 合計 vs 全部一級 SDK），圖中已註明；2026 年 7 月的「將近 5 億次」以 500 百萬次標示為估計。Token 帳本與快取費用為依官方價格的試算（查核者重算：累計輸入 1,020,000 Token、約 4.08 美元；快取寫入 63,000 Token、命中 957,000 Token，合計約 0.51 美元）。2026-10-15 查核：22 個來源全數重新讀取；修正 MCP Apps 並非本版才改為擴充、98.7% 範例所指的做法、協定錯誤的修正難度措辭、Token 倍數圖標題的過度推論與 OpenRouter 資料範圍說明。"
+  notes: "內容以 2026-10-06 為資料基準日；各來源的 accessed 為實際讀取日 2026-10-15。MCP 規格以 2026-07-28 版為準。SDK 下載量的兩個時間點統計範圍不同（Python 與 TypeScript 合計 vs 全部一級 SDK），圖中已註明；2026 年 7 月的「將近 5 億次」以 500 百萬次標示為估計。Token 帳本與快取費用為依官方價格的試算（查核者重算：累計輸入 1,020,000 Token、約 4.08 美元；快取寫入 63,000 Token、命中 957,000 Token，合計約 0.51 美元）。2026-10-15 查核：22 個來源全數重新讀取；修正 MCP Apps 並非本版才改為擴充、98.7% 範例所指的做法、協定錯誤的修正難度措辭、Token 倍數圖標題的過度推論與 OpenRouter 資料範圍說明。 2026-12-24 小幅更新：補上 Harness、Skill、提示注入、供應鏈文章與「AI 工具」專題的連結，以及 Cursor 改名；其餘內容沒有重新查核。"
 ---
 
 ## 一句話解釋
@@ -260,7 +271,7 @@ editorial:
     { title: "作答或再呼叫", detail: "資訊夠了就回答，不夠就呼叫下一個工具" }]}
 />
 
-這個分工有兩個重要含意。第一，**模型只負責「決定」，程式負責「執行」**，所以權限可以在模型之外把關：程式可以拒絕某個呼叫，或先請人確認。Anthropic 的 <Term id="api">API</Term> 也是如此：模型回傳 tool_use 區塊，開發者的程式執行後，再以 tool_result 區塊送回<Cite k="claude-tools" />。第二，**工具說明書本身也要花錢**。工具定義會被放進系統訊息，占用<Term id="context-window">上下文視窗</Term>，並以輸入 <Term id="token">Token</Term> 計費<Cite k="openai-fc" />；以 Claude Opus 5.5 為例，只要提供工具（且採預設的自動選擇模式），API 就會先加入 286 個 Token 的工具系統提示，還不含各工具自己的說明<Cite k="claude-tools" />。
+這個分工有兩個重要含意。第一，**模型只負責「決定」，程式負責「執行」**，所以權限可以在模型之外把關：程式可以拒絕某個呼叫，或先請人確認。這層外圍程式稱為 <Term id="harness">harness</Term>，同一個模型在不同產品裡表現不同，常常就差在這裡，見<LearnLink id="agent-harness">Harness：讓模型能做事的外層軟體</LearnLink>。Anthropic 的 <Term id="api">API</Term> 也是如此：模型回傳 tool_use 區塊，開發者的程式執行後，再以 tool_result 區塊送回<Cite k="claude-tools" />。第二，**工具說明書本身也要花錢**。工具定義會被放進系統訊息，占用<Term id="context-window">上下文視窗</Term>，並以輸入 <Term id="token">Token</Term> 計費<Cite k="openai-fc" />；以 Claude Opus 5.5 為例，只要提供工具（且採預設的自動選擇模式），API 就會先加入 286 個 Token 的工具系統提示，還不含各工具自己的說明<Cite k="claude-tools" />。
 
 工具的種類很廣：搜尋、執行程式、查資料庫，連沒有 API 的舊系統，也能透過 <Term id="computer-use">Computer Use</Term> 看螢幕截圖、操作滑鼠鍵盤來使用。<LearnLink id="rag-and-vector-search">RAG</LearnLink> 的檢索步驟同樣可以做成工具，由模型自己決定要不要查、查什麼，這就是 <Term id="rag">RAG</Term> 的 Agent 化。
 
@@ -361,15 +372,15 @@ MCP 處理的是「一個 Agent 接上工具」；當不同公司開發的 Agent
 
 接上的伺服器一多，問題就來了。Anthropic 在 2025 年 11 月指出，多數用戶端會在一開始就把所有工具定義載入上下文；開發者常讓 Agent 同時連接數十個 MCP 伺服器、數百甚至上千個工具，模型還沒讀到問題，就可能先處理數十萬個 Token。中間結果也一樣：要把一份 2 小時的會議逐字稿從雲端硬碟搬到客戶管理系統，逐字稿會流經模型兩次，可能多處理 5 萬個 Token<Cite k="code-exec" />。
 
-解法之一是讓 Agent 寫程式來呼叫工具：把各個 MCP 伺服器包裝成程式庫，Agent 需要時才去讀取對應工具的說明，大量資料則留在程式執行環境裡處理，模型只看結果。在 Anthropic 的範例中，光是改成只載入需要的工具定義，Token 用量就從 15 萬降到 2,000，省下 98.7%；讀取一份 1 萬列的試算表時，也可以先在程式裡篩選，模型只需看 5 列<Cite k="code-exec" />。新版 MCP 規格也建議伺服器以固定順序列出工具，讓用戶端能快取工具清單，並提高<Term id="prompt-caching">提示快取</Term>的命中率<Cite k="mcp-changelog" />。
+解法之一是讓 Agent 寫程式來呼叫工具：把各個 MCP 伺服器包裝成程式庫，Agent 需要時才去讀取對應工具的說明，大量資料則留在程式執行環境裡處理，模型只看結果。在 Anthropic 的範例中，光是改成只載入需要的工具定義，Token 用量就從 15 萬降到 2,000，省下 98.7%；讀取一份 1 萬列的試算表時，也可以先在程式裡篩選，模型只需看 5 列<Cite k="code-exec" />。新版 MCP 規格也建議伺服器以固定順序列出工具，讓用戶端能快取工具清單，並提高<Term id="prompt-caching">提示快取</Term>的命中率<Cite k="mcp-changelog" />。做事的方法也能照這個思路整理：<Term id="agent-skill">Skill</Term> 平常只讓模型看到名稱與簡介，用到時才載入完整說明，見<LearnLink id="agent-skills">Agent Skill：教 AI 一套做事方法</LearnLink>。
 
 ### 安全：會動手的 AI，風險也不同
 
 聊天機器人出錯，頂多是答錯；Agent 出錯，可能是寄錯信、刪錯檔、洩漏資料。MCP 規格明白寫著：工具等於可以執行任意程式碼，必須謹慎對待，Host 在呼叫任何工具前都必須取得使用者明確同意<Cite k="mcp-spec" />；而且應該始終有人類在迴路中，能夠拒絕工具呼叫。伺服器附在工具上、描述其行為的註記（annotations），除非來自可信任的伺服器，否則一律視為不可信<Cite k="mcp-tools" />。
 
-最大的威脅是<Term id="prompt-injection">提示注入</Term>：Agent 讀到的網頁、郵件或文件藏有惡意指令，模型誤以為是使用者的命令。軟體工程師 Simon Willison 在 2025 年 6 月提出「致命三要素」：一個 Agent 只要同時能存取私人資料、會接觸不可信的內容、又能對外傳送資訊，攻擊者就很容易誘騙它把私人資料送出去<Cite k="trifecta" />。MCP 讓使用者能自由混搭各家工具，反而可能在不知不覺中湊齊這三項；他也提醒，宣稱能攔下 95% 攻擊的防護產品，以資安標準來看仍是不及格<Cite k="trifecta" />。
+最大的威脅是<Term id="prompt-injection">提示注入</Term>：Agent 讀到的網頁、郵件或文件藏有惡意指令，模型誤以為是使用者的命令。軟體工程師 Simon Willison 在 2025 年 6 月提出「致命三要素」：一個 Agent 只要同時能存取私人資料、會接觸不可信的內容、又能對外傳送資訊，攻擊者就很容易誘騙它把私人資料送出去<Cite k="trifecta" />。MCP 讓使用者能自由混搭各家工具，反而可能在不知不覺中湊齊這三項；他也提醒，宣稱能攔下 95% 攻擊的防護產品，以資安標準來看仍是不及格<Cite k="trifecta" />。真實案例與各家廠商的防線，見<LearnLink id="prompt-injection">提示注入：藏在網頁與郵件裡的指令</LearnLink>。
 
-因此實務上的防線是多層的：只開放任務需要的工具（最小權限）、把工具回傳的內容當成不可信的資料、付款或刪除等高風險動作一律先請人確認。MCP 規格也建議用戶端在呼叫前把工具的輸入顯示給使用者、設定逾時，並記錄每次工具使用以供稽核<Cite k="mcp-tools" />。
+因此實務上的防線是多層的：只開放任務需要的工具（最小權限）、把工具回傳的內容當成不可信的資料、付款或刪除等高風險動作一律先請人確認。MCP 規格也建議用戶端在呼叫前把工具的輸入顯示給使用者、設定逾時，並記錄每次工具使用以供稽核<Cite k="mcp-tools" />。MCP 伺服器本身也可能有問題，安裝前要檢查什麼，見<LearnLink id="agent-supply-chain">Skill、外掛與 MCP 的供應鏈風險</LearnLink>。
 
 <DeepDive title="深入一點：一次 MCP 呼叫長什麼樣？Agent 的 Token 帳本怎麼算？">
 
@@ -397,7 +408,7 @@ MCP 處理的是「一個 Agent 接上工具」；當不同公司開發的 Agent
 ## 與產業鏈的連結
 
 - **模型實驗室把「會用工具」當成核心競爭力** → <SegmentChip id="foundation-models" />：<CompanyChip id="anthropic" /> 發起 MCP，<CompanyChip id="openai" /> 貢獻 AGENTS.md 並共同創立 AAIF<Cite k="aaif" />，<CompanyChip id="alphabet" /> 旗下的 Google 發起 A2A<Cite k="a2a-launch" />。模型在長任務與工具呼叫上越可靠，就越有機會爭取 Agent 帶來的 API 用量。
-- **開發工具與框架** → <SegmentChip id="devtools-data-mlops" />：<CompanyChip id="anysphere" />（Cursor）等程式開發工具已支援 MCP<Cite k="aaif" />，<CompanyChip id="langchain" /> 的 LangGraph 等 Agent 框架支援 A2A<Cite k="a2a-aaif" />；<CompanyChip id="openrouter" /> 這類模型路由平台的資料則顯示，到 2025 年底程式類用量已超過該平台 Token 量的一半<Cite k="openrouter" />。
-- **企業軟體把 Agent 串起來** → <SegmentChip id="apps-agents" />：<CompanyChip id="servicenow" />、<CompanyChip id="salesforce" />、<CompanyChip id="atlassian" /> 與 <CompanyChip id="sap" /> 都用 A2A 串接工作流程<Cite k="a2a-aaif" />。
+- **開發工具與框架** → <SegmentChip id="devtools-data-mlops" />：<CompanyChip id="anysphere" /> 的 Cursor（2026 年 11 月底改名 [Grok Build](../../tools/cursor/)<Cite k="grok-rename" />）等程式開發工具已支援 MCP<Cite k="aaif" />，<CompanyChip id="langchain" /> 的 LangGraph 等 Agent 框架支援 A2A<Cite k="a2a-aaif" />；<CompanyChip id="openrouter" /> 這類模型路由平台的資料則顯示，到 2025 年底程式類用量已超過該平台 Token 量的一半<Cite k="openrouter" />。
+- **企業軟體把 Agent 串起來** → <SegmentChip id="apps-agents" />：<CompanyChip id="servicenow" />、<CompanyChip id="salesforce" />、<CompanyChip id="atlassian" /> 與 <CompanyChip id="sap" /> 都用 A2A 串接工作流程<Cite k="a2a-aaif" />。一般人用得到的 Agent 產品，費用、碰得到什麼與哪些動作會先問你，整理在[「AI 工具」專題](../../tools/)。
 - **雲端提供 Agent 的「水電」** → <SegmentChip id="cloud-neocloud" />：<CompanyChip id="amazon" /> 的 AWS、<CompanyChip id="cloudflare" />、Google Cloud 與 <CompanyChip id="microsoft" /> 的 Azure 都提供 MCP 伺服器的部署服務<Cite k="aaif" />；AWS Bedrock AgentCore 與 Azure AI Foundry 也原生支援 A2A<Cite k="a2a-aaif" />。無狀態的新版 MCP，更適合在 Cloudflare Workers 這類無伺服器平台上執行<Cite k="mcp-2026" />。
 - **最終變成推論算力需求** → <SegmentChip id="ai-accelerators" />：單一 Agent 的 Token 用量約是聊天的 4 倍、多 Agent 系統約 15 倍<Cite k="multi-agent" />，這些 Token 都要在資料中心的加速器上算出來，例如 <CompanyChip id="nvidia" /> 的 GPU。延伸閱讀：<TrendLink id="agentic-ai-standards">Agent 生態與標準化</TrendLink>、<TrendLink id="ai-coding">AI 寫程式</TrendLink>、<TrendLink id="inference-demand">推論需求超越訓練</TrendLink>、<TrendLink id="long-context-memory">長上下文與模型記憶</TrendLink>與<TrendLink id="ai-monetization">AI 營收化</TrendLink>。

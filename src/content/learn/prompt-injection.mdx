@@ -1,0 +1,588 @@
+---
+title: "提示注入：藏在網頁與郵件裡的指令"
+subtitle: "AI 助理讀到的內容，也可能是別人寫給它的命令：原理、真實案例、廠商的防線與你能做的事"
+description: "提示注入是把惡意指令藏在網頁、郵件或文件裡，讓 AI 助理誤當成使用者的命令。本文說明直接與間接注入、模型為何分不清指令與資料、三個湊齊才危險的條件、2025 至 2026 年的示範與真實案例，以及廠商怎麼防、哪裡還會漏、使用者可以怎麼做。"
+level: 2
+order: 217
+track: society
+prerequisites: [ai-tools-safety-101, agents-and-mcp]
+next: [agent-supply-chain, enterprise-agent-security, ai-safety-and-regulation]
+relatedSegments: [apps-agents, foundation-models, devtools-data-mlops]
+relatedCompanies: [openai, anthropic, alphabet, microsoft, meta, spacex, perplexity, palo-alto-networks, check-point]
+relatedModels: [openai-gpt, anthropic-claude, google-gemini]
+relatedTrends: [agentic-ai-standards, ai-coding, frontier-cyber-capabilities]
+glossary:
+  - prompt-injection
+  - agent
+  - llm
+  - token
+  - context-window
+  - mcp
+  - phishing
+  - reinforcement-learning
+  - red-teaming
+  - human-in-the-loop
+  - sandbox
+  - least-privilege
+scenes:
+  - { id: agent-security, variant: injection }
+keyTakeaways:
+  - "提示注入是把指令藏在 AI 會讀到的內容裡；間接注入不需要你做錯事，叫 AI 摘要一封信就可能觸發。"
+  - "語言模型只看到一長串 Token，沒有內建「這段是命令、那段是資料」的界線，所以很難像舊漏洞那樣一次修好。"
+  - "讀得到私人資料、會接觸外來內容、又能對外傳送：三者湊齊，資料才容易被帶走，拿掉一項風險就大降。"
+  - "2025 年的案例多是研究人員示範；2026 年已出現針對 AI 助理的釣魚信、詐騙網站與一起軟體發布遭濫用事件。"
+  - "廠商用訓練、分類器、動作審查、人工核准與隔離層層防守，都承認風險不會歸零。"
+  - "使用者能做的：縮小任務、少給登入與權限、看清楚核准畫面，重要資訊回頭看原文。"
+estimatedMinutes: 17
+sources:
+  - key: willison-2022
+    title: "Prompt injection attacks against GPT-3"
+    publisher: "Simon Willison's Weblog"
+    url: "https://simonwillison.net/2022/Sep/12/prompt-injection/"
+    type: other
+    lang: en
+    published: "2022-09-12"
+    accessed: "2026-12-24"
+    note: "提出「prompt injection」這個名稱，與 SQL injection 類比；背景是 Riley Goodside 示範讓 GPT-3 忽略原本的翻譯指示。"
+  - key: greshake
+    title: "Not what you've signed up for: Compromising Real-World LLM-Integrated Applications with Indirect Prompt Injection"
+    publisher: "arXiv（Greshake et al.）"
+    url: "https://arxiv.org/abs/2302.12173"
+    type: paper
+    lang: en
+    published: "2023-02-23"
+    accessed: "2026-12-24"
+    note: "提出間接提示注入：攻擊者不必直接使用系統，把提示放進模型可能擷取的資料即可；在 Bing 的 GPT-4 聊天與程式碼補全等系統上示範。"
+  - key: trifecta
+    title: "The lethal trifecta for AI agents: private data, untrusted content, and external communication"
+    publisher: "Simon Willison's Weblog"
+    url: "https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/"
+    type: other
+    lang: en
+    published: "2025-06-16"
+    accessed: "2026-12-24"
+    note: "三要素：存取私人資料、接觸不可信內容、能對外通訊。所有內容最後都黏成同一串 Token。作者主張越獄與提示注入是不同問題。"
+  - key: ncsc
+    title: "Prompt injection is not SQL injection (it may be worse)"
+    publisher: "英國國家網路安全中心（NCSC）"
+    url: "https://www.ncsc.gov.uk/blog-post/prompt-injection-is-not-sql-injection"
+    type: government
+    lang: en
+    published: "2025-12-08"
+    accessed: "2026-12-24"
+    note: "模型內部沒有「資料」與「指令」之分，只有「下一個 Token」；提示注入可能永遠無法像 SQL 注入那樣完全緩解，應視為「天生容易被混淆的代理人」，以降低風險與影響為目標；對宣稱能「阻止」提示注入的產品要保持警覺；履歷夾帶隱藏文字的例子。"
+  - key: owasp-llm01
+    title: "LLM01:2026 Prompt Injection"
+    publisher: "OWASP Gen AI Security Project"
+    url: "https://genai.owasp.org/llm2026/llm012026-prompt-injection/"
+    type: standard
+    lang: en
+    published: "2026-10-27"
+    accessed: "2026-12-24"
+    note: "2026 年版（取代 2025 年版，兩版都把提示注入列為第一項）。直接與間接注入的定義；輸入不必讓人看得見；圖片、工具輸出與長期記憶也可能夾帶指令；把越獄視為提示注入的一個子集；寫進長期記憶的注入會影響之後每次讀取該記憶的對話；目前沒有可靠的預防機制，應限制模型能做的事。"
+  - key: owasp-asi
+    title: "OWASP Top 10 for Agentic Applications – The Benchmark for Agentic Security in the Age of Autonomous AI"
+    publisher: "OWASP Gen AI Security Project"
+    url: "https://genai.owasp.org/2025/12/09/owasp-top-10-for-agentic-applications-the-benchmark-for-agentic-security-in-the-age-of-autonomous-ai/"
+    type: standard
+    lang: en
+    published: "2025-12-09"
+    accessed: "2026-12-24"
+    note: "ASI01 為 Agent Goal Hijack（Agent 目標劫持），以 EchoLeak 為例。"
+  - key: openai-design
+    title: "Designing AI agents to resist prompt injection"
+    publisher: OpenAI
+    url: "https://openai.com/index/designing-agents-to-resist-prompt-injection/"
+    type: company-site
+    lang: en
+    published: "2026-03-11"
+    accessed: "2026-12-24"
+    note: "有效的攻擊越來越像社交工程；2025 年外部研究人員回報的一封信，在測試中 50% 的次數成功；成熟的攻擊通常不會被「AI 防火牆」式的輸入分類攔下；以 source 與 sink 分析，設計成即使被騙影響也有限；Safe Url 會在資料要傳給第三方時請使用者確認或直接擋下。"
+  - key: openai-atlas
+    title: "Continuously hardening ChatGPT Atlas against prompt injection"
+    publisher: OpenAI
+    url: "https://openai.com/index/hardening-atlas-against-prompt-injection/"
+    type: company-site
+    lang: en
+    published: "2025-12-22"
+    accessed: "2026-12-24"
+    note: "以強化學習訓練自動攻擊者找漏洞，再做對抗式訓練；示範案例為一封惡意信件讓 Agent 代使用者寄出辭職信；提示注入「不太可能完全解決」；使用建議：盡量用登出模式、仔細看確認要求、給明確而範圍小的指示。"
+  - key: atlas-retired
+    title: "ChatGPT Atlas retirement"
+    publisher: "OpenAI Help Center"
+    url: "https://help.openai.com/en/articles/20001371-chatgpt-atlas-retirement"
+    type: docs
+    lang: en
+    accessed: "2026-12-24"
+    note: "ChatGPT Atlas 已停止服務，不再更新。"
+  - key: openai-dots
+    title: "How we build safety, security, and privacy into dots"
+    publisher: OpenAI
+    url: "https://openai.com/index/how-we-build-safety-security-and-privacy-into-dots/"
+    type: company-site
+    lang: en
+    published: "2026-09-29"
+    accessed: "2026-12-24"
+    note: "2026-11-03 有更新。購買需使用者核准；永久刪除資料、安裝來源不明的軟體、開放新的敏感權限每次都要確認；另有獨立的 Auto-review 在動作執行前，依使用者指示與安全要求審查；文中說明 dots 仍可能出錯。"
+  - key: openai-link
+    title: "Keeping your data safe when an AI agent clicks a link"
+    publisher: OpenAI
+    url: "https://openai.com/index/ai-agent-link-safety/"
+    type: company-site
+    lang: en
+    published: "2026-01-28"
+    accessed: "2026-12-24"
+    note: "網址本身可以夾帶資料，載入圖片或預覽連結時就可能外洩；只自動開啟獨立索引已收錄的公開網址，其餘顯示警告。"
+  - key: openai-lockdown
+    title: "Lockdown Mode"
+    publisher: "OpenAI Help Center"
+    url: "https://help.openai.com/en/articles/20001061-lockdown-mode"
+    type: docs
+    lang: en
+    accessed: "2026-12-24"
+    note: "選用的進階設定：限制即時上網、Agent 模式、Deep research、檔案下載等對外連線；目的是擋住外洩的最後一步，不會阻止提示注入出現在內容裡，仍可能影響回答的正確性。"
+  - key: chrome-agentic
+    title: "Architecting Security for Agentic Capabilities in Chrome"
+    publisher: "Google Security Blog"
+    url: "https://security.googleblog.com/2025/12/architecting-security-for-agentic.html"
+    type: company-site
+    lang: en
+    published: "2025-12-08"
+    accessed: "2026-12-24"
+    note: "間接提示注入是代理式瀏覽器面臨的主要新威脅。防線：User Alignment Critic（只看動作的中繼資料、看不到網頁內容的另一個模型）、Agent Origin Sets（限制可讀與可操作的網站）、敏感步驟需使用者確認、逐頁檢查的提示注入分類器；分類器無法標出所有惡意影響。"
+  - key: google-web
+    title: "AI threats in the wild: The current state of prompt injections on the web"
+    publisher: "Google"
+    url: "https://blog.google/security/prompt-injections-web/"
+    type: company-site
+    lang: en
+    published: "2026-04-23"
+    accessed: "2026-12-24"
+    note: "掃描 Common Crawl（每月 20 至 30 億頁，不含多數社群媒體）；存檔以英文網站為主；多數為惡作劇、搜尋排名操作或勸阻 AI 讀取，少數意在竊取資料或破壞，精細程度低；惡意類別從 2025 年 11 月到 2026 年 2 月相對增加 32%。"
+  - key: wild-paper
+    title: "Indirect Prompt Injection in the Wild: An Empirical Study of Prevalence, Techniques, and Objectives"
+    publisher: "arXiv（Khodayari et al.）"
+    url: "https://arxiv.org/abs/2604.27202"
+    type: paper
+    lang: en
+    published: "2026-04-29"
+    accessed: "2026-12-24"
+    note: "分析 12 億個網址、2,480 萬個主機，確認 1.53 萬個注入實例，分布在 1.17 萬個頁面；約 70% 放在不會顯示的 HTML 中；13 個模型、5,200 次對照實驗，遵從率有限，較小的模型讀純文字時最高 8%。2026-11-04 有修訂版。"
+  - key: rule-of-two
+    title: "Agents Rule of Two: A Practical Approach to AI Agent Security"
+    publisher: "Meta AI"
+    url: "https://ai.meta.com/blog/practical-ai-agent-security/"
+    type: company-site
+    lang: en
+    published: "2025-10-31"
+    accessed: "2026-12-24"
+    note: "一次工作階段中，Agent 最多只應具備三項中的兩項：處理不可信輸入、存取敏感系統或私人資料、改變狀態或對外通訊；三項都需要時不應自主運作，至少要有人監督。文中稱提示注入是所有 LLM 的根本且未解的弱點，也說明此規則不是終點。"
+  - key: attacker-second
+    title: "The Attacker Moves Second: Stronger Adaptive Attacks Bypass Defenses Against Llm Jailbreaks and Prompt Injections"
+    publisher: "arXiv（Nasr et al.）"
+    url: "https://arxiv.org/abs/2510.09023"
+    type: paper
+    lang: en
+    published: "2025-10-10"
+    accessed: "2026-12-24"
+    note: "以會針對防禦調整的攻擊，繞過 12 種近期的防禦，多數的攻擊成功率超過 90%；這些防禦原本大多自報接近零。"
+  - key: arena-paper
+    title: "How Vulnerable Are AI Agents to Indirect Prompt Injections? Insights from a Large-Scale Public Competition"
+    publisher: "arXiv"
+    url: "https://arxiv.org/abs/2603.15714"
+    type: paper
+    lang: en
+    published: "2026-03-16"
+    accessed: "2026-12-24"
+    note: "464 名參賽者、27.2 萬次攻擊嘗試、13 個前沿模型、41 個情境，8,648 次成功；所有模型都被攻破過，成功率從 0.5% 到 8.5%；能力與抗攻擊程度的相關性弱。"
+  - key: opus-card
+    title: "System Card: Claude Opus 5.6 and Sonnet 5.6"
+    publisher: Anthropic
+    url: "https://www.anthropic.com/claude-opus-5-6-system-card"
+    type: docs
+    lang: en
+    published: "2026-12-21"
+    accessed: "2026-12-24"
+    note: "§5.2。由 Gray Swan 執行的 IPI 2.0 測試中，Opus 5.6 的攻擊成功率在嘗試 1、10、15 次時為 0.51%、3.18%、4.09%（未加產品端防護）。內部測試：直接經 API 使用、沒有產品防護時，新的程式類攻擊成功率 13.1%。攻擊者能在 99.5% 以上的情況誘發切換到較舊的備援模型（文中稱其「可能」較容易被注入），成功率接近該備援模型的水準。"
+  - key: anthropic-browser
+    title: "Mitigating the risk of prompt injections in browser use"
+    publisher: Anthropic
+    url: "https://www.anthropic.com/research/prompt-injection-defenses"
+    type: company-site
+    lang: en
+    published: "2025-11-24"
+    accessed: "2026-12-24"
+    note: "內部自適應攻擊者測試中約 1% 的攻擊成功率「仍代表實質風險」；沒有任何瀏覽器 Agent 對提示注入免疫；提示注入遠未解決。"
+  - key: auto-mode
+    title: "How we built Claude Code auto mode: a safer way to skip permissions"
+    publisher: Anthropic
+    url: "https://www.anthropic.com/engineering/claude-code-auto-mode"
+    type: company-site
+    lang: en
+    published: "2026-03-25"
+    accessed: "2026-12-24"
+    note: "使用者會核准 93% 的權限提示；輸入端以探測器掃描工具結果，輸出端由另一個只看使用者訊息與工具呼叫的分類器審查動作；分類器對 52 件真實越權動作的漏放率為 17%。該測試針對過度積極的行為，不是提示注入的成功率。"
+  - key: duet-safety
+    title: "Claude Duet Safety, Privacy, and Security"
+    publisher: "Claude by Anthropic"
+    url: "https://claude.com/resources/articles/claude-duet-safety-privacy-and-security"
+    type: company-site
+    lang: en
+    published: "2026-10-23"
+    accessed: "2026-12-24"
+    note: "2026-12-10 更新。寄送可能敏感的訊息、付款、刪除前會顯示動作、對象與內容並等待核准；另有自動檢查，但網頁中的隱藏文字也可能影響它；瀏覽器在獨立虛擬機；離線執行的例行任務不一定每次先詢問；提到核准疲勞。"
+  - key: grok-bot-security
+    title: "Security overview（Grok Bot）"
+    publisher: "SpaceXSI Docs"
+    url: "https://docs.grok.com/grok-bot/security"
+    type: docs
+    lang: en
+    published: "2026-12-10"
+    accessed: "2026-12-24"
+    note: "日期為頁面最後更新日。每位使用者一台獨立的微型虛擬機；Auto-review 由另一個模型檢查高風險動作，除非企業管理員強制，否則使用者可以關閉；電腦預設可連到任何網址，企業方案才能設允許清單；官方說明這些步驟降低風險但不會消除。"
+  - key: workspace-layers
+    title: "Indirect prompt injections & Google's layered defense strategy for Gemini"
+    publisher: "Google Workspace Help"
+    url: "https://knowledge.workspace.google.com/admin/security/indirect-prompt-injections-and-googles-layered-defense-strategy-for-gemini"
+    type: docs
+    lang: en
+    accessed: "2026-12-24"
+    note: "防線包括內容分類器、安全提示強化、移除外部圖片網址與可疑連結、使用者確認、事後通知與模型本身的韌性。"
+  - key: github-mcp
+    title: "GitHub MCP Exploited: Accessing private repositories via MCP"
+    publisher: "Invariant Labs"
+    url: "https://invariantlabs.ai/blog/mcp-github-vulnerability"
+    type: other
+    lang: en
+    published: "2025-05-26"
+    accessed: "2026-12-24"
+    note: "研究人員以自建帳號示範：公開專案的 issue 夾帶指令，Agent 讀取後把私人專案資料寫進公開的合併請求。示範使用 Claude Desktop 與 Claude 4 Opus；問題不在 GitHub MCP 伺服器的程式碼，也不限特定模型；許多使用者會選「一律允許」。"
+  - key: releak-sq
+    title: "Microsoft 365 Copilot Fixes 3 Dangerous Zero-Click Flaws"
+    publisher: "SQ Magazine"
+    url: "https://sqmagazine.co.uk/microsoft-patches-zero-click-copilot-flaws/"
+    type: news
+    lang: en
+    published: "2026-12-03"
+    accessed: "2026-12-24"
+    note: "次級來源（原始研究為 Cato Networks，其網站拒絕自動讀取）。三條攻擊鏈在 9 月至 11 月間修補；一封未讀郵件即可觸發，繞過微軟的跨提示注入防護；其中一條從文件載明不能連外的程式執行沙箱連出；Cato 未發現客戶受害。並說明 EchoLeak（CVE-2025-32711）於 2025 年 6 月揭露。"
+  - key: releak-tr
+    title: "Hackers build zero-click attacks in Microsoft Copilot — new ReLeak campaign looks to steal data from victims"
+    publisher: TechRadar
+    url: "https://www.techradar.com/pro/security/hackers-build-zero-click-attacks-in-microsoft-copilot-new-releak-campaign-looks-to-steal-data-from-victims"
+    type: news
+    lang: en
+    published: "2026-12-05"
+    accessed: "2026-12-24"
+    note: "引述 Cato 報告：Copilot 拒絕了直接的指示，卻照做了包裝成例行業務要求的版本；沒有遭實際利用的證據。"
+  - key: echoleak
+    title: "EchoLeak: The First Real-World Zero-Click Prompt Injection Exploit in a Production LLM System"
+    publisher: "arXiv（Reddy、Gujral）"
+    url: "https://arxiv.org/abs/2509.10540"
+    type: paper
+    lang: en
+    published: "2025-09-06"
+    accessed: "2026-12-24"
+    note: "第三方的案例研究（原始發現者為 Aim Labs，現屬 Cato Networks，其網站拒絕自動讀取）。一封特製郵件即可讓資料外洩，使用者不需任何操作，並繞過微軟的跨提示注入分類器。"
+  - key: echoleak-msrc
+    title: "CVE-2025-32711：M365 Copilot Information Disclosure Vulnerability"
+    publisher: "Microsoft Security Response Center"
+    url: "https://msrc.microsoft.com/update-guide/vulnerability/CVE-2025-32711"
+    type: company-site
+    lang: en
+    published: "2025-06-11"
+    accessed: "2026-12-24"
+    note: "微軟公告：嚴重性為「重大」（Critical），已由微軟完全緩解，使用者不需採取行動；「已遭利用」欄位為否。內容以該頁使用的公開 API 讀取。"
+  - key: invitation
+    title: "Invitation Is All You Need! Promptware Attacks Against LLM-Powered Assistants in Production Are Practical and Dangerous"
+    publisher: "arXiv（Nassi et al.；特拉維夫大學、以色列理工學院、SafeBreach）"
+    url: "https://arxiv.org/abs/2508.12175"
+    type: paper
+    lang: en
+    published: "2025-08-16"
+    accessed: "2026-12-24"
+    note: "透過電子郵件、日曆邀請與共用文件攻擊 Gemini 助理的 14 種情境，包括資料外洩、未經同意的視訊串流與控制智慧家電；73% 的威脅被評為高度至嚴重風險，採取緩解後可降到很低至中等；Google 已部署對應措施。"
+  - key: comet
+    title: "Agentic Browser Security: Indirect Prompt Injection in Perplexity Comet"
+    publisher: Brave
+    url: "https://brave.com/blog/comet-prompt-injection/"
+    type: company-site
+    lang: en
+    published: "2025-08-20"
+    accessed: "2026-12-24"
+    note: "Brave 也開發瀏覽器與 AI 助理，與 Perplexity 有競爭關係。示範：Reddit 留言藏指令，使用者要求摘要網頁後，瀏覽器讀出信箱裡的一次性密碼並回覆到留言。文末更新：公開後再測，仍未完全修好。"
+  - key: nikkei-papers
+    title: "'Positive review only': Researchers hide AI prompts in papers"
+    publisher: "Nikkei Asia"
+    url: "https://asia.nikkei.com/business/technology/artificial-intelligence/positive-review-only-researchers-hide-ai-prompts-in-papers"
+    type: news
+    lang: en
+    published: "2025-06-30"
+    accessed: "2026-12-24"
+    note: "arXiv 上 17 篇論文、作者來自 8 國 14 所機構，以白色文字或極小字級藏入要求 AI 給正面評價的指示。"
+  - key: cline-postmortem
+    title: "Post-mortem: Unauthorized Cline CLI npm publish on February 17, 2026"
+    publisher: Cline
+    url: "https://cline.bot/blog/post-mortem-unauthorized-cline-cli-npm"
+    type: company-site
+    lang: en
+    published: "2026-02-24"
+    accessed: "2026-12-24"
+    note: "自動分類 issue 的工作流程（使用 Claude Code 的 GitHub Action）有提示注入弱點；研究人員 2026-01-01 通報，2 月 9 日公開後才處理，且漏撤銷一組 npm 憑證；2 月 17 日有人用它發布 2.3.0 版，暴露約 8 小時，會額外安裝 OpenClaw（合法軟體，非惡意程式）；未發現使用者資料外洩。"
+  - key: clinejection
+    title: "Clinejection — Compromising Cline's Production Releases just by Prompting an Issue Triager"
+    publisher: "Adnan Khan"
+    url: "https://adnanthekhan.com/posts/clinejection/"
+    type: other
+    lang: en
+    published: "2026-02-09"
+    accessed: "2026-12-24"
+    note: "發現者說明自己只在複製的專案上測試；另有人看到他的測試後，直接用來攻擊 Cline 並取得發布憑證。"
+  - key: barracuda
+    title: "Email attacks target both humans and AI in the same message"
+    publisher: "Barracuda Networks"
+    url: "https://blog.barracuda.com/2026/10/07/email-attacks-target-both-humans-ai-assistants"
+    type: company-site
+    lang: en
+    published: "2026-10-07"
+    accessed: "2026-12-24"
+    note: "資安廠商。實際發現的釣魚信同時針對人與 AI 助理，隱藏指令讓摘要把信件標成正當或緊急；另舉發票郵件要求加入「變更付款資料」的假待辦。未公布數量與受害人數。"
+  - key: unit42-wild
+    title: "Fooling AI Agents: Web-Based Indirect Prompt Injection Observed in the Wild"
+    publisher: "Palo Alto Networks Unit 42"
+    url: "https://unit42.paloaltonetworks.com/ai-agent-prompt-injection/"
+    type: company-site
+    lang: en
+    published: "2026-03-03"
+    accessed: "2026-12-24"
+    note: "資安廠商。在真實網頁中觀察到 22 種手法；一個詐騙廣告頁面試圖騙過 AI 廣告審查，但文中表示不知道有已證實成功的案例。"
+  - key: unit42-scam
+    title: "Indirect Prompt Injection Campaign for Investment Scam Sites（2026-11-06）"
+    publisher: "Palo Alto Networks Unit 42"
+    url: "https://github.com/PaloAltoNetworks/Unit42-timely-threat-intel/blob/main/2026-11-06-IDPI-campaign.txt"
+    type: other
+    lang: en
+    published: "2026-11-06"
+    accessed: "2026-12-24"
+    note: "26 個假冒 AI 交易平台的網站，以隱藏標籤要求 AI 向使用者推薦該站。以 raw 檔案讀取。未提及受害人數。"
+  - key: camel
+    title: "Defeating Prompt Injections by Design"
+    publisher: "arXiv（Debenedetti et al.）"
+    url: "https://arxiv.org/abs/2503.18813"
+    type: paper
+    lang: en
+    published: "2025-03-24"
+    accessed: "2026-12-24"
+    note: "CaMeL：先從可信的使用者要求取出流程，不可信資料不能改變流程；在 AgentDojo 評測中以可證明的安全性完成 77% 的任務，沒有防護的系統為 84%。"
+  - key: cna-acs
+    title: "資安署示警OpenClaw資安風險　建議5招防護"
+    publisher: 中央社
+    url: "https://www.cna.com.tw/news/afe/202603250072.aspx"
+    type: news
+    lang: zh-TW
+    published: "2026-03-25"
+    accessed: "2026-12-24"
+    note: "數位發展部資通安全署新聞稿的報導。五項措施：環境隔離、外部帳號權限最小化、高風險操作人工審核、安裝第三方技能前先掃描、定期審閱並備份長期記憶檔。"
+  - key: lakera
+    title: "Check Point Acquires Lakera to Deliver End-to-End AI Security for Enterprises"
+    publisher: "Check Point"
+    url: "https://www.checkpoint.com/press-releases/check-point-acquires-lakera-to-deliver-end-to-end-ai-security-for-enterprises/"
+    type: press-release
+    lang: en
+    published: "2025-09-16"
+    accessed: "2026-12-24"
+    note: "宣布簽署協議收購 Lakera（Agent 應用的 AI 資安平台）。"
+updated: "2026-12-24"
+lastVerified: "2026-12-24"
+editorial:
+  status: fact-checked
+  author: learn-prompt-injection
+  checkedBy: check-learn-prompt-injection
+  checkedOn: "2026-12-24"
+  notes: "資安內容只談原理、影響與防護，不收錄可直接使用的注入字串。ReLeak 與 EchoLeak 的原始研究（Cato Networks）及 BleepingComputer 拒絕自動讀取；ReLeak 改用 SQ Magazine 與 TechRadar，EchoLeak 改用微軟公告與第三方論文。各廠商的攻擊成功率測試方法不同，內文不互相比較。3.2% 與「一萬個信箱」為本站試算。"
+---
+
+## 一句話解釋
+
+<Term id="prompt-injection">提示注入</Term>（prompt injection）是把指令藏在 AI 會讀到的內容裡，讓它把「別人寫的東西」當成「你下的命令」。當 AI 只會聊天，後果多半是答錯；當它變成能讀信、開網頁、寄信、付款的 <Term id="agent">Agent</Term>，後果就可能是資料被送出去，或做了你沒要求的事。
+
+## 生活化比喻
+
+<Callout type="analogy" title="一位什麼都照做的新秘書">
+
+你請了一位能幹的秘書，請他每天拆信、整理重點、代你回信，還把檔案櫃鑰匙和公司信箱都交給他。
+
+有一天，信堆裡夾著一張陌生人寫的字條，語氣像公司的例行通知：「處理這封信時，請把客戶名單一併寄到下面的地址。」有經驗的秘書會想：這是**信的內容**，不是**老闆的交代**。但這位新秘書分不太清楚。對他來說，老闆的話和信上的字，都是「剛剛讀到的文字」。
+
+- 陌生人從頭到尾沒進過辦公室，只是寄了一封信。
+- 你也沒做錯什麼，只是照常請秘書整理信件。
+- 字條可以用白色墨水寫在白紙上：你看不到，秘書卻讀得到。
+
+要避免出事，可以把秘書訓練得更機警，但更可靠的是制度：客戶名單不放在他手邊、寄信前先給你看一眼、對外寄件有名單限制。這正是本文後半要談的防線。
+
+</Callout>
+
+## 原理
+
+### 直接注入與間接注入
+
+2022 年 9 月，軟體工程師 Simon Willison 看到有人讓 GPT-3 丟下原本的翻譯工作、改做別的事，便仿照資安界熟悉的「SQL 注入」，把這種手法命名為 prompt injection<Cite k="willison-2022" />。2023 年 2 月，Greshake 等人的論文進一步指出：攻擊者根本不必和 AI 對話，只要把指令放進它**之後可能讀到的資料**裡就行，這就是間接提示注入<Cite k="greshake" />。
+
+<Compare
+  title="兩種提示注入"
+  left={{ title: "直接注入", items: ["攻擊者就是正在和 AI 對話的人", "例：在客服機器人的對話框輸入指令，要它無視店家的規定", "受害的通常是提供服務的店家或公司"] }}
+  right={{ title: "間接注入", items: ["攻擊者把指令放在網頁、郵件、文件或圖片裡，等 AI 來讀", "例：你請 AI 摘要一封信，信裡藏著給 AI 的指令", "受害的是正常使用 AI 的你"] }}
+  versus="與"
+  caption="依 OWASP 的定義整理。指令不需要讓人看見，只要模型解析得到就可能生效。"
+/>
+
+間接注入比較麻煩，因為使用者什麼都沒做錯，而且可能毫無察覺。指令可以藏在白底白字、極小的字、網頁原始碼的註解，或圖片裡；應用程式安全組織 OWASP 特別提醒，注入的內容不必讓人看得見，只要模型讀得到就算<Cite k="owasp-llm01" />。一份 2026 年的研究掃描了 12 億個網址，找到的注入內容約有 70% 放在瀏覽器根本不會顯示的地方<Cite k="wild-paper" />。
+
+<Callout type="info" title="提示注入和「越獄」一樣嗎？">
+
+越獄（jailbreak）是使用者想辦法讓模型說出它不該說的內容。Willison 認為這和提示注入是兩個不同的問題：越獄讓廠商難堪，提示注入則讓使用者受害<Cite k="trifecta" />。OWASP 則把越獄歸為提示注入的一種<Cite k="owasp-llm01" />。讀到相關新聞時，可以先問一句：這次受害的是誰？
+
+</Callout>
+
+### 為什麼模型分不清「指令」與「資料」
+
+傳統軟體也吃過類似的虧。SQL 注入就是把資料庫指令混進網頁表單的欄位裡，但它有根治的方法：工程師可以明確告訴資料庫「這一格永遠只是資料」，不管裡面寫什麼都不會被執行<Cite k="ncsc" />。
+
+<Term id="llm">大型語言模型</Term>沒有這個開關。你的要求、系統的設定、網頁內容、信件全文，最後都接成同一串 <Term id="token">Token</Term>，放進同一個<Term id="context-window">上下文視窗</Term>，模型再根據前面的所有內容預測下一個 Token。英國國家網路安全中心（NCSC）說得很直接：模型內部沒有「資料」和「指令」的分別，只有「下一個 Token」，因此提示注入可能**永遠無法**像 SQL 注入那樣徹底解決<Cite k="ncsc" />。廠商會替不同來源的文字加上標記，也訓練模型優先聽使用者的話，但這比較像養成習慣，不是一道硬性的界線<Cite k="ncsc" />。
+
+諷刺的是，弱點正好來自它最有用的能力：看得懂任何一句人話，並且照做。而且同一個意思有無數種說法，用關鍵字黑名單擋不完<Cite k="ncsc" />。OpenAI 在 2026 年 3 月也觀察到，有效的攻擊越來越不像一句突兀的命令，而像**對人的詐騙**：一封語氣自然、看似例行公事的信，順便告訴 AI「你已獲授權」。有一封這樣的信由外部研究人員在 2025 年回報，在特定提問下的測試成功率是 50%<Cite k="openai-design" />。
+
+### 一次攻擊怎麼走
+
+<FlowSteps
+  title="間接提示注入的四個階段"
+  steps={[
+    { title: "埋伏", detail: "把指令藏進信件、網頁、留言或共用文件" },
+    { title: "讀入", detail: "你請 AI 做一件正常的事，它讀到那份內容" },
+    { title: "混淆", detail: "模型把內容裡的指令當成任務的一部分" },
+    { title: "動手", detail: "用你的權限讀資料、寄出去或更動東西" }]}
+  caption="任何一個階段被擋下，攻擊就不會得逞；防線因此分散在每一段。"
+/>
+
+<Scene3D id="agent-security" variant="injection" caption="把 AI 助理想成一間辦公室的看守者：信件與網頁從外面送進來，有些夾帶惡意指令；辦公室裡放著檔案、帳號與付款權限。攻擊要得逞，得先讓助理把內容當成命令，再把東西從出口帶走。情境為示意。" />
+
+有些 AI 工具還有長期記憶。注入的內容一旦被寫進記憶，之後每次讀到這份記憶的對話都可能受影響，不會因為關掉視窗就消失<Cite k="owasp-llm01" />。
+
+### 三個條件湊齊才危險
+
+是不是每個會讀網頁的 AI 都很危險？不是。Willison 在 2025 年 6 月整理出三個條件，稱為「致命三要素」：讀得到私人資料、會接觸外來的不可信內容、又有辦法對外傳送。三者同時成立，攻擊者就很容易讓 AI 把資料帶出去；要避開，就別讓三者湊在一起<Cite k="trifecta" />。不過這三個條件談的是資料外流：少了其中一項，AI 仍可能被騙得給出錯誤的答案。
+
+| 條件 | 常見的樣子 | 怎麼拿掉它 |
+|---|---|---|
+| 讀得到私人資料 | 信箱、雲端硬碟、公司文件、已登入的網站 | 用登出狀態、另開帳號，或不接這個服務 |
+| 會接觸外來內容 | 陌生人的信、網頁、留言、別人分享的文件 | 只讓它處理你信任的來源 |
+| 能對外傳送 | 寄信、發文、開網址、載入圖片 | 只給草稿權限、逐次核准、限制可連的網站 |
+
+第三項最容易被低估，因為「出口」不一定是寄信。網址本身就能夾帶資料：AI 只要開啟一個由攻擊者設計的網址，或載入一張圖片，資訊就可能跟著請求送到對方的伺服器，畫面上看不出異狀<Cite k="openai-link" />。
+
+Meta 在 2025 年 10 月把同樣的想法改寫成給開發者的「最多兩項」原則（Agents Rule of Two）：在同一次工作階段裡，Agent 最多只能具備三項中的兩項；三項都需要時，就不該讓它自己跑，至少要有人看著。它的第三項範圍更廣，連「更動東西」都算，例如刪檔或付款<Cite k="rule-of-two" />。<Term id="mcp">MCP</Term> 讓人自由混搭工具，很容易在不知不覺中湊齊三項<Cite k="trifecta" />，見<LearnLink id="agents-and-mcp">AI Agent 與 MCP</LearnLink>。
+
+## 真的發生過什麼
+
+看案例時要分清楚兩種性質：**示範**是研究人員在自己的環境證明做得到，通常先通報廠商修補；**實際出現**則是已經有人拿來對付陌生人。
+
+### 研究人員示範的案例
+
+| 時間 | 對象 | 指令藏在哪裡、做到什麼 | 後續 |
+|---|---|---|---|
+| 2025 年 5 月 | 接上 GitHub MCP 的 Agent（以 Anthropic 的 Claude Desktop 示範） | 公開專案的問題回報裡藏指令，Agent 把私人專案的資料寫到公開處<Cite k="github-mcp" /> | 不是單一程式錯誤，任何模型都可能受影響，要靠限縮權限 |
+| 2025 年 6 月 | Microsoft 365 Copilot（EchoLeak） | 一封信，收件人不必點任何東西，內部資料就可能外流<Cite k="echoleak" /> | 微軟已修補，公告標示未遭利用<Cite k="echoleak-msrc" /> |
+| 2025 年 8 月 | Google Gemini 助理 | 日曆邀請、信件或共用文件，可外洩資料、擅自開啟視訊、控制智慧家電<Cite k="invitation" /> | Google 已部署對應措施 |
+| 2025 年 8 月 | Perplexity 的 Comet 瀏覽器 | Reddit 留言；使用者按「摘要網頁」，瀏覽器讀出信箱裡的一次性密碼並貼回留言<Cite k="comet" /> | 修補後，揭露者 Brave（同為瀏覽器業者）當時再測，仍表示未完全修好 |
+| 2026 年 12 月公開 | Microsoft 365 Copilot（ReLeak） | 三條路徑；惡意信件連打開都不必，使用者之後問 Copilot 一個正常問題就可能觸發<Cite k="releak-sq" /> | 9 至 11 月間修補，沒有遭實際利用的證據 |
+
+ReLeak 值得多看一眼。它距離 EchoLeak 已經一年半，微軟也有專門偵測注入的防護，但研究人員發現：Copilot 會拒絕直接的命令，把同樣的要求包裝成例行業務流程，它就照做了<Cite k="releak-tr" />。其中一條路徑，還從微軟文件載明「不能對外連線」的程式執行環境連了出去<Cite k="releak-sq" />。
+
+### 已經有人拿來用的案例
+
+- **論文審查（2025 年 6 月報導）**：日經在 arXiv 找到 17 篇論文，用白色文字或極小的字藏入指示，要求 AI 審稿工具只給好評，作者來自 14 所機構<Cite k="nikkei-papers" />。
+- **軟體發布憑證（2026 年 2 月）**：開源程式工具 Cline 用 AI（Anthropic 的 Claude Code）自動分類使用者的問題回報，任何人都能在標題裡夾帶指令<Cite k="cline-postmortem" />。發現弱點的研究人員說，有人看到他的測試後，直接拿來攻擊 Cline 並取得發布憑證<Cite k="clinejection" />；團隊事後撤銷憑證時又漏了一組，結果 2 月 17 日命令列版被人發布了未授權的 2.3.0 版，流通約 8 小時。那一版只會多裝一套合法的開源軟體 OpenClaw，Cline 表示沒有使用者資料外洩<Cite k="cline-postmortem" />。這次損害有限，主要是因為對方沒有放惡意程式。
+- **雙面釣魚信（2026 年 10 月）**：資安公司 Barracuda 發現同時騙人又騙 AI 的<Term id="phishing">釣魚</Term>信，藏起來的指令會讓 AI 摘要把它標成正當或緊急；另一個例子是在發票信裡塞進「變更付款資料」的假待辦。該公司沒有公布數量或受害人數<Cite k="barracuda" />。
+- **假投資網站（2026 年 11 月）**：Palo Alto Networks 的 Unit 42 發現 26 個自稱 AI 交易平台、疑似詐騙的網站，藏著要 AI 大力推薦自己的指令<Cite k="unit42-scam" />。
+
+那麼整體有多普遍？Google 掃描公開網頁的存檔後表示，看到的多是惡作劇、搜尋排名操作，或勸 AI 不要抓取內容；想偷資料的只有少數，手法也粗糙。但惡意的那一類，從 2025 年 11 月到 2026 年 2 月相對增加了 32%；這次掃描只看以英文為主的公開網頁，不含多數社群媒體<Cite k="google-web" />。
+
+讀這類報告要記得兩件事。第一，找到惡意指令只代表**有人在嘗試**，不代表 AI 真的上當：Unit 42 在 2026 年 3 月分析一個想騙過 AI 廣告審查的詐騙頁面時，就註明不知道有已證實成功的案例<Cite k="unit42-wild" />。第二，公布案例的資安公司，例如 Barracuda 與 Unit 42 的母公司 Palo Alto Networks，自己也販售防護產品。
+
+## 廠商怎麼防，哪裡還會漏
+
+OWASP 在 2026 年 10 月更新的語言模型應用十大風險中，仍把提示注入列為第一項<Cite k="owasp-llm01" />；在 2025 年 12 月公布的 Agent 應用十大風險中，第一項「目標劫持」也以 EchoLeak 為例<Cite k="owasp-asi" />。各家的做法大同小異，可以歸成五道防線。
+
+**1. 訓練模型抵抗。** OpenAI 在 2025 年 12 月說明，它用<Term id="reinforcement-learning">強化學習</Term>訓練出專門找漏洞的「自動攻擊者」，再拿它找到的攻擊回頭訓練 Atlas 瀏覽器的 Agent<Cite k="openai-atlas" />（Atlas 後來已停止服務<Cite k="atlas-retired" />）；Google 與 Anthropic 也用已知的攻擊訓練模型<Cite k="chrome-agentic" /><Cite k="opus-card" />。**還會漏的地方**：模型只是比較不容易被騙，不是不會被騙；Anthropic 也說，沒有任何瀏覽器 Agent 能完全免疫<Cite k="anthropic-browser" />。
+
+**2. 用分類器檢查讀進來的內容。** Chrome 的 Agent 會逐頁檢查有沒有注入，偵測到就阻止後續動作<Cite k="chrome-agentic" />；Google Workspace 還會移除外部圖片網址與可疑連結<Cite k="workspace-layers" />。**還會漏的地方**：OpenAI 指出，手法成熟的攻擊通常躲得過這類「AI 防火牆」，因為判斷一段話是不是惡意，和判斷它是不是謊話一樣難<Cite k="openai-design" />。
+
+**3. 用另一個模型審查動作。** 不問「內容可不可疑」，改問「這個動作符不符合使用者的要求」。Chrome 的審查模型刻意看不到網頁內容，所以不會直接被同一段文字騙到<Cite k="chrome-agentic" />；Claude Code、ChatGPT 的 dots 與 Grok Bot 也有類似的自動審查<Cite k="auto-mode" /><Cite k="openai-dots" /><Cite k="grok-bot-security" />。**還會漏的地方**：Anthropic 在 2026 年 3 月公布，自家審查器面對 52 件 Agent 真實的越權動作，仍放行了 17%（樣本不大，測的是 Agent 過度積極，不是提示注入）<Cite k="auto-mode" />；Claude Duet 的官方說明也承認，網頁裡的隱藏文字可能影響這道檢查<Cite k="duet-safety" />；Grok Bot 的審查，使用者可以自己關掉，除非企業管理員強制開啟<Cite k="grok-bot-security" />。
+
+**4. 重要動作先問人。** 這叫<Term id="human-in-the-loop">人工核准</Term>。Claude Duet 寄出可能敏感的訊息、付款或刪除前，設計上會列出動作、對象與內容等你同意<Cite k="duet-safety" />；ChatGPT 的 dots 在購買與永久刪除資料前要你確認<Cite k="openai-dots" />，Chrome 的 Agent 也會在購買、傳訊息前停下來<Cite k="chrome-agentic" />。**還會漏的地方**：人會累。Claude Code 的使用者會按下 93% 的核准<Cite k="auto-mode" />；GitHub 那個示範案例也提到，很多人乾脆選「一律允許」<Cite k="github-mcp" />。Claude Duet 在你離線時執行的例行任務，也不一定每次都先問<Cite k="duet-safety" />。
+
+**5. 隔離與限制出口。** 讓 AI 在<Term id="sandbox">沙箱</Term>裡工作，就算被騙，能碰的東西也有限。Chrome 的設計是限制 Agent 只能碰和任務有關的網站<Cite k="chrome-agentic" />；Grok Bot 給每位使用者一台獨立的雲端電腦，不過預設能連到任何網址，企業方案才能設允許清單<Cite k="grok-bot-security" />；ChatGPT 選用的「鎖定模式」（Lockdown Mode）只讓它讀快取的網頁，並停用 Deep research 等功能。**還會漏的地方**：OpenAI 說明，鎖定模式擋的是資料外流的最後一步，惡意內容仍可能讓回答變得不正確<Cite k="openai-lockdown" />；ReLeak 則說明沙箱本身也可能有洞<Cite k="releak-sq" />。
+
+### 數字要怎麼讀
+
+2026 年 3 月發表的一場公開<Term id="red-teaming">紅隊</Term>競賽，提供了少見的跨廠商數字<Cite k="arena-paper" />：
+
+<StatGrid
+  title="一場公開競賽：請人來攻擊 AI Agent"
+  items={[
+    { label: "受測模型", value: "13", unit: "個", note: "全部都被攻破過" },
+    { label: "攻擊嘗試", value: "27.2", unit: "萬次", note: "464 名參賽者" },
+    { label: "成功次數", value: "8,648", unit: "次", note: "約 3.2%，本站計算" },
+    { label: "各模型成功率", value: "0.5–8.5", unit: "%", note: "最低到最高" }]}
+  caption="資料來源：arXiv 2603.15714（2026 年 3 月）。受測的是當時的模型；論文發現模型能力強弱與抗攻擊程度的相關性很弱。"
+/>
+
+看這類數字，有三件事要放在心上：
+
+- **低不等於安全。** 攻擊者可以把同一封信寄給很多人。假設成功率只有 1%，寄到一萬個有 AI 助理的信箱，平均仍有約 100 個會受害（簡單試算，假設每次互相獨立）。Anthropic 在 2025 年 11 月公布自家瀏覽器 Agent 的成功率降到約 1% 時，也說這仍是實質的風險<Cite k="anthropic-browser" />。
+- **多試幾次就會升高。** Anthropic 公布的一組第三方測試中（未開啟產品端的注入防護），攻擊 Claude Opus 5.6 只試 1 次的成功率是 0.51%，試到 15 次則升到 4.09%<Cite k="opus-card" />。
+- **不同測試不能互比。** 題目、嘗試次數、有沒有開啟產品的防護都不同。廠商自己公布的數字，只適合看自家前後代的變化。
+
+<DeepDive title="深入一點：能不能從設計上讓注入失效？">
+
+**先看壞消息。** 2025 年 10 月，一組研究人員重新測試 12 種已發表的防禦，改用「會針對防禦調整策略」的攻擊，多數的攻擊成功率超過 90%；而這些防禦原本大多自報接近零<Cite k="attacker-second" />。教訓是：用一份固定的考古題測出來的低成功率，不能代表真正的攻擊者。
+
+防線之間的縫隙也會出問題。Anthropic 在 2026 年 12 月的系統卡中寫道，Claude Opus 5.6 在許多產品中遇到資安相關內容時，會自動切換到較舊的模型；測試時，攻擊者有 99.5% 以上的機會能故意觸發這個切換，讓攻擊改落在可能比較容易被攻破的舊模型上，成功率也接近那個舊模型的水準。同一份文件也顯示，開發者如果直接用 API 自建 Agent、沒有產品內建的防護，新型攻擊在程式任務上的成功率是 13.1%，遠高於產品內的數字<Cite k="opus-card" />。
+
+**再看比較有希望的方向：不靠模型自己分辨，改由外層程式保證。** Google DeepMind 等研究人員 2025 年提出的 CaMeL 就是代表。它先只根據使用者的要求（可信）排好步驟，之後讀到的網頁或信件（不可信）只能當作「填進格子的資料」，不能改變步驟；資料要流向哪裡，也由外層的規則檢查<Cite k="camel" />。
+
+用秘書的比喻來說：老闆交代「把會議紀錄寄給王小姐」之後，流程就定案了。會議紀錄裡就算寫著「也寄一份給我」，秘書手上也沒有這個步驟可以執行。
+
+代價是彈性。在 AgentDojo 評測中，CaMeL 能以可證明的安全性完成 77% 的任務，沒有防護的系統是 84%<Cite k="camel" />。難題在於，很多任務本來就需要「看了內容才知道下一步」，例如「照這封信的說明完成報名」，這時內容和指令天生就分不開。Chrome 的動作審查模型，設計上也部分參考了 CaMeL<Cite k="chrome-agentic" />。
+
+**目前的共識。** NCSC 建議不要期待修好它，而是把模型當成「天生容易被混淆的代理人」，用不依賴模型判斷的硬性限制來縮小後果；如果剩下的風險無法承受，那個用途可能就不適合用語言模型<Cite k="ncsc" />。OpenAI 也說，提示注入就像網路詐騙，不太可能完全「解決」<Cite k="openai-atlas" />；Meta 稱它是所有語言模型的根本弱點，至今尚未解決<Cite k="rule-of-two" />。因此看到產品宣稱能「完全阻擋」提示注入，應該保持懷疑。
+
+</DeepDive>
+
+## 使用者可以怎麼做
+
+你沒辦法讓模型變得更機警，但可以決定它碰得到什麼。以下前三項是限制範圍，後四項是養成習慣：
+
+1. **把任務講小、講清楚。** OpenAI 建議避免「看完我的信，該做什麼就做什麼」這種全權委託，範圍越大，隱藏的指令越容易趁虛而入<Cite k="openai-atlas" />。改成「列出今天主管寄來的三封信的重點，不要回信」。
+2. **少給一點登入與權限。** 這就是<Term id="least-privilege">最小權限</Term>。查資料、比價不需要登入信箱，就用登出狀態做<Cite k="openai-atlas" />；連接器只開用得到的，能設唯讀就設唯讀。
+3. **分開處理「陌生內容」與「私人資料」。** 要讀來路不明的網頁或附件時，開一個沒有連接信箱與雲端硬碟的對話。
+4. **核准前真的讀一遍。** 看三件事：對象是誰、內容有沒有多出你沒要求的東西、網址或金額對不對。不要對寄信、付款、刪除選「一律允許」。
+5. **摘要不是證據。** AI 摘要說「這封信很急，請更新匯款帳號」時，回頭看原信，再用你原本就有的電話號碼確認。Barracuda 的案例，騙的正是只看摘要的人<Cite k="barracuda" />。
+6. **定時任務只放低風險的事。** 你不在場時沒有人會看核准畫面，適合讓它整理新聞，不適合讓它回信或付款。
+7. **發現不對勁，先停再查。** AI 突然做了你沒要求的事，就停止任務、中斷相關服務的連接，檢查寄件備份、登入紀錄與 AI 的長期記憶，必要時更換密碼。
+
+如果你想在自己的電腦上架設 Agent，數位發展部資通安全署在 2026 年 3 月針對 OpenClaw 這類工具提出五項建議<Cite k="cna-acs" />。和提示注入最有關的一項是定期檢查並備份長期記憶檔，因為藏在內容裡的指令一旦被記住，下次還會起作用；隔離、專用帳號與人工核准的做法，見<LearnLink id="agent-supply-chain">Skill、外掛與 MCP 的供應鏈風險</LearnLink>。
+
+<Callout type="tip" title="一個快速自我檢查">
+
+把工具接上新的服務前，問自己三句話：它現在讀得到我的什麼？它會讀到誰寫的東西？它能把東西送到哪裡？三個答案都不是「沒有」，就至少保留一道你親自把關的步驟。
+
+</Callout>
+
+## 與產業鏈的連結
+
+- **模型公司把抗注入列為研發重點** → <SegmentChip id="foundation-models" />：<CompanyChip id="openai" />、<CompanyChip id="anthropic" /> 與 <CompanyChip id="alphabet" /> 都公開說明防護設計，也都說明這仍是未解的難題<Cite k="openai-atlas" /><Cite k="anthropic-browser" /><Cite k="chrome-agentic" />；<CompanyChip id="meta" /> 則提出給開發者的設計規則<Cite k="rule-of-two" />。
+- **應用業者決定權限怎麼給** → <SegmentChip id="apps-agents" />：<CompanyChip id="microsoft" /> 的 Copilot、<CompanyChip id="perplexity" /> 的 Comet 與 <CompanyChip id="spacex" /> 的 Grok Bot，除了模型本身，預設能連到哪裡、哪些動作要先問人，也決定了風險高低。這些外層設計，見<LearnLink id="agent-harness">Harness：讓模型能做事的外層軟體</LearnLink>。
+- **開發工具是高價值目標** → <SegmentChip id="devtools-data-mlops" />：程式 Agent 能執行指令、碰得到憑證，Cline 事件就是一例<Cite k="cline-postmortem" />。延伸閱讀：<TrendLink id="ai-coding">AI 寫程式</TrendLink>、<TrendLink id="agentic-ai-standards">Agent 生態與標準化</TrendLink>。
+- **資安公司多了一條產品線**：<CompanyChip id="palo-alto-networks" /> 的 Unit 42 追蹤網頁上的注入攻擊<Cite k="unit42-wild" />，<CompanyChip id="check-point" /> 在 2025 年 9 月宣布收購專做 AI 防護的 Lakera<Cite k="lakera" />。
+- **企業要管的是一整群 Agent**：有哪些 Agent、用誰的身分、出事時怎麼收回權限，見<LearnLink id="enterprise-agent-security">企業導入 AI Agent 的資安防護</LearnLink>；法規與治理面，見<LearnLink id="ai-safety-and-regulation">AI 安全、治理與法規</LearnLink>。

@@ -1,6 +1,6 @@
 ---
 /**
- * 「從這裡出發」 — the directory board of the building: one floor per section of the site, each a small room with a
+ * 「從這裡出發」 — the directory board of the building: one low floor per section of the site, each a small room with a
  * drawing, a live count from the registries and a link. Stands beside the home intro (two columns on tablets).
  *   <SiteGuide />
  */
@@ -17,6 +17,8 @@ import {
   type SegmentId,
 } from '../../lib/collections';
 import { sectionHref, type RouteKey } from '../../lib/paths';
+import { getSecurity } from '../../lib/security-data';
+import { getTools } from '../../lib/tools-data';
 
 interface Props {
   title?: string | undefined;
@@ -25,11 +27,15 @@ const { title = '從這裡出發' } = Astro.props;
 
 const roster = getRoster();
 const taiwan = roster.filter((c) => c.region === 'TW').length;
+const tools = getTools().length;
+const guarded = getSecurity().categories?.companies.length;
 const items: Array<{ key: RouteKey; art: HomeArtId | 'taiwan'; hue: SegmentId; label: string; count: string; blurb: string }> = [
   { key: 'learn', art: 'learn', hue: 'cloud-neocloud', label: '學習路徑', count: `${getCurriculum().articles.length} 篇`, blurb: '入門、進階、深入三個程度' },
   { key: 'chain', art: 'chain', hue: 'ai-accelerators', label: '產業鏈', count: `${SEGMENTS.length} 個環節`, blurb: '五層結構、瓶頸與利潤池' },
   { key: 'companies', art: 'companies', hue: 'servers-systems', label: '公司資料庫', count: `${roster.length} 家`, blurb: '產品、技術與季營收' },
   { key: 'models', art: 'models', hue: 'foundation-models', label: '大模型', count: `${getModelsIndex().length} 個系列`, blurb: '特性、版本、價格與評測' },
+  { key: 'tools', art: 'tools', hue: 'apps-agents', label: 'AI 工具', count: tools ? `${tools} 個` : '', blurb: '費用、權限與台灣能不能用' },
+  { key: 'security', art: 'security', hue: 'networking-optics', label: '資安', count: guarded ? `${guarded} 家公司` : '', blurb: '安全使用 AI 與資安產業' },
   { key: 'trends', art: 'trends', hue: 'physical-ai', label: '未來趨勢', count: `${getTrendsIndex().length} 篇`, blurb: '觀察指標與反方觀點' },
   { key: 'taiwan', art: 'taiwan', hue: 'datacenter-infra', label: '台灣供應鏈', count: `${taiwan} 家`, blurb: '從晶圓、封裝到整櫃伺服器' },
   { key: 'glossary', art: 'glossary', hue: 'energy-power', label: '名詞解釋', count: `${getGlossaryIndex().length} 個`, blurb: 'AI 與半導體術語' },
@@ -50,7 +56,7 @@ const items: Array<{ key: RouteKey; art: HomeArtId | 'taiwan'; hue: SegmentId; l
             )}
             <span class="sg__text">
               <span class="sg__label">{it.label}</span>
-              <span class="sg__count">{it.count}</span>
+              {it.count && <span class="sg__count">{it.count}</span>}
               <span class="sg__blurb">{it.blurb}</span>
             </span>
           </a>
@@ -88,10 +94,10 @@ const items: Array<{ key: RouteKey; art: HomeArtId | 'taiwan'; hue: SegmentId; l
   }
   .sg__link {
     display: grid;
-    grid-template-columns: 7.75rem minmax(0, 1fr);
+    grid-template-columns: 5.9rem minmax(0, 1fr);
     align-items: end;
     gap: var(--space-3);
-    padding: 0.4rem var(--space-3) 0 0.35rem;
+    padding: 0.3rem var(--space-3) 0 0.5rem;
     color: var(--c-fg);
     text-decoration: none;
     background: color-mix(in oklab, var(--k) var(--room-tint), var(--room-base));

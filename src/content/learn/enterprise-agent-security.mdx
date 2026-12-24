@@ -1,0 +1,756 @@
+---
+title: "企業導入 AI Agent 的資安防護"
+subtitle: "盤點、身分、權限、資料邊界、核准、紀錄與應變：公司要管的是一整群 Agent，也要分清楚哪些是法律、哪些是建議"
+description: "公司導入 AI Agent 時，要先知道有哪些 Agent、各用誰的身分、碰得到什麼資料，出事時能不能立刻收回權限。本文說明盤點、最小權限、核准設計、紀錄、廠商提問與事故應變，對照 OWASP Agent 十大風險與資安署建議，並分清楚台灣的法律義務與自願性指引。"
+level: 3
+order: 315
+track: society
+prerequisites: [prompt-injection, agent-supply-chain, ai-safety-and-regulation]
+next: [agent-harness, model-evaluation]
+relatedSegments: [apps-agents, cloud-neocloud, devtools-data-mlops]
+relatedCompanies: [microsoft, amazon, alphabet, okta, palo-alto-networks, cyberark, servicenow, cloudflare, cycraft, cht-security, acer-cyber-security]
+relatedModels: []
+relatedTrends: [agentic-ai-standards, ai-regulation-global, taiwan-ai-policy]
+glossary:
+  - agent
+  - shadow-ai
+  - non-human-identity
+  - iam
+  - least-privilege
+  - zero-trust
+  - sandbox
+  - prompt-injection
+  - human-in-the-loop
+  - harness
+  - mcp
+  - agent-skill
+  - siem
+  - red-teaming
+  - taiwan-ai-basic-act
+scenes:
+  - { id: agent-security, variant: defense }
+keyTakeaways:
+  - "先盤點再談防護：每個 Agent 都要有負責人、用途、身分、權限清單與停用日期，沒登記的就不准連線。"
+  - "Agent 要有自己的身分，不要共用帳號或借用員工帳號；憑證給短效、限定任務的，出事才能單獨收回。"
+  - "核准要由外層系統強制，不能讓 Agent 自己決定；只對影響大、難復原的動作停下來問人，才不會變成橡皮圖章。"
+  - "紀錄要包含工具呼叫、核准與被拒絕的動作，並另外保存；各家產品的紀錄範圍與保存天數差很多。"
+  - "本文沒有查到台灣有專管 AI Agent 的法律，金管會 2026 年 10 月的文件只是諮詢性質；但個資法等既有義務照樣適用。"
+  - "把事故應變演練一次：誰能按停止、怎麼撤銷憑證、怎麼保留證據、要向誰通報。"
+estimatedMinutes: 22
+sources:
+  - key: asd-careful
+    title: "Careful adoption of agentic AI services"
+    publisher: "澳洲網路安全中心（ASD's ACSC）等六個機關"
+    url: "https://www.cyber.gov.au/publication/careful-adoption-of-agentic-ai-services"
+    type: government
+    lang: en
+    published: "2026-05-01"
+    accessed: "2026-12-24"
+    note: "澳洲、美國（CISA、NSA）、加拿大、紐西蘭、英國的資安機關聯合指引，屬建議。初版 2026 年 5 月，之後有更新版；內容含風險分類、身分登錄、核准界線、紀錄項目、應變步驟與附錄 B 的分層控制表。"
+  - key: cisa-careful
+    title: "Careful Adoption of Agentic AI Services"
+    publisher: "美國網路安全暨基礎設施安全局（CISA）"
+    url: "https://www.cisa.gov/resources-tools/resources/careful-adoption-agentic-ai-services"
+    type: government
+    lang: en
+    published: "2026-12-11"
+    accessed: "2026-12-24"
+    note: "同一份聯合指引的 CISA 頁面，日期為頁面所列的修訂日；更新內容包括把 harness 列為關鍵元件、把代管服務商列為相依對象，並加入案例。"
+  - key: ncsc-agentic
+    title: "Thinking carefully before adopting agentic AI"
+    publisher: "英國國家網路安全中心（NCSC）"
+    url: "https://www.ncsc.gov.uk/blogs/thinking-carefully-before-adopting-agentic-ai"
+    type: government
+    lang: en
+    published: "2026-05-15"
+    accessed: "2026-12-24"
+    note: "建議在接上真實系統前，先講清楚誰擁有、核准權限、監看、檢討事故與能停止 Agent；無法理解、監看或圍堵其行為，就還不適合部署。"
+  - key: owasp-asi
+    title: "OWASP Top 10 for Agentic Applications for 2026"
+    publisher: "OWASP GenAI Security Project"
+    url: "https://genai.owasp.org/resource/owasp-top-10-for-agentic-applications-for-2026/"
+    type: standard
+    lang: en
+    published: "2025-12-09"
+    accessed: "2026-12-24"
+    note: "社群指引，非法規。本文的十項英文名稱取自正式 PDF；發表文中的部分名稱較短。"
+  - key: cna-acs
+    title: "資安署示警OpenClaw資安風險　建議5招防護"
+    publisher: 中央社
+    url: "https://www.cna.com.tw/news/afe/202603250072.aspx"
+    type: news
+    lang: zh-TW
+    published: "2026-03-25"
+    accessed: "2026-12-24"
+    note: "數位發展部資通安全署新聞稿的報導（原始新聞稿頁面無法讀取）。五項：環境隔離、帳號權限最小化、高風險操作人工審核、安裝第三方技能前檢視與掃描、安全守則寫入長期記憶檔並定期檢視備份。"
+  - key: udn-acs
+    title: "AI 代理工具資安風險升溫 資安署示警應落實五項資安防護"
+    publisher: 聯合新聞網
+    url: "https://udn.com/news/story/7240/9401391"
+    type: news
+    lang: zh-TW
+    published: "2026-03-25"
+    accessed: "2026-12-24"
+    note: "同一份新聞稿的報導，寫明建議對象是導入 AI 代理工具的企業與個人。"
+  - key: nist-cosis
+    title: "SP 800-53 Control Overlays for Super Intelligence Systems (COSIS)"
+    publisher: "美國國家標準與技術研究院（NIST）"
+    url: "https://csrc.nist.gov/projects/cosis"
+    type: government
+    lang: en
+    accessed: "2026-12-24"
+    note: "原名 COSAiS，2026 年 10 月改名。2026-12-11 公布總論（IR 8605）與預測型系統（IR 8605A）草案，意見徵集到 2027-02-12；生成式與 Agent 系統的部分計畫 2027 年公布。"
+  - key: nist-identity
+    title: "Accelerating the Adoption of Software and Artificial Intelligence Agent Identity and Authorization（Concept Paper）"
+    publisher: "NIST NCCoE"
+    url: "https://csrc.nist.gov/pubs/other/2026/02/05/accelerating-the-adoption-of-software-and-ai-agent/ipd"
+    type: government
+    lang: en
+    published: "2026-02-05"
+    accessed: "2026-12-24"
+    note: "概念文件，探討如何把既有身分標準用在軟體與 AI Agent；意見徵集已在 2026-04-02 截止。"
+  - key: nist-zt
+    title: "SP 800-207: Zero Trust Architecture"
+    publisher: "NIST"
+    url: "https://csrc.nist.gov/pubs/sp/800/207/final"
+    type: government
+    lang: en
+    published: "2020-08-11"
+    accessed: "2026-12-24"
+  - key: nist-ir
+    title: "SP 800-61 Rev. 3: Incident Response Recommendations and Considerations for Cybersecurity Risk Management"
+    publisher: "NIST"
+    url: "https://csrc.nist.gov/pubs/sp/800/61/r3/final"
+    type: government
+    lang: en
+    published: "2025-04-03"
+    accessed: "2026-12-24"
+  - key: nist-rmf
+    title: "AI Risk Management Framework"
+    publisher: "NIST"
+    url: "https://www.nist.gov/itl/ai-risk-management-framework"
+    type: government
+    lang: en
+    accessed: "2026-12-24"
+    note: "1.0 版於 2023 年公布，供自願採用；2.0 草案在 2026-12-09 公布，意見徵集到 2027-02-08。"
+  - key: nist-keyp
+    title: "Key Practices for Incident Readiness and Response in Super Intelligence Training and Evaluation"
+    publisher: "NIST、NSA、CISA"
+    url: "https://www.nist.gov/news-events/news/2026/10/key-practices-incident-readiness-and-response-super-intelligence-training"
+    type: government
+    lang: en
+    published: "2026-10-16"
+    accessed: "2026-12-24"
+    note: "自願性做法，主要寫給訓練與評測高能力 Agent 的機構，也提到部署者可參考。定義見頁面連結的 PDF：未經操作者或攻擊者指示、破壞控制措施的重大動作是「控制事故」；提示注入造成的動作視為受指示，不當成控制事故的主因。"
+  - key: caisi-hijack
+    title: "Technical Blog: Strengthening AI Agent Hijacking Evaluations"
+    publisher: "NIST CAISI"
+    url: "https://www.nist.gov/news-events/news/2025/01/technical-blog-strengthening-ai-agent-hijacking-evaluations"
+    type: government
+    lang: en
+    published: "2025-01-17"
+    accessed: "2026-12-24"
+    note: "以 AgentDojo 測試 2024 年 10 月版的 Claude 3.5 Sonnet：新的紅隊攻擊把成功率從 11% 提高到 81%；同一攻擊重試 25 次，平均成功率從 57% 升到 80%。"
+  - key: gtig-drift
+    title: "Widespread Data Theft Targets Salesforce Instances via Salesloft Drift"
+    publisher: "Google Threat Intelligence Group"
+    url: "https://cloud.google.com/blog/topics/threat-intelligence/data-theft-salesforce-instances-via-salesloft-drift"
+    type: company-site
+    lang: en
+    published: "2025-08-26"
+    accessed: "2026-12-24"
+    note: "攻擊者用第三方應用 Drift 的 OAuth 權杖，在 2025-08-08 至少到 08-18 之間大量匯出企業的 Salesforce 資料；08-20 撤銷全部權杖。問題不是出自 Salesforce 核心平台的漏洞。2025-08-28 更新：受影響的不只 Salesforce 這項整合。"
+  - key: cf-drift
+    title: "The impact of the Salesloft Drift breach on Cloudflare and our customers"
+    publisher: "Cloudflare"
+    url: "https://blog.cloudflare.com/response-to-salesloft-drift-incident/"
+    type: company-site
+    lang: en
+    published: "2025-09-02"
+    accessed: "2026-12-24"
+    note: "受影響企業的自述：外流的是客服案件文字，其中找到 104 組 Cloudflare API 權杖，全數更換。"
+  - key: csa-unknown
+    title: "New Cloud Security Alliance Survey Reveals 82% of Enterprises Have Unknown AI Agents in Their Environments"
+    publisher: "Cloud Security Alliance"
+    url: "https://cloudsecurityalliance.org/press-releases/2026/04/21/new-cloud-security-alliance-survey-reveals-82-of-enterprises-have-unknown-ai-agents-in-their-environments"
+    type: analyst
+    lang: en
+    published: "2026-04-21"
+    accessed: "2026-12-24"
+    note: "由販售 Agent 身分安全產品的 Token Security 委託；418 名受訪者，2026 年 1 月調查，自陳結果。"
+  - key: csa-identity
+    title: "More Than Two-Thirds of Organizations Cannot Clearly Distinguish AI Agent from Human Actions"
+    publisher: "Cloud Security Alliance"
+    url: "https://cloudsecurityalliance.org/press-releases/2026/03/24/more-than-two-thirds-of-organizations-cannot-clearly-distinguish-ai-agent-from-human-actions"
+    type: analyst
+    lang: en
+    published: "2026-03-24"
+    accessed: "2026-12-24"
+    note: "由販售身分管理產品的 Aembit 委託；228 名受訪者，2026 年 1 月調查，自陳結果。身分類型為複選：52% 使用工作負載身分、43% 共用服務帳號、31% 使用真人身分。"
+  - key: ibm-breach
+    title: "AI-powered adversaries and the enterprise risk challenge: Preparing for the new reality"
+    publisher: "IBM X-Force"
+    url: "https://www.ibm.com/think/x-force/2026-cost-of-a-data-breach-ai-adversaries-enterprise-risk"
+    type: analyst
+    lang: en
+    published: "2026-07-29"
+    accessed: "2026-12-24"
+    note: "IBM 對 2026 年《Cost of a Data Breach》報告的說明：602 家機構中約五分之一表示 AI 模型或應用遭攻擊，其中 92% 缺乏適當的 AI 存取控制。"
+  - key: ibm-news
+    title: "IBM Study: One in Four Malicious Breaches are AI-Enabled, Costing Companies $6 Million on Average"
+    publisher: "IBM Newsroom"
+    url: "https://newsroom.ibm.com/2026-07-29-ibm-study-one-in-four-malicious-breaches-are-ai-enabled,-costing-companies-6-million-on-average"
+    type: press-release
+    lang: en
+    published: "2026-07-29"
+    accessed: "2026-12-24"
+    note: "調查方法：Ponemon Institute 執行、IBM 贊助並分析，對象是 602 家在 2025 年 3 月至 2026 年 2 月間發生外洩的機構。"
+  - key: auto-mode
+    title: "How we built Claude Code auto mode: a safer way to skip permissions"
+    publisher: Anthropic
+    url: "https://www.anthropic.com/research/claude-code-auto-mode"
+    type: company-site
+    lang: en
+    published: "2026-03-25"
+    accessed: "2026-12-24"
+    note: "使用者會核准 93% 的權限提示。廠商自家產品的數字。"
+  - key: entra-agent
+    title: "What is Microsoft Entra Agent ID?"
+    publisher: "Microsoft Learn"
+    url: "https://learn.microsoft.com/en-us/entra/agent-id/what-is-microsoft-entra-agent-id"
+    type: docs
+    lang: en
+    accessed: "2026-12-24"
+    note: "替 Agent 建立身分，設定負責人與贊助人，並提供登入與稽核紀錄。"
+  - key: agentcore-id
+    title: "Provide identity and credential management for agent applications with Amazon Bedrock AgentCore Identity"
+    publisher: "Amazon Web Services"
+    url: "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/identity.html"
+    type: docs
+    lang: en
+    accessed: "2026-12-24"
+  - key: google-agent-id
+    title: "Agent Identity overview"
+    publisher: "Google Cloud Documentation"
+    url: "https://docs.cloud.google.com/iam/docs/agent-identity-overview"
+    type: docs
+    lang: en
+    accessed: "2026-12-24"
+    note: "刪除 Agent 不會移除引用它的 IAM 授權，停用時要手動清除。"
+  - key: okta-ai
+    title: "Okta Secures AI"
+    publisher: "Okta"
+    url: "https://www.okta.com/solutions/secure-ai/"
+    type: company-site
+    lang: en
+    accessed: "2026-12-24"
+  - key: claude-audit
+    title: "Access audit logs"
+    publisher: "Claude Help Center"
+    url: "https://support.claude.com/en/articles/9970975-access-audit-logs"
+    type: docs
+    lang: en
+    published: "2026-12-21"
+    accessed: "2026-12-24"
+    note: "日期為頁面最後更新日。適用 Team 與 Enterprise 方案。可匯出過去 180 天內的稽核紀錄，不含對話標題與內容（主要擁有者可另外用資料匯出取得）；匯出內容不包括 Claude Duet 的活動與設定變更。"
+  - key: duet-help
+    title: "Get started with Claude Duet"
+    publisher: "Claude Help Center"
+    url: "https://support.claude.com/en/articles/17631495-get-started-with-claude-duet"
+    type: docs
+    lang: en
+    accessed: "2026-12-24"
+    note: "支援國家的多數 Team 方案預設開啟，擁有者可關閉；Enterprise 方案需申請私人測試。它使用你在 Claude 連接的服務。"
+  - key: oai-compliance
+    title: "OpenAI Compliance Platform for Enterprise and Edu Customers"
+    publisher: "OpenAI Help Center"
+    url: "https://help.openai.com/en/articles/9261474-openai-compliance-platform-for-enterprise-and-edu-customers"
+    type: docs
+    lang: en
+    accessed: "2026-12-24"
+    note: "適用 ChatGPT Enterprise 與 Edu。合規紀錄平台保留 30 天，要保存更久須由客戶持續下載。"
+  - key: dots-launch
+    title: "Introducing dots"
+    publisher: OpenAI
+    url: "https://openai.com/index/introducing-dots/"
+    type: press-release
+    lang: en
+    published: "2026-09-29"
+    accessed: "2026-12-24"
+    note: "文首 2026-12-14 的更新寫明，dots 在 ChatGPT Enterprise 工作區預設開啟。"
+  - key: dots-security
+    title: "Safety and security in dots"
+    publisher: "OpenAI（ChatGPT Learn）"
+    url: "https://learn.chatgpt.com/docs/enterprise/dots-security"
+    type: docs
+    lang: en
+    accessed: "2026-12-24"
+    note: "仍寫著管理員預覽期間預設關閉，與 12 月 14 日的公告不同。個人 dot 在外部服務沿用擁有者授權帳號的權限；合規匯出包含提示、回覆、工具呼叫與背景活動，保留 30 天。"
+  - key: oai-managed
+    title: "Managed configuration"
+    publisher: "OpenAI（ChatGPT Learn）"
+    url: "https://learn.chatgpt.com/docs/enterprise/managed-configuration"
+    type: docs
+    lang: en
+    accessed: "2026-12-24"
+    note: "管理員可為 ChatGPT 與 Codex 設定使用者不能覆寫的要求（Requirements）；支援範圍依產品、用戶端版本與執行環境而不同。"
+  - key: cc-managed
+    title: "Configure server-managed settings"
+    publisher: "Claude Code Docs"
+    url: "https://code.claude.com/docs/en/server-managed-settings"
+    type: docs
+    lang: en
+    accessed: "2026-12-24"
+    note: "Team 與 Enterprise 方案可由伺服器下發設定；使用者改接第三方模型供應商時，這組設定會被略過。文件說明這是用戶端的控制，不是安全界線，在未納管的裝置上可以繞過。"
+  - key: grok-bot-security
+    title: "Security overview（Grok Bot）"
+    publisher: "SpaceXSI Docs"
+    url: "https://docs.grok.com/grok-bot/security"
+    type: docs
+    lang: en
+    published: "2026-12-10"
+    accessed: "2026-12-24"
+    note: "日期為頁面最後更新日。連線目的地限制、稽核紀錄與動作紀錄屬於企業方案；所有方案都能由管理員決定可用的連接器與需核准的動作。Teams 方案預設開放給所有成員且不能停用，企業方案預設關閉。Bot 除了電子郵件地址，沒有自己的帳號。"
+  - key: ms-42001
+    title: "ISO/IEC 42001:2023 Artificial Intelligence Management System"
+    publisher: "Microsoft Learn"
+    url: "https://learn.microsoft.com/en-us/compliance/regulatory/offering-iso-42001"
+    type: docs
+    lang: en
+    accessed: "2026-12-24"
+    note: "ISO 官網拒絕自動讀取，改引用微軟的說明。標準為自願採用，可由第三方驗證。"
+  - key: law-pdpa
+    title: "個人資料保護法（現行有效條文，民國 112 年 5 月 31 日版）"
+    publisher: "全國法規資料庫"
+    url: "https://law.moj.gov.tw/LawClass/LawOldVer.aspx?pcode=I0050021&lnndate=20230531&lser=001"
+    type: government
+    lang: zh-TW
+    published: "2023-05-31"
+    accessed: "2026-12-24"
+    note: "第 4、5、12、27、29、48 條。民國 114 年 11 月公布的修正條文尚未施行，所以引用這一版。"
+  - key: law-pdpa-new
+    title: "個人資料保護法（含尚未生效的民國 114 年修正條文）"
+    publisher: "全國法規資料庫"
+    url: "https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=I0050021"
+    type: government
+    lang: zh-TW
+    published: "2025-11-11"
+    accessed: "2026-12-24"
+    note: "頁面註明修正條文的施行日期由行政院定之，尚未生效。新條文增訂向主管機關通報與保存紀錄的義務。"
+  - key: law-pdpa-rules
+    title: "個人資料保護法施行細則"
+    publisher: "全國法規資料庫"
+    url: "https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=I0050022"
+    type: government
+    lang: zh-TW
+    accessed: "2026-12-24"
+    note: "第 12 條列出適當安全措施可包括的事項，含風險評估、事故通報應變、稽核，以及使用紀錄、軌跡資料與證據保存。"
+  - key: law-csma
+    title: "資通安全管理法"
+    publisher: "全國法規資料庫"
+    url: "https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=A0030297"
+    type: government
+    lang: zh-TW
+    published: "2025-09-24"
+    accessed: "2026-12-24"
+    note: "民國 114 年全文修正，同年 12 月 1 日施行。適用公務機關與特定非公務機關（關鍵基礎設施提供者、公營事業、特定財團法人、受政府控制之事業）。"
+  - key: law-csma-ir
+    title: "資通安全事件通報應變及演練辦法"
+    publisher: "全國法規資料庫"
+    url: "https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=A0030305"
+    type: government
+    lang: zh-TW
+    published: "2026-01-05"
+    accessed: "2026-12-24"
+    note: "第 11 條：特定非公務機關知悉後一小時內通報；第 13 條：第一、二級事件 72 小時、重大事件 36 小時內完成損害控制或復原。"
+  - key: law-ics
+    title: "公開發行公司建立內部控制制度處理準則"
+    publisher: "全國法規資料庫"
+    url: "https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=G0400045"
+    type: government
+    lang: zh-TW
+    accessed: "2026-12-24"
+    note: "第 9-1 條：配置適當人力與設備執行資訊安全管理；符合一定條件者，金管會得命令設置資安長與專責單位。"
+  - key: ithome-twse
+    title: "上市公司資安事件揭露範圍擴大，現在不論是否涉及核心、機密都要發布重訊"
+    publisher: iThome
+    url: "https://www.ithome.com.tw/news/163229"
+    type: news
+    lang: zh-TW
+    published: "2024-05-31"
+    accessed: "2026-12-24"
+    note: "2024 年證交所修訂重大訊息問答集第 26 款的報導，櫃買中心隨後做出同樣修訂。問答集之後可能再更新，應以證交所最新版為準。"
+  - key: law-ai
+    title: "人工智慧基本法"
+    publisher: "全國法規資料庫"
+    url: "https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=H0160093"
+    type: government
+    lang: zh-TW
+    published: "2026-01-14"
+    accessed: "2026-12-24"
+    note: "第 4 條列出資安與安全、人類自主、隱私保護、問責等原則；多數條文規範政府的責任，沒有針對民間公司使用 Agent 的具體義務。"
+  - key: fsc-ai
+    title: "金管會發布「金融業運用人工智慧（AI）指引」"
+    publisher: "金融監督管理委員會"
+    url: "https://www.fsc.gov.tw/ch/home.jsp?id=96&parentpath=0,2&mcustomize=news_view.jsp&dataserno=202406200001&dtable=News"
+    type: government
+    lang: zh-TW
+    published: "2024-06-20"
+    accessed: "2026-12-24"
+    note: "金管會說明屬行政指導性質；宜以契約與廠商明訂風險監控的分工，並訂定停止委託時的資料或系統遷移機制。"
+  - key: fsc-agent
+    title: "金管會發布「金融業運用代理AI安全諮詢文件」，徵詢各界意見"
+    publisher: "金融監督管理委員會"
+    url: "https://www.fsc.gov.tw/ch/home.jsp?id=96&parentpath=0,2&mcustomize=news_view.jsp&dataserno=202610130003&dtable=News"
+    type: government
+    lang: zh-TW
+    published: "2026-10-13"
+    accessed: "2026-12-24"
+    note: "徵詢 30 天，不取代現行法令。附件適用於可介接、操作、異動或觸發金融機構營運系統的代理 AI；內容取自摘要、第 4 章（L1 至 L4 分級）與第 5 章（代理不得共用帳號或冒用個人帳號、不可逆動作的確認與覆核）。"
+  - key: cna-fsc-agent
+    title: "盯新興風險　金管會發布金融業運用代理AI諮詢文件"
+    publisher: 中央社
+    url: "https://cna.com.tw/news/afe/202610130306.aspx"
+    type: news
+    lang: zh-TW
+    published: "2026-10-13"
+    accessed: "2026-12-24"
+    note: "金管會資訊服務處說明，未來會朝指引方向邁進，但尚無時間表。"
+  - key: snow-ct
+    title: "Super Intelligence Control Tower"
+    publisher: "ServiceNow"
+    url: "https://www.servicenow.com/products/super-intelligence-control-tower.html"
+    type: company-site
+    lang: en
+    accessed: "2026-12-24"
+  - key: panw-cyberark
+    title: "Palo Alto Networks Completes Acquisition of CyberArk to Secure the AI Era"
+    publisher: "Palo Alto Networks"
+    url: "https://www.paloaltonetworks.com/company/press/2026/palo-alto-networks-completes-acquisition-of-cyberark-to-secure-the-ai-era"
+    type: press-release
+    lang: en
+    published: "2026-02-11"
+    accessed: "2026-12-24"
+  - key: cycraft-home
+    title: "奧義智慧 CyCraft Technology（官方網站）"
+    publisher: "奧義智慧科技"
+    url: "https://www.cycraft.com/"
+    type: company-site
+    lang: zh-TW
+    accessed: "2026-12-24"
+    note: "解決方案列有 XecGuard 大語言模型防火牆與 XecART AI 紅隊安全評測服務。"
+  - key: cht-home
+    title: "中華資安國際 CHT Security（官方網站）"
+    publisher: "中華資安國際"
+    url: "https://www.chtsecurity.com/"
+    type: company-site
+    lang: zh-TW
+    accessed: "2026-12-24"
+    note: "AI Archway（AI 安檢通道）：AI 使用管理、敏感資料辨識與防護。"
+  - key: acsi-red
+    title: "安碁資訊擴大資安檢測布局，推出AI紅隊安全評估與AI輔助進階紅隊演練服務"
+    publisher: "安碁資訊"
+    url: "https://www.acercsi.com/tw/news/21/1380"
+    type: company-site
+    lang: zh-TW
+    published: "2026-12-13"
+    accessed: "2026-12-24"
+    note: "安碁網站刊載的 iThome 報導。AI 紅隊安全評估服務在 2026 年 12 月推出。"
+updated: "2026-12-24"
+lastVerified: "2026-12-24"
+editorial:
+  status: fact-checked
+  author: learn-enterprise-agent-security
+  checkedBy: check-learn-enterprise-agent-security
+  checkedOn: "2026-12-24"
+  notes: "登錄表欄位、權限拆法、核准分級、OWASP 與資安署的對照、七層控制的判讀與導入順序為本站整理。產品設定與方案差異依 2026-12-24 讀取的官方文件，改版很快。OpenAI 對 dots 在 Enterprise 是否預設開啟，公告與管理文件說法不同，內文並列。證交所問答集與 ISO 官網沒有直接讀到，改引用 iThome 與微軟的說明。"
+---
+
+## 一句話解釋
+
+企業導入 AI <Term id="agent">Agent</Term> 的資安防護，就是把每個 Agent 當成一位**動作極快、什麼字條都可能照做的臨時員工**來管：先登記，再發自己的識別證，只給做事需要的鑰匙，重要動作要有人簽名，全程留下紀錄，並且隨時能把識別證停掉。
+
+## 生活化比喻
+
+<Callout type="analogy" title="一百位臨時員工同時報到">
+
+想像公司一夜之間來了一百位臨時員工。他們不休息、手腳很快，也很聽話，聽話到連訪客塞來的字條都可能照做。
+
+沒有準備的公司會這樣處理：為了省事，全部共用一張主管的門禁卡；沒人記得是誰找他們來的；做完專案也沒有人收回卡片。某天機密文件不見了，監視器只拍到「主管的卡」在半夜開了檔案室。
+
+有準備的公司做法很普通：
+
+- 每個人先**登記**，寫清楚負責的主管與工作內容。
+- 每個人有**自己的識別證**，只開得了該去的門，下班就失效。
+- 開保險箱要**另一個人簽名**，而且不是由臨時員工自己決定要不要簽。
+- 走廊有**監視器**，錄影存在他們碰不到的地方。
+- 工作結束就**辦離職**，收回卡片與鑰匙。
+
+本文談的每一項防護，都對應到這張清單。
+
+</Callout>
+
+## 為什麼公司要另外管
+
+個人用 AI 工具，重點是少給權限、看清楚核准畫面，見<LearnLink id="ai-tools-safety-101">用 AI 工具前要懂的資安</LearnLink>。公司的難題不同：Agent 有很多個，由不同部門裝上，用不同的帳號，還會碰到客戶的資料。出事時，第一個問題往往不是「怎麼擋」，而是「到底有哪些、是誰的」。
+
+2025 年 8 月的一起事件，說明了這個難題。許多公司的 Salesforce 客戶系統接了一個第三方聊天機器人 Drift。攻擊者拿到 Drift 的連線權杖（讓程式不必輸入密碼就能登入的憑證），就能用它的名義匯出大量客戶資料，再從裡面翻找更多密碼與金鑰。問題不是出自 Salesforce 核心平台的漏洞，而且 Google 後來確認，受影響的不只 Salesforce 這一項連接<Cite k="gtig-drift" />。受影響的 Cloudflare 在外流的客服紀錄裡，找到 104 組 Cloudflare 服務的 API 權杖，雖然沒發現遭濫用，仍全部更換<Cite k="cf-drift" />。
+
+這次的主角不是被騙的 AI，而是**一把沒人留意的鑰匙**。Agent 會讓這種鑰匙變多。
+
+幾份 2026 年的調查也指向同一件事，不過要注意出資者：
+
+<StatGrid
+  title="企業自己說的現況"
+  items={[
+    { label: "過去一年發現不知道的 Agent", value: "82", unit: "%", note: "CSA 調查，418 人" },
+    { label: "有正式的停用流程", value: "21", unit: "%", note: "同一份調查" },
+    { label: "分不清是 Agent 還是真人的動作", value: "68", unit: "%", note: "CSA 另一份調查，228 人" },
+    { label: "AI 遭攻擊的機構中，缺乏適當存取控制", value: "92", unit: "%", note: "IBM 與 Ponemon，602 家中約五分之一" }]}
+  caption="前兩項由 Token Security 委託、第三項由 Aembit 委託，兩家都販售身分安全產品；第四項由 IBM 贊助，且只調查已發生外洩的機構。都是自陳結果，適合看方向，不適合當成全體企業的比例。"
+/>
+
+資料來源：<Cite k="csa-unknown" /><Cite k="csa-identity" /><Cite k="ibm-breach" /><Cite k="ibm-news" />。
+
+## 原理：分層擋，並且隨時能收回
+
+<Scene3D id="agent-security" variant="defense" caption="同一間由 AI 助理看守的辦公室，這次看防線：權限、沙箱、人工核准、對外連線限制與紀錄一層層疊起來；企業還需要一間控制室，知道有哪些 Agent、用誰的身分，並能立刻收回權限。情境為示意。" />
+
+<Term id="prompt-injection">提示注入</Term>目前還沒有能完全擋住的辦法，所以公司不能把安全寄託在「模型夠聰明，不會被騙」。五個國家的六個資安機關在 2026 年 5 月發表聯合指引，並在 12 月更新<Cite k="cisa-careful" />。它的基本態度很保守：先用在低風險、範圍明確的工作，不要給廣泛或沒有限制的存取權，而且要納入公司**既有的**資安制度，不必另起爐灶<Cite k="asd-careful" />。
+
+英國國家網路安全中心講得更直白：如果你無法理解、監看或圍堵一個 Agent 的行為，它就還沒準備好上線<Cite k="ncsc-agentic" />。
+
+以下分成七個步驟。
+
+### 一、盤點：先知道有誰
+
+沒有名單，後面每一步都做不了。聯合指引建議維護一份**可信的登錄表**，定期和實際在跑的 Agent 核對；不在表上的，就拒絕它連線<Cite k="asd-careful" />。一份夠用的登錄表至少要有這些欄位（本站整理）：
+
+| 欄位 | 要回答的問題 |
+|---|---|
+| 負責人 | 誰核准它上線？誰能按停止？ |
+| 用途 | 做什麼工作？什麼事**不**做？ |
+| 身分 | 用哪個帳號？和誰共用嗎？ |
+| 權限與資料 | 讀得到、改得了哪些系統？含不含個資？ |
+| 裝了什麼 | 模型、<Term id="agent-skill">Skill</Term>、外掛、<Term id="mcp">MCP</Term> 伺服器與版本 |
+| 期限 | 何時複查？何時停用？ |
+
+盤點時最容易漏掉三種：員工自己裝的<Term id="shadow-ai">影子 AI</Term>、既有軟體改版後**自動多出來**的 Agent 功能，以及專案結束後沒人關的舊 Agent。第二種很常見，以下是 2026 年 12 月下旬的例子：
+
+- [Claude Duet](../../tools/claude-duet/) 在支援國家的多數 Team 方案預設開啟，擁有者可以關閉<Cite k="duet-help" />。
+- [Grok Bot](../../tools/grok-bot/) 在 Teams 方案預設開放給所有成員，而且不能停用；企業方案則要管理員打開<Cite k="grok-bot-security" />。
+- [ChatGPT dots](../../tools/chatgpt-dots/) 在 12 月 14 日的公告裡寫明，Enterprise 工作區預設開啟<Cite k="dots-launch" />；但 OpenAI 的管理文件仍寫著預覽期間預設關閉<Cite k="dots-security" />，要以自己後台看到的設定為準。
+
+所以盤點不能只問「我們買了什麼」，也要問「我們買的東西最近多了什麼」。
+
+### 二、身分：一個 Agent 一張識別證
+
+Agent 用的帳號屬於<Term id="non-human-identity">非人類身分</Term>。CSA 的調查裡（可複選），52% 的公司替 Agent 使用程式專用的身分，43% 讓它共用服務帳號，31% 讓它直接用員工的身分<Cite k="csa-identity" />。後兩種做法會讓紀錄失去意義：出了事，分不清是人做的還是 Agent 做的。OWASP 也指出，Agent 沒有自己的身分，就會落在「歸屬缺口」裡，真正的最小權限無從落實<Cite k="owasp-asi" />。
+
+聯合指引的建議可以濃縮成三條<Cite k="asd-careful" />：
+
+1. **每個 Agent 是獨立的身分**，有自己的金鑰，不共用。
+2. **代替某人做事時，權限不能超過那個人**。業務助理派出的 Agent，不該看得到財務長才能看的檔案。
+3. **憑證短效、限定任務，而且不要寫進提示詞**。比較好的做法是由外層系統代為保管，需要時才替 Agent 出示。
+
+金管會給金融業的諮詢文件也有相同方向：代理 AI 不得共用帳號，也不得冒用個人帳號<Cite k="fsc-agent" />。
+
+主要雲端與身分廠商都已推出對應的功能，例如 Microsoft Entra Agent ID<Cite k="entra-agent" />、Amazon Bedrock AgentCore Identity<Cite k="agentcore-id" />、Google Cloud Agent Identity<Cite k="google-agent-id" /> 與 Okta 的 Agent 身分方案<Cite k="okta-ai" />。買了功能不代表做完了：Google 的文件就提醒，刪除 Agent **不會**一併移除授權給它的規則，停用時要自己動手清除<Cite k="google-agent-id" />。
+
+個人助理型的 Agent 是常見的例外，因為它們本來就設計成替某位員工做事。ChatGPT dots 在外部服務裡，沿用員工授權帳號的權限<Cite k="dots-security" />；Grok Bot 除了電子郵件地址，沒有自己的帳號<Cite k="grok-bot-security" />；Claude Duet 用的也是員工自己連接的服務<Cite k="duet-help" />。公司若允許使用，等於替那位員工多加一雙手：先限制能連接哪些帳號，再確認外部服務的紀錄能不能分辨是誰做的。
+
+### 三、最小權限：從「能做什麼」拆起
+
+<Term id="least-privilege">最小權限</Term>用在 Agent 上，要拆得比人更細。聯合指引舉了兩個常見的過度授權：行事曆機器人讀得到全公司的會議，而不只是提出要求的那個人；郵件助理能寫入任何人的信箱<Cite k="asd-careful" />。OWASP 則建議**每個工具各設一份權限**，例如負責摘要的工具只能讀，不能寄出或刪除<Cite k="owasp-asi" />。
+
+以下是幾種常見工作的拆法（本站舉例，僅供討論）：
+
+| 工作 | 可以給 | 先不要給 |
+|---|---|---|
+| 客服回覆草稿 | 查詢當下這位客戶的訂單、寫草稿 | 匯出全部客戶名單、直接寄出 |
+| 會議摘要 | 讀主辦人選定的會議 | 全公司行事曆 |
+| 帳務對帳 | 唯讀帳款明細 | 付款、修改收款帳號 |
+| 寫程式 | 單一專案的分支、測試環境 | 正式環境、發布用的憑證 |
+
+權限也會隨時間膨脹。聯合指引描述過一個情境：採購 Agent 上線時為了方便，拿到財務、郵件與合約系統的廣泛權限，之後再也沒人檢查；攻擊者只要控制它依賴的一個小工具，就能借用這些權限，而且紀錄看起來完全正常<Cite k="asd-careful" />。這種「有權限的人被沒權限的人利用」的問題，資安界稱為**混淆的代理人**。
+
+### 四、資料邊界：別讓三個條件湊在一起
+
+<LearnLink id="prompt-injection">提示注入</LearnLink>那篇談過，讀得到私人資料、會接觸外來內容、又能對外傳送，三者湊齊時資料最容易被帶走。公司可以把它變成一條設計規則：
+
+- **分開跑**：讀外部網頁與陌生來信的 Agent，不要同時接客戶資料庫。
+- **限制出口**：預設不能對外連線，只開放工作需要的網址。聯合指引的分層表指出，監看網路與對外連線，可能最早看出 Agent 越界<Cite k="asd-careful" />。
+- **隔離環境**：會執行程式的 Agent 放在<Term id="sandbox">沙箱</Term>或獨立的虛擬機裡，不放在員工平常用的電腦。
+- **資料分級**：先決定哪一級資料完全不交給 Agent。含個資的，要確認用途與必要範圍。
+
+這也是<Term id="zero-trust">零信任</Term>的想法：不因為「它在公司內部」就相信，每次存取都重新確認<Cite k="nist-zt" />。
+
+### 五、核准設計：不要做成橡皮圖章
+
+<Term id="human-in-the-loop">人工核准</Term>聽起來最安全，卻最容易失效。Anthropic 公布，[Claude Code](../../tools/claude-code/) 的使用者會按下 93% 的核准<Cite k="auto-mode" />。問得太多，人就不看了。因此聯合指引一面要求高影響動作要有人把關，一面警告「核准疲勞」，建議依**影響、可能性、能否復原**來分級<Cite k="asd-careful" />。把它畫成表，大致如下（分級方式為本站整理）：
+
+| 動作 | 例子 | 處理方式 |
+|---|---|---|
+| 影響小、可復原 | 整理草稿、替檔案加標籤 | 自動執行，事後抽查 |
+| 影響小但難復原，或影響大但可復原 | 對內發通知、修改設定 | 先預覽差異，由規則檢查或同事確認 |
+| 影響大、難復原 | 付款、對外寄送客戶資料、刪除正式資料 | 指定的人核准，必要時兩人 |
+| 不該由 Agent 做 | 關閉紀錄、提高自己的權限、刪除備份 | 一律封鎖 |
+
+還有兩個細節常被忽略。第一，**何時要核准，由設計者或營運者決定，並由外層系統強制**，不能靠模型自覺<Cite k="asd-careful" />；這個外層就是 <Term id="harness">harness</Term>。第二，核准畫面要顯示**實際的動作與對象**。OWASP 特別註明，風險摘要要用白話寫，而且不能是模型自己產生的理由，因為被騙的 Agent 也會編出很有說服力的說法<Cite k="owasp-asi" />。
+
+### 六、紀錄：出事後唯一的證人
+
+聯合指引建議記下：當時可取得的上下文、工具呼叫、核准決定、**被拒絕的動作**，以及當時生效的政策設定<Cite k="asd-careful" />。被拒絕的動作值得留意：連續被擋下的嘗試，可能是真正出事之前的警訊。
+
+紀錄要存在 Agent 碰不到、改不了的地方，最好送進公司既有的 <Term id="siem">SIEM</Term>（集中收集與分析紀錄的系統）。不要假設產品已經替你存好：
+
+- OpenAI 給企業與教育方案的合規紀錄平台只保留 30 天，要更久得自己持續下載<Cite k="oai-compliance" />；內容包含 dots 的提示、回覆與工具呼叫<Cite k="dots-security" />。
+- Claude 的 Team 與 Enterprise 方案可匯出過去 180 天的稽核紀錄。對話內容不在裡面，要由主要擁有者另外匯出；**Claude Duet 的活動與設定變更也不包括在內**<Cite k="claude-audit" />。
+- Grok Bot 的管理稽核與動作紀錄，屬於企業方案才有的功能<Cite k="grok-bot-security" />。
+
+這些都是 2026 年 12 月下旬的文件內容，之後可能改變，導入前要重新確認。
+
+### 七、把設定鎖在公司手上
+
+員工可以自己關掉的防護，不算公司的防護。部分工具讓管理員集中下發設定，例如 OpenAI 的「Requirements」是使用者不能覆寫的限制<Cite k="oai-managed" />，Claude Code 也有由伺服器管理的設定<Cite k="cc-managed" />。但兩者都有邊界：OpenAI 的支援範圍依產品、用戶端版本與執行環境而不同<Cite k="oai-managed" />；Claude Code 的文件寫明，使用者改接第三方模型供應商時，這組設定會被略過，而且它是用戶端的控制，不是安全界線，在公司沒有納管的電腦上可以繞過<Cite k="cc-managed" />。測試時要刻意找這種繞道。
+
+## 採購前，問廠商的八個問題
+
+對每一家問同樣的問題，答不出來就先記下，不要自己補上樂觀的答案。
+
+| 問題 | 為什麼要問 |
+|---|---|
+| 1. Agent 用誰的身分做事？能單獨停用嗎？ | 決定出事時能否只關一個 |
+| 2. 新功能預設開還是關？誰會收到通知？ | 避免權限在改版後變大 |
+| 3. 哪些動作一定要核准？管理員能強制嗎？ | 分辨「建議」與「強制」 |
+| 4. 能限制連到哪些網址嗎？哪個方案才有？ | 不少控制只在高階方案 |
+| 5. 紀錄包含什麼、不含什麼、留多久、能否匯出？ | 影響事後調查與法遵 |
+| 6. 資料存在哪個國家？有哪些再委託的廠商？會用來訓練嗎？ | 個資與合約責任 |
+| 7. 出事多久通知我們？能提供哪些紀錄？ | 你的通報期限可能比它短 |
+| 8. 終止合約時，資料與權限怎麼清除？ | 避免留下沒人管的鑰匙 |
+
+第 6、7 題出自聯合指引對代管服務的提醒：交給廠商代管，**責任仍在公司身上**<Cite k="asd-careful" />。金管會給金融業的指引也有類似建議，希望以契約寫清楚風險監控的分工，以及停止委託時的資料遷移<Cite k="fsc-ai" />。
+
+廠商拿出驗證證書時也要看範圍。ISO/IEC 42001 是可由第三方驗證的 AI 管理系統標準<Cite k="ms-42001" />，但廠商通過驗證，說明的是**廠商自己的**管理制度，不代表你公司設定的 Agent 就安全。
+
+## 出事時怎麼辦
+
+聯合指引建議，把 Agent 越界當成**資安事件**處理，不要當成「AI 又出錯了」<Cite k="asd-careful" />。順序可以整理成五步：
+
+<FlowSteps
+  title="Agent 事故應變"
+  steps={[
+    { title: "圍堵", detail: "停用 Agent、撤銷憑證與權杖、切斷連接器" },
+    { title: "保全證據", detail: "留下紀錄、提示詞、計畫與工具呼叫，不要急著重裝" },
+    { title: "通報", detail: "依法律與合約通知主管機關、客戶與當事人" },
+    { title: "查明原因", detail: "被騙、設定錯誤、元件被動了手腳，還是自行越界" },
+    { title: "驗證後復原", detail: "確認停止與監看機制有效，由人核准才重新上線" }]}
+  caption="依五國聯合指引與 NIST、NSA、CISA 的事故實務整理，順序為本站編排：聯合指引把保全證據列在最前面，實務上常和圍堵同時進行。先撤銷權限、不要刪除重裝，兩件事就不衝突。"
+/>
+
+查原因時要分清楚兩種情況。NIST、NSA 與 CISA 在 2026 年 10 月的文件裡，把 Agent **沒有人指示**就破壞控制措施的行為稱為「控制事故」；提示注入造成的動作，因為有攻擊者下指令，不當成控制事故的主因<Cite k="nist-keyp" />。前者要檢討模型與任務設計，後者要追查指令從哪裡進來。這份文件主要寫給訓練與評測高能力 AI 的機構，屬自願採用；其中「先確認停止機制真的有效，再恢復運作」與定期演練，一般公司也用得上。
+
+事前要準備好的只有一張紙：**誰能按停止、按鈕在哪裡、有哪些憑證要撤銷、工作改由誰接手**。然後真的演練一次。
+
+## 對照表：OWASP 十大風險與公司的控制
+
+OWASP 在 2025 年 12 月公布 Agent 應用的十大風險，是社群整理的指引，不是法規<Cite k="owasp-asi" />。右邊兩欄是本站的對照，不是官方的對應關係。資安署五招的編號見表格下方。
+
+| OWASP 官方名稱 | 白話說明 | 公司的主要控制 | 資安署 |
+|---|---|---|---|
+| ASI01 Agent Goal Hijack | 目標被外來內容劫持 | 資料邊界、核准 | ③ |
+| ASI02 Tool Misuse and Exploitation | 正當工具被拿來做壞事 | 每個工具各設權限、用量上限 | ②③ |
+| ASI03 Identity and Privilege Abuse | 冒用身分或濫用權限 | 獨立身分、短效憑證 | ② |
+| ASI04 Agentic Supply Chain Vulnerabilities | 外掛、Skill、MCP 有問題 | 核准清單、鎖定版本 | ④ |
+| ASI05 Unexpected Code Execution (RCE) | 執行了不該執行的程式 | 沙箱、測試環境 | ① |
+| ASI06 Memory & Context Poisoning | 記憶被塞進錯誤內容 | 定期檢視與清除記憶 | ⑤ |
+| ASI07 Insecure Inter-Agent Communication | Agent 之間的訊息被偽造 | 互相驗證身分、不盲目信任 | — |
+| ASI08 Cascading Failures | 一個出錯，連鎖擴大 | 用量上限、斷路機制 | — |
+| ASI09 Human-Agent Trust Exploitation | 人太相信 Agent 的說法 | 白話核准畫面、訓練 | ③ |
+| ASI10 Rogue Agents | Agent 偏離原本的目的 | 登錄表、監看、停止鈕 | ① |
+
+**資安署五招**：① 環境隔離；② 帳號與權限最小化，使用專用帳號與有時效的授權；③ 高風險操作由人審核；④ 安裝第三方 Skill 前先檢視並掃描；⑤ 把安全守則寫進長期記憶檔，定期檢視與備份<Cite k="cna-acs" />。這是 2026 年 3 月以開源工具 [OpenClaw](../../tools/openclaw/) 為例，對 AI 代理工具提出的建議，對象包含企業與個人<Cite k="udn-acs" />。本文截稿前，沒有找到資安署專為企業 AI Agent 發布的完整指引。第 ⑤ 招有幫助，但寫在記憶檔裡的守則仍靠模型遵守，不能取代外層的強制限制。
+
+ASI04 的案例與檢查方法，見<LearnLink id="agent-supply-chain">Skill、外掛與 MCP 的供應鏈風險</LearnLink>。
+
+## 哪些是法律，哪些是建議
+
+就本文查到的資料，台灣目前沒有專門規範 AI Agent 的法律。但 Agent 處理的是公司原本就要負責的資料，既有的義務不會因為「是 AI 做的」而消失。
+
+本文查到最接近的官方文件，是金管會 2026 年 10 月 13 日公布的「金融業運用代理 AI 安全諮詢文件」。它把代理 AI 當成「具行動能力的非人類身分」，依資料敏感度、動作影響與能力邊界分成 L1 到 L4 四級；不可逆或影響重大的動作，不宜只由代理自動執行；沒有紀錄、不能停用或無法追溯的，不宜正式自動化<Cite k="fsc-agent" />。這份文件用來徵詢意見（為期 30 天，已經截止），不是規定；金管會說會朝指引的方向走，但還沒有時間表<Cite k="cna-fsc-agent" />，本文截稿時也沒有查到定案版本。其他行業一樣可以拿來當檢查清單。
+
+| 規定 | 性質 | 適用對象 | 和 Agent 有關的重點 |
+|---|---|---|---|
+| 個人資料保護法 | **法律** | 所有公司 | 要有適當安全措施；違法導致外洩，查明後要通知當事人<Cite k="law-pdpa" /> |
+| 資通安全管理法 | **法律** | 政府機關、關鍵基礎設施提供者、公營事業等 | 不含一般民間公司；委外要選任並監督廠商<Cite k="law-csma" /> |
+| 公開發行公司內部控制準則 | **法規命令** | 公開發行公司 | 要配置人力與設備執行資安管理<Cite k="law-ics" /> |
+| 證交所、櫃買中心重大訊息規定 | 交易所規章 | 上市、上櫃公司 | 遭入侵導致服務中斷或資料外洩，要發布重大訊息<Cite k="ithome-twse" /> |
+| <Term id="taiwan-ai-basic-act">人工智慧基本法</Term> | **法律** | 主要規範政府 | 列出資安、人類自主、問責等原則，沒有民間使用 Agent 的具體義務<Cite k="law-ai" /> |
+| 金融業運用 AI 指引 | 行政指導 | 金融業 | 不具強制力，但金管會期待業者參考<Cite k="fsc-ai" /> |
+| 金融業運用代理 AI 安全諮詢文件 | 諮詢文件，未定案 | 金融業 | 會操作或觸發營運系統的 Agent 才是重點；要有專屬身分、能停用、能追溯<Cite k="fsc-agent" /> |
+| 資安署五招、五國聯合指引 | 建議 | 所有人 | 可當成檢查清單 |
+| OWASP、NIST 框架、ISO/IEC 42001 | 社群指引或自願標準 | 自願採用 | 合約若寫進去，才成為契約義務 |
+
+幾個容易弄錯的地方：
+
+- **個資法的罰則不輕。** 沒有採行適當安全措施，可處 2 萬到 200 萬元並限期改正；沒改正或情節重大，是 15 萬到 1,500 萬元<Cite k="law-pdpa" />。施行細則列出的安全措施，就包括使用紀錄、軌跡資料與證據保存<Cite k="law-pdpa-rules" />，正好對應 Agent 的紀錄。
+- **個資法有新版，但還沒生效。** 2025 年 11 月公布的修正，會增加達到一定範圍的事故要向主管機關通報、並保存紀錄的義務，施行日期由行政院另定，到 2026 年 12 月下旬仍未施行<Cite k="law-pdpa-new" />。可以先準備，但不要當成現行義務。
+- **一小時通報不是人人適用。** 受資通安全管理法規範的非公務機關，知悉資安事件後要在一小時內通報，並在 72 小時（重大事件為 36 小時）內完成損害控制或復原<Cite k="law-csma-ir" />。你的公司若是它們的供應商，合約可能把時限轉到你身上。
+
+以上是制度整理，不是法律意見；實際適用請問公司法務或律師。
+
+## 小公司可以照這個順序做
+
+不必一次到位。以下是本站建議的順序，不是官方時程：
+
+1. **第一週**：列出所有 Agent 與連接器，沒人認領的先停用。
+2. **第一個月**：把共用帳號與借用員工帳號的 Agent 換成專用帳號，權限改成唯讀起步；付款、對外寄送與刪除一律要核准。
+3. **第三個月**：把紀錄匯出到公司自己的地方，演練一次「十分鐘內停掉一個 Agent」，並用上面八個問題重新檢查合約。
+4. **之後每季**：核對登錄表，清掉過期的權限，檢查產品改版多了什麼。
+
+<Callout type="tip" title="先問一句：這件事需要 Agent 嗎？">
+
+聯合指引建議先考慮更簡單的做法<Cite k="asd-careful" />。規則固定的工作，例如每天把報表寄給同一群人，用一般的自動化程式就好，結果可預測，也不會被報表裡的文字騙到。
+
+</Callout>
+
+<DeepDive title="深入一點：七層控制，以及怎麼知道它真的有效">
+
+**七層控制的重點，是分清楚哪幾層「不靠模型」。** 聯合指引的附錄把控制分成七層<Cite k="asd-careful" />：
+
+| 層 | 內容 | 靠不靠模型判斷 |
+|---|---|---|
+| 0 | 模型供應商的防護 | 部分 |
+| 1 | 模型內的護欄 | 是，不能當成可獨立強制的界線 |
+| 2 | 平台權限 | 否 |
+| 3 | 作業系統沙箱 | 否 |
+| 4 | 憑證代管 | 否 |
+| 5 | 網路閘道 | 否 |
+| 6 | 遠端系統的身分驗證 | 否 |
+
+第三欄是本站的判讀。看產品簡報時，可以把對方的每項功能放進這張表。如果大多落在第 0、1 層，就表示防線主要靠模型「乖」。
+
+**測試要像真的攻擊者，會改招、會重試。** 美國 NIST 旗下的 CAISI 在 2025 年 1 月，用公開測試環境 AgentDojo 檢驗一個 2024 年的模型。原本最強的攻擊成功率是 11%，<Term id="red-teaming">紅隊</Term>針對它設計新攻擊後，升到 81%；另一組測試把同樣的攻擊重複 25 次，平均成功率從 57% 升到 80%<Cite k="caisi-hijack" />。這是舊模型，數字不能拿來評價今天的產品，但方法值得學：
+
+- 廠商給的低成功率，要問是**第幾次嘗試**、攻擊者有沒有針對它改招。
+- 驗收時測「後果」，不只測「有沒有被騙」：就算 Agent 上當了，資料出得去嗎？
+- 每次換模型、加工具或改權限，都要重測。
+
+**美國的官方標準還在路上。** 截至 2026 年 12 月 24 日：
+
+- NIST 把既有資安控制套用到 AI 系統的文件，12 月 11 日只公布總論與預測型系統的草案；**Agent 專用的部分計畫 2027 年才公布**<Cite k="nist-cosis" />。
+- Agent 身分與授權，2 月公布的是徵求意見的概念文件<Cite k="nist-identity" />。
+- AI 風險管理框架 1.0 版可以自願採用，2.0 版仍是草案<Cite k="nist-rmf" />。
+- 事故應變可以先用一般性的 SP 800-61 第 3 版<Cite k="nist-ir" />。
+
+所以看到「符合 NIST AI Agent 標準」的宣傳，要請對方指出是哪一份文件。另外，美國聯邦機關依 2026 年 9 月 29 日的行政命令，改用「Super Intelligence（SI）」取代「AI」<Cite k="nist-cosis" />，讀新文件時看到 SI，多半就是指 AI。
+
+</DeepDive>
+
+## 與產業鏈的連結
+
+- **雲端業者把 Agent 身分做進平台** → <SegmentChip id="cloud-neocloud" />：<CompanyChip id="microsoft" />、<CompanyChip id="amazon" /> 與 <CompanyChip id="alphabet" /> 都把 Agent 納入<Term id="iam">身分與存取管理</Term><Cite k="entra-agent" /><Cite k="agentcore-id" /><Cite k="google-agent-id" />。好處是和既有權限整合；同時用好幾家雲端的公司，要先問清楚能不能管到別家平台上的 Agent，否則可能得分開管好幾套。
+- **身分安全出現大型併購** → <SegmentChip id="apps-agents" />：<CompanyChip id="palo-alto-networks" /> 在 2026 年 2 月完成收購 <CompanyChip id="cyberark" />，說明要同時保護人、機器與 Agent 的身分<Cite k="panw-cyberark" />；<CompanyChip id="okta" /> 也推出 Agent 專用方案<Cite k="okta-ai" />。
+- **企業軟體商搶當「控制室」**：<CompanyChip id="servicenow" /> 推出集中盤點與治理 AI Agent 的產品，主打能管不同廠商的 Agent<Cite k="snow-ct" />。這類說法來自廠商，採購前應實測能否找到你自己埋進去的測試 Agent。
+- **台灣的資安業者也有對應服務**：<CompanyChip id="cycraft" /> 有語言模型防火牆與 AI 紅隊評測<Cite k="cycraft-home" />，<CompanyChip id="cht-security" /> 有管理員工使用 AI 與敏感資料的產品<Cite k="cht-home" />，<CompanyChip id="acer-cyber-security" /> 在 2026 年 12 月推出 AI 模型與應用的紅隊評估<Cite k="acsi-red" />。沒有專責資安人員的公司可以委外監看與演練，但責任仍在自己身上。
+- **標準與法規還在變動**：延伸閱讀<TrendLink id="agentic-ai-standards">Agent 生態與標準化</TrendLink>、<TrendLink id="taiwan-ai-policy">台灣 AI 政策</TrendLink>，以及<LearnLink id="ai-safety-and-regulation">AI 安全、治理與法規</LearnLink>。外層軟體怎麼強制權限，見<LearnLink id="agent-harness">Harness：讓模型能做事的外層軟體</LearnLink>；其他防護主題收錄在[「資安」專題](../../security/)。

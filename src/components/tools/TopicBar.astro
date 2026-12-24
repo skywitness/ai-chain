@@ -1,0 +1,113 @@
+---
+/**
+ * Links to the sections of a long topic page, sticky under the site header (/tools/, /tools/<id>/, and /security/ through
+ * SecurityNav). Plain anchors without JavaScript; the script marks the section being read and keeps its link in view.
+ */
+interface Props {
+  items: ReadonlyArray<{ href: string; label: string }>;
+  /** Tint behind the current section's link (CSS colour) */
+  accent?: string | undefined;
+}
+const { items, accent = 'var(--hue-apps-agents)' } = Astro.props;
+---
+
+<nav class="tl-bar" aria-label="本頁段落" style={`--bar-hue: ${accent}`} data-pagefind-ignore>
+  <div class="container tl-bar__in" data-topic-bar>
+    {items.map((t) => <a href={t.href}>{t.label}</a>)}
+  </div>
+</nav>
+
+<script>
+  const bar = document.querySelector<HTMLElement>('[data-topic-bar]');
+  if (bar) {
+    const stops = [...bar.querySelectorAll<HTMLAnchorElement>('a')].flatMap((link) => {
+      const target = document.getElementById(link.hash.slice(1));
+      return target ? [{ link, target }] : [];
+    });
+    let current: HTMLAnchorElement | undefined;
+    let queued = false;
+    const update = () => {
+      queued = false;
+      const line = window.innerHeight / 3;
+      const next = stops.filter((s) => s.target.getBoundingClientRect().top < line).at(-1)?.link;
+      if (next === current) return;
+      current?.removeAttribute('aria-current');
+      current = next;
+      if (!next) return;
+      next.setAttribute('aria-current', 'true');
+      bar.scrollTo({ left: Math.max(0, next.offsetLeft - (bar.clientWidth - next.offsetWidth) / 2) });
+    };
+    const queue = () => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(update);
+    };
+    window.addEventListener('scroll', queue, { passive: true });
+    window.addEventListener('resize', queue, { passive: true });
+    update();
+  }
+</script>
+
+<style>
+  @layer components {
+    /* the bar stands directly under the title band */
+    :global(.site-main > .page-hero:has(+ .tl-bar)) {
+      margin-block-end: 0;
+    }
+    /* 資料來源 is a shared component: its heading and items must clear the bar when a link jumps to them */
+    :global(.site-main:has(> .tl-bar) .sources__title),
+    :global(.site-main:has(> .tl-bar) .sources__list > li) {
+      scroll-margin-block-start: 3.75rem;
+    }
+    .tl-bar {
+      position: sticky;
+      inset-block-start: var(--header-h);
+      z-index: calc(var(--z-header) - 1);
+      block-size: 3.25rem;
+      background: var(--c-bg);
+      border-block-end: 1px solid var(--c-border);
+    }
+    .tl-bar__in {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: var(--space-1);
+      block-size: 100%;
+      overflow-x: auto;
+      scrollbar-width: none;
+      overscroll-behavior-x: contain;
+    }
+    .tl-bar__in::-webkit-scrollbar {
+      display: none;
+    }
+    .tl-bar a {
+      display: inline-flex;
+      flex: none;
+      align-items: center;
+      min-block-size: 2.25rem;
+      padding: 0 0.85em;
+      border-radius: var(--radius-pill);
+      color: var(--c-fg-muted);
+      font-size: var(--fs-s);
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .tl-bar a:first-child {
+      margin-inline-start: -0.85em;
+    }
+    .tl-bar a:hover {
+      background: var(--c-hover);
+      color: var(--c-fg);
+    }
+    .tl-bar a[aria-current] {
+      background: color-mix(in srgb, var(--bar-hue) 20%, var(--c-bg));
+      color: var(--c-fg);
+      font-weight: var(--fw-semibold);
+    }
+    @media (pointer: coarse) {
+      .tl-bar a {
+        min-block-size: 2.75rem;
+      }
+    }
+  }
+</style>
