@@ -167,6 +167,8 @@ node scripts/plan/make-update-args.mjs --type refresh --collection companies --a
 
 什麼時候更新：每季財報與法說會（台積電、聯發科約 1、4、7、10 月；輝達約 2、5、8、11 月；特斯拉、SpaceX 約 1、4、7、10 月；Anthropic 上市後依公司公布季報的時間；群聯約 3、5、8、11 月；美光約 3、6、9、12 月）；台股每月 10 日前後公布月營收；特斯拉每季初公布交車與儲能部署；TrendForce 每季季末公布合約價的估計與下一季預測。
 
+TrendForce 新聞稿的**附表是圖片**，內文不一定寫出全部季度：更新合約價時要開啟圖檔核對（2026-12 就漏看過 NAND 2027Q2 的季減 0–5%）。群聯與美光的情境對預測區間取哪一端，寫在 `scripts/models/phison.ts` 的 `RANGE_RULE`、`ASSUMED_QOQ` 與 `scripts/models/micron.ts` 的 `SCENARIOS`、`EDGE_2027`；兩個檔案的 NAND 路徑要一致。
+
 更新步驟（每家公司都一樣）：
 
 1. 把該公司的檔案複製到暫存區（例如 `research/staging/data/forecast/`；群聯、美光連同 `market-prices.yaml` 複製到 `research/staging/memory/forecast/`），在暫存區修改輸入檔：新增季度（`quarters` 要連續、不跳季）、月營收、驅動因子的新資料點（估計標 `status: estimate`、預測 `forecast`、公司財測 `guidance`，區間寫在 `low`／`high`）、事件與 `sources`；每個數字都要有 `src` 與存取日期（`docs/CONTENT-GUIDE.md` §1–2）。更新 `asOf` 與 `lastVerified`。

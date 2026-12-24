@@ -14,7 +14,7 @@ import { companyInputs, marketPrices, type CompanyInputs, type MarketPrices, typ
 import { addQ, metrics, ols, predict, qIndex, qRange, round, sum, type Pair, type Series } from './lib';
 import { calendarIndex, daStep, fiscalChange, fiscalChangeW, fiscalLevel, fiscalToCalendar, hbmFactor, pathValue, priceSeries, quarterTable, splice, type MQ } from './micron-lib';
 
-const GENERATED_ON = '2026-12-23';
+const GENERATED_ON = '2026-12-25';
 const TRAIN_FROM = 'FY2016Q4'; // 第一個能由合約價換算出會計季度季變化的季度
 const TRAIN_TO = 'FY2024Q4';
 const TEST_FROM = 'FY2025Q1';
@@ -57,30 +57,30 @@ interface Scenario {
 // 每位元成本：資料的歷史趨勢是下降，但美光表示新產品與綠地新廠會使混合 DRAM 每位元成本由目前水準上升（rm-fy2026q3）。
 // 基準取兩者之間的持平；保守依美光說法上升（幅度為本模型假設）；樂觀沿用歷史趨勢。
 //
-// 合約價路徑（2026-12-23 檢查；market-prices.yaml 沒有改動）：
-// - 一般型 DRAM：2026Q4 為 TrendForce 9 月預測、11 月與 12 月重申的 10–15%；2027Q1 為 TrendForce 2026-11-27 新聞稿附表的
-//   3–8%（tf-20261127-13327；上一版只讀到內文、沒有讀到附表，用的是本模型假設的 0／6／12）。2027Q2 起沒有數字；基準情境是漲幅
-//   逐步收斂、下半年可能持平，悲觀情境 2027Q4 轉跌。基準（5.5、4、2）與樂觀（8、6、4）都是逐季收斂的漲幅；樂觀情境原本的
-//   12、8、5 高於附表上緣，跟著下調。保守情境 2027Q2 起轉跌，比 TrendForce 的悲觀情境早兩季，保留作為壓力測試。
+// 合約價路徑（2026-12-25 更新）。TrendForce 有季度數字的部分：一般型 DRAM 2026Q4 季增 10–15%、2027Q1 季增 3–8%（tf-20261127-13327
+//   附表）；NAND 2026Q4 季增 8–13%、2027Q1 與 2027Q2 各季減 0–5%（tf-20261119-13314 附表）。12 月 21–23 日的報告比 11 月保守：
+//   DRAM 只剩小漲、NAND 除企業級 SSD 外全面下跌、NAND 全年均價大致持平（tf-rp-261218kl、tf-rp-261223fw），公開摘要沒有百分比。
+//   所以 2027 年起基準取區間下緣、樂觀取上緣、保守取下緣再低 5 個百分點，和群聯模型（scripts/models/phison.ts 的 RANGE_RULE）相同；
+//   2026Q4 仍是下緣／中值／上緣。
+// - 一般型 DRAM 2027Q2–Q3 是本模型假設：基準（2、0）逐季收斂到持平，對應 TrendForce 基準情境「下半年可能持平」；樂觀（6、4）沿用；
+//   保守（−5、−10）比 TrendForce 的悲觀情境（2027Q4 轉跌）早，保留作為壓力測試。
 // - 含 HBM 的部分：2027Q1 加上 HBM 年度合約調價（0／10／20 個百分點），沿用上一版假設；美光表示 2027 年 HBM 價格與數量已敲定。
-// - NAND：2026Q4 與 2027Q1 用 TrendForce 2026-11-19 的預測區間（下緣／中值／上緣）：8–13%、季減 0–5%（tf-20261119-13314）。
-//   2027Q2–Q3 是本模型假設，跌幅逐季擴大，數字與群聯模型（scripts/models/phison.ts 的 ASSUMED_QOQ）相同；
-//   樂觀情境 2027Q2 持平，對應美光「2027、2028 年 NAND 供需仍與 2026 年一樣吃緊」的看法（rm-fy2027q1）。
+// - NAND 2027Q3 是本模型假設，數字與群聯模型的 ASSUMED_QOQ 相同。
 // 位元：DRAM 每季 +5%（年增約 22%，美光預期 2027 年與產業的 low-20s% 相當）；NAND 由 +5% 降為 +4%（年增約 17%），因為美光
 //   預期自己的 NAND 位元成長 2027 年低於產業的 low-to-mid-20s%，且 FY2027Q1 因供給受限而季減（rm-fy2027q1）。
 const SCENARIOS: Scenario[] = [
   {
     id: 'bear', name: '保守',
-    dram: { '2026Q4': 10, '2027Q1': 3, '2027Q2': -5, '2027Q3': -10 },
+    dram: { '2026Q4': 10, '2027Q1': -2, '2027Q2': -5, '2027Q3': -10 },
     hbmAdd: { '2026Q4': 5, '2027Q1': 0 },
-    nand: { '2026Q4': 8, '2027Q1': -5, '2027Q2': -10, '2027Q3': -15 },
+    nand: { '2026Q4': 8, '2027Q1': -10, '2027Q2': -10, '2027Q3': -20 },
     bits: { dram: 5, nand: 4 }, costAnnual: 6, ratio: [3, 4, 4],
   },
   {
     id: 'base', name: '基準',
-    dram: { '2026Q4': 12.5, '2027Q1': 5.5, '2027Q2': 4, '2027Q3': 2 },
+    dram: { '2026Q4': 12.5, '2027Q1': 3, '2027Q2': 2, '2027Q3': 0 },
     hbmAdd: { '2026Q4': 5, '2027Q1': 10 },
-    nand: { '2026Q4': 10.5, '2027Q1': -2.5, '2027Q2': -5, '2027Q3': -10 },
+    nand: { '2026Q4': 10.5, '2027Q1': -5, '2027Q2': -5, '2027Q3': -15 },
     bits: { dram: 5, nand: 4 }, costAnnual: 0, ratio: [3, 3, 3],
   },
   {
@@ -94,10 +94,13 @@ const SCENARIOS: Scenario[] = [
 
 /** 每個情境的一般型 DRAM 2027 年第二、三季路徑和 TrendForce 2026-11-27 展望（tf-20261127-13327）的關係，寫在情境假設裡。 */
 const DRAM_NOTE: Record<Scenario['id'], string> = {
-  bear: '本情境 2027 年第二季起轉跌，比 TrendForce 的悲觀情境早兩季，是本站的壓力測試',
-  base: '本情境的漲幅逐季收斂到 2027 年第三季的 +2%，接近持平，與 TrendForce 的基準情境方向一致',
+  bear: '本情境 2027 年第一季就轉跌，比 TrendForce 的悲觀情境早三季，是本站的壓力測試',
+  base: '本情境的漲幅逐季收斂，2027 年第三季持平，與 TrendForce 的基準情境方向一致',
   bull: '本情境的漲幅同樣逐季收斂，但高於 TrendForce 的基準情境',
 };
+
+/** 2027 年起各情境取 TrendForce 區間的哪一端（原因見上方「合約價路徑」）。 */
+const EDGE_2027: Record<Scenario['id'], string> = { bear: '下緣再低 5 個百分點', base: '下緣', bull: '上緣' };
 
 /** 上一版（2026-12-11 發布）對 FY2027Q1 基準情境的推算內容，取自當時 micron-model.json 的說明文字，用來拆解誤差。 */
 const PUBLISHED = { madeOn: '2026-12-11', period: 'FY2027Q1', bits: -2.5, dramAsp: 12.3, nandAsp: 14.5, cashCostRise: 26.7, phi: 0.4, opexNg: 2060 };
@@ -363,7 +366,7 @@ const signed = (v: number, d = 1, unit = '%') => `${v >= 0 ? '+' : '−'}${Math.
 const pp = (v: number, d = 1) => `${v >= 0 ? '+' : '−'}${Math.abs(round(v, d))} 個百分點`;
 const usd = (v: number, d = 2) => `${v >= 0 ? '+' : '−'}${Math.abs(round(v, d))} 美元`;
 const annualRate = (gq: number) => (Math.exp(4 * gq) - 1) * 100;
-const pathText = (path: Record<string, number>) => Object.entries(path).map(([k, v]) => `${k.slice(0, 4)} 年第 ${k.slice(5)} 季 ${signed(v, 1)}`).join('、');
+const pathText = (path: Record<string, number>) => Object.entries(path).map(([k, v]) => `${k.slice(0, 4)} 年第 ${k.slice(5)} 季${v === 0 ? '持平' : ` ${signed(v, 1)}`}`).join('、');
 
 /** 情境結果與美光第二季財測區間、FY2027 其餘各季展望（毛利率相近、供需吃緊）的對照。 */
 function outlookText(rows: FcRow[]): string {
@@ -646,8 +649,8 @@ export function buildModel(inputs: CompanyInputs, prices: MarketPrices): ModelOu
       return pts;
     };
     const dPath = Object.fromEntries(Object.entries(baseSc.dram).map(([k, v]) => [k, v + (baseSc.hbmAdd[k] ?? 0)]));
-    derived.push({ id: 'dram-contract-index', name: 'TrendForce DRAM 合約價指數（含 HBM，換算成美光會計季度）', unit: '指數（FY2016Q4 = 100）', points: conIdx(ctx.idx.blend, calendarIndex(ctx.qoq.blend, dPath)), note: '2024 年第二季（日曆）以前為整體 DRAM、之後為含 HBM 的混合合約價；會計季度水準 =（1 個月重疊的日曆季度 + 2 × 2 個月重疊的日曆季度）÷ 3。2026 年第四季為 TrendForce 預測，2027 年起為基準情境假設（第一季的一般型 DRAM 取 TrendForce 預測中值）。' });
-    derived.push({ id: 'nand-contract-index', name: 'TrendForce NAND 合約價指數（換算成美光會計季度）', unit: '指數（FY2016Q4 = 100）', points: conIdx(ctx.idx.nand, calendarIndex(ctx.qoq.nand, baseSc.nand)), note: '換算方式同 DRAM；2018 年第一季以前部分季度為 TrendForce 代表性品項的代理值。2026 年第四季與 2027 年第一季為 TrendForce 預測區間中值，之後為基準情境假設。' });
+    derived.push({ id: 'dram-contract-index', name: 'TrendForce DRAM 合約價指數（含 HBM，換算成美光會計季度）', unit: '指數（FY2016Q4 = 100）', points: conIdx(ctx.idx.blend, calendarIndex(ctx.qoq.blend, dPath)), note: '2024 年第二季（日曆）以前為整體 DRAM、之後為含 HBM 的混合合約價；會計季度水準 =（1 個月重疊的日曆季度 + 2 × 2 個月重疊的日曆季度）÷ 3。2026 年第四季為 TrendForce 預測，2027 年起為基準情境假設（第一季的一般型 DRAM 取 TrendForce 預測區間下緣）。' });
+    derived.push({ id: 'nand-contract-index', name: 'TrendForce NAND 合約價指數（換算成美光會計季度）', unit: '指數（FY2016Q4 = 100）', points: conIdx(ctx.idx.nand, calendarIndex(ctx.qoq.nand, baseSc.nand)), note: '換算方式同 DRAM；2018 年第一季以前部分季度為 TrendForce 代表性品項的代理值。2026 年第四季為 TrendForce 預測區間中值，2027 年第一、二季取區間下緣，之後為基準情境假設。' });
     derived.push({
       id: 'depreciation-share', name: '折舊攤銷占銷貨成本比重', unit: '%',
       points: [
@@ -707,13 +710,14 @@ export function buildModel(inputs: CompanyInputs, prices: MarketPrices): ModelOu
     const blend = Object.fromEntries(Object.entries(sc.dram).map(([k, v]) => [k, v + (sc.hbmAdd[k] ?? 0)]));
     const edge = sc.id === 'base' ? '中值' : sc.id === 'bear' ? '下緣' : '上緣';
     const assumptions: ModelOutput['scenarios'][number]['assumptions'] = [
-      { name: '一般型 DRAM 合約價季變化', value: `${pathText(sc.dram)}（2026 年第四季為 TrendForce 9 月預測、12 月 1 日重申的區間 10–15% 的${edge}（tf-20261201-13333）；2027 年第一季為 TrendForce 11 月 27 日新聞稿附表預測區間 3–8% 的${edge}（tf-20261127-13327）；第二、三季為本模型假設，TrendForce 只有方向性看法：基準情境下漲幅在 2027 年逐步收斂、下半年可能持平，2028 年第一季起下跌，悲觀情境則在 2027 年第四季轉跌；${DRAM_NOTE[sc.id]}）`, src: 'tf-20260930-13258' },
+      { name: '一般型 DRAM 合約價季變化', value: `${pathText(sc.dram)}（2026 年第四季為 TrendForce 9 月預測、12 月 1 日重申的區間 10–15% 的${edge}（tf-20261201-13333）；2027 年第一季為 TrendForce 11 月 27 日新聞稿附表預測區間 3–8% 的${EDGE_2027[sc.id]}（tf-20261127-13327）${sc.id === 'base' ? '，因為 12 月 23 日的報告摘要說漲幅明顯縮小、PC 與伺服器 DRAM 只小漲（tf-rp-261223fw）' : ''}；第二、三季為本模型假設，TrendForce 只有方向性看法：基準情境下漲幅在 2027 年逐步收斂、下半年可能持平，2028 年第一季起下跌，悲觀情境則在 2027 年第四季轉跌；${DRAM_NOTE[sc.id]}）`, src: 'tf-20260930-13258' },
       { name: '含 HBM 的 DRAM 合約價季變化（模型實際使用）', value: `${pathText(blend)}（2026 年第四季為 TrendForce 9 月預測、12 月 1 日重申的區間 15–20% 的${edge}（tf-20261201-13333）；2027 年第一季在一般型之上加 ${sc.hbmAdd['2027Q1'] ?? 0} 個百分點，代表 HBM 年度合約重新議價，幅度為本模型假設${sc.id === 'base' ? `，也是基準情境 ${NEXT} 營收高於財測的主因` : ''}）`, src: 'tf-20260930-13258' },
       { name: 'HBM 2027 年價格（TrendForce）', value: 'TrendForce 2026 年 9 月預估 2027 年 HBM 平均售價年增 121%', src: 'tf-20260929-13255' },
       { name: 'HBM 2027 年合約（美光）', value: '美光表示 2027 年 HBM 的價格與數量已全部敲定、產能售罄，並預估 2027 年整體 HBM 市場約為前一年的 3 倍、接近 2,000 億美元', src: 'rm-fy2027q1' },
-      { name: 'TrendForce 2027 年 DRAM 展望', value: '2026 年 11 月提出兩種情境：基準情境下一般型 DRAM 合約價漲幅在 2027 年逐步收斂、下半年可能持平，2028 年第一季起各品項下跌；悲觀情境下伺服器廠縮減採購、供應鏈去化庫存，2027 年第四季就轉跌、2028 年跌幅擴大。12 月 1 日另指出近半採購量受長約的價格上限約束，PC 與手機廠也接近成本承受上限（tf-20261201-13333）；12 月 23 日的報告摘要仍預期 2027 年第一季續漲、但漲幅明顯縮小（tf-rp-261223fw）', src: 'tf-20261127-13327' },
-      { name: 'TrendForce 2027 年 NAND 展望', value: '2026 年 11 月預估 2027 年第一季 NAND 合約價季減 0–5%，第二季起所有品項進入下跌循環、跌幅可能隨年度擴大；2027 年位元供給仍預估年增 25–30%，成長明顯高於需求，中國雲端業者削減的 2027 年企業級 SSD 訂單多於北美雲端業者增加的需求；12 月 23 日的報告摘要預期 2027 年第一季除企業級 SSD 持平外全面下跌（tf-rp-261223fw）', src: 'tf-20261119-13314' },
-      { name: 'NAND 合約價季變化', value: `${pathText(sc.nand)}（2026 年第四季與 2027 年第一季為 TrendForce 2026 年 11 月 19 日預測區間的${edge}：第四季季增 8–13%（9 月時預測 15–20%，因全球消費性電子出貨持續下修、中國企業級 SSD 訂單減少而調降），2027 年第一季季減 0–5%；2027 年第二、三季為本模型假設：TrendForce 只說第二季起所有品項進入下跌循環、跌幅可能隨年度擴大，沒有數字，本模型讓跌幅逐季擴大，數字與群聯模型相同${sc.id === 'bull' ? '；樂觀情境第二季仍持平，對應美光「2027、2028 年 NAND 供需仍吃緊」的看法（rm-fy2027q1）' : ''}）`, src: 'tf-20261119-13314' },
+      { name: '美光 2027 年 HBM 市占（TrendForce）', value: '12 月 24 日預估美光的 HBM 營收市占由 2026 年 21% 升至 2027 年 23%，報價位於市場區間的高端（只作背景，沒有代入模型）', src: 'tf-20261224-13372' },
+      { name: 'TrendForce 2027 年 DRAM 展望', value: '2026 年 11 月提出兩種情境：基準情境下一般型 DRAM 合約價漲幅在 2027 年逐步收斂、下半年可能持平，2028 年第一季起各品項下跌；悲觀情境下伺服器廠縮減採購、供應鏈去化庫存，2027 年第四季就轉跌、2028 年跌幅擴大。12 月 1 日另指出近半採購量受長約的價格上限約束，PC 與手機廠也接近成本承受上限（tf-20261201-13333）；12 月 23 日的報告摘要仍預期 2027 年第一季續漲、但漲幅明顯縮小（tf-rp-261223fw）；12 月 21 日的展望認為供不應求會在 2027 年緩解，全年平均售價仍成長（tf-rp-261218kl）', src: 'tf-20261127-13327' },
+      { name: 'TrendForce 2027 年 NAND 展望', value: '2026 年 11 月預估 2027 年第一、二季 NAND 合約價各季減 0–5%，第二季起所有品項進入下跌循環、跌幅可能隨年度擴大；2027 年位元供給仍預估年增 25–30%，成長明顯高於需求，中國雲端業者削減的 2027 年企業級 SSD 訂單多於北美雲端業者增加的需求；12 月 23 日的報告摘要預期 2027 年第一季除企業級 SSD 持平外全面下跌（tf-rp-261223fw），12 月 21 日的展望預期全年平均售價大致持平（tf-rp-261218kl）', src: 'tf-20261119-13314' },
+      { name: 'NAND 合約價季變化', value: `${pathText(sc.nand)}（TrendForce 2026 年 11 月 19 日的預測：2026 年第四季季增 8–13%（9 月時為 15–20%，因全球消費性電子出貨持續下修、中國企業級 SSD 訂單減少而調降），取${edge}；2027 年第一、二季各季減 0–5%，取${EDGE_2027[sc.id]}${sc.id === 'base' ? '，因為 12 月的報告更保守' : ''}；第三季為本模型假設，數字與群聯模型相同${sc.id === 'bull' ? '；樂觀情境上半年持平，對應美光「2027、2028 年 NAND 供需仍吃緊」的看法（rm-fy2027q1）' : ''}）`, src: 'tf-20261119-13314' },
       { name: '位元出貨', value: `DRAM 每季成長 ${sc.bits.dram}%、NAND 每季成長 ${sc.bits.nand}%（約當年增 ${num((Math.pow(1 + sc.bits.dram / 100, 4) - 1) * 100, 0)}% 與 ${num((Math.pow(1 + sc.bits.nand / 100, 4) - 1) * 100, 0)}%，三個情境相同）；美光預估 2027 年產業 DRAM 位元成長 low-20s%、自己與產業相當，產業 NAND 成長 low-to-mid-20s%、自己低於產業，所以 NAND 由上一版的每季 5% 降為 ${sc.bits.nand}%`, src: 'rm-fy2027q1' },
       { name: '財測隱含的成本墊高', value: `${NEXT} 起每位元現金成本一次墊高 ${round((kCost - 1) * 100, 1)}% 並延續：由美光財測隱含的銷貨成本（680 億 ×（1 − 87%）≈ ${yi1(guideCogs)}）反推，反映獎金、原物料與新廠啟動等模型趨勢看不到的成本`, src: 'rm-fy2027q1' },
       {
@@ -807,7 +811,7 @@ export function buildModel(inputs: CompanyInputs, prices: MarketPrices): ModelOu
     'TrendForce 合約價是產業平均，美光的產品組合（HBM、資料中心 SSD）與長約（策略客戶協議多有價格上下限）使售價變動與合約價不同；價格傳導係數以 2016–2026 年資料估計，未來長約比重提高後可能改變。',
     `HBM 位元比重與晶圓交換比是依美光公開說法設定的假設（2025 年產業 HBM 位元約 6%、交換比約 3 倍），美光未揭露自身數字；HBM4／HBM4E 的交換比更高，可能使每位元成本上升得比模型快。${ablScore < score('unit-cost-hbm') ? '回測中晶圓當量調整沒有提高準確度（見選定模型說明的消融檢驗），這部分主要依美光說法，而不是資料驗證的結果。' : ''}`,
     `基準情境的 ${NEXT} 營收 ${yi(q1.rev)}比美光財測中值高 ${pct((q1.rev / GUIDE.revenue - 1) * 100, 1)}${q1.rev > GUIDE.revenueHigh ? '，也高於區間上緣' : ''}，主因是假設 HBM 年度合約調價使 2027 年第一季含 HBM 的合約價多漲 ${baseSc.hbmAdd['2027Q1']} 個百分點（不加這一項約 ${yi(noHbm[0]!.rev)}${noHbm[0]!.rev > GUIDE.revenueHigh ? '，仍高於上緣' : ''}）。美光說 2027 年 HBM 價格已敲定，財測應已納入，因此這個假設可能偏高；另一方面，回測 ${test.length} 季${guideBeats === test.length ? '的實際營收全都' : `中有 ${guideBeats} 季實際營收`}高於財測中值，最近一季高 ${pct((r1.revenue / g.revenue! - 1) * 100, 1)}。`,
-    `2027 年的合約價大多是本模型假設：TrendForce 的數字預測只到含 HBM 的 DRAM 2026 年第四季，以及一般型 DRAM（季增 3–8%）與 NAND（季減 0–5%）2027 年第一季，之後只有方向性看法（一般型 DRAM 漲幅在 2027 年收斂、下半年可能持平，悲觀情境 2027 年第四季轉跌；NAND 2027 年第二季起所有品項下跌；HBM 平均售價 2027 年年增 121%）。TrendForce 的季度預測本身也會修正，例如 2026 年第四季 NAND 合約價由 9 月預測的季增 15–20% 下修為 11 月的 8–13%（tf-20261119-13314）。保守與樂觀情境的差距（FY2027 營收 ${yiRange(bear.rev, bull.rev)}）主要來自這些假設。`,
+    `2027 年的合約價大多是本模型假設：TrendForce 的數字預測只到含 HBM 的 DRAM 2026 年第四季，一般型 DRAM 2027 年第一季（季增 3–8%），以及 NAND 2027 年第一、二季（各季減 0–5%），之後只有方向性看法（一般型 DRAM 漲幅在 2027 年收斂、下半年可能持平，悲觀情境 2027 年第四季轉跌；NAND 2027 年第二季起所有品項下跌；HBM 平均售價 2027 年年增 121%）。TrendForce 的季度預測本身也會修正，例如 2026 年第四季 NAND 合約價由 9 月預測的季增 15–20% 下修為 11 月的 8–13%（tf-20261119-13314）；12 月的報告又比 11 月保守，但公開摘要沒有百分比，所以基準情境 2027 年起取區間下緣，正式的季度預測公布後需要更新。保守與樂觀情境的差距（FY2027 營收 ${yiRange(bear.rev, bull.rev)}）主要來自這些假設。`,
     `折舊由資本支出以統計關係推算；FY2027 資本支出以廠房營建為主，廠房要完工啟用後才開始提列折舊，模型可能高估 FY2027 折舊。獎金、存貨跌價、14 週季度等一次性因素不在成本趨勢內；獎金、原物料等成本是由 ${NEXT} 財測反推後套用並假設延續，實際變化不同時毛利率會跟著偏離。`,
     `營業費用、業外收支、稅率與股數依 ${NEXT} 財測與美光說法設定，並假設其餘各季不變；美光 12 月 9 日至 17 日已買回 2,500 萬股，剩餘庫藏股額度 520.4 億美元（f-fy2027q1），利息收入與稀釋股數都可能改變，EPS 會跟著變動。${TEST_TO} 起美光的非 GAAP 數字改為排除股權投資損益，較早各季沿用當季公布的原始數字；GAAP 淨利的預測也不含這類損益。`,
     '情境區間只反映價格、成本趨勢與 HBM 交換比的假設，位元、營業費用與稅率三個情境相同；FY2027Q1 的實際值就高於上一版的樂觀情境，因此不要把保守到樂觀的範圍當成機率區間。',
@@ -817,7 +821,7 @@ export function buildModel(inputs: CompanyInputs, prices: MarketPrices): ModelOu
     'sec-companyfacts', 'pr-fy2027q1', 'rm-fy2027q1', 'f-fy2027q1', 'call-fy2027q1', 'pr-fy2026q4', 'rm-fy2026q4', 'rm-fy2026q3', 'rm-fy2026q2', 'rm-fy2026q1', 'rm-fy2025q4', 'rm-fy2025q2', 'rm-fy2024q4', 'rm-fy2024q2',
     'pr-fy2024q4', 'pr-fy2025q1', 'pr-fy2025q2', 'pr-fy2025q3', 'pr-fy2025q4', 'pr-fy2026q1', 'pr-fy2026q2', 'pr-fy2026q3',
     'tf-20260930-13258', 'tf-20260929-13255', 'tf-20260730-13158', 'tf-20260721-13148', 'tf-20260825-13198',
-    'tf-20261119-13314', 'tf-20261127-13327', 'tf-20261201-13333', 'tf-rp-261223fw', 'site-model-20261211',
+    'tf-20261119-13314', 'tf-20261127-13327', 'tf-20261201-13333', 'tf-rp-261223fw', 'tf-rp-261218kl', 'tf-20261224-13372', 'site-model-20261211',
   ];
 
   return {

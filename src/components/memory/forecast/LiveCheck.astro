@@ -100,6 +100,8 @@ const offset = liveOffset(b, rows);
 const priceQoq = period ? pricePoints(b.prices, 'nand-contract-qoq').points.find((p) => p.period === period) : undefined;
 
 // ── how the later base forecasts moved from the earlier release to this one ──
+/** 2026-12-25 改過價格假設的兩個對照（群聯 2026Q3、美光 FY2027Q1）；下一季財報成為新起點後就不再顯示。 */
+const priceCut = ['phison 2026Q3', 'micron FY2027Q1'].includes(`${b.model.company} ${period}`);
 const revised = madeOn
   ? inputs.pastForecasts
       .filter((p) => p.madeOn === madeOn && p.scenario === 'base' && p.period !== period)
@@ -209,7 +211,7 @@ const q4Rule = m.scenarios.find((s) => s.id === 'base')?.assumptions.find((a) =>
           <>
             <h3 class="fc-h3">之後各期的預測改了多少</h3>
             <p class="fc-p">
-              本版以 {periodLabel(period, 'long')}的財報為新的起點重新推算{q4Rule ? `，${periodLabel(q4Rule.name.slice(3), 'long')}營收改由已公布的月營收換算` : ''}。下表是 {madeOn} 版與本版的基準情境，兩版都是模型推估{pastSrc && <FcCite k={pastSrc} />}{mixedYear ? `；本版的 ${periodLabel(mixedYear, 'long')}已改用第一季的實際值，加上其餘三季的推估` : ''}。
+              本版以 {periodLabel(period, 'long')}的財報為新的起點重新推算{q4Rule ? `，${periodLabel(q4Rule.name.slice(3), 'long')}營收改由已公布的月營收換算` : ''}{priceCut ? '；2026-12-25 再依 TrendForce 12 月的看法調低 2027 年的合約價假設' : ''}。下表是 {madeOn} 版與本版的基準情境，兩版都是模型推估{pastSrc && <FcCite k={pastSrc} />}{mixedYear ? `；本版的 ${periodLabel(mixedYear, 'long')}已改用第一季的實際值，加上其餘三季的推估` : ''}。
             </p>
             <div class="mem-tablewrap mem-tablewrap--cards fc-revtable" tabindex="0" role="region" aria-label="預測修正表">
               <table class="mem-table">

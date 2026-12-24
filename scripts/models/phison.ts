@@ -51,17 +51,26 @@ const OPEX_FORM: OpexForm = 'levels';
  */
 const OPEX_PARAMS: 'train' | 'all' = 'train';
 /**
- * NAND contract-price qoq (%) assumed for horizon quarters without a TrendForce range in market-prices.yaml (this model's
- * assumption, not TrendForce numbers). Quarters that have a range use its low / mid / high instead.
- * 2026-12-11: TrendForce now gives 2027Q1 (−0–5%, tf-20261119-13314) and says every product category turns down from
- * 2027Q2 with the declines likely widening through the year, without numbers. The declines therefore widen by 5 points a
- * quarter in every scenario (bear unchanged from the 2026-11 version; base and bull were flat / rising in 2027Q2 before).
+ * How the scenarios read TrendForce's ranges in market-prices.yaml. Up to RANGE_RULE.from: bear / base / bull = low / mid /
+ * high. From that quarter on the published ranges (2026-11-19 table) are older than TrendForce's December reports, which cut
+ * the 2027 bit demand again and expect a flat full-year NAND ASP (tf-rp-261218kl, tf-rp-261223fw; no quarterly numbers in
+ * the public abstracts). So base = low edge, bull = high edge, and bear = low edge minus 5 points, the size of TrendForce's
+ * miss at the last downturn (2022Q3: start-of-quarter −8 to −13%, realised −13 to −18%).
+ */
+const RANGE_RULE = { from: '2027Q1', bearExtra: -5 };
+/**
+ * NAND contract-price qoq (%) assumed for horizon quarters without a TrendForce range (this model's assumption, not
+ * TrendForce numbers). 2026-12-25: the 11-19 release has a table with 2027Q2 (−0–5%), which the earlier version missed, so
+ * only 2027Q3–Q4 are assumed. TrendForce expects the declines to widen through the year; the base values are set so that the
+ * 2027 average of the index is about flat on 2026 (see `yearAvg`), the December view. bull keeps the earlier values.
  */
 const ASSUMED_QOQ: Record<'bear' | 'base' | 'bull', Record<string, number>> = {
-  bear: { '2027Q2': -10, '2027Q3': -15, '2027Q4': -20 },
-  base: { '2027Q2': -5, '2027Q3': -10, '2027Q4': -15 },
-  bull: { '2027Q2': 0, '2027Q3': -5, '2027Q4': -10 },
+  bear: { '2027Q3': -20, '2027Q4': -25 },
+  base: { '2027Q3': -15, '2027Q4': -20 },
+  bull: { '2027Q3': -5, '2027Q4': -10 },
 };
+/** The previous version's base path from RANGE_RULE.from on (range mid, then −5 / −10 / −15), kept as a sensitivity. */
+const PREV_BASE = { madeOn: '2026-12-11', dp: { '2027Q1': -2.5, '2027Q2': -5, '2027Q3': -10, '2027Q4': -15 } as Record<string, number> };
 /**
  * Dated context shown with the scenario assumptions (update with each data refresh). Source keys written inside the
  * text become citations on the page, so they must exist in phison-inputs.yaml or market-prices.yaml.
@@ -72,13 +81,14 @@ const ASSUMED_QOQ: Record<'bear' | 'base' | 'bull', Record<string, number>> = {
 const CONTEXT: { price: Record<string, string>; revenue: Record<string, string>; assumed: string; days: string } = {
   price: {
     '2026Q4': '2026-11-19 由 9 月 30 日預測的季增 15–20% 下修，原因是消費性電子出貨持續下修、中國雲端業者減少企業級 SSD 訂單，通路去化庫存也使現貨價近期修正逾 20%（tf-20261119-13314）；分項：用戶端 SSD 漲幅低於 5%（tf-20261111-13303）、企業級 SSD 季增 15–20%（tf-rp-261030mh），模組廠向原廠買的 NAND 晶圓合約價 10 月持平、11 月各產品線首度全面下跌（tf-rp-261030yb、tf-rp-261130zi）',
-    '2027Q1': '2027 年位元供給預估年增 25–30%，明顯高於需求；中國雲端業者削減的 2027 年企業級 SSD 訂單多於北美雲端業者的增量，消費性產品也因記憶體成本調降容量規格（tf-20261119-13314）',
+    '2027Q1': '2027 年位元供給預估年增 25–30%，明顯高於需求；中國雲端業者削減的 2027 年企業級 SSD 訂單多於北美雲端業者的增量，消費性產品也因記憶體成本調降容量規格（tf-20261119-13314）；12 月 23 日的 1Q27 價格報告摘要沒有百分比，只說除企業級 SSD 持平外全面下跌、晶圓跌幅最大（tf-rp-261223fw）',
+    '2027Q2': '數字見 11 月 19 日新聞稿的附表；TrendForce 之後因美國出口管制新規再下修 2027 年位元需求（tf-rp-261218kl）',
   },
   revenue: {
     '2026Q4': 'NAND 漲價加重 PC、手機客戶的成本壓力，部分客戶減少拉貨；AI 相關業務占營收比重由第三季 57% 升至 10 月 65%（bnext-20261106）',
   },
-  assumed: 'TrendForce 只說 2027Q2 起所有品項進入下跌循環、跌幅可能隨年度擴大（tf-20261119-13314），本模型因此讓三種情境的跌幅每季擴大 5 個百分點；樂觀情境的 2027Q2 仍持平，對應群聯執行長 2026 年 8 月認為 NAND 供需到 2027、2028 年仍難平衡的看法（uanalyze-20260813）',
-  days: '執行長表示存貨有一半以上與企業級應用有關、背後已有客戶訂單，需要提前備料（bnext-20261106），天數可能不會很快回落（見敏感度）',
+  assumed: 'TrendForce 預期跌幅可能隨年度擴大（tf-20261119-13314），12 月再下修需求，並預期 2027 年全年平均售價大致持平（tf-rp-261218kl），基準情境的下半年跌幅依此設定；樂觀情境較接近群聯執行長 12 月仍預期 2027 年 NAND 供應吃緊的看法（udn-20261208）',
+  days: '執行長表示存貨有一半以上與企業級應用有關、背後已有客戶訂單，需要提前備料（bnext-20261106），天數可能不會很快回落；另一方面，他 12 月 8 日說庫存金額自 6 月以來大致持平（udn-20261208），第四季的存貨可能低於模型（兩種情況見敏感度）',
 };
 /**
  * Treasury shares bought back after the latest report: cumulative shares (million) by trade date, from the completion
@@ -725,8 +735,16 @@ export function buildModel(inputs: CompanyInputs, prices: MarketPrices): Out {
   const assumedQs = horizon.slice(tfQs.length);
   type ScenId = 'bear' | 'base' | 'bull';
   for (const id of ['bear', 'base', 'bull'] as const) for (const t of assumedQs) if (ASSUMED_QOQ[id][t] === undefined) throw new Error(`ASSUMED_QOQ.${id}.${t} missing (no TrendForce range for ${t})`);
-  const dpOf = (id: ScenId) => horizon.map((t) => { const p = ranged(t); return p ? (id === 'bear' ? p.low : id === 'bull' ? p.high : p.value) : ASSUMED_QOQ[id][t]!; });
-  const edge = (id: ScenId) => (id === 'base' ? '中值' : id === 'bear' ? '下緣' : '上緣');
+  const lowered = (t: string) => qIndex(t) >= qIndex(RANGE_RULE.from);
+  const dpOf = (id: ScenId) =>
+    horizon.map((t) => {
+      const p = ranged(t);
+      if (!p) return ASSUMED_QOQ[id][t]!;
+      if (id === 'bull') return p.high;
+      if (id === 'base') return lowered(t) ? p.low : p.value;
+      return lowered(t) ? p.low + RANGE_RULE.bearExtra : p.low;
+    });
+  const edge = (id: ScenId, t: string) => (id === 'bull' ? '上緣' : id === 'base' ? (lowered(t) ? '下緣' : '中值') : lowered(t) ? `下緣再低 ${-RANGE_RULE.bearExtra} 個百分點` : '下緣');
 
   // revenue of NEXT: reported (three months), a nowcast from the months already reported, or the price × volume rule
   const monthly = new Map(inputs.monthly.map((m) => [m.period, m.revenue]));
@@ -748,8 +766,8 @@ export function buildModel(inputs: CompanyInputs, prices: MarketPrices): Out {
   const equityShare = last4.reduce((a, q) => a + (q.extra?.['採用權益法之關聯企業損益份額'] ?? NaN), 0) / last4.reduce((a, q) => a + q.nonOperating!, 0);
   const revClause = (id: ScenId) => (nKnown > 0 && nKnown < 3 ? `${NEXT} 營收取歷史換算比例的${PCT[id].label}、` : '');
   const scen = [
-    { id: 'bear' as const, name: '保守', dp: dpOf('bear'), vol: 0, nonop: nonopBase / 2, story: `${revClause('bear')}合約價取 TrendForce 區間的下緣，${assumedQs[0] ?? ''} 起跌幅逐季擴大；出貨量不成長（消費性需求疲弱、中國雲端業者削減企業級 SSD 訂單、${YEAR2} 年新產能開出）` },
-    { id: 'base' as const, name: '基準', dp: dpOf('base'), vol: gAll, nonop: nonopBase, story: `${revClause('base')}合約價取 TrendForce 區間的中值，${assumedQs[0] ?? ''} 起依 TrendForce「所有品項進入下跌循環、跌幅可能隨年度擴大」的方向逐季下跌` },
+    { id: 'bear' as const, name: '保守', dp: dpOf('bear'), vol: 0, nonop: nonopBase / 2, story: `${revClause('bear')}合約價 ${NEXT} 取 TrendForce 區間的下緣，${RANGE_RULE.from} 起比下緣再低 ${-RANGE_RULE.bearExtra} 個百分點（TrendForce 在上一次反轉的 2022Q3 季初預測季減 8–13%，後來下修為 13–18%，tf-20220926-11395），下半年跌幅再擴大；出貨量不成長（消費性需求疲弱、中國雲端業者削減企業級 SSD 訂單、${YEAR2} 年新產能開出）` },
+    { id: 'base' as const, name: '基準', dp: dpOf('base'), vol: gAll, nonop: nonopBase, story: `${revClause('base')}合約價 ${NEXT} 取 TrendForce 區間的中值，${RANGE_RULE.from} 起改取下緣（TrendForce 12 月的報告比 11 月更保守），下半年跌幅擴大，使全年平均與 TrendForce「2027 年大致持平」的看法接近` },
     { id: 'bull' as const, name: '樂觀', dp: dpOf('bull'), vol: gAll, nonop: row(LAST).nonop, story: `${revClause('bull')}合約價取 TrendForce 區間的上緣；北美雲端與 AI 需求續強，價格在 ${YEAR2} 上半年持平、下半年才開始下跌` },
   ];
   /** EPS share count: the latest basic weighted shares less the treasury shares bought since (weighted by days held) */
@@ -800,6 +818,12 @@ export function buildModel(inputs: CompanyInputs, prices: MarketPrices): Out {
       : `隱含其餘兩個月平均每月約 ${fmt(v, 0)} 百萬元（${momText(mLabel(lastM), (v / lastV - 1) * 100)}）`;
   };
 
+  /** average contract-price index of YEAR2 against the year before (%), for the check against TrendForce's full-year view */
+  const yearAvg = (rs: ReturnType<typeof runScenario>) => {
+    const at = new Map(rs.map((r) => [r.period, r.P]));
+    const mean = (y: string) => [1, 2, 3, 4].reduce((a, k) => a + (at.get(`${y}Q${k}`) ?? P.get(`${y}Q${k}`)!), 0) / 4;
+    return (mean(YEAR2) / mean(String(Number(YEAR2) - 1)) - 1) * 100;
+  };
   const scenarios: Out['scenarios'] = scen.map((s) => {
     const rs = runs.get(s.id)!;
     const rN = rs[0]!.pnl.revenue;
@@ -818,14 +842,16 @@ export function buildModel(inputs: CompanyInputs, prices: MarketPrices): Out {
         { name: '情境說明', value: s.story },
         ...tfQs.map((t, i) => {
           const p = ranged(t)!;
-          return { name: `NAND 合約價季變化 ${t}`, value: `${qoqText(s.dp[i]!)}（TrendForce ${prices.sources[p.src]?.published ?? ''} ${p.status === 'forecast' ? '預測' : '估計'}區間${rangeText(p.low, p.high)} 的${edge(s.id)}${CONTEXT.price[t] ? `；${CONTEXT.price[t]}` : ''}）`, src: p.src };
+          return { name: `NAND 合約價季變化 ${t}`, value: `${qoqText(s.dp[i]!)}（TrendForce ${prices.sources[p.src]?.published ?? ''} ${p.status === 'forecast' ? '預測' : '估計'}區間${rangeText(p.low, p.high)} 的${edge(s.id, t)}${CONTEXT.price[t] ? `；${CONTEXT.price[t]}` : ''}）`, src: p.src };
         }),
         ...(assumedQs.length
           ? [{ name: `NAND 合約價季變化 ${span(assumedQs)}`, value: `依序${s.dp.slice(tfQs.length).map(qoqText).join('、')}（本模型的假設，不是 TrendForce 的數字：截至 ${prices.asOf} TrendForce 的整體合約價數字預測只到 ${tfQs.at(-1)}${CONTEXT.assumed ? `；${CONTEXT.assumed}` : ''}）`, src: ranged(tfQs.at(-1)!)!.src }]
           : []),
-        { name: 'TrendForce 的 2027 年展望', value: 'NAND 供需在 2027 年反轉為供過於求：位元供給年增 25–30%、明顯高於需求，合約價自 2027Q1 起下跌、跌幅可能隨年度擴大（2026 年 7 月時的看法是供給吃緊到 2027 下半年才緩解，tf-20260721-13148）', src: 'tf-20261119-13314' },
+        { name: 'TrendForce 的 2027 年展望', value: 'NAND 供需在 2027 年反轉為供過於求：位元供給年增 25–30%、明顯高於需求，合約價自 2027Q1 起下跌、跌幅可能隨年度擴大（2026 年 7 月時的看法是供給吃緊到 2027 下半年才緩解，tf-20260721-13148）；12 月因美國出口管制新規使中國雲端業者減少採購，再下修 2027 年位元需求（tf-rp-261218kl），報告目錄寫 2027 年供給充足率升至 5%（tf-rp-261223jx）', src: 'tf-20261119-13314' },
+        { name: `${YEAR2} 年平均合約價的檢查`, value: `本情境 ${YEAR2} 年四季平均的合約價指數比 ${LAST.slice(0, 4)} 年平均${qoqText(round(yearAvg(rs), 0)).replace('季', '')}；TrendForce 12 月 21 日預期 ${YEAR2} 年 NAND 全年平均售價大致持平（平均售價含產品組合與長約，和合約價指數的口徑不同，只能粗略對照）`, src: 'tf-rp-261218kl' },
         { name: '群聯執行長的看法（2026-08）', value: 'NAND 供應相當吃緊，2027、2028 年也難以平衡（偏向樂觀情境的價格路徑）；同時表示低成本庫存的效益會隨價格上漲逐步淡化（三種情境的毛利率都由高點回落）', src: 'uanalyze-20260813' },
         { name: '群聯執行長的看法（2026-11）', value: '低價庫存終究會用完，要提高的是毛利金額而不是毛利率，接下來幾季毛利率能維持在 50% 以上就算很好；已掌握 2027 年目標 NAND 需求量的七成以上（只作背景，模型不以這些說法為目標，也不用來校準）', src: 'bnext-20261106' },
+        { name: '群聯執行長的看法（2026-12）', value: 'NAND 現貨價走弱、原廠報價仍相對堅挺，會趁價格鬆動為 2027 年第二季以後的企業級需求備料；若原廠年底降價，既有庫存可能面臨短期評價壓力，新採購成本也可望下降', src: 'ctee-20261209' },
         { name: `營收 ${NEXT}`, value: revText, src: 'mops-monthly' },
         { name: '之後各季營收', value: `上季營收 × 合約價指數變化 × (1 + 實質出貨量季成長 ${fmt(s.vol * 100, 1)}%)${s.id === 'bear' ? '（出貨量不成長）' : `（${ALL.from}–${ALL.to} 平均）`}` },
         { name: '庫存天數', value: `起點 ${LAST} 約 ${fmt(startDays, 0)} 天（${PREV} 為 ${fmt(invDays(PREV), 0)} 天）由財報的存貨與營業成本計算；之後維持到 ${NEXT}、再線性降到 2023–2025 年平均約 ${fmt(normalDays, 0)} 天（${HORIZON_END}）是本模型的假設，三種情境相同${CONTEXT.days ? `；${CONTEXT.days}` : ''}`, src: 'fr-2026' },
@@ -881,9 +907,14 @@ export function buildModel(inputs: CompanyInputs, prices: MarketPrices): Out {
     const a = annualOf(rs, YEAR2)!;
     return { driver: label, change, effect: `${YEAR2} 年 EPS ${fmt(a.eps, 1)} 元（基準 ${fmt(base2027.eps, 1)} 元，${pct(((a.eps - base2027.eps) / base2027.eps) * 100, 0)}）；毛利率 ${fmt(a.gm, 1)}%（基準 ${fmt(base2027.gm, 1)}%）` };
   };
+  /** inventory days if the balance at the end of NEXT equals the latest report's, then the same straight line down */
+  const flatDays = (row(LAST).inv / (base[0]!.pnl.revenue * (1 - base[0]!.pnl.gm / 100))) * 91;
+  const flatPath = (t: string) => flatDays + ((normalDays - flatDays) * Math.max(0, qIndex(t) - qIndex(NEXT))) / (qIndex(HORIZON_END) - qIndex(NEXT));
   const sensitivities: Out['sensitivities'] = [
     sens(`${YEAR2} 年 NAND 合約價水準`, `整年高 10%（${YEAR2}Q1 起每季都比基準高 10%）`, runScenario('base', baseS.dp, baseS.vol, baseS.nonop, { level2: 1.1 })),
     sens(`${YEAR2} 年 NAND 合約價水準`, '整年低 10%', runScenario('base', baseS.dp, baseS.vol, baseS.nonop, { level2: 0.9 })),
+    sens('NAND 合約價路徑', `改用 ${PREV_BASE.madeOn} 版的基準路徑（${horizon.filter(lowered).map((t) => `${t} ${qoqText(PREV_BASE.dp[t]!)}`).join('、')}）`, runScenario('base', horizon.map((t, i) => PREV_BASE.dp[t] ?? baseS.dp[i]!), baseS.vol, baseS.nonop)),
+    sens('存貨金額', `${NEXT} 底維持 ${LAST} 的約 ${fmt(row(LAST).inv / 100, 0)} 億元（約 ${fmt(flatDays, 0)} 天；執行長 12 月說大致持平，udn-20261208），之後同樣線性回到約 ${fmt(normalDays, 0)} 天`, runScenario('base', baseS.dp, baseS.vol, baseS.nonop, { days: flatPath })),
     sens('庫存天數', `維持 ${LAST} 的約 ${fmt(startDays, 0)} 天、不回落`, runScenario('base', baseS.dp, baseS.vol, baseS.nonop, { days: () => startDays })),
     sens('NAND 占成本比重 φ', `${fmt(phiAll, 2)} → ${fmt(phiAll + 0.1, 2)}`, runScenario('base', baseS.dp, baseS.vol, baseS.nonop, { phi: phiAll + 0.1 })),
     sens('NAND 占成本比重 φ', `${fmt(phiAll, 2)} → ${fmt(phiAll - 0.1, 2)}`, runScenario('base', baseS.dp, baseS.vol, baseS.nonop, { phi: phiAll - 0.1 })),
@@ -902,7 +933,7 @@ export function buildModel(inputs: CompanyInputs, prices: MarketPrices): Out {
     {
       id: 'selling-price-index', name: '售價指數（NAND 合約價指數）', unit: `指數（${L.PRICE_BASE}=100）`,
       points: [...histPeriods.map((p) => ({ period: p, value: round(P.get(p)!, 2), status: 'estimate' as const })), ...base.map((r) => ({ period: r.period, value: round(r.P, 2), status: L.priceSeries(prices, 'nand-contract-qoq').points.find((p) => p.period === r.period)?.status === 'estimate' ? ('estimate' as const) : ('forecast' as const) }))],
-      note: `TrendForce NAND Flash 整體合約價季變化串成的指數；模型假設群聯售價與當季合約價同步。${LAST} 以前為 TrendForce 的季末估計或事後值（區間中值），${span(tfQs)} 為其預測區間的中值${assumedQs.length ? `，${span(assumedQs)} 為基準情境的假設` : ''}。`,
+      note: `TrendForce NAND Flash 整體合約價季變化串成的指數；模型假設群聯售價與當季合約價同步。${LAST} 以前為 TrendForce 的季末估計或事後值（區間中值），${span(tfQs)} 依其預測區間（${NEXT} 取中值、${RANGE_RULE.from} 起取下緣）${assumedQs.length ? `，${span(assumedQs)} 為基準情境的假設` : ''}。`,
     },
     {
       id: 'purchase-cost-index', name: `購入成本指數（${selMethod === 'wa' ? '移動加權平均' : '先進先出'}）`, unit: `指數（${L.PRICE_BASE}=100）`,
@@ -1142,14 +1173,14 @@ export function buildModel(inputs: CompanyInputs, prices: MarketPrices): Out {
     `庫存模擬把所有生產成本當成同一種「NAND 當量」，沒有區分晶圓、控制晶片與在製品；存貨跌價規則只看帳面成本是否高於合約價，實際提列還涉及呆滯品與在製品評價。${yearSpan}價格大漲時群聯仍提列跌價損失（${yearRows.map((r) => `${r.period} 約占營收 ${fmt((r.wd / r.revenue) * 100, 1)}%`).join('、')}），模型在合約價高於帳面成本時把跌價損失算成 0，基準與樂觀情境的毛利率可能因此偏高約 ${rangeOf(yearRows.map((r) => (r.wd / r.revenue) * 100), 1)} 個百分點；加上固定基本提列率的規則在測試期誤差較大，沒有採用（見主模型說明）。`,
     `營業費用中的員工酬勞、業外的權益法投資收益與匯兌損益很難由價格推得，EPS 的誤差明顯大於毛利率${lc ? `；${lc.t} 的營業費用比 ${lc.f.madeOn} 版的費用規則（代入實際毛利）低約 ${fmt(lc.opexAtActualGp - row(lc.t).opex, 0)} 百萬元，研發費用與上季相近，費用不一定隨毛利同步增加` : ''}。${OPEX_PARAMS === 'train'
       ? `費用規則以${FORM_LABEL[OPEX_FORM]}估計，若用全部季度重估，會由金額最大的最近幾季主導：加入 ${LAST} 後，毛利不變時的季成長 d 由 ${dOf(PREV, OPEX_FORM)}% 變為 ${dOf(LAST, OPEX_FORM)}%，基準情境 ${HORIZON_END} 的營業費用會降到 ${LAST} 的約 ${fmt(opexEndRatio(refitRun) * 100, 0)}%（${fmt(refitRun.at(-1)!.pnl.opex, 0)} 百萬元${lc?.rdT !== undefined && lc.t === LAST && refitRun.at(-1)!.pnl.opex < lc.rdT ? `，比 ${LAST} 單季研發費用 ${fmt(lc.rdT, 0)} 百萬元還低` : ''}）；原測試期逐季重估的誤差也比固定參數大，所以本版起沿用 ${opexWindow} 的參數，${HORIZON_END} 的營業費用約為 ${LAST} 的 ${fmt(opexEndRatio(base) * 100, 0)}%。費用對毛利增減的反應是對稱的，毛利每減少 1 元、費用約減少 ${fmt(cpAll.opexBeta, 2)} 元；若研發等費用像 ${LAST} 一樣不太隨毛利變動，毛利下滑時的獲利會低於模型。用全部季度重估時 ${YEAR2} 年 EPS 約 ${fmt(annualOf(refitRun, YEAR2)!.eps, 0)} 元，改用每季權重相同的${FORM_LABEL[OTHER_FORM]}重估時約 ${fmt(annualOf(otherRun, YEAR2)!.eps, 0)} 元（基準 ${fmt(base2027.eps, 0)} 元，見敏感度）。`
-      : `費用規則以${FORM_LABEL[OPEX_FORM]}估計，重估時由金額最大的最近幾季主導：加入 ${LAST} 後，毛利不變時的季成長 d 由 ${dOf(PREV, OPEX_FORM)}% 變為 ${dOf(LAST, OPEX_FORM)}%，基準情境 ${HORIZON_END} 的營業費用只有 ${LAST} 的約 ${fmt(opexEndRatio(base) * 100, 0)}%；改用${FORM_LABEL[OTHER_FORM]}估計時約為 ${fmt(opexEndRatio(otherRun) * 100, 0)}%，${YEAR2} 年 EPS 約 ${fmt(annualOf(otherRun, YEAR2)!.eps, 0)} 元（基準 ${fmt(base2027.eps, 0)} 元，見敏感度）。`}${assumedQs.length ? `${span(assumedQs)} 的逐季價格沒有公開的數字預測（TrendForce 只說 ${assumedQs[0]} 起所有品項進入下跌循環、跌幅可能隨年度擴大），三種情境的這幾季都是模型假設。` : ''}`,
+      : `費用規則以${FORM_LABEL[OPEX_FORM]}估計，重估時由金額最大的最近幾季主導：加入 ${LAST} 後，毛利不變時的季成長 d 由 ${dOf(PREV, OPEX_FORM)}% 變為 ${dOf(LAST, OPEX_FORM)}%，基準情境 ${HORIZON_END} 的營業費用只有 ${LAST} 的約 ${fmt(opexEndRatio(base) * 100, 0)}%；改用${FORM_LABEL[OTHER_FORM]}估計時約為 ${fmt(opexEndRatio(otherRun) * 100, 0)}%，${YEAR2} 年 EPS 約 ${fmt(annualOf(otherRun, YEAR2)!.eps, 0)} 元（基準 ${fmt(base2027.eps, 0)} 元，見敏感度）。`}${assumedQs.length ? `${span(assumedQs)} 的逐季價格沒有公開的數字預測（TrendForce 只說跌幅可能隨年度擴大、全年平均售價大致持平），三種情境的這幾季都是模型假設；${RANGE_RULE.from} 起的 TrendForce 區間公布於 11 月 19 日，12 月的報告更保守但公開摘要沒有百分比，所以基準情境取區間下緣，正式的季度預測公布後需要更新。` : ''}`,
     `回測只有 ${testPeriods.length} 季，同時用來選模（誤差數字因此略為偏樂觀），而且 2026 年上半年的漲價幅度遠超過訓練期；從 ${TRAIN.to} 連續預測六季時，主模型的毛利率誤差（${g1(sm.grossMarginDynamic!.mae)} 個百分點）${worseOrBetter(sm.grossMarginDynamic!.mae, nm.grossMarginDynamic!.mae)}天真做法（${g1(nm.grossMarginDynamic!.mae)}），預測的季度離起點愈遠，誤差可能愈大。${TEST.to} 之後公布的季度不拿來挑選或調整模型結構，只用來重估參數與做樣本外對照。輸入資料沒有群聯的數字財測，因此只和天真模型比較。本頁是說明價格如何影響財報的教學模型，不構成投資建議。`,
   ];
 
   const sourceKeys = [...new Set([
     'mops-monthly', 'fr-2016', 'fr-2017', 'fr-2018', 'fr-2019', 'fr-2020', 'fr-2021', 'fr-2022', 'fr-2023', 'fr-2024', 'fr-2025', 'fr-2026',
     'ar-2017', 'ar-2019', 'ar-2021', 'ar-2023', 'ar-2024', 'ar-2025', 'ir-4q24', 'uanalyze-20260813',
-    ...tfQs.map((t) => ranged(t)!.src), 'tf-20261119-13314', 'tf-20260721-13148',
+    ...tfQs.map((t) => ranged(t)!.src), 'tf-20261119-13314', 'tf-20260721-13148', 'tf-rp-261218kl', 'tf-rp-261223fw', 'tf-rp-261223jx', 'udn-20261208', 'ctee-20261209', 'tf-20220926-11395',
     // scenario context, the live check and the published forecasts it compares
     'tf-20261111-13303', 'tf-rp-261030mh', 'tf-rp-261030yb', 'tf-rp-261130zi', 'bnext-20261106', 'ir-2q26', 'ir-3q26',
     ...(buyback ? [buyback.src] : []), ...(cbEvent ? [cbEvent.src] : []), ...new Set(pf.map((f) => f.src)),
