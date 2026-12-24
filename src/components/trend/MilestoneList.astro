@@ -1,9 +1,8 @@
 ---
 /**
- * Vertical milestone timeline for one trend, with a 「資料基準日」 divider between past and future.
+ * Vertical milestone timeline for one trend, with a 「現在」 divider between past and future.
  *   <MilestoneList milestones={view.milestones} color="var(--chart-1)" />
  */
-import { DATA_DATE } from '../../lib/seo';
 import { MILESTONE_STATUS_META, isPast, milestoneDateLabel, milestoneKey, type Milestone } from './trend-meta';
 
 interface Props {
@@ -12,10 +11,10 @@ interface Props {
   class?: string | undefined;
 }
 const { milestones, color, class: className } = Astro.props;
-const sorted = [...milestones].sort((a, b) => milestoneKey(a.date).localeCompare(milestoneKey(b.date)));
-const firstFuture = sorted.findIndex((m) => !isPast(m.date));
-const showToday = firstFuture > 0 || (firstFuture === -1 && sorted.length > 0);
-const todayAt = firstFuture === -1 ? sorted.length : firstFuture;
+const sorted = [...milestones].sort((a, b) => milestoneKey(a.date).localeCompare(milestoneKey(b.date)) || Number(b.status === 'done') - Number(a.status === 'done'));
+// The divider comes after everything that has happened, also after events added since the last full check of the site.
+const todayAt = sorted.reduce((at, m, i) => (m.status === 'done' || isPast(m.date) ? i + 1 : at), 0);
+const showToday = todayAt > 0;
 ---
 
 <ol class:list={['ml', className]} style={color ? `--k: ${color}` : undefined} role="list">
@@ -24,7 +23,7 @@ const todayAt = firstFuture === -1 ? sorted.length : firstFuture;
       <>
         {showToday && i === todayAt && (
           <li class="ml__today" aria-hidden="true">
-            <span>現在（資料基準日 {DATA_DATE}）</span>
+            <span>現在</span>
           </li>
         )}
         <li class:list={['ml__item', `ml__item--${m.status}`, { 'ml__item--past': isPast(m.date) }]}>
@@ -41,7 +40,7 @@ const todayAt = firstFuture === -1 ? sorted.length : firstFuture;
   {
     showToday && todayAt === sorted.length && (
       <li class="ml__today" aria-hidden="true">
-        <span>現在（資料基準日 {DATA_DATE}）</span>
+        <span>現在</span>
       </li>
     )
   }

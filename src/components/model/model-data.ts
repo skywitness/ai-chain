@@ -275,6 +275,8 @@ export function pickBenchmark(v: ModelVersion | undefined, benchmarkId: string):
     (a, b) => (REPORTER_RANK[a.reportedBy] ?? 9) - (REPORTER_RANK[b.reportedBy] ?? 9) || b.date.localeCompare(a.date),
   )[0];
 }
+/** AA rates video models on two boards (with and without sound); their scores must not be compared. */
+export const isSilentBoard = (b: Pick<ModelBenchmark, 'setting'> | undefined): boolean => /Silent|無聲/.test(b?.setting ?? '');
 /** Display a score with the benchmark's unit: 「96.1%」 · 「1,477」 · 「52.7」 */
 export function formatScore(score: number, info: Pick<BenchmarkInfo, 'scale'> | undefined): string {
   const scale = info?.scale ?? '';

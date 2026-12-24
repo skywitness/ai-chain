@@ -12,15 +12,20 @@ type PagefindModal = HTMLElement & { open?: () => void; close?: () => void; dial
  * Pagefind segments Chinese twice, differently: the index with jieba (a Simplified-Chinese
  * dictionary, so most Traditional names end up as single characters, e.g. 台／積／電) and the
  * query in the browser with Intl.Segmenter (ICU, e.g. 艾／司／摩爾). Pagefind needs every query
- * word to start an indexed word, so a mismatch returns nothing. Two small corrections:
+ * word to start an indexed word, so a mismatch returns nothing. Three small corrections:
  *  1. termSimilarity 4 (default 1): prefer whole-token matches, so 「台積電」 ranks the 台積電 page
  *     above pages that merely contain 台灣…、…電力.
  *  2. A Chinese query that finds nothing is retried with its trailing ICU words dropped
  *     (「三星電子」 → 「三星」), then with its characters split (「艾司摩爾」 → 「艾 司 摩 爾」).
  * Measured on the 401 company names written in Han characters (top 3 / zero results):
- * 332 / 31 before → 369 / 0 after. Both go through the Component UI instance; anything unexpected
+ * 332 / 31 before → 369 / 0 after.
+ *  3. Split names also rank badly (「資安」 is searched as 資 + 安), so among the first HEAD results the
+ *     pages whose title starts with the query move up. Measured 2026-12-25 without the retries, on 382
+ *     company names: 278 → 323 list their own page first, 「資安」 goes from 10th to 1st.
+ * All go through the Component UI instance; anything unexpected
  * leaves Pagefind untouched. */
-type PagefindResult = { results: unknown[] } | null;
+type PagefindHit = { data?: () => Promise<{ meta?: { title?: string } }> };
+type PagefindResult = { results: PagefindHit[] } | null;
 type PagefindSearch = (term: string | null, options?: unknown) => Promise<PagefindResult>;
 type PagefindApi = { search?: PagefindSearch };
 type PagefindComponents = { configureInstance?: (name: string, options: Record<string, unknown>) => object | undefined };
@@ -29,6 +34,7 @@ const RANKING = { termSimilarity: 4 };
 const HAN = /\p{Script=Han}/u;
 const HAN_PAIR = /(\p{Script=Han})(?=\p{Script=Han})/gu;
 const MAX_RETRIES = 4;
+const HEAD = 12;
 
 /** Fallback queries for a Chinese query without results, most specific first. */
 function fallbackTerms(term: string): string[] {
@@ -46,6 +52,21 @@ function fallbackTerms(term: string): string[] {
   return [...new Set(out)].filter((t) => t && t !== term);
 }
 
+/** Move the results whose title starts with the query to the top; the order is otherwise kept. */
+async function titleFirst(term: string, found: PagefindResult): Promise<PagefindResult> {
+  const query = term.trim().toLowerCase();
+  if (!found || !query || found.results.length < 2) return found;
+  try {
+    // Pagefind keeps loaded entries, and the window shows these first ones anyway.
+    const head = found.results.slice(0, HEAD);
+    const starts = await Promise.all(head.map(async (r) => (await r.data?.())?.meta?.title?.trim().toLowerCase().startsWith(query) ?? false));
+    if (!starts.includes(true)) return found;
+    return { ...found, results: [...head.filter((_, i) => starts[i]), ...head.filter((_, i) => !starts[i]), ...found.results.slice(HEAD)] };
+  } catch {
+    return found;
+  }
+}
+
 function withHanFallback(api: unknown): unknown {
   const pf = api as PagefindApi | null;
   const search = pf?.search;
@@ -53,10 +74,12 @@ function withHanFallback(api: unknown): unknown {
   const run: PagefindSearch = (term, options) => search.call(pf, term, options);
   pf.search = async (term, options) => {
     const first = await run(term, options);
-    if (!term || !first || first.results.length > 0 || !HAN.test(term)) return first;
+    if (!term || !first) return first;
+    if (first.results.length > 0) return titleFirst(term, first);
+    if (!HAN.test(term)) return first;
     for (const alt of fallbackTerms(term)) {
       const r = await run(alt, options);
-      if (r && r.results.length > 0) return r;
+      if (r && r.results.length > 0) return titleFirst(term, r);
     }
     return first;
   };

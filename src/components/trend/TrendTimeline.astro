@@ -6,13 +6,15 @@
  * Each lane shows its first `perLane` items; the rest sit in a 「還有 N 則」 disclosure.
  *   <TrendTimeline trends={views} />
  */
+import { DATA_DATE } from '../../lib/seo';
 import Icon from '../ui/Icon.astro';
 import TimelineItem from './TimelineItem.astro';
-import { DATA_DATE } from '../../lib/seo';
 import {
   CATEGORY_META,
   MILESTONE_STATUS_META,
+  NOW_DATE,
   TREND_CATEGORIES,
+  latestOf,
   milestoneKey,
   milestoneYear,
   type Milestone,
@@ -36,7 +38,8 @@ const items: Item[] = trends
   .filter((x) => Number.isFinite(milestoneYear(x.m.date)))
   .sort((a, b) => a.key.localeCompare(b.key) || a.t.order - b.t.order);
 
-const thisYear = Number(DATA_DATE.slice(0, 4));
+const thisYear = Number(NOW_DATE.slice(0, 4));
+const checked = latestOf(DATA_DATE, ...trends.map((t) => t.lastVerified));
 const statusCount = (s: string) => items.filter((x) => x.m.status === s).length;
 const catCount = (c: string) => items.filter((x) => x.t.category === c).length;
 // Only categories that have milestones get a lane; the others are named in a 「整理中」 note, so the
@@ -72,7 +75,7 @@ const byYear = years.map((y) => ({
               <span class="tl__legend-n">{statusCount(s)}</span>
             </span>
           ))}
-          <span class="tl__legend-item tl__legend-today">資料基準日 {DATA_DATE}</span>
+          <span class="tl__legend-item tl__legend-today">資料截至 {checked}</span>
         </div>
         {pendingCats.length > 0 && (
           <p class="tl__pending">

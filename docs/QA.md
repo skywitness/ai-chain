@@ -49,7 +49,7 @@
 | `QA_SKIP_SCENES` | （未設定） | `1`：路由測試不等待 `<ai-scene>` 載入完成 |
 | `QA_IGNORE_CONSOLE` | （未設定） | 正規表示式；符合的 `console.error` 不算錯誤（請只用於已知的第三方雜訊） |
 | `PW_WEBSERVER` | （未設定） | `dev` 或 `preview`：讓 Playwright 自行啟動伺服器（已有伺服器時直接沿用） |
-| `PW_WORKERS` | `50%`（CI 為 2） | Playwright worker 數 |
+| `PW_WORKERS` | `2` | Playwright worker 數 |
 | `PW_CHANNEL` | `chromium` | `chromium` = 完整 Chromium 的新 headless 模式；設為空字串改用 headless shell |
 | `CI` | （未設定） | 禁止 `test.only`、失敗重試 1 次、輸出 JSON 報告 |
 
@@ -222,6 +222,25 @@ npx tsx scripts/capture-posters.ts \
 ---
 
 ## 5. 完整驗證流程
+
+### 5.0 日常更新：精簡驗證（預設用這個）
+
+網站主要是使用者自己看，測試從簡、少占電腦資源（2026-12-25 使用者要求）。
+
+| 改了什麼 | 要跑的檢查 |
+|---|---|
+| 只改內容（MDX、YAML） | `validate-data.ts`、`check-zh.ts` 與該專題的檢查 → `npm run build` → `check-links.ts`、`check-budgets.ts` |
+| 改了版面、元件或程式 | 以上全部，加 `npx astro check` 與下面的精簡瀏覽器測試 |
+| 全站改版，或使用者要求 | 下面的完整流程 |
+
+```bash
+# 每種版型一頁，加上和 origin/main 不同的內容頁；要多測的頁面寫在 ROUTES
+ROUTES_FROM=quick ROUTES="/models/google-gemini/" npx playwright test tests/e2e/routes.spec.ts tests/e2e/search.spec.ts
+npx playwright test tests/e2e/plates.spec.ts -g "model-galaxy"   # 只在改了圖解時，指定那一張
+```
+
+### 5.0.1 完整流程
+
 
 整合階段（Phase 5）與最終驗證（Phase 6）依下列順序執行。前一步失敗就先修正，不要往下跑。
 

@@ -6,6 +6,7 @@ import type { CollectionEntry } from 'astro:content';
 import { getTrendsIndex, safeCollection, TREND_CATEGORY_LABELS, type TrendIndexEntry } from '../../lib/collections';
 import { trendHref } from '../../lib/paths';
 import { DATA_DATE } from '../../lib/seo';
+import { latestUpdateDate } from '../../lib/updates';
 
 export type TrendCategory = TrendIndexEntry['category'];
 export type Horizon = 'near' | 'mid' | 'long';
@@ -203,9 +204,14 @@ export function horizonAxis(views: readonly TrendView[]): [number, number] {
   return [lo, Math.min(hi, 2040)];
 }
 
-/** The data date as a decimal year (2026-10-06 → 2026.76). */
+/** The latest of some ISO dates; missing ones are skipped. */
+export const latestOf = (...dates: Array<string | undefined>): string => dates.filter((d): d is string => !!d).sort().at(-1)!;
+
+/** 「現在」 on the axes: the last site update, since single trends are refreshed after the last full check (DATA_DATE). */
+export const NOW_DATE = latestOf(DATA_DATE, latestUpdateDate());
+/** NOW_DATE as a decimal year (2026-10-06 → 2026.76). */
 export const TODAY = (() => {
-  const [y, m, d] = DATA_DATE.split('-').map(Number) as [number, number, number];
+  const [y, m, d] = NOW_DATE.split('-').map(Number) as [number, number, number];
   return y + (m - 1) / 12 + (d - 1) / 365;
 })();
 

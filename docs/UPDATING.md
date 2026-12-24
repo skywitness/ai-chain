@@ -34,7 +34,7 @@
 2. **更新基準日**：修改 `src/lib/seo.ts` 的 `DATA_DATE`，以及 `docs/CONTENT-GUIDE.md`、`docs/STYLE-zh-TW.md` 開頭提到基準日的地方。
 3. **產生參數**：用 `node scripts/plan/make-update-args.mjs …` 產生 `research/plan/update-args.json`，用法見下面各節。
 4. **執行 workflow**：以 `research/plan/workflows/content-wf.js` 為 scriptPath，args 為 `update-args.json` 的內容。`limit` 依項目數設定，不設上限。
-5. **驗證**：依 `docs/QA.md` §5 跑完整驗證，至少要跑：
+5. **驗證**：依 `docs/QA.md` §5.0 跑精簡驗證，至少要跑：
    - `npx astro check`
    - `npx tsx scripts/validate-data.ts`
    - `npx tsx scripts/check-zh.ts`
@@ -239,7 +239,7 @@ node scripts/plan/make-update-args.mjs --type refresh --collection companies --a
 
 ## 3. 給新 session 的指令範本（直接貼上）
 
-> 請讀 `CLAUDE.md` 與 `docs/UPDATING.md`，把網站的資料基準日更新為 2027-01-31，執行 §2.1 的每季財報更新（一線上市公司），完成後跑 `docs/QA.md` §5 的完整驗證並回報。
+> 請讀 `CLAUDE.md` 與 `docs/UPDATING.md`，把網站的資料基準日更新為 2027-01-31，執行 §2.1 的每季財報更新（一線上市公司），完成後跑 `docs/QA.md` §5.0 的精簡驗證並回報。
 
 > 請依 `docs/UPDATING.md` §2.2 更新所有大模型的版本、價格與評測到 2027-01-31，完成後驗證並建置。
 

@@ -116,11 +116,15 @@ if (isTime) {
   if (+t0 === +t1) sc.range([0.5, 0.5]);
   const spanDays = (+t1 - +t0) / 86_400_000;
   const ticks = sc.ticks(spanDays > 900 ? 5 : 6);
-  xTicks = ticks.map((d, i) => ({
-    pos: sc(d),
-    label: spanDays > 900 && d.getUTCMonth() === 0 ? String(d.getUTCFullYear()) : `${d.getUTCFullYear()}/${d.getUTCMonth() + 1}`,
-    minor: i % 2 === 1,
-  }));
+  const ym = (d: Date) => `${d.getUTCFullYear()}/${d.getUTCMonth() + 1}`;
+  const byDay = new Set(ticks.map(ym)).size < ticks.length; // a few weeks: the month alone would repeat
+  const tickLabel = (d: Date, prev: Date | undefined) => {
+    const year = String(d.getUTCFullYear());
+    if (!byDay) return spanDays > 900 && d.getUTCMonth() === 0 ? year : ym(d);
+    const day = `${d.getUTCMonth() + 1}/${d.getUTCDate()}`;
+    return prev?.getUTCFullYear() === d.getUTCFullYear() ? day : `${year}/${day}`;
+  };
+  xTicks = ticks.map((d, i) => ({ pos: sc(d), label: tickLabel(d, ticks[i - 1]), minor: i % 2 === 1 }));
   display = (k) => formatDate(k, 'iso');
   xs = dates.map((d) => ({ pos: sc(d) }));
 } else {
@@ -230,5 +234,5 @@ const table: TableSpec = {
   bare={bare}
   class={className}
 >
-  <LinesPlot xs={xs} series={specs} ariaLabel={aria} height={height} percent={percent} includeZero={includeZero} endLabels={endLabels} xTicks={xTicks} />
+  <LinesPlot xs={xs} series={specs} ariaLabel={aria} height={height} percent={percent} includeZero={includeZero} endLabels={endLabels} xTicks={xTicks} join={isTime} />
 </ChartFrame>

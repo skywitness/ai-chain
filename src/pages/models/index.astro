@@ -35,6 +35,7 @@ import {
   getLearnLinks,
   opennessBucket,
   originGroupOf,
+  isSilentBoard,
   pickBenchmark,
   type FamilyView,
 } from '../../components/model/model-data';
@@ -127,13 +128,16 @@ const mmGroups = MM_KINDS.map((m) => {
   const items = m.bench
     ? fams.flatMap((f) =>
         f.versions
-          .filter((v) => v.benchmarks.some((b) => b.benchmark === m.bench) && v.status !== 'retired')
+          .filter((v) => v.benchmarks.some((b) => b.benchmark === m.bench) && v.status !== 'retired' && !isSilentBoard(pickBenchmark(v, m.bench!)))
           .map((v) => ({ version: v, label: stripParens(v.name), sublabel: shortLab(f.labName), href: f.href, highlight: v.id === f.flagship?.id })),
       )
     : [];
   // keep the chart about as tall as the family list next to it
   const limit = Math.max(6, fams.length + 3);
-  return { ...m, label: KIND_LABELS[m.kind] ?? m.kind, families: fams, items, limit };
+  // flagships without sound are rated on another board, so they are named in a note instead of drawn on this scale
+  const silent = m.bench ? fams.filter((f) => isSilentBoard(pickBenchmark(f.flagship, m.bench!))).map((f) => stripParens(f.flagship!.name)) : [];
+  const notes = ['較大的點為各系列目前的旗艦版本。', ...(silent.length ? [`只列含音訊榜的分數；${silent.join('、')} 不生成音訊，只在無音訊榜有分數，兩榜不能互比。`] : [])];
+  return { ...m, label: KIND_LABELS[m.kind] ?? m.kind, families: fams, items, limit, notes };
 }).filter((g) => g.families.length > 0);
 
 // Related learning
@@ -400,7 +404,7 @@ const description =
                 <ModelMiniList families={g.families} benchmarks={g.bench ? [g.bench] : []} />
               </div>
               {g.items.length >= 2 && g.bench && (
-                <BenchmarkDots benchmark={g.bench} items={g.items} limit={g.limit} as="h4" class="mm-chart" notes={['較大的點為各系列目前的旗艦版本。']} />
+                <BenchmarkDots benchmark={g.bench} items={g.items} limit={g.limit} as="h4" class="mm-chart" notes={g.notes} />
               )}
             </section>
           ))

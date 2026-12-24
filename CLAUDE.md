@@ -18,6 +18,11 @@
 
 - Workflow 數量與 agent 並行數**不設限**（2026-10-22 使用者要求）：可同時跑多個 workflow，args 的 `limit` 依工作量設定（例如等於項目數）。
 - 啟動大型 workflow 前，先說明規模並取得同意。
+- **測試從簡、少占電腦資源**（2026-12-25 使用者要求，網站主要是自己看）：
+  - 只改內容：跑相關的資料檢查、建置與連結檢查，不跑瀏覽器測試。
+  - 改版面或程式：另跑精簡測試 `ROUTES_FROM=quick`，只看受影響的頁面，用預設的 2 個瀏覽器。
+  - 完整測試（全部頁面、無障礙、3D 場景）只在全站改版或使用者要求時才跑，先說明規模。
+  - 重的工作不要同時跑；用完就關掉開發與預覽伺服器。
 - 所有網站內容都使用繁體中文（台灣用語），回覆使用者也用繁體中文。
 
 ## 重要文件
@@ -30,7 +35,7 @@
 | `docs/SEGMENTS.md` | 14 個環節的定義與邊界 |
 | `docs/ILLUSTRATIONS.md` | 視覺規範：2D 圖解、3D 打光與頁面設計（改版面或畫圖前先讀） |
 | `docs/SCENES.md`、`docs/SCENE-CONTRACT.md` | 圖解與 3D 場景的目錄、3D 開發 API |
-| `docs/QA.md` | 所有檢查指令與完整驗證流程（§5） |
+| `docs/QA.md` | 所有檢查指令、日常精簡驗證（§5.0）與完整驗證流程（§5） |
 | `src/schemas/index.ts`、`src/schemas/roster.ts`、`src/schemas/memory.ts`、`src/schemas/forecast.ts` | 資料格式（strictObject，不允許多餘欄位） |
 | `src/lib/forecast-config.ts` | 財報模型頁的公司設定（標題、期間、口徑、路徑、環節） |
 | `research/design/architecture.md`、`research/design/scenes3d.md` | 原始架構設計 |

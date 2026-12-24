@@ -357,6 +357,18 @@ function spread(marks: { x: number; y: number; r: number }[], gap: number, floor
       }
 }
 
+/** The last part of a curve (quadratic Bézier) that keeps `pad` away from every mark and label; new data can move a mark onto it. */
+export function clearCurve([a, b, c]: { x: number; y: number }[], dots: { x: number; y: number; r: number; label?: { box: Box } | undefined }[], pad: number) {
+  const mix = (p: { x: number; y: number }, q: { x: number; y: number }, t: number) => ({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t });
+  let from = 0;
+  for (let t = 0; t <= 0.6; t += 0.01) {
+    const p = mix(mix(a!, b!, t), mix(b!, c!, t), t);
+    const box: Box = [p.x - pad, p.y - pad, p.x + pad, p.y + pad];
+    if (dots.some((d) => Math.hypot(d.x - p.x, d.y - p.y) < d.r + pad || (d.label && hit(box, d.label.box) > 0))) from = t + 0.01;
+  }
+  return [mix(mix(a!, b!, from), mix(b!, c!, from), from), mix(b!, c!, from), c!];
+}
+
 /** Triangle with its tip at (x, y), pointing along (dx, dy). */
 export const arrowHead = (x: number, y: number, dx: number, dy: number, len: number, half: number) => {
   const l = Math.hypot(dx, dy) || 1;

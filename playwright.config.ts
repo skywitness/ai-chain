@@ -22,7 +22,7 @@ const port = Number(new URL(BASE_URL).port || 80);
 function workers(): number | string {
   const w = process.env['PW_WORKERS'];
   if (w) return /%$/.test(w) ? w : Number(w);
-  return CI ? 2 : '50%';
+  return 2; // the site owner's PC should stay usable while tests run; set PW_WORKERS for more
 }
 
 const webServer =

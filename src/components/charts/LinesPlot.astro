@@ -41,10 +41,12 @@ interface Props {
   endLabels?: boolean | undefined;
   /** explicit x ticks (time axes) instead of per-point labels */
   xTicks?: Array<{ pos: number; label: string; minor?: boolean | undefined }> | undefined;
+  /** time axes: connect a series' own points across dates that only other series have (a null is not a gap there) */
+  join?: boolean | undefined;
   class?: string | undefined;
 }
 
-const { xs, series, ariaLabel, height = 220, domain, includeZero = true, percent = false, yFormat, endLabels = true, xTicks, class: className } = Astro.props;
+const { xs, series, ariaLabel, height = 220, domain, includeZero = true, percent = false, yFormat, endLabels = true, xTicks, join = false, class: className } = Astro.props;
 
 const vals = series.flatMap((s) => s.values).filter(isNum);
 const t = domain ? niceTicks(domain[0], domain[1], 4, { includeZero }) : niceTicks(vals.length ? Math.min(...vals) : 0, vals.length ? Math.max(...vals) : 1, 4, { includeZero });
@@ -57,7 +59,7 @@ const base = pct(Math.max(t.domain[0], Math.min(0, t.domain[1])), t.domain);
 const paths = series.map((s) => {
   let solid = '';
   let dashed = '';
-  const pts = xs.map((x, i) => ({ x: round(x.pos * 1000, 2), v: s.values[i] ?? null, est: !!s.estimate?.[i] }));
+  const pts = xs.map((x, i) => ({ x: round(x.pos * 1000, 2), v: s.values[i] ?? null, est: !!s.estimate?.[i] })).filter((p) => !join || isNum(p.v));
   for (let i = 1; i < pts.length; i++) {
     const a = pts[i - 1]!;
     const b = pts[i]!;

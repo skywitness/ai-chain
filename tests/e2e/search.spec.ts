@@ -16,6 +16,10 @@ const CASES: [string, RegExp][] = [
   ['TSMC', /^\/companies\/tsmc\/$/],
   ['台積電', /^\/companies\/tsmc\/$/],
   ['輝達', /^\/companies\/nvidia\/$/],
+  // Pages whose title starts with the query move up (titleFirst in src/client/search-loader.ts).
+  ['資安', /^\/security\/$/],
+  ['大模型', /^\/models\/$/],
+  ['AI 工具', /^\/tools\/$/],
   // Retried by the client-side fallback in src/client/search-loader.ts (no direct hit in Pagefind).
   ['三星電子', /^\/companies\/samsung-electronics\/$/],
   ['艾司摩爾', /^\/companies\/asml\/$/],

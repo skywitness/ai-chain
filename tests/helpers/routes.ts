@@ -1,16 +1,18 @@
 // Route discovery shared by the e2e/a11y specs and the capture scripts.
 //
-//   ROUTES_FROM=dist        every dist/**/index.html (minus /dev/, /_astro/, /pagefind/)
+//   ROUTES_FROM=quick       one page per template + the pages changed since origin/main (everyday updates)
+//   ROUTES_FROM=dist        every dist/**/index.html (minus /dev/, /_astro/, /pagefind/); only for big redesigns
 //   ROUTES="/ /chain/ …"    explicit list (comma, space or newline separated); "@file.txt" reads a file
 //   ROUTES_FILTER=<regex>   keep only matching routes (e.g. "^/chain/")
 //   ROUTES_LIMIT=<n>        keep the first n routes (after sorting)
 // With neither ROUTES_FROM nor ROUTES, the route list is just "/".
+import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { globSync } from 'tinyglobby';
 import { DIST, ROOT, envList } from './env';
 
-export type RouteSource = 'dist' | 'env' | 'default';
+export type RouteSource = 'dist' | 'quick' | 'env' | 'default';
 export interface RouteList {
   routes: string[];
   source: RouteSource;
@@ -76,13 +78,32 @@ function applyFilters(routes: string[]): string[] {
   return out;
 }
 
+/** Pages whose own content or data file differs from origin/main (committed or not). */
+function changedRoutes(): string[] {
+  const git = (...args: string[]) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' }).split(/\r?\n/).filter(Boolean);
+  const prefix: Record<string, string> = { companies: 'companies', financials: 'companies', models: 'models', learn: 'learn', trends: 'trends', segments: 'chain' };
+  try {
+    return [...git('diff', '--name-only', 'origin/main'), ...git('ls-files', '--others', '--exclude-standard', 'src')].flatMap((f) => {
+      const c = f.match(/^src\/content\/([a-z]+)\/([a-z0-9-]+)\.(?:mdx|yaml|json)$/);
+      if (c?.[1] && prefix[c[1]]) return [`/${prefix[c[1]]}/${c[2]}/`];
+      const t = f.match(/^src\/data\/tools\/([a-z0-9-]+)\.yaml$/);
+      return t ? [`/tools/${t[1]}/`] : [];
+    });
+  } catch {
+    return [];
+  }
+}
+
 /** Resolve the route list from the environment (see the header comment). */
 export function discoverRoutes(): RouteList {
   const from = (process.env['ROUTES_FROM'] ?? '').toLowerCase();
-  if (from === 'dist') {
+  if (from === 'dist' || from === 'quick') {
     if (!existsSync(resolve(DIST, 'index.html')))
-      return { routes: [], source: 'dist', error: `ROUTES_FROM=dist but ${resolve(DIST, 'index.html')} does not exist — build first (npm run build)` };
-    return { routes: applyFilters(routesFromDist()), source: 'dist' };
+      return { routes: [], source: from, error: `ROUTES_FROM=${from} but ${resolve(DIST, 'index.html')} does not exist — build first (npm run build)` };
+    if (from === 'dist') return { routes: applyFilters(routesFromDist()), source: from };
+    const built = new Set(routesFromDist());
+    const picks = resolveTemplates().flatMap((t) => (t.resolved && !t.expectStatus ? [t.resolved] : []));
+    return { routes: applyFilters(sortRoutes([...picks, ...changedRoutes(), ...routesFromEnv('ROUTES')]).filter((r) => built.has(r))), source: from };
   }
   const fromEnv = routesFromEnv('ROUTES');
   if (fromEnv.length) return { routes: applyFilters(fromEnv), source: 'env' };
@@ -179,7 +200,7 @@ export function resolveTemplates(defs: TemplateDef[] = TEMPLATES): ResolvedTempl
     if (m?.[1] && m[2]) overrides.set(m[1], normalizeRoute(m[2]));
     else extra.push(normalizeRoute(item));
   }
-  const distRoutes = (process.env['ROUTES_FROM'] ?? '').toLowerCase() === 'dist' ? new Set(routesFromDist()) : null;
+  const distRoutes = ['dist', 'quick'].includes((process.env['ROUTES_FROM'] ?? '').toLowerCase()) ? new Set(routesFromDist()) : null;
 
   const out: ResolvedTemplate[] = defs.map((t) => {
     const ov = overrides.get(t.id);
