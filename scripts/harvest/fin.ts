@@ -6,7 +6,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { parse } from 'yaml';
 
-const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36';
+const UA = 'Mozilla/5.0 (compatible; research-reader)';
 const args = process.argv.slice(2);
 const only = args.includes('--only') ? new Set(args[args.indexOf('--only') + 1]!.split(',')) : null;
 const force = args.includes('--force');
@@ -48,10 +48,14 @@ function extract(html: string) {
   const sec = html.indexOf('id:"revenue-income"');
   // Two page formats: the older one has the dates inside the data object (data:{datekey:[…],revenue:[…]});
   // since about 2026-12 many pages have data:{revenue:[…]} and the dates in a separate overviewPeriods:{datekey:[…]}.
-  let start = html.indexOf('data:{datekey:[', sec >= 0 ? sec : 0);
+  // Those newer pages can also hold a later data:{datekey:[…]} block without revenue, so take the first block that has revenue.
+  const from = sec >= 0 ? sec : 0;
+  let start = html.indexOf('data:{datekey:[', from);
+  while (start >= 0 && !/[{,]revenue:\[/.test(html.slice(start, html.indexOf('}', start)))) start = html.indexOf('data:{datekey:[', start + 1);
+  const newer = html.indexOf('data:{revenue:[', from);
   let periods = '';
-  if (start < 0) {
-    start = html.indexOf('data:{revenue:[', sec >= 0 ? sec : 0);
+  if (start < 0 || (newer >= 0 && newer < start)) {
+    start = newer;
     if (start < 0) return null;
     const p = html.indexOf('overviewPeriods:{datekey:[', start);
     if (p < 0) return null;
@@ -150,6 +154,6 @@ for (const c of roster) {
     }
   }
 }
-writeFileSync('research/fin-harvest-report.txt', report.join('\n'));
+if (!only) writeFileSync('research/fin-harvest-report.txt', report.join('\n'));
 console.log(report.join('\n'));
 console.log(`done: ${report.filter((r) => r.startsWith('✓')).length} ok, ${report.filter((r) => r.startsWith('✗')).length} failed`);

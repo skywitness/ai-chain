@@ -52,19 +52,45 @@
 
 ### 2.1 每季財報更新（最常見）
 
-公司公布新一季財報後執行。台股月營收也一起更新。
+公司公布新一季財報後執行。台股月營收也一起更新。分兩步：**A 用程式更新全部公司的數字**（不用 agent），**B 再用 agent 更新一線公司的文字、業務組成與財測**（可以晚一點做，啟動前先說明規模）。
+
+**A. 用程式補上新的季度、年度與月營收**
 
 ```bash
-# (1) 重新擷取原始資料：全部上市公司約 25 分鐘；也可以用 --only 指定公司
+# (1) 重新擷取原始資料（Stock Analysis、Yahoo 股市）；用 --only 只抓指定公司
 npx tsx scripts/harvest/fin.ts --force
-# (2) 產生參數：一線上市公司（約 93 家，每批 3 家）
+# (2) 下載官方彙總資料到 research/fin-open/（見下表）
+# (3) 先看報告（不寫檔），再加 --write 寫進 research/staging/content/financials/
+npx tsx scripts/harvest/update-financials.ts --as-of 2027-03-31
+npx tsx scripts/harvest/update-financials.ts --as-of 2027-03-31 --write
+# (4) 驗證後用 mv 搬進 src/content/financials/；補匯率：npx tsx scripts/fetch-fx.ts
+```
+
+| `research/fin-open/` 檔名 | 來源 |
+|---|---|
+| `L_ci.json`、`O_ci.json` | 台股累計損益表：`https://openapi.twse.com.tw/v1/opendata/t187ap06_L_ci`、`https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap06_O_ci` |
+| `L_rev.json`、`O_rev.json` | 台股最新月營收：同上兩個網站的 `t187ap05_L`、`mopsfin_t187ap05_O` |
+| `sec_<項目>_CY2026Q3.json` | 美股：`https://data.sec.gov/api/xbrl/frames/us-gaap/<項目>/USD/CY2026Q3.json`。要新一季**和前一季**，項目有 `Revenues`、`RevenueFromContractWithCustomerExcludingAssessedTax`、`RevenueFromContractWithCustomerIncludingAssessedTax`、`GrossProfit`、`OperatingIncomeLoss` |
+| `em_cn_is.json` | 中國 A 股累計利潤表：東方財富 `RPT_DMSK_FN_INCOME`，今年到目前為止每一季的 `REPORT_DATE` 合成一個陣列 |
+
+- 程式只新增、不改舊數字。檔案裡最近幾季要和原始資料一致才會接上新的一季；不一致（口徑不同、來源缺季、公司重編）會列在報告的「needs attention」，要逐家讀公司公告處理，或停在上一季。
+- 程式會讀取 `research/fin-open/` 裡所有的 `sec_*` 檔；換季時先清掉舊檔，再下載新一季和前一季。
+- SEC 的季資料沒有會計年度第四季；這些公司改用全年資料（`…/USD/CY2026.json`）核對全年營收與四季加總。
+- 有官方資料的公司會改用官方來源；日、韓、歐洲與港股多半只有 Stock Analysis，會在 `editorial.notes` 註明「只有一個來源」。
+- Stock Analysis 的營業利益常把一次性項目排除（例如 Intuitive Surgical 2026Q3 的和解費），和 GAAP 不同時以公司或 SEC 為準。有些日本公司的上半年會被平均拆成兩季，不能直接用。
+- 公司把停業部門移出營收時（2026Q3 的 Resonac、Thomson Reuters），新一季不能接在舊口徑後面，要等公司提供重編後的各季數字。
+
+**B. 一線公司的文字、業務組成與財測**
+
+```bash
+# 產生參數：一線上市公司（約 93 家，每批 3 家）
 node scripts/plan/make-update-args.mjs --type financials-update --as-of 2027-01-31 --tier 1 --listed
 # 只更新台股：加上 --region TW；只更新特定公司：--ids tsmc,nvidia,sk-hynix
 ```
 
 更新 agent 會在 `src/content/financials/<id>.json` 加入新的季度與月份，與公司 IR 核對最新一季，並更新業務組成與財測，再同步公司頁的 keyMetrics、timeline 與「營收表現解讀」。
 
-精簡檔案公司的財報量很大，建議每半年更新一次，或只挑重點公司更新。
+精簡檔案公司的數字用步驟 A 更新就好；文字建議每半年更新一次，或只挑重點公司更新。
 
 ### 2.2 大模型更新（新版本、價格、評測）
 
