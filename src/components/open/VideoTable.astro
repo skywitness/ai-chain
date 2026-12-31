@@ -1,0 +1,97 @@
+---
+/** All open video models side by side, one group of rows per job. Numbers come from video.yaml, downloads from hf.json. */
+import { COMMERCIAL_LABEL, VIDEO_GROUP_LABEL, countZh, getHf, trim, type OpenVideoData, type OpenVideoModel } from '../../lib/open-models';
+
+interface Props {
+  data: OpenVideoData;
+}
+const { data } = Astro.props;
+const { repos } = getHf();
+const groups = (Object.keys(VIDEO_GROUP_LABEL) as OpenVideoModel['group'][]).map((g) => ({ g, list: data.models.filter((m) => m.group === g).sort((a, b) => b.released.localeCompare(a.released)) })).filter((x) => x.list.length > 0);
+const IN = { text: '文字', image: '圖片', video: '影片', audio: '聲音' } as const;
+const low = (m: OpenVideoModel) => (m.vram.length ? Math.min(...m.vram.map((v) => v.gb)) : undefined);
+---
+
+<div class="vt scroll-x" role="region" aria-label="開源影片模型比較表（可左右捲動）" tabindex="0">
+  <table>
+    <caption class="sr-only">開源影片模型的推出時間、輸入、聲音、解析度、長度、顯示記憶體、授權與下載次數</caption>
+    <thead>
+      <tr>
+        <th scope="col">模型</th>
+        <th scope="col">推出</th>
+        <th scope="col">拿什麼當材料</th>
+        <th scope="col">有聲音</th>
+        <th scope="col">最高解析度</th>
+        <th scope="col" class="num">一次最長</th>
+        <th scope="col" class="num">顯示記憶體<small>查得到的最低值</small></th>
+        <th scope="col">商用</th>
+        <th scope="col" class="num">近 30 天下載</th>
+      </tr>
+    </thead>
+    {
+      groups.map(({ g, list }) => (
+        <tbody>
+          <tr class="vt__g">
+            <th scope="rowgroup" colspan="9">{VIDEO_GROUP_LABEL[g]}</th>
+          </tr>
+          {list.map((m) => (
+            <tr>
+              <th scope="row"><a href={`#${m.id}`}>{m.name}</a><small>{m.maker.name}</small></th>
+              <td>{m.released.slice(0, 7)}</td>
+              <td>{m.inputs.map((i) => IN[i]).join('、')}</td>
+              <td>{m.sound ? '有' : '沒有'}</td>
+              <td>{m.maxRes ?? '—'}</td>
+              <td class="num">{m.maxSec ? `${trim(m.maxSec, 1)} 秒` : '—'}</td>
+              <td class="num">{low(m) ? `${trim(low(m)!)} GB` : '—'}</td>
+              <td>{COMMERCIAL_LABEL[m.commercial]}</td>
+              <td class="num">{repos[m.repo]?.downloads ? countZh(repos[m.repo]!.downloads!) : '—'}</td>
+            </tr>
+          ))}
+        </tbody>
+      ))
+    }
+  </table>
+</div>
+
+<style>
+  @layer components {
+    .vt table {
+      inline-size: 100%;
+      min-inline-size: 60rem;
+      border-collapse: collapse;
+    }
+    .vt th {
+      text-align: start;
+      font-weight: var(--fw-semibold);
+    }
+    .vt :is(th, td) {
+      padding: var(--space-2) var(--space-3);
+      border-block-end: 1px solid var(--c-border);
+      vertical-align: top;
+    }
+    .vt thead th {
+      border-block-end-color: var(--c-border-strong);
+      font-size: var(--fs-s);
+      vertical-align: bottom;
+      white-space: nowrap;
+    }
+    .vt small {
+      display: block;
+      font-size: var(--fs-s);
+      font-weight: var(--fw-regular);
+      color: var(--c-fg-muted);
+    }
+    .vt .vt__g th {
+      padding-block-start: var(--space-5);
+      font-size: var(--fs-l);
+    }
+    .vt .num {
+      text-align: end;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .vt td {
+      white-space: nowrap;
+    }
+  }
+</style>

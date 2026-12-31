@@ -168,6 +168,8 @@ export const TEMPLATES: TemplateDef[] = [
   { id: 'open-family', label: '開源模型系列', route: '/models/open/openai-gpt-oss/' },
   { id: 'open-compare', label: '開源模型比較表', route: '/models/open/compare/' },
   { id: 'open-hardware', label: '跑開源模型的機器', route: '/models/open/hardware/' },
+  { id: 'open-servers', label: 'AI 伺服器', route: '/models/open/servers/' },
+  { id: 'open-video', label: '開源影片模型', route: '/models/open/video/' },
   { id: 'tools-index', label: 'AI 工具', route: '/tools/' },
   { id: 'tool-agent', label: '工具頁（會動手的 Agent）', route: '/tools/claude-duet/' },
   { id: 'tool-local', label: '工具頁（流程與本機工具，段落較少）', route: '/tools/ollama/' },

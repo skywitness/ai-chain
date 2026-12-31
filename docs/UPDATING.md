@@ -270,17 +270,21 @@ TrendForce 新聞稿的**附表是圖片**，內文不一定寫出全部季度�
 | 檔案 | 內容 |
 |---|---|
 | `src/data/open-models/families/<id>.yaml` | 一個模型系列一個檔：分支、每個版本的特性與授權、限制、別人做的版本（格式 `src/schemas/open-models.ts`） |
-| `src/data/open-models/media.yaml` | 圖像、影片、語音與音樂的開源模型 |
+| `src/data/open-models/media.yaml` | 圖像、語音與音樂的開源模型 |
+| `src/data/open-models/video.yaml` | 影片模型：五類（生成、人物、修改、放大修復、可操控的世界），每個模型的顯示記憶體、生成時間、授權與分支 |
 | `src/data/open-models/machines.yaml` | 機器規格與台灣售價、建議配置、實測速度、租 GPU 與 API 價格、電費 |
+| `src/data/open-models/servers.yaml` | B300、GB300 等資料中心機器：規格、價格、租金、實測速度與型號說明 |
 | `src/data/open-models/hf.json` | 檔案大小、下載次數、授權標籤。**由腳本產生，不要手改** |
 
-- 頁面：首頁 `/models/open/`、每個系列 `/models/open/<id>/`、全部版本 `/models/open/compare/`、買什麼機器 `/models/open/hardware/`。`/models/<id>/` 也會自動多出「可以下載的版本」一段（系列檔有填 `model` 時）。
+- 頁面：首頁 `/models/open/`、每個系列 `/models/open/<id>/`、全部版本 `/models/open/compare/`、買什麼機器 `/models/open/hardware/`、AI 伺服器 `/models/open/servers/`、影片模型 `/models/open/video/`。`/models/<id>/` 也會自動多出「可以下載的版本」一段（系列檔有填 `model` 時）。
 - 「需要多少記憶體」「裝得下哪些機器」全部由 `src/lib/open-models.ts` 用檔案大小計算，不要手寫。機器分級在同一個檔案的 `TIERS`。
 - 檔案裡有一部分可以留在 SSD（例如 Qwen4、DeepSeek V4.1、Hy4.1 的查詢表）時，在版本填 `offloadGB`，並在 `traits` 寫明來源；計算記憶體時會扣掉。
 - 專門用途的版本要填 `task`（寫程式 `code`、文件辨識 `docs`、搜尋 `embed`、翻譯 `translate`、語音 `speech`、操作電腦 `computer`、審查 `guard`、醫療 `medical`、研究 `research`）。「依你的機器找模型」只列一般模型（不填）與 `code`；AA 指數 10 分以上的排前面，其餘依近 30 天下載次數。
 - 實測速度（`speeds`）只收單一使用者、沒有開推測解碼的數字；廠商自測的要在 `note` 註明。
 - 有新模型時：複製一個現有系列檔改寫（或在系列檔加一個 `variants` 項目，舊版改成 `status: older`），再執行 `npx tsx scripts/harvest/open-models.ts --as-of <今天> --missing` 補檔案大小。不加 `--missing` 會重抓全部，用來更新下載次數。
 - 機器價格變動很快，**建議每月檢查一次**：原價屋 `evaluate.php`、Apple 台灣購買頁。更新 `priceTWD`、建議配置的 `parts` 與 `asOf`，總價會自動加總。
+- 影片模型更新很快，**建議每月檢查一次**：看 Hugging Face 的 text-to-video、image-to-video、video-to-video 熱門清單。`vram` 與 `speed` 只填文件寫明的數字，並寫清楚條件；舊款改成 `status: previous`。不收成人向與換臉專用的模型。
+- 伺服器價格沒有官方定價：`price.kind` 分成 `listing`（經銷商標價）與 `estimate`（估計），`note` 要寫出處。每小時租金直接讀 RunPod、Lambda、Nebius、CoreWeave 的價目頁。能跑哪些模型由 `serverFit` 計算，不要手寫。
 - 不收錄「uncensored」「abliterated」這類移除安全限制的版本。
 - 驗證：`npx tsx scripts/check-open-models.ts`（`--dir` 改查暫存區，`--only` 只查指定檔案）。它會比對參數、授權與日期是否和 Hugging Face 一致。
 

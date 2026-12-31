@@ -1,0 +1,207 @@
+---
+/** One open video model: what it does, numbers, memory and time needed, branches, limits and downloads. */
+import { modelHref } from '../../lib/paths';
+import { COMMERCIAL_LABEL, countZh, gbText, getHf, paramsZh, trim, type OpenVideoModel } from '../../lib/open-models';
+import Cites from '../tools/Cites.astro';
+
+interface Props {
+  model: OpenVideoModel;
+}
+const { model: m } = Astro.props;
+const { repos } = getHf();
+const main = repos[m.repo];
+const IN = { text: '文字', image: '圖片', video: '影片', audio: '聲音' } as const;
+const KIND = { size: '其他版本', fast: '加速版', quant: '壓縮檔', control: '控制外掛', finetune: '微調', older: '較早的版本' } as const;
+const ZH = { yes: '提示詞可用中文', partial: '部分支援中文', no: '提示詞要用英文', unconfirmed: '中文提示詞未證實' } as const;
+const time = (s: number) => (s >= 90 ? `${trim(s / 60, 1)} 分鐘` : `${trim(s, 1)} 秒`);
+---
+
+<article class="vm" id={m.id}>
+  <header>
+    <h3>
+      {m.name}
+      {m.status === 'previous' && <span class="vm__tag">較早的版本</span>}
+    </h3>
+    <p class="vm__by">{m.maker.name}・{m.released}{m.paramsB && `・${paramsZh(m.paramsB)}參數`}{main?.downloads && `・近 30 天下載 ${countZh(main.downloads)}次`}</p>
+    <p>{m.what}<Cites keys={[m.src]} /></p>
+  </header>
+  <dl>
+    <div><dt>材料</dt><dd>{m.inputs.map((i) => IN[i]).join('、')}</dd></div>
+    <div><dt>聲音</dt><dd>{m.sound ? '一起生成' : '沒有'}</dd></div>
+    {m.maxRes && <div><dt>最高解析度</dt><dd>{m.maxRes}</dd></div>}
+    {m.maxSec && <div><dt>一次最長</dt><dd>{trim(m.maxSec, 1)} 秒</dd></div>}
+    <div><dt>授權</dt><dd>{m.license}<small>{COMMERCIAL_LABEL[m.commercial]}</small></dd></div>
+  </dl>
+  <ul class="vm__t">
+    {m.traits.map((t) => <li>{t.text}<Cites keys={[t.src]} /></li>)}
+    {m.limits.map((t) => <li class="is-limit"><b>限制</b>{t.text}<Cites keys={[t.src]} /></li>)}
+    {m.licenseNote && <li class="is-limit"><b>授權</b>{m.licenseNote}</li>}
+    <li class="is-limit"><b>中文</b>{m.zhNote ?? `${ZH[m.zh]}。`}</li>
+  </ul>
+  <div class="vm__run">
+    {
+      m.vram.length > 0 ? (
+        <div>
+          <h4>需要的顯示記憶體</h4>
+          <ul>
+            {[...m.vram].sort((a, b) => a.gb - b.gb).map((v) => <li><b>{trim(v.gb)} GB</b>{v.how}<Cites keys={[v.src]} /></li>)}
+          </ul>
+        </div>
+      ) : (
+        <div>
+          <h4>需要的顯示記憶體</h4>
+          <p>官方沒有寫{main?.bytesGB && `；下載頁的檔案共 ${gbText(main.bytesGB)}，可能含多個版本`}。</p>
+        </div>
+      )
+    }
+    {
+      m.speed.length > 0 && (
+        <div>
+          <h4>生成一段要多久</h4>
+          <ul>
+            {m.speed.map((s) => <li><b>{time(s.seconds)}</b>{s.gpu}，{s.clip}{s.note && `（${s.note}）`}<Cites keys={[s.src]} /></li>)}
+          </ul>
+        </div>
+      )
+    }
+  </div>
+  {
+    m.variants.length > 0 && (
+      <div class="vm__v">
+        <h4>分支與衍生版</h4>
+        <ul>
+          {m.variants.map((v) => (
+            <li>
+              <a href={`https://huggingface.co/${v.repo}`} rel="noopener noreferrer">{v.name}</a>
+              <small>{KIND[v.kind]}{repos[v.repo]?.downloads ? `・近 30 天 ${countZh(repos[v.repo]!.downloads!)}次` : ''}</small>
+              <span>{v.what}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    )
+  }
+  <p class="vm__dl">
+    <a href={`https://huggingface.co/${m.repo}`} rel="noopener noreferrer">官方下載頁</a>
+    {m.gguf && <a href={`https://huggingface.co/${m.gguf}`} rel="noopener noreferrer">壓縮檔（GGUF）</a>}
+    {m.model && <a href={modelHref(m.model)}>系列介紹</a>}
+  </p>
+</article>
+
+<style>
+  @layer components {
+    .vm {
+      display: grid;
+      gap: var(--space-3);
+      padding-block: var(--space-5);
+      border-block-start: 1px solid var(--c-border);
+      scroll-margin-block-start: calc(var(--header-h) + 4rem);
+    }
+    .vm:target {
+      outline: 2px solid var(--c-accent);
+      outline-offset: var(--space-3);
+      border-radius: var(--radius-s);
+    }
+    .vm h3 {
+      margin: 0;
+      font-size: var(--fs-xl);
+    }
+    .vm h4 {
+      margin: 0 0 var(--space-1);
+      font-size: var(--fs-m);
+    }
+    .vm p {
+      margin: 0;
+      line-height: 1.7;
+    }
+    .vm__by,
+    .vm small {
+      font-size: var(--fs-s);
+      color: var(--c-fg-muted);
+    }
+    .vm__tag {
+      margin-inline-start: 0.5em;
+      padding: 0.1em 0.6em;
+      border: 1px solid var(--c-border-strong);
+      border-radius: 99px;
+      font-size: var(--fs-s);
+      font-weight: var(--fw-regular);
+      vertical-align: 0.2em;
+    }
+    .vm dl {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2) var(--space-6);
+      margin: 0;
+    }
+    .vm dt {
+      font-size: var(--fs-s);
+      color: var(--c-fg-muted);
+    }
+    .vm dd {
+      margin: 0;
+      font-weight: var(--fw-semibold);
+    }
+    .vm dd small {
+      margin-inline-start: 0.5em;
+      font-weight: var(--fw-regular);
+    }
+    .vm ul {
+      display: grid;
+      gap: var(--space-1);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .vm__t li {
+      padding-inline-start: 1.1em;
+      text-indent: -1.1em;
+    }
+    .vm__t li::before {
+      content: '・';
+      display: inline-block;
+      inline-size: 1.1em;
+      text-indent: 0;
+    }
+    .vm .is-limit b,
+    .vm__run li b {
+      margin-inline-end: 0.6em;
+    }
+    .vm__run {
+      display: grid;
+      align-content: start;
+      gap: var(--space-4) var(--space-6);
+      padding: var(--space-4);
+      border-radius: var(--radius-m);
+      background: var(--c-bg-elev);
+    }
+    @media (min-width: 60rem) {
+      .vm {
+        grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+        column-gap: var(--space-6);
+      }
+      .vm > :is(header, dl, .vm__v, .vm__dl) {
+        grid-column: 1 / -1;
+      }
+      .vm__v ul {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: var(--space-2) var(--space-6);
+      }
+    }
+    .vm__v li {
+      min-inline-size: 0;
+      overflow-wrap: anywhere;
+    }
+    .vm__v small {
+      margin-inline-start: 0.6em;
+    }
+    .vm__v span {
+      display: block;
+    }
+    .vm__dl {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 var(--space-4);
+    }
+  }
+</style>

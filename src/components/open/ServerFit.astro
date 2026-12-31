@@ -1,0 +1,114 @@
+---
+/**
+ * Which data-centre machine runs which large model: official file, 4-bit file, partly in slow memory, or not at all.
+ * The best model of each family per size (open-view.ts picksFor), small to large. Computed from hf.json, not typed.
+ */
+import { openModelHref } from '../../lib/paths';
+import { gbText, getHf, serverFit, type OpenServers } from '../../lib/open-models';
+import { keyOf, picksFor, type Score } from './open-view';
+
+interface Props {
+  data: OpenServers;
+  scores: ReadonlyMap<string, Score>;
+}
+const { data, scores } = Astro.props;
+const { repos } = getHf();
+const rows = [...picksFor('t256', scores, 1).slice(0, 4), ...picksFor('t512', scores, 1).slice(0, 6), ...picksFor('server', scores, 1).slice(0, 8)].sort((a, b) => a.size.mem - b.size.mem);
+const cols = data.servers.filter((s) => s.kind !== 'rack' || s.id === 'gb300-nvl72');
+const TEXT = { official: '官方原始檔', q4: '4 位元檔', slow: '部分放慢的記憶體', no: '裝不下' } as const;
+---
+
+<div class="sf scroll-x" role="region" aria-label="大型模型與伺服器對照表（可左右捲動）" tabindex="0">
+  <table>
+    <caption class="sr-only">每台資料中心機器能用哪一種檔案跑各大型模型</caption>
+    <thead>
+      <tr>
+        <th scope="col">模型<small>4 位元檔大小</small></th>
+        <th scope="col" class="num">AA 指數</th>
+        {cols.map((s) => <th scope="col">{s.name}</th>)}
+      </tr>
+    </thead>
+    <tbody>
+      {
+        rows.map((x) => (
+          <tr>
+            <th scope="row">
+              <a href={`${openModelHref(x.family.id)}#${x.v.id}`}>{x.v.name}</a>
+              <small>
+                {x.size.estimated ? '約 ' : ''}
+                {gbText(x.size.gb)}
+                {repos[x.v.repo]?.bytesGB && `・原始檔 ${gbText(repos[x.v.repo]!.bytesGB!)}`}
+              </small>
+            </th>
+            <td class="num">{scores.get(keyOf(x))?.score ?? '—'}</td>
+            {cols.map((s) => {
+              const f = serverFit(x, s.memGB, s.slowGB);
+              return (
+                <td class={`is-${f}`}>
+                  <span>{TEXT[f]}</span>
+                </td>
+              );
+            })}
+          </tr>
+        ))
+      }
+    </tbody>
+  </table>
+</div>
+
+<style>
+  @layer components {
+    .sf {
+      max-block-size: 85vh;
+      overflow: auto;
+    }
+    .sf table {
+      inline-size: 100%;
+      border-collapse: separate;
+      border-spacing: 2px;
+      font-size: var(--fs-s);
+    }
+    .sf small {
+      display: block;
+      font-weight: var(--fw-regular);
+      color: var(--c-fg-muted);
+    }
+    .sf th {
+      padding: var(--space-2);
+      text-align: start;
+      font-weight: var(--fw-semibold);
+    }
+    .sf thead th {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 1;
+      min-inline-size: 7rem;
+      vertical-align: bottom;
+      background: var(--c-bg);
+    }
+    .sf tbody th {
+      min-inline-size: 12rem;
+    }
+    .sf td {
+      padding: var(--space-2);
+      border-radius: 4px;
+    }
+    .sf .num {
+      text-align: end;
+      font-variant-numeric: tabular-nums;
+    }
+    .sf .is-official {
+      background: color-mix(in oklab, var(--chart-1) 34%, var(--c-bg));
+      font-weight: var(--fw-semibold);
+    }
+    .sf .is-q4 {
+      background: color-mix(in oklab, var(--chart-1) 16%, var(--c-bg));
+    }
+    .sf .is-slow {
+      background: repeating-linear-gradient(135deg, color-mix(in oklab, var(--chart-1) 14%, var(--c-bg)) 0 6px, var(--c-bg) 6px 12px);
+    }
+    .sf .is-no {
+      color: var(--c-fg-muted);
+    }
+  }
+</style>

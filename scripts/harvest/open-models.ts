@@ -22,6 +22,7 @@ for (const f of existsSync(famDir) ? readdirSync(famDir).filter((x) => x.endsWit
   for (const c of d.community ?? []) main.add(c.repo);
 }
 if (existsSync(join(a.dir!, 'media.yaml'))) for (const m of parse(readFileSync(join(a.dir!, 'media.yaml'), 'utf8')).models ?? []) main.add(m.repo);
+if (existsSync(join(a.dir!, 'video.yaml'))) for (const m of parse(readFileSync(join(a.dir!, 'video.yaml'), 'utf8')).models ?? []) for (const r of [m.repo, m.gguf, ...(m.variants ?? []).map((v: { repo: string }) => v.repo)]) if (r) main.add(r);
 const only = a.only ? new Set(a.only.split(',')) : undefined;
 const todo = [...new Set([...main, ...gguf])].filter((r) => (!only || only.has(r)) && (!a.missing || !prev.repos[r] || prev.repos[r]!.error));
 

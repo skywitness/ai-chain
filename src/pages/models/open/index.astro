@@ -17,7 +17,7 @@ import OpenArt from '../../../components/open/OpenArt.astro';
 import { getScores } from '../../../components/open/open-view';
 import Sec from '../../../components/tools/Sec.astro';
 import TopicBar from '../../../components/tools/TopicBar.astro';
-import { allVariants, gbText, getHf, getOpenFamilies, getOpenMachines, getOpenMedia, needGB, openAsOf, otherSizes, paramsZh, twdWan } from '../../../lib/open-models';
+import { allVariants, gbText, getHf, getOpenFamilies, getOpenMachines, getOpenMedia, getOpenVideo, needGB, openAsOf, otherSizes, paramsZh, twdWan } from '../../../lib/open-models';
 import { learnHref, sectionHref } from '../../../lib/paths';
 import { articleJsonLd } from '../../../lib/seo';
 import type { SourceT } from '../../../schemas/common';
@@ -25,6 +25,8 @@ import type { SourceT } from '../../../schemas/common';
 const families = getOpenFamilies();
 const views = allVariants();
 const media = getOpenMedia();
+const video = getOpenVideo();
+const newVideo = [...(video?.models ?? [])].filter((m) => m.status === 'current').sort((a, b) => b.released.localeCompare(a.released)).slice(0, 6);
 const machines = getOpenMachines();
 const asOf = openAsOf();
 const scores = await getScores();
@@ -51,7 +53,8 @@ const toc = [
   { href: '#basics', label: '先懂三件事' },
   { href: '#find', label: '依機器找模型' },
   { href: '#families', label: '有哪些系列' },
-  ...(media ? [{ href: '#media', label: '圖像、影片、語音' }] : []),
+  ...(video ? [{ href: '#video', label: '影片模型' }] : []),
+  ...(media ? [{ href: '#media', label: '圖像、語音' }] : []),
   { href: '#licence', label: '授權' },
   { href: '#sources', label: '資料來源' },
 ];
@@ -80,7 +83,8 @@ const jsonLd = articleJsonLd({ title, description, path: Astro.url, site: Astro.
     <ul class="om-facts" role="list" aria-label="本頁收錄範圍">
       <li><strong>{families.length}</strong> 個系列</li>
       <li><strong>{views.length}</strong> 個版本</li>
-      {media && <li><strong>{media.models.length}</strong> 個圖像與影音模型</li>}
+      {video && <li><strong>{video.models.length}</strong> 個影片模型</li>}
+      {media && <li><strong>{media.models.length}</strong> 個圖像與語音模型</li>}
     </ul>
     <div class="om-act">
       <Button href="#find" variant="primary">依我的機器找模型</Button>
@@ -143,8 +147,24 @@ const jsonLd = articleJsonLd({ title, description, path: Astro.url, site: Astro.
   </Sec>
 
   {
+    video && (
+      <Sec id="video" title={`影片模型：${video.models.length} 個，最新的在這裡`} lede="用文字、圖片或現有影片生成新影片。檔案不一定大，但要算很久，顯示卡的運算能力更重要。">
+        <ul class="om-video" role="list">
+          {newVideo.map((m) => (
+            <li>
+              <p><a href={`${sectionHref('openVideo')}#${m.id}`}>{m.name}</a><small>{m.maker.name}・{m.released.slice(0, 7)}</small></p>
+              <p>{m.what}</p>
+            </li>
+          ))}
+        </ul>
+        <p class="om-go"><Button href={sectionHref('openVideo')} variant="primary">看全部影片模型與需要的顯示卡</Button></p>
+      </Sec>
+    )
+  }
+
+  {
     media && (
-      <Sec id="media" title="圖像、影片、語音與音樂" lede="這類模型的檔案通常比語言模型小，但生成一張圖或一段影片要算很久，顯示卡的運算能力更重要。">
+      <Sec id="media" title="圖像、語音與音樂" lede="這類模型的檔案通常比語言模型小，家用顯示卡大多跑得動。">
         <MediaTable prefix="media" />
       </Sec>
     )
@@ -243,5 +263,36 @@ const jsonLd = articleJsonLd({ title, description, path: Astro.url, site: Astro.
     max-block-size: 40rem;
     overflow-y: auto;
     scrollbar-width: thin;
+  }
+  .om-video {
+    display: grid;
+    gap: 0 var(--space-6);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  @media (min-width: 48rem) {
+    .om-video {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .om-video li {
+    padding-block: var(--space-4);
+    border-block-start: 1px solid var(--c-border);
+  }
+  .om-video p {
+    margin: 0;
+    line-height: 1.7;
+  }
+  .om-video a {
+    font-weight: var(--fw-semibold);
+  }
+  .om-video small {
+    margin-inline-start: 0.75em;
+    font-size: var(--fs-s);
+    color: var(--c-fg-muted);
+  }
+  .om-go {
+    margin: var(--space-4) 0 0;
   }
 </style>

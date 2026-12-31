@@ -5,7 +5,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { parse } from 'yaml';
-import { openFamily, openMachines, openMedia, type HfData } from '../src/schemas/open-models';
+import { openFamily, openMachines, openServers, openMedia, openVideo, type HfData } from '../src/schemas/open-models';
 import { loadRoster } from './lib/registry';
 
 const { values: a } = parseArgs({ options: { dir: { type: 'string', default: 'src/data/open-models' }, only: { type: 'string' } } });
@@ -25,7 +25,7 @@ let errors = 0;
 let warnings = 0;
 const variantIds = new Set<string>();
 
-const files = [...(existsSync(join(dir, 'families')) ? readdirSync(join(dir, 'families')).filter((f) => f.endsWith('.yaml')).map((f) => join(dir, 'families', f)) : []), ...['media.yaml', 'machines.yaml'].map((f) => join(dir, f)).filter(existsSync)];
+const files = [...(existsSync(join(dir, 'families')) ? readdirSync(join(dir, 'families')).filter((f) => f.endsWith('.yaml')).map((f) => join(dir, 'families', f)) : []), ...['media.yaml', 'video.yaml', 'machines.yaml', 'servers.yaml'].map((f) => join(dir, f)).filter(existsSync)];
 for (const f of files) {
   const name = basename(f, '.yaml');
   const skip = only && !only.includes(name);
@@ -33,20 +33,25 @@ for (const f of files) {
   const warn: string[] = [];
   let raw: any;
   try { raw = read(f); } catch (e) { console.log(`✗ ${f}: YAML parse error: ${(e as Error).message}`); errors++; continue; }
-  const r = (name === 'media' ? openMedia : name === 'machines' ? openMachines : openFamily).safeParse(raw);
+  const r = (name === 'media' ? openMedia : name.startsWith('video') ? openVideo : name === 'machines' ? openMachines : name === 'servers' ? openServers : openFamily).safeParse(raw);
   if (!r.success) bad.push(...r.error.issues.map((i) => `schema: ${i.path.join('.')}: ${i.message}`));
   else {
     const d: any = r.data;
     const used = new Set<string>();
     const walk = (v: unknown, key = ''): void => {
       if (Array.isArray(v)) v.forEach((x) => walk(x, key));
-      else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) { if (k === 'sources') continue; if (/^(src|srcPrice|srcSpec|memorySrc)$/.test(k) && typeof x === 'string') used.add(x); walk(x, k); }
+      else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) { if (k === 'sources') continue; if (/^(src|srcPrice|srcSpec|srcPower|srcTwd|memorySrc)$/.test(k)) for (const y of [x].flat()) if (typeof y === 'string') used.add(y); walk(x, k); }
       else if (key === 'company' && typeof v === 'string' && !roster.has(v)) bad.push(`company "${v}" is not in the roster`);
     };
     walk(d);
     for (const k of used) if (!(k in d.sources)) bad.push(`unknown src key "${k}"`);
     for (const k of Object.keys(d.sources)) if (!used.has(k)) warn.push(`source "${k}" is never used`);
     if (name === 'media') for (const m of d.models) { if (m.model && !models.has(m.model)) bad.push(`${m.id}: model "${m.model}" is not in the index`); if (m.memoryGB && !m.memorySrc) bad.push(`${m.id}: memoryGB needs memorySrc`); }
+    else if (name.startsWith('video')) for (const m of d.models) {
+      if (m.model && !models.has(m.model)) bad.push(`${m.id}: model "${m.model}" is not in the index`);
+      for (const r of [m.repo, m.gguf, ...m.variants.map((v: any) => v.repo)]) if (r) { const h = hf.repos[r]; if (!h) warn.push(`${m.id}: ${r} is not in hf.json (run scripts/harvest/open-models.ts)`); else if (h.error) bad.push(`${m.id}: ${r} could not be read (${h.error})`); }
+    }
+    else if (name === 'servers') { for (const s of d.speeds) if (s.variant && !variantIds.has(s.variant)) bad.push(`speeds: unknown variant "${s.variant}"`); }
     else if (name === 'machines') {
       for (const b of d.builds) for (const x of b.runs) if (!variantIds.has(x.variant)) bad.push(`build ${b.id}: unknown variant "${x.variant}"`);
       for (const s of d.speeds) if (s.variant && !variantIds.has(s.variant)) bad.push(`speeds: unknown variant "${s.variant}"`);

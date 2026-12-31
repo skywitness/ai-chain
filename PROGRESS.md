@@ -27,6 +27,14 @@
   - 參數產生器：`scripts/plan/make-update-args.mjs`。
   - `content-wf.js` 新增了 `financials-update` 與 `refresh` 兩種類型，以及 `asOf`（資料基準日）參數。
 
+## ✅ 開源模型：AI 伺服器與影片模型（2026-12-31 上線）
+
+使用者要求「B300/GB300 等機器請幫我加進去」「開源影片模型介紹的不夠多不夠新」。
+
+- **`/models/open/servers/`**：8 種機器（DGX Station GB300、8×RTX PRO 6000、HGX H200／B200／B300、8×MI355X、GB300 NVL72、Vera Rubin NVL72）的規格、價格、用電、實測速度、租金與能跑的模型。資料在 `servers.yaml`。
+- **`/models/open/video/`**：33 個影片模型分五類，附顯示記憶體、生成時間、授權與分支。資料在 `video.yaml`；`media.yaml` 改為只收圖像、語音與音樂。
+- **限制**：伺服器沒有官方定價，用的是經銷商標價或估計值（頁面有標示）；部分影片模型的官方文件沒寫顯示記憶體或生成時間，保留空白；很多生成時間是廠商或社群自測。
+
 ## ✅ 「開源模型」專題 `/models/open/`（2026-12-31 上線）
 
 - 32 個系列、216 個版本、24 個圖像與影音模型；資料在 `src/data/open-models/`，更新方式見 `docs/UPDATING.md` §2.12。

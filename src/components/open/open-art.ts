@@ -33,6 +33,20 @@ export const openHero =
   pa('M247 92C262 78 272 78 284 88', 'flow') +
   r(270, 92, 88, 5, 'd', 1.500) + r(276, 97, 5, 23, 'd') + r(347, 97, 5, 23, 'd') + K('ai-accelerators', G(287, 92, phone, 0.6)) + K('ai-accelerators', G(325, 92, laptop, 0.72)) +
   K('servers-systems', G(388, 120, tower, 0.98)) + K('semi-equipment-materials', rack(424, 120, 44, 104, 9));
+/** /models/open/servers/: a desk-side station, two 8-GPU servers on a trolley and three racks, with a technician. */
+const server8 = (x: number, y: number) => G(x, y, r(-34, -26, 68, 26, 'n', 2) + r(-31, -23, 62, 20, 'night', 1.5) + times(8, (i) => r(-29 + i * 7.4, -21, 5.6, 16, i % 2 ? 'b' : 'a', 1) + ci(-26.2 + i * 7.4, -8, 0.9, 'g')));
+export const serverHero =
+  K('ai-accelerators', G(40, 120, workstation, 0.96)) + person(92, 120, { top: 'a', skin: 2, hair: 1, arm: 'out' }) +
+  r(120, 106, 92, 5, 'd', 1.5) + ci(132, 115.500, 4.500, 'n') + ci(200, 115.500, 4.500, 'n') + K('servers-systems', server8(166, 106) + server8(166, 78)) + K('ai-accelerators', server8(166, 50)) +
+  pa('M222 70C240 56 252 56 268 66', 'flow') +
+  K('servers-systems', rack(282, 120, 50, 110, 9)) + K('ai-accelerators', rack(340, 120, 50, 110, 9)) + K('memory-storage', rack(398, 120, 50, 110, 9)) + person(464, 120, { top: 'p', skin: 3, hair: 0, arm: 'up' });
+/** /models/open/video/: a clapperboard, a strip of film whose frames move on, a screen and a person at a camera. */
+const frame = (x: number, i: number) => G(x, 0, r(-22, -34, 44, 34, 'night', 1.5) + ci(-10 + i * 6, -22 - (i % 2) * 2, 4, 'g') + pa(`M-22 -6q11 ${-8 - i}  22 -2t22 -3v11h-44z`, i % 2 ? 'a' : 'b'));
+export const videoHero =
+  plant(20, 120) + person(56, 120, { top: 'p', skin: 1, hair: 1, arm: 'out' }) + K('networking-optics', G(92, 120, pa('M0 -44L-13 0M0 -44L13 0M0 -44V0', 'sn') + r(-16, -66, 30, 22, 'n', 3) + ci(20, -55, 7, 'd') + ci(20, -55, 3.500, 'night') + ci(-8, -72, 6, 'm') + ci(6, -72, 6, 'm'))) +
+  r(130, 30, 196, 62, 'n', 3) + times(14, (i) => r(135 + i * 13.600, 34, 7, 5, 'p', 1) + r(135 + i * 13.600, 83, 7, 5, 'p', 1)) + K('energy', G(0, 78, times(4, (i) => frame(156 + i * 48, i)))) +
+  pa('M330 62C342 54 350 54 360 60', 'flow') +
+  K('ai-accelerators', G(410, 120, macScreen, 1.3)) + pa('M400 48l20 12l-20 12z', 'g') + r(368, 116, 84, 4, 'd', 1.500);
 /** /models/open/hardware/: a shop counter with five machines, each with a price tag, and two people comparing. */
 const tag = (x: number, y: number) => pa(`M${x} ${y}v5`, 'sn') + r(x - 8, y + 5, 16, 8, 'g', 1.500) + pa(`M${x - 4.500} ${y + 9}h9`, 'cl');
 export const shopHero =

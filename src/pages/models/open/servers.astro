@@ -1,0 +1,162 @@
+---
+/**
+ * /models/open/servers/ 「B300、GB300 等 AI 伺服器」: what the names mean (terms) → machines side by side (Servers) →
+ * which large model runs on which machine (ServerFit) → measured speeds → rent instead of buy (ServerRent) → tips.
+ * Data: src/data/open-models/servers.yaml.
+ */
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import Button from '../../../components/ui/Button.astro';
+import DataAsOf from '../../../components/ui/DataAsOf.astro';
+import PageHero from '../../../components/ui/PageHero.astro';
+import SourcesList from '../../../components/content/SourcesList.astro';
+import { registerSources } from '../../../components/content/page-state';
+import OpenArt from '../../../components/open/OpenArt.astro';
+import ServerFit from '../../../components/open/ServerFit.astro';
+import ServerRent from '../../../components/open/ServerRent.astro';
+import Servers from '../../../components/open/Servers.astro';
+import Speeds from '../../../components/open/Speeds.astro';
+import { getScores, sourcesOf } from '../../../components/open/open-view';
+import Cites from '../../../components/tools/Cites.astro';
+import Sec from '../../../components/tools/Sec.astro';
+import TopicBar from '../../../components/tools/TopicBar.astro';
+import { SERVER_SHARE, getOpenMachines, getOpenServers } from '../../../lib/open-models';
+import { sectionHref } from '../../../lib/paths';
+import { articleJsonLd } from '../../../lib/seo';
+
+const data = getOpenServers();
+const rate = getOpenMachines()?.usdTwd.rate;
+if (!data || !rate) throw new Error('src/data/open-models/servers.yaml is missing or invalid: run npx tsx scripts/check-open-models.ts');
+const sources = sourcesOf(data);
+const scores = await getScores();
+registerSources(Astro, sources);
+// one user: one group per machine, a bar per model; many users: one group per model, a bar per machine
+const nameOf = new Map(data.servers.map((s) => [s.id, s.name]));
+const single = data.speeds.filter((s) => s.users === 'one');
+const one = { machines: single.map((s) => ({ id: s.model, name: s.model })), speeds: single.map((s) => ({ ...s, machine: s.model, model: nameOf.get(s.server) ?? s.server, genTps: s.tps })) };
+const full = { machines: data.servers, speeds: data.speeds.filter((s) => s.users === 'full').map((s) => ({ ...s, machine: s.server, genTps: s.tps })) };
+const title = 'B300、GB300 等 AI 伺服器：規格、價格與能跑的模型';
+const description = '用白話說明 B300、GB300、HGX、DGX Station 與 NVL72 差在哪，並比較 8 種資料中心機器的記憶體、用電、價格與租金，以及各自能跑哪些大型開源模型。';
+const toc = [
+  { href: '#terms', label: '型號差在哪' },
+  { href: '#servers', label: '機器與價格' },
+  { href: '#fit', label: '能跑哪些模型' },
+  { href: '#speeds', label: '實測速度' },
+  { href: '#rent', label: '用租的多少錢' },
+  { href: '#tips', label: '買之前注意' },
+  { href: '#sources', label: '資料來源' },
+];
+const jsonLd = articleJsonLd({ title, description, path: Astro.url, site: Astro.site, dateModified: data.asOf, section: '大模型', keywords: ['B300', 'GB300', 'DGX Station', 'NVL72', 'AI 伺服器', '開源模型'] });
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  type="article"
+  breadcrumbs={[{ label: '大模型', href: sectionHref('models') }, { label: '開源模型', href: sectionHref('openModels') }, { label: '買什麼機器', href: sectionHref('openHardware') }, { label: 'B300、GB300 等伺服器' }]}
+  section="models"
+  sources={sources}
+  modifiedTime={data.asOf}
+  jsonLd={jsonLd}
+>
+  <span hidden data-pagefind-filter="類型:專題"></span>
+  <span hidden data-pagefind-sort={`updated:${data.asOf}`}></span>
+  <PageHero title={title} lede="一台 8 張 B300 的伺服器，就裝得下本站收錄的每一個開源模型（4 位元檔）。但一台要一千六百萬元以上，多數人用租的比較合理。" accent="var(--hue-ai-accelerators)">
+    <span slot="title">B300、GB300 等 AI 伺服器：<wbr />規格、價格與能跑的模型</span>
+    <OpenArt slot="art" hero="servers" />
+    <div class="sp-act">
+      <Button href="#servers" variant="primary">看機器與價格</Button>
+      <Button href={sectionHref('openHardware')}>一般人買什麼機器</Button>
+    </div>
+    <DataAsOf date={data.asOf} note="輝達不公布定價，價格為標價與估計" />
+  </PageHero>
+  <TopicBar items={toc} accent="var(--hue-ai-accelerators)" />
+
+  <Sec id="terms" title="型號差在哪">
+    <dl class="sp-dl">
+      {
+        data.terms.map((t) => (
+          <div>
+            <dt>{t.term}</dt>
+            <dd>
+              {t.text}
+              <Cites keys={[t.src]} />
+            </dd>
+          </div>
+        ))
+      }
+    </dl>
+  </Sec>
+
+  <Sec id="servers" title="機器與價格" lede="由小到大。GPU 記憶體決定裝得下多大的模型，頻寬決定能同時服務多少人。">
+    <Servers data={data} rate={rate} />
+  </Sec>
+
+  <Sec id="fit" title="能跑哪些大型模型" lede="官方原始檔品質最好，4 位元檔體積小、品質略降。每個系列只列最強的一個。">
+    <ServerFit data={data} scores={scores} />
+    <p class="sp-note">以 GPU 記憶體的 {Math.round(SERVER_SHARE * 100)}% 計算（推論軟體 vLLM 的預設值），再留 8 GB 給對話。這只代表裝得下；很多人同時用或對話很長時，需要的記憶體會多很多。</p>
+  </Sec>
+
+  <Sec id="speeds" title="實測速度" lede="單位是每秒產生幾個 Token。">
+    <h3 class="sp-h">一個人使用</h3>
+    <Speeds data={one} />
+    <h3 class="sp-h">很多人同時使用，全部加起來</h3>
+    <Speeds data={full} />
+  </Sec>
+
+  <Sec id="rent" title="用租的多少錢" lede="想跑最大的模型，先租幾個小時最省。整個月不關機的話，租不到一年就等於買一台。">
+    <ServerRent data={data} rate={rate} />
+  </Sec>
+
+  <Sec id="tips" title="買之前注意">
+    <dl class="sp-dl">
+      {
+        data.tips.map((t) => (
+          <div>
+            <dt>{t.title}</dt>
+            <dd>
+              {t.text}
+              <Cites keys={[t.src]} />
+            </dd>
+          </div>
+        ))
+      }
+    </dl>
+  </Sec>
+  <section class="container"><SourcesList sources={sources} note="價格只是當日快照，本站與任何店家都沒有合作或分潤。" /></section>
+</BaseLayout>
+
+<style>
+  .sp-act {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+  }
+  .sp-dl {
+    display: grid;
+    gap: var(--space-5) var(--space-6);
+    margin: 0;
+  }
+  @media (min-width: 48rem) {
+    .sp-dl {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .sp-dl dt {
+    font-size: var(--fs-l);
+    font-weight: var(--fw-semibold);
+  }
+  .sp-dl dd {
+    margin: 0;
+  }
+  .sp-h {
+    margin-block: var(--space-6) var(--space-3);
+  }
+  .sp-h:first-of-type {
+    margin-block-start: 0;
+  }
+  .sp-note {
+    margin: var(--space-3) 0 0;
+    font-size: var(--fs-s);
+    color: var(--c-fg-muted);
+  }
+</style>

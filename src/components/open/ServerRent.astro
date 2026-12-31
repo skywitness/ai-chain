@@ -1,0 +1,102 @@
+---
+/**
+ * Rent a whole machine: per hour, eight hours, a month around the clock, and after how many months the rent equals the
+ * price. Every figure is computed from the hourly GPU price of the provider in servers.yaml.
+ */
+import { trim, usdToTwd, type OpenServers } from '../../lib/open-models';
+import Cites from '../tools/Cites.astro';
+
+interface Props {
+  data: OpenServers;
+  rate: number;
+}
+const { data, rate } = Astro.props;
+const HOURS = 730; // a month
+const rows = data.servers.filter((s) => s.rent.length > 0).map((s) => {
+  const list = [...s.rent].sort((a, b) => a.usdPerGpuHour - b.usdPerGpuHour);
+  const hour = list[0]!.usdPerGpuHour * s.gpus;
+  return { s, list, hour, months: s.price.lowUsd / (hour * HOURS) };
+});
+---
+
+<div class="sr scroll-x" role="region" aria-label="租用整台伺服器的費用（可左右捲動）" tabindex="0">
+  <table>
+    <caption class="sr-only">租用 8 卡伺服器的每小時、每天與每月費用</caption>
+    <thead>
+      <tr>
+        <th scope="col">租這台</th>
+        <th scope="col">每張 GPU 每小時</th>
+        <th scope="col" class="num">整台一小時</th>
+        <th scope="col" class="num">一天用 8 小時</th>
+        <th scope="col" class="num">整個月不關機</th>
+        <th scope="col" class="num">租多久等於買一台</th>
+      </tr>
+    </thead>
+    <tbody>
+      {
+        rows.map(({ s, list, hour, months }) => (
+          <tr>
+            <th scope="row">{s.name}</th>
+            <td>
+              {list.map((r) => (
+                <span class="sr__p">
+                  {r.provider} {r.usdPerGpuHour} 美元
+                  <Cites keys={[r.src]} />
+                </span>
+              ))}
+            </td>
+            <td class="num"><b>{trim(hour, 0)} 美元</b><small>約 {Math.round((hour * rate) / 10) * 10} 元</small></td>
+            <td class="num">{usdToTwd(hour * 8, rate)}元</td>
+            <td class="num">{usdToTwd(hour * HOURS, rate)}元</td>
+            <td class="num">約 {trim(months, 0)} 個月</td>
+          </tr>
+        ))
+      }
+    </tbody>
+  </table>
+</div>
+<p class="sr__note">後面四欄用最便宜的那家計算，台幣以 1 美元兌 {rate} 元換算。「租多久等於買一台」是整個月不關機、只算機器最低標價，沒有算電費、機房與網路。各家是否有現貨、最少要租幾張都不同。</p>
+
+<style>
+  @layer components {
+    .sr table {
+      inline-size: 100%;
+      border-collapse: collapse;
+    }
+    .sr th {
+      text-align: start;
+      font-weight: var(--fw-semibold);
+    }
+    .sr :is(th, td) {
+      padding: var(--space-3);
+      border-block-end: 1px solid var(--c-border);
+      vertical-align: top;
+    }
+    .sr thead th {
+      border-block-end-color: var(--c-border-strong);
+      font-size: var(--fs-s);
+      vertical-align: bottom;
+    }
+    .sr .num {
+      text-align: end;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .sr small,
+    .sr__note {
+      font-size: var(--fs-s);
+      font-weight: var(--fw-regular);
+      color: var(--c-fg-muted);
+    }
+    .sr small {
+      display: block;
+    }
+    .sr__p {
+      display: block;
+      white-space: nowrap;
+    }
+    .sr__note {
+      margin: var(--space-3) 0 0;
+    }
+  }
+</style>

@@ -1,10 +1,13 @@
 ---
 /** Measured speeds, one group per model so that a bar only compares the same model on different machines. */
-import { trim, type OpenMachines } from '../../lib/open-models';
+import { trim } from '../../lib/open-models';
 import Cites from '../tools/Cites.astro';
 
 interface Props {
-  data: OpenMachines;
+  data: {
+    machines: ReadonlyArray<{ id: string; name: string }>;
+    speeds: ReadonlyArray<{ machine: string; model: string; genTps: number; src: string; quant?: string | undefined; engine?: string | undefined; promptTps?: number | undefined; date?: string | undefined; note?: string | undefined }>;
+  };
 }
 const { data } = Astro.props;
 const name = new Map(data.machines.map((m) => [m.id, m.name]));
@@ -18,7 +21,7 @@ const models = [...new Set(data.speeds.map((s) => s.model))]
     models.map((g) => {
       const top = g.list[0]!.genTps;
       return (
-        <figure>
+        <figure style={top >= 1e5 ? '--sp-n: 8.5rem' : undefined}>
           <figcaption>{g.model}</figcaption>
           <ul role="list">
             {g.list.map((s) => (
@@ -80,7 +83,7 @@ const models = [...new Set(data.speeds.map((s) => s.model))]
     }
     .sp i {
       flex: none;
-      inline-size: calc((100% - 5.5rem) * var(--w)); /* room for the number and the source mark */
+      inline-size: calc((100% - var(--sp-n, 5.5rem)) * var(--w)); /* room for the number and the source mark */
       block-size: 0.8rem;
       border-radius: 0 4px 4px 0;
       background: var(--chart-1);

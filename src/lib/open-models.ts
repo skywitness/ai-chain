@@ -4,9 +4,9 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
-import { openFamily, openMachines, openMedia, type HfData, type OpenFamily, type OpenMachine, type OpenMachines, type OpenMedia, type OpenVariant } from '../schemas/open-models';
+import { openFamily, openMachines, openMedia, openServers, openVideo, type HfData, type OpenFamily, type OpenMachine, type OpenMachines, type OpenMedia, type OpenServers, type OpenVariant, type OpenVideoData, type OpenVideoModel } from '../schemas/open-models';
 
-export type { OpenFamily, OpenMachine, OpenMachines, OpenMedia, OpenVariant } from '../schemas/open-models';
+export type { OpenFamily, OpenMachine, OpenMachines, OpenMedia, OpenServer, OpenServers, OpenVariant, OpenVideoData, OpenVideoModel } from '../schemas/open-models';
 
 const DIR = join(process.cwd(), 'src/data/open-models');
 const yaml = (f: string): unknown => parse(readFileSync(f, 'utf8'));
@@ -43,6 +43,24 @@ export function getOpenMachines(): OpenMachines | undefined {
   const r = openMachines.safeParse(yaml(f));
   if (r.success) return { ...r.data, machines: [...r.data.machines].sort((a, b) => a.order - b.order) };
   console.warn(`[open-models] machines.yaml skipped: ${r.error.issues[0]?.path.join('.')} ${r.error.issues[0]?.message}`);
+  return undefined;
+}
+/** 資料中心機器：B300、GB300… (/models/open/servers/) */
+export function getOpenServers(): OpenServers | undefined {
+  const f = join(DIR, 'servers.yaml');
+  if (!existsSync(f)) return undefined;
+  const r = openServers.safeParse(yaml(f));
+  if (r.success) return r.data;
+  console.warn(`[open-models] servers.yaml skipped: ${r.error.issues[0]?.path.join('.')} ${r.error.issues[0]?.message}`);
+  return undefined;
+}
+/** 影片模型 (/models/open/video/) */
+export function getOpenVideo(): OpenVideoData | undefined {
+  const f = join(DIR, 'video.yaml');
+  if (!existsSync(f)) return undefined;
+  const r = openVideo.safeParse(yaml(f));
+  if (r.success) return r.data;
+  console.warn(`[open-models] video.yaml skipped: ${r.error.issues[0]?.path.join('.')} ${r.error.issues[0]?.message}`);
   return undefined;
 }
 export function getHf(): HfData {
@@ -108,9 +126,9 @@ export const TIERS: readonly Tier[] = [
   { id: 't32', label: '32 GB', usable: 32, machines: '32 GB 顯示卡、48 GB 的 Mac' },
   { id: 't64', label: '64 GB', usable: 60, machines: '64 GB 的 Mac 或 AI 小主機' },
   { id: 't128', label: '128 GB', usable: 120, machines: '128 GB 的 Mac 或 DGX Spark 同級主機' },
-  { id: 't256', label: '256 GB', usable: 245, machines: '256 GB 的 Mac Studio、兩台 DGX Spark 串接' },
+  { id: 't256', label: '256 GB', usable: 245, machines: '256 GB 的 Mac Studio、DGX Station GB300' },
   { id: 't512', label: '512 GB', usable: 500, machines: '512 GB 的 Mac Studio' },
-  { id: 'server', label: '伺服器', usable: Infinity, machines: '多張資料中心 GPU' },
+  { id: 'server', label: '伺服器', usable: Infinity, machines: '8 張 GPU 的伺服器，例如 HGX B200、B300' },
 ];
 export const tierOf = (gb: number): Tier => TIERS.find((t) => needGB(gb) <= t.usable)!;
 export const tierIndex = (gb: number): number => TIERS.findIndex((t) => needGB(gb) <= t.usable);
@@ -141,6 +159,16 @@ export function fits(gb: number, usableGB: number): 'yes' | 'tight' | 'no' {
   const need = needGB(gb);
   return need > usableGB ? 'no' : need > usableGB * 0.92 ? 'tight' : 'yes';
 }
+/** Share of the GPU memory a server program takes for the model: the default of vLLM (gpu_memory_utilization) */
+export const SERVER_SHARE = 0.92;
+/** How a data-centre machine runs a model: the official file, the 4-bit file, the 4-bit file partly in slow memory, or not at all */
+export function serverFit(x: VariantView, memGB: number, slowGB = 0): 'official' | 'q4' | 'slow' | 'no' {
+  const usable = memGB * SERVER_SHARE;
+  const official = getHf().repos[x.v.repo]?.bytesGB;
+  if (official && needGB(official - (x.v.offloadGB ?? 0)) <= usable) return 'official';
+  if (needGB(x.size.mem) <= usable) return 'q4';
+  return slowGB > 0 && needGB(x.size.mem) <= usable + slowGB * SERVER_SHARE ? 'slow' : 'no';
+}
 /** GB read from memory for every token: the whole file for a dense model, the active share for MoE. */
 export const activeGB = (v: OpenVariant, s = sizeOf(v)): number => (v.activeB ? s.gb * (v.activeB / v.totalB) : s.mem);
 
@@ -151,6 +179,7 @@ export const ORIGIN_LABEL = { US: '美國', CN: '中國', EU: '歐洲', TW: '台
 export const TASK_LABEL = { code: '寫程式', docs: '文件辨識', embed: '搜尋與知識庫', translate: '翻譯', speech: '語音', computer: '操作電腦', guard: '審查與分類', medical: '醫療', research: '研究與微調' } as const;
 export const COMMUNITY_LABEL = { finetune: '微調', quant: '壓縮檔', distill: '蒸餾', merge: '合併', prune: '剪枝', speculative: '加速用' } as const;
 export const MEDIA_LABEL: Record<OpenMedia['kind'], string> = { image: '生圖', video: '影片', asr: '語音轉文字', tts: '文字轉語音', music: '音樂' };
+export const VIDEO_GROUP_LABEL: Record<OpenVideoModel['group'], string> = { generate: '生成影片', people: '人物與對嘴', edit: '修改影片', upscale: '放大與修復', world: '可操控的世界' };
 export const GROUP_LABEL: Record<OpenMachine['group'], string> = { gpu: '顯示卡', mac: 'Mac', mini: 'AI 小主機', laptop: '筆電', phone: '手機', workstation: '工作站顯示卡' };
 
 /** 0.8 → 「8 億」 · 27 → 「270 億」 · 2400 → 「2.4 兆」 */
@@ -166,6 +195,10 @@ export const gbText = (n: number): string => `${trim(n)} GB`;
 export const contextZh = (k: number): string => { const n = k * 1024; return n >= 1e4 ? `${trim(n / 1e4, n < 1e5 ? 1 : 0)} 萬` : n.toLocaleString('en-US'); };
 /** 4589266 → 「459 萬」 */
 export const countZh = (n: number): string => (n >= 1e4 ? `${trim(n / 1e4, n < 1e5 ? 1 : 0)} 萬` : n.toLocaleString('en-US'));
+/** 163050 → 「16.3 萬」 · 4000000 → 「400 萬」 美元 */
+export const usdWan = (n: number): string => `${trim(n / 1e4, n < 1e6 ? 1 : 0)} 萬`;
+/** US$ → NT$: 496189 → 「1,639 萬」 · 5000000 → 「1.7 億」 */
+export const usdToTwd = (usd: number, rate: number): string => { const n = usd * rate; return n >= 1e8 ? `${trim(n / 1e8, 1)} 億` : `${trim(n / 1e4)} 萬`; };
 export const twd = (n: number): string => `NT$${n.toLocaleString('en-US')}`;
 /** 225900 → 「22.6 萬」 */
 export const twdWan = (n: number): string => `${Math.round(n / 1000) / 10} 萬`;

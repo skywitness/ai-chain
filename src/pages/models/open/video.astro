@@ -1,0 +1,269 @@
+---
+/**
+ * /models/open/video/ 「開源影片模型」: the newest ones → what runs on your card → all side by side (VideoTable) →
+ * one block per model, grouped by job (VideoModel) → how to start. Data: src/data/open-models/video.yaml.
+ */
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import Button from '../../../components/ui/Button.astro';
+import DataAsOf from '../../../components/ui/DataAsOf.astro';
+import PageHero from '../../../components/ui/PageHero.astro';
+import SourcesList from '../../../components/content/SourcesList.astro';
+import { registerSources } from '../../../components/content/page-state';
+import OpenArt from '../../../components/open/OpenArt.astro';
+import VideoModel from '../../../components/open/VideoModel.astro';
+import VideoTable from '../../../components/open/VideoTable.astro';
+import { sourcesOf } from '../../../components/open/open-view';
+import Cites from '../../../components/tools/Cites.astro';
+import Sec from '../../../components/tools/Sec.astro';
+import TopicBar from '../../../components/tools/TopicBar.astro';
+import { VIDEO_GROUP_LABEL, getOpenVideo, trim, type OpenVideoModel } from '../../../lib/open-models';
+import { sectionHref } from '../../../lib/paths';
+import { articleJsonLd } from '../../../lib/seo';
+
+const data = getOpenVideo();
+if (!data) throw new Error('src/data/open-models/video.yaml is missing or invalid: run npx tsx scripts/check-open-models.ts');
+const sources = sourcesOf(data);
+registerSources(Astro, sources);
+const LEDE: Record<OpenVideoModel['group'], string> = {
+  generate: '用一段文字或一張圖生成影片。新的模型多半連聲音一起生成。',
+  people: '讓照片裡的人動起來、說話或跟著音樂跳舞。用別人的臉或聲音之前，要先取得同意。',
+  edit: '拿現有的影片來改：換背景、移除東西、改風格。',
+  upscale: '把低解析度或模糊的影片變清楚，或讓動作更順。',
+  world: '一邊生成一邊讓你控制視角與移動，像在玩遊戲。多半還在研究階段。',
+};
+const groups = (Object.keys(VIDEO_GROUP_LABEL) as OpenVideoModel['group'][])
+  .map((g) => ({ g, list: data.models.filter((m) => m.group === g).sort((a, b) => Number(a.status === 'previous') - Number(b.status === 'previous') || b.released.localeCompare(a.released)) }))
+  .filter((x) => x.list.length > 0);
+const newest = [...data.models].filter((m) => m.status === 'current').sort((a, b) => b.released.localeCompare(a.released)).slice(0, 8);
+// the smallest documented memory of each model, sorted into the card sizes on sale
+const CARDS = [8, 12, 16, 24, 32, 48, 96];
+const need = data.models.filter((m) => m.vram.length > 0).map((m) => ({ m, v: [...m.vram].sort((a, b) => a.gb - b.gb)[0]! }));
+const byCard = CARDS.map((gb, i) => ({ gb, list: need.filter((x) => x.v.gb <= gb && x.v.gb > (CARDS[i - 1] ?? 0)).sort((a, b) => a.v.gb - b.v.gb || b.m.released.localeCompare(a.m.released)) })).filter((x) => x.list.length > 0);
+const huge = need.filter((x) => x.v.gb > CARDS.at(-1)!);
+const sound = data.models.filter((m) => m.sound).length;
+const branches = data.models.reduce((n, m) => n + m.variants.length, 0);
+const title = '開源影片模型：最新有哪些、顯示卡跑不跑得動';
+const description = `${data.models.length} 個可以下載的影片模型，分成生成、人物、修改、放大修復與可操控世界五類，列出需要的顯示記憶體、生成時間、最長秒數、授權與 ${branches} 個分支。`;
+const toc = [
+  { href: '#new', label: '最新的' },
+  { href: '#card', label: '依顯示卡找' },
+  { href: '#all', label: '全部比較' },
+  ...groups.map(({ g }) => ({ href: `#${g}`, label: VIDEO_GROUP_LABEL[g] })),
+  ...(data.tips.length ? [{ href: '#start', label: '怎麼開始' }] : []),
+  { href: '#sources', label: '資料來源' },
+];
+const jsonLd = articleJsonLd({ title, description, path: Astro.url, site: Astro.site, dateModified: data.asOf, section: '大模型', keywords: ['影片生成', '開源模型', 'MiniMax-H3', 'LTX', 'Wan', 'MAGI', 'ComfyUI'] });
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  type="article"
+  breadcrumbs={[{ label: '大模型', href: sectionHref('models') }, { label: '開源模型', href: sectionHref('openModels') }, { label: '影片模型' }]}
+  section="models"
+  sources={sources}
+  modifiedTime={data.asOf}
+  jsonLd={jsonLd}
+>
+  <span hidden data-pagefind-filter="類型:專題"></span>
+  <span hidden data-pagefind-sort={`updated:${data.asOf}`}></span>
+  <PageHero title={title} lede="在自己的電腦上生成影片，不必排隊、不按次收費。代價是要有好一點的 NVIDIA 顯示卡，而且一段幾秒的影片可能要算好幾分鐘。" accent="var(--hue-networking-optics)">
+    <span slot="title">開源影片模型：<wbr />最新有哪些、<wbr />顯示卡跑不跑得動</span>
+    <OpenArt slot="art" hero="video" />
+    <ul class="vp-facts" role="list" aria-label="本頁收錄範圍">
+      <li><strong>{data.models.length}</strong> 個模型</li>
+      <li><strong>{branches}</strong> 個分支</li>
+      <li><strong>{sound}</strong> 個會同時生成聲音</li>
+    </ul>
+    <div class="vp-act">
+      <Button href="#card" variant="primary">依我的顯示卡找</Button>
+      <Button href={sectionHref('openHardware')}>建議買什麼機器</Button>
+    </div>
+    <DataAsOf date={data.asOf} />
+  </PageHero>
+  <TopicBar items={toc} accent="var(--hue-networking-optics)" />
+
+  <Sec id="new" title="最新推出的">
+    <ul class="vp-new" role="list">
+      {
+        newest.map((m) => (
+          <li>
+            <p class="vp-new__h"><a href={`#${m.id}`}>{m.name}</a><time datetime={m.released}>{m.released}</time></p>
+            <p>{m.what}</p>
+            <p class="vp-new__k">{VIDEO_GROUP_LABEL[m.group]}・{m.maker.name}{m.sound && '・有聲音'}</p>
+          </li>
+        ))
+      }
+    </ul>
+  </Sec>
+
+  <Sec id="card" title="依你的顯示卡找" lede="數字是官方、軟體文件或社群實測中查得到的最低值，通常要用壓縮檔，並把一部分移到主記憶體，速度會比較慢。">
+    <dl class="vp-card">
+      {
+        byCard.map(({ gb, list }) => (
+          <div>
+            <dt>{gb} GB<small>{gb === 96 ? '工作站顯示卡' : '顯示卡'}</small></dt>
+            <dd>
+              <ul role="list">
+                {list.map(({ m, v }) => (
+                  <li>
+                    <a href={`#${m.id}`}>{m.name}</a>
+                    <span>{trim(v.gb)} GB：{v.how}</span>
+                  </li>
+                ))}
+              </ul>
+            </dd>
+          </div>
+        ))
+      }
+    </dl>
+    <p class="vp-note">
+      顯示卡比較大的，上面小的也都能跑。{huge.length > 0 && <>{huge.map(({ m, v }, i) => <>{i > 0 && '、'}<a href={`#${m.id}`}>{m.name}</a>（{trim(v.gb)} GB）</>)}要用資料中心的 GPU。</>}其他沒有列出來的模型，是查不到需要多少顯示記憶體。
+    </p>
+  </Sec>
+
+  <Sec id="all" title="全部放在一起比">
+    <VideoTable data={data} />
+  </Sec>
+
+  {
+    groups.map(({ g, list }) => (
+      <Sec id={g} title={VIDEO_GROUP_LABEL[g]} lede={LEDE[g]}>
+        {list.map((m) => <VideoModel model={m} />)}
+      </Sec>
+    ))
+  }
+
+  {
+    data.tips.length > 0 && (
+      <Sec id="start" title="怎麼開始">
+        <dl class="vp-tips">
+          {data.tips.map((t) => (
+            <div>
+              <dt>{t.title}</dt>
+              <dd>{t.text}<Cites keys={[t.src]} /></dd>
+            </div>
+          ))}
+        </dl>
+      </Sec>
+    )
+  }
+  <section class="container"><SourcesList sources={sources} note="不收錄移除安全限制、成人向與換臉專用的模型。" /></section>
+</BaseLayout>
+
+<style>
+  .vp-facts,
+  .vp-act {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-5);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .vp-act {
+    gap: var(--space-3);
+  }
+  .vp-facts strong {
+    font-size: var(--fs-xl);
+  }
+  .vp-new {
+    display: grid;
+    gap: 0 var(--space-6);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  @media (min-width: 48rem) {
+    .vp-new {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .vp-new li {
+    padding-block: var(--space-4);
+    border-block-start: 1px solid var(--c-border);
+  }
+  .vp-new p {
+    margin: 0;
+    line-height: 1.7;
+  }
+  .vp-new__h {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 var(--space-3);
+    font-weight: var(--fw-semibold);
+  }
+  .vp-new__h a {
+    font-size: var(--fs-l);
+  }
+  .vp-new__h time,
+  .vp-new__k,
+  .vp-note {
+    font-size: var(--fs-s);
+    font-weight: var(--fw-regular);
+    color: var(--c-fg-muted);
+  }
+  .vp-note {
+    margin: var(--space-3) 0 0;
+  }
+  .vp-card {
+    margin: 0;
+  }
+  .vp-card > div {
+    display: grid;
+    gap: var(--space-2) var(--space-6);
+    padding-block: var(--space-4);
+    border-block-start: 1px solid var(--c-border);
+  }
+  @media (min-width: 48rem) {
+    .vp-card > div {
+      grid-template-columns: 9rem minmax(0, 1fr);
+    }
+  }
+  .vp-card dt {
+    font-size: var(--fs-xl);
+    font-weight: var(--fw-semibold);
+  }
+  .vp-card dt small {
+    margin-inline-start: 0.4em;
+    font-size: var(--fs-s);
+    font-weight: var(--fw-regular);
+    color: var(--c-fg-muted);
+  }
+  .vp-card dd,
+  .vp-card ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .vp-card ul {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .vp-card li {
+    line-height: 1.7;
+  }
+  .vp-card li a {
+    margin-inline-end: 0.75em;
+    font-weight: var(--fw-semibold);
+  }
+  .vp-tips {
+    display: grid;
+    gap: var(--space-5) var(--space-6);
+    margin: 0;
+  }
+  @media (min-width: 48rem) {
+    .vp-tips {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .vp-tips dt {
+    font-size: var(--fs-l);
+    font-weight: var(--fw-semibold);
+  }
+  .vp-tips dd {
+    margin: 0;
+  }
+</style>

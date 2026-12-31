@@ -16,12 +16,13 @@ import FitMatrix from '../../../components/open/FitMatrix.astro';
 import Machines from '../../../components/open/Machines.astro';
 import OpenArt from '../../../components/open/OpenArt.astro';
 import Worth from '../../../components/open/Worth.astro';
+import Servers from '../../../components/open/Servers.astro';
 import Speeds from '../../../components/open/Speeds.astro';
 import { getScores, sourcesOf } from '../../../components/open/open-view';
 import Cites from '../../../components/tools/Cites.astro';
 import Sec from '../../../components/tools/Sec.astro';
 import TopicBar from '../../../components/tools/TopicBar.astro';
-import { getOpenMachines, twdWan } from '../../../lib/open-models';
+import { getOpenMachines, getOpenServers, twdWan } from '../../../lib/open-models';
 import { learnHref, sectionHref } from '../../../lib/paths';
 import { articleJsonLd } from '../../../lib/seo';
 
@@ -29,6 +30,7 @@ const data = getOpenMachines();
 if (!data) throw new Error('src/data/open-models/machines.yaml is missing or invalid: run npx tsx scripts/check-open-models.ts');
 const sources = sourcesOf(data);
 const scores = await getScores();
+const servers = getOpenServers();
 registerSources(Astro, sources);
 const totals = data.builds.map((b) => b.parts.reduce((s, p) => s + p.priceTWD, 0)).sort((a, b) => a - b);
 const title = '跑開源模型要買什麼機器、花多少錢';
@@ -38,6 +40,7 @@ const toc = [
   { href: '#worth', label: '多花錢值不值得' },
   { href: '#fit', label: '裝得下哪些模型' },
   { href: '#machines', label: '機器比較' },
+  ...(servers ? [{ href: '#servers', label: 'B300、GB300' }] : []),
   ...(data.speeds.length ? [{ href: '#speeds', label: '實測速度' }] : []),
   { href: '#cost', label: '買、租還是用 API' },
   ...(data.tips.length ? [{ href: '#tips', label: '買之前注意' }] : []),
@@ -85,6 +88,15 @@ const jsonLd = articleJsonLd({ title, description, path: Astro.url, site: Astro.
   <Sec id="machines" title="機器比較" lede="橫條越長越好。Mac 與 AI 小主機的記憶體大，適合大型的混合專家模型；顯示卡的頻寬高，適合中小型模型。">
     <Machines data={data} />
   </Sec>
+
+  {
+    servers && (
+      <Sec id="servers" title="再往上：B300、GB300 等 AI 伺服器" lede="給公司、學校或要跑最大模型的人。只有自己用的話，買不如租。">
+        <p slot="lede"><a href={sectionHref('openServers')}>完整比較：能跑的模型、實測速度與租金</a></p>
+        <Servers data={servers} rate={data.usdTwd.rate} brief />
+      </Sec>
+    )
+  }
 
   {
     data.speeds.length > 0 && (

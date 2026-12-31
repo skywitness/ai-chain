@@ -64,6 +64,8 @@ export const ROUTES = {
   openModels: '/models/open/',
   openCompare: '/models/open/compare/',
   openHardware: '/models/open/hardware/',
+  openServers: '/models/open/servers/',
+  openVideo: '/models/open/video/',
   trends: '/trends/',
   taiwan: '/taiwan/',
   memory: '/memory/',

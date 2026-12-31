@@ -1,0 +1,175 @@
+---
+/**
+ * Data-centre machines: GPU memory, bandwidth, power, price in US$ and NT$. Bars are on a log-free scale per kind, so a
+ * rack is never drawn against a workstation. `brief` is the short list on the hardware page.
+ */
+import { sectionHref } from '../../lib/paths';
+import { trim, usdToTwd, usdWan, type OpenServer, type OpenServers } from '../../lib/open-models';
+import Cites from '../tools/Cites.astro';
+
+interface Props {
+  data: OpenServers;
+  /** NT$ per US$ */
+  rate: number;
+  brief?: boolean | undefined;
+}
+const { data, rate, brief = false } = Astro.props;
+const KIND: Record<OpenServer['kind'], [string, string]> = {
+  station: ['桌邊工作站', '插專用插座就能用'],
+  server: ['8 卡伺服器', '要放機房，一台約 10 到 15 kW'],
+  rack: ['整個機櫃', '雲端業者等級，要水冷'],
+};
+const kinds = (Object.keys(KIND) as OpenServer['kind'][]).map((k) => ({ k, list: data.servers.filter((s) => s.kind === k) })).filter((x) => x.list.length > 0);
+const mem = (gb: number) => (gb >= 10000 ? `${trim(gb / 1000, 1)} TB` : `${gb.toLocaleString('en-US')} GB`);
+const same = (s: OpenServer) => s.price.lowUsd === s.price.highUsd;
+const link = (id: string) => (brief ? `${sectionHref('openServers')}#${id}` : undefined);
+---
+
+<div class="sv">
+  <table>
+    <caption class="sr-only">資料中心等級的 AI 機器：GPU 記憶體、頻寬、用電與價格</caption>
+    <thead>
+      <tr>
+        <th scope="col">機器</th>
+        <th scope="col" class="num">GPU 記憶體</th>
+        <th scope="col" class="num">記憶體頻寬</th>
+        <th scope="col" class="num">用電</th>
+        <th scope="col" class="num">價格</th>
+      </tr>
+    </thead>
+    {
+      kinds.map(({ k, list }) => (
+        <tbody>
+          <tr class="sv__g">
+            <th scope="rowgroup" colspan="5">{KIND[k][0]}<small>{KIND[k][1]}</small></th>
+          </tr>
+          {list.map((s) => (
+            <tr id={brief ? undefined : s.id}>
+              <th scope="row">
+                {brief ? <a href={link(s.id)}>{s.name}</a> : s.name}
+                {!brief && <small>{s.gpu}</small>}
+                <small>{s.good}</small>
+                {!brief && <small>{s.bad}</small>}
+              </th>
+              <td class="num" data-label="GPU 記憶體">
+                <b>{mem(s.memGB)}</b>
+                {!brief && <Cites keys={[s.srcSpec]} />}
+                {s.slowGB && <small>另有 {mem(s.slowGB)} 較慢的 CPU 記憶體</small>}
+              </td>
+              <td class="num" data-label="記憶體頻寬">
+                {trim(s.bandwidthTBs, 1)} TB/s
+                {s.gpus > 1 && <small>每張 {trim(s.bandwidthTBs / s.gpus, 1)} TB/s</small>}
+              </td>
+              <td class="num" data-label="用電">
+                {s.powerKW ? `${s.powerKW} kW` : '—'}
+                {!brief && <Cites keys={[s.srcPower]} />}
+              </td>
+              <td class="num" data-label="價格">
+                <b>
+                  {usdWan(s.price.lowUsd)}
+                  {!same(s) && `到 ${usdWan(s.price.highUsd)}`}
+                  美元
+                </b>
+                {!brief && <Cites keys={s.srcPrice} />}
+                <small>
+                  約台幣 {usdToTwd(s.price.lowUsd, rate)}
+                  {!same(s) && `到 ${usdToTwd(s.price.highUsd, rate)}`}元{s.price.kind === 'estimate' && '（估計值）'}
+                </small>
+                {!brief && <small>{s.price.note}</small>}
+                {s.twdNote && (
+                  <small>
+                    台灣：{s.twdNote}
+                    {!brief && <Cites keys={[s.srcTwd]} />}
+                  </small>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      ))
+    }
+  </table>
+</div>
+
+<style>
+  @layer components {
+    .sv table {
+      inline-size: 100%;
+      border-collapse: collapse;
+    }
+    .sv th {
+      text-align: start;
+      font-weight: var(--fw-semibold);
+    }
+    .sv small {
+      display: block;
+      font-size: var(--fs-s);
+      font-weight: var(--fw-regular);
+      line-height: 1.6;
+      color: var(--c-fg-muted);
+    }
+    .sv__g small {
+      display: inline;
+      margin-inline-start: 0.6em;
+    }
+    .sv thead th {
+      padding: var(--space-2) var(--space-3);
+      border-block-end: 1px solid var(--c-border-strong);
+      font-size: var(--fs-s);
+      vertical-align: bottom;
+    }
+    .sv tbody :is(th, td) {
+      padding: var(--space-3);
+      border-block-end: 1px solid var(--c-border);
+      vertical-align: top;
+    }
+    .sv tr[id] {
+      scroll-margin-block-start: calc(var(--header-h) + 4rem);
+    }
+    .sv .sv__g th {
+      padding-block: var(--space-5) var(--space-2);
+      font-size: var(--fs-l);
+    }
+    .sv .num {
+      text-align: end;
+      font-variant-numeric: tabular-nums;
+    }
+    @media (min-width: 60rem) {
+      .sv tbody th {
+        inline-size: 38%;
+      }
+      .sv td:last-child {
+        inline-size: 24%;
+      }
+    }
+    @media (max-width: 59.99rem) {
+      .sv thead {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+      .sv :is(table, tbody, tr, th, td) {
+        display: block;
+      }
+      .sv tbody tr {
+        padding-block: var(--space-3);
+        border-block-end: 1px solid var(--c-border);
+      }
+      .sv tbody :is(th, td) {
+        padding: var(--space-1) 0;
+        border: 0;
+      }
+      .sv .num {
+        text-align: start;
+      }
+      .sv td::before {
+        content: attr(data-label);
+        display: inline-block;
+        min-inline-size: 6.5em;
+        color: var(--c-fg-muted);
+      }
+    }
+  }
+</style>

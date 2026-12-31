@@ -109,6 +109,61 @@ export const openMedia = z.strictObject({
 });
 export type OpenMedia = z.output<typeof openMedia>['models'][number];
 
+// ───────────── 影片模型（/models/open/video/） ─────────────
+/** 生成影片｜人物與對嘴｜修改影片｜放大與修復｜可操控的世界 */
+export const VIDEO_GROUPS = ['generate', 'people', 'edit', 'upscale', 'world'] as const;
+export const openVideo = z
+  .strictObject({
+    models: z
+      .array(
+        z.strictObject({
+          id: Slug,
+          name: z.string().min(2).max(50),
+          group: z.enum(VIDEO_GROUPS),
+          maker: z.strictObject({ company: Slug.optional(), name: z.string().min(1).max(30) }),
+          model: Slug.optional(), // /models/<id>/
+          released: PartialDate, // 權重公開的日期
+          repo: Repo,
+          gguf: Repo.optional(), // 壓縮檔
+          paramsB: z.number().positive().optional(),
+          status: z.enum(['current', 'previous']).default('current'), // previous：較早的模型，但仍很多人用
+          inputs: z.array(z.enum(['text', 'image', 'video', 'audio'])).min(1),
+          sound: z.boolean(), // 會不會同時生成聲音
+          maxRes: z.string().max(24).optional(), // 例如 "1080p"、"4K（放大後）"
+          maxSec: z.number().positive().optional(), // 一次生成最長幾秒
+          fps: z.number().positive().optional(),
+          what: z.string().min(12).max(120), // 一句話：做什麼、跟別的差在哪
+          traits: z.array(z.strictObject({ text: z.string().min(8).max(130), src: SrcKey })).min(1).max(4),
+          limits: z.array(z.strictObject({ text: z.string().min(8).max(130), src: SrcKey })).max(3).default([]),
+          /** 官方或軟體文件寫明的顯示記憶體需求，由小到大 */
+          vram: z.array(z.strictObject({ gb: z.number().positive(), how: z.string().min(2).max(90), src: SrcKey })).max(4).default([]),
+          /** 生成一段影片要多久；只收寫明顯示卡、長度與解析度的 */
+          speed: z.array(z.strictObject({ gpu: z.string().max(40), clip: z.string().max(50), seconds: z.number().positive(), note: z.string().max(80).optional(), src: SrcKey })).max(4).default([]),
+          /** 分支：其他尺寸、加速版、壓縮檔、控制用外掛 */
+          variants: z.array(z.strictObject({ name: z.string().min(2).max(60), repo: Repo, kind: z.enum(['size', 'fast', 'quant', 'control', 'finetune', 'older']), what: z.string().min(8).max(110) })).max(8).default([]),
+          zh: z.enum(['yes', 'partial', 'no', 'unconfirmed']), // 中文提示詞
+          zhNote: z.string().max(100).optional(),
+          license: z.string().min(2).max(60),
+          commercial: Commercial,
+          licenseNote: z.string().max(120).optional(),
+          src: SrcKey,
+        }),
+      )
+      .min(3)
+      .max(40),
+    /** 怎麼開始、買什麼顯示卡、法律提醒 */
+    tips: z.array(z.strictObject({ title: z.string().min(4).max(30), text: z.string().min(20).max(220), src: SrcKey.optional() })).default([]),
+    sources: Sources,
+    asOf: IsoDate,
+    editorial: Editorial,
+  })
+  .superRefine((d, ctx) => {
+    const ids = d.models.map((m) => m.id);
+    ids.forEach((x, i) => ids.indexOf(x) !== i && ctx.addIssue({ code: 'custom', path: ['models'], message: `duplicate "${x}"` }));
+  });
+export type OpenVideoData = z.output<typeof openVideo>;
+export type OpenVideoModel = OpenVideoData['models'][number];
+
 // ───────────── 機器 ─────────────
 export const MACHINE_GROUPS = ['phone', 'laptop', 'gpu', 'mac', 'mini', 'workstation'] as const;
 export const openMachines = z
@@ -185,6 +240,50 @@ export const openMachines = z
   });
 export type OpenMachines = z.output<typeof openMachines>;
 export type OpenMachine = OpenMachines['machines'][number];
+
+// ───────────── 資料中心機器（/models/open/servers/） ─────────────
+export const openServers = z
+  .strictObject({
+    servers: z
+      .array(
+        z.strictObject({
+          id: Slug,
+          name: z.string().min(2).max(40),
+          kind: z.enum(['station', 'server', 'rack']), // 桌邊工作站｜一台伺服器｜整個機櫃
+          gpu: z.string().min(2).max(40),
+          gpus: z.number().int().positive(),
+          memGB: z.number().positive(), // 全部 GPU 記憶體（HBM／GDDR）
+          slowGB: z.number().positive().optional(), // GPU 也能直接用、但慢很多的 CPU 記憶體
+          bandwidthTBs: z.number().positive(), // 全部 GPU 的記憶體頻寬合計
+          powerKW: z.string().max(24).optional(), // 例如 "14.5"、"132–142"
+          price: z.strictObject({ lowUsd: z.number().positive(), highUsd: z.number().positive(), kind: z.enum(['listing', 'estimate']), note: z.string().min(6).max(140) }),
+          twdNote: z.string().max(110).optional(), // 台灣的報價
+          good: z.string().min(8).max(120),
+          bad: z.string().min(8).max(120),
+          rent: z.array(z.strictObject({ provider: z.string().max(24), usdPerGpuHour: z.number().positive(), note: z.string().max(70).optional(), src: SrcKey })).max(5).default([]),
+          srcPrice: z.array(SrcKey).min(1).max(3),
+          srcSpec: SrcKey,
+          srcPower: SrcKey.optional(),
+          srcTwd: SrcKey.optional(),
+        }),
+      )
+      .min(3),
+    /** 白話解釋型號差別 */
+    terms: z.array(z.strictObject({ term: z.string().min(2).max(40), text: z.string().min(12).max(170), src: SrcKey })).min(2),
+    speeds: z.array(z.strictObject({ server: Slug, variant: Slug.optional(), model: z.string().min(2).max(50), quant: z.string().max(40).optional(), users: z.enum(['one', 'full']), tps: z.number().positive(), note: z.string().max(120).optional(), src: SrcKey })).default([]),
+    tips: z.array(z.strictObject({ title: z.string().min(4).max(30), text: z.string().min(20).max(220), src: SrcKey.optional() })).default([]),
+    sources: Sources,
+    asOf: IsoDate,
+    editorial: Editorial,
+  })
+  .superRefine((d, ctx) => {
+    const ids = d.servers.map((s) => s.id);
+    ids.forEach((x, i) => ids.indexOf(x) !== i && ctx.addIssue({ code: 'custom', path: ['servers'], message: `duplicate "${x}"` }));
+    for (const s of d.servers) if (s.price.lowUsd > s.price.highUsd) ctx.addIssue({ code: 'custom', path: ['servers'], message: `${s.id}: lowUsd > highUsd` });
+    for (const s of d.speeds) if (!ids.includes(s.server)) ctx.addIssue({ code: 'custom', path: ['speeds'], message: `unknown server "${s.server}"` });
+  });
+export type OpenServers = z.output<typeof openServers>;
+export type OpenServer = OpenServers['servers'][number];
 
 // ───────────── hf.json ─────────────
 /** quants：檔案大小（GB，十進位），key 是量化等級，例如 "Q4_K_M" */
