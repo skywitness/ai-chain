@@ -1,0 +1,78 @@
+id: nvidia-nemotron
+model: nvidia-nemotron
+name: 輝達 Nemotron
+maker: { company: nvidia, name: 輝達 NVIDIA }
+origin: US
+order: 110
+tagline: 從 4 GB 小模型到 5,500 億參數，尺寸最齊全
+summary: 輝達自己做的開放模型，為自家顯示卡調校。小的有語音助理用的 E2B、E4B，中間是一張顯示卡就能跑的 Lightning 30B 與壓到 24 GB 的 Bolt 74B，大的有看得懂圖片與影片的 Super VL 120B 和要伺服器才跑得動的 Ultra 550B，另外還有聽錄音與寫程式的專用版。
+traits:
+  - { text: "較大的版本用混合專家（MoE）架構：每次只動用一部分參數，所以比同樣大小的模型快。Lightning 30B 總共約 300 億參數，每次只動用約 30 億。", src: lightning }
+  - { text: "官方直接提供 NVFP4 檔，這是輝達的 4 位元壓縮格式。1,200 億參數的 Super VL 壓成 NVFP4 後，一台 DGX Spark 桌上型電腦就能跑。", src: supervl }
+  - { text: "3.5 世代與 Ultra 採用 OpenMDW-1.1 授權，可以自由使用、修改與商用；轉給別人時要附上授權與原本的聲明，如果拿模型的事告人，授權就終止。", src: openmdw }
+  - { text: "Lightning 附了三種加速用的小模型（MTP、DFlash、DSpark）：先由小模型猜後面幾個字，再由主模型檢查，可以加快輸出。", src: lightning }
+limits:
+  - { text: "不是每個版本都支援中文。Super VL 的模型卡只列出英、西、法、德、義、日六種語言，沒有中文；主要用中文的人，要先看各版本的說明。", src: supervl }
+  - { text: "Ultra 550B 就算用 4 位元的 NVFP4，官方最低需求也是 4 張 B200 或 8 張 H100，不是個人能負擔的規模。", src: ultra }
+  - { text: "Dory2.0 用的是新架構，要安裝官方指定的 vLLM 或 llama.cpp 分支才能跑，一般軟體還沒內建支援。", src: dory }
+startWith: { variant: nemotron-3-5-lightning, why: 一張顯示卡或 DGX Spark 就能跑，各種大小的壓縮檔都有；主要用中文的話，改試 Bolt E4B。 }
+branches:
+  - id: desktop
+    name: 一張顯示卡
+    what: 給有獨立顯示卡或 DGX Spark 的個人電腦，聊天、寫程式、跑 Agent 都能用。
+    variants:
+      - { id: nemotron-3-5-lightning, name: Nemotron 3.5 Lightning 30B, released: "2026-08-11", version: nemotron-3-5-lightning, repo: nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4, gguf: unsloth/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-GGUF, totalB: 31.6, activeB: 3, contextK: 1024, inputs: [text], license: OpenMDW-1.1, commercial: "yes", trait: 為長時間執行的 Agent 設計，也適合當幫手模型分擔小工作；上下文長達 1M，只處理文字，支援語言沒有列中文。, status: current, src: lightning }
+      - { id: nemotron-3-5-bolt-74b, name: Nemotron 3.5 Bolt 74B 24GB, released: "2026-10-15", version: nemotron-3-5-bolt-74b, repo: nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB, gguf: unsloth/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-GGUF, totalB: 74, activeB: 9, contextK: 256, inputs: [text, image, video], license: OpenMDW-1.1, commercial: "yes", trait: 由 Super VL 120B 裁小，再用 2 位元格式訓練補回準確度，整個模型只占 24 GB；可看圖、上網與操作終端機。, status: current, src: bolt74 }
+      - { id: nemotron-3-nano, name: Nemotron 3 Nano 30B, released: "2025-12-15", version: nemotron-3-nano, repo: nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-NVFP4, gguf: unsloth/Nemotron-3-Nano-30B-A3B-GGUF, totalB: 31.6, activeB: 3.5, contextK: 1024, inputs: [text], license: NVIDIA Nemotron Open Model License, commercial: "yes", trait: Lightning 的前一代，大小相同；已經架好的人可以繼續用，新安裝建議直接選 Lightning。, status: older, src: nano3 }
+  - id: small
+    name: 小型裝置
+    what: 40 億到 80 億參數，給筆電、語音助理或嵌入式裝置用。
+    variants:
+      - { id: nemotron-3-5-bolt-e4b, name: Nemotron 3.5 Bolt E4B, released: "2026-10-23", version: nemotron-3-5-bolt-e4b, repo: nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16, gguf: unsloth/NVIDIA-Nemotron-3.5-Bolt-E4B-GGUF, totalB: 8, contextK: 64, inputs: [text], license: OpenMDW-1.1, commercial: "yes", trait: 以 Google 的 Gemma 4 E4B 再訓練，專練多輪對話與呼叫工具，適合語音或裝置助理；支援 35 種語言，包含中文。, status: current, src: e4b }
+      - { id: nemotron-3-5-bolt-e2b, name: Nemotron 3.5 Bolt E2B, released: "2026-12-04", version: nemotron-3-5-bolt-e2b, repo: nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-BF16, gguf: nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-2GB, totalB: 5.1, contextK: 64, inputs: [text], license: OpenMDW-1.1, commercial: "yes", trait: E4B 的更小版，以 Gemma 4 E2B 再訓練；官方另外提供約 2 GB 等級的壓縮檔，適合記憶體很少的裝置。, status: current, src: e2b }
+      - { id: nemotron-labs-dory2-0-4b, task: research, name: Nemotron-Labs Dory2.0 4B, released: "2026-12-22", version: nemotron-labs-dory2-0-4b, repo: nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16, gguf: nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF, totalB: 4.1, contextK: 256, inputs: [text], license: OpenMDW-1.1, commercial: "yes", trait: 同一個模型可以重複運算 1 到 4 圈，圈數越多越準也越花運算；只支援英文，需要特製版軟體，偏研究用途。, status: current, src: dory }
+      - { id: nemotron-3-nano-4b, name: Nemotron 3 Nano 4B, released: "2026-03-16", version: nemotron-3-nano-4b, repo: nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16, gguf: unsloth/NVIDIA-Nemotron-3-Nano-4B-GGUF, totalB: 4, contextK: 256, inputs: [text], license: NVIDIA Nemotron Open Model License, commercial: "yes", trait: 適合遊戲角色對話、語音助理與物聯網裝置；上下文 256K 比 E4B 長，但只支援英文。, status: older, src: nano4b }
+  - id: media
+    name: 看影片與聽聲音
+    what: 除了文字，還能直接讀圖片、影片或錄音。
+    variants:
+      - { id: nemotron-3-nano-omni, name: Nemotron 3 Nano Omni 30B, released: "2026-04-28", version: nemotron-3-nano-omni, repo: nvidia/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-BF16, gguf: unsloth/NVIDIA-Nemotron-3-Nano-Omni-30B-A3B-Reasoning-GGUF, totalB: 31, activeB: 3, contextK: 256, inputs: [text, image, audio, video], license: NVIDIA Open Model Agreement, commercial: "yes", trait: 本系列唯一同時吃文字、圖片、聲音與影片的版本；影片最長 2 分鐘、聲音最長 1 小時，但只支援英文。, status: current, src: omni }
+      - { id: nemotron-3-5-transcribe, task: speech, name: Nemotron 3.5 Transcribe 30B, released: "2026-10-28", version: nemotron-3-5-transcribe, repo: nvidia/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B, gguf: nvidia/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B-GGUF, totalB: 34, activeB: 4.3, contextK: 64, inputs: [text, audio], license: OpenMDW-1.1, commercial: "yes", trait: 專門把錄音轉成文字，支援 40 種語言（含中文），能分辨誰在說話並翻譯；單檔最長 1 小時，不能即時轉錄。, status: current, src: transcribe }
+  - id: large
+    name: 大型工作站與伺服器
+    what: 1,200 億參數以上，準確度較高，需要 128 GB 記憶體的機器或多張資料中心 GPU。
+    variants:
+      - { id: nemotron-3-5-super-vl, name: Nemotron 3.5 Super VL 120B, released: "2026-10-15", version: nemotron-3-5-super-vl, repo: nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4, gguf: unsloth/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-GGUF, totalB: 120, activeB: 12, contextK: 1024, inputs: [text, image, video], license: OpenMDW-1.1, commercial: "yes", trait: 比 3 Super 多了看圖片、文件與 2 分鐘內影片的能力，思考強度可關閉或分段；支援語言沒有列中文。, status: current, src: supervl }
+      - { id: nemotron-3-ultra, name: Nemotron 3 Ultra 550B, released: "2026-06-04", version: nemotron-3-ultra, repo: nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B-NVFP4, gguf: unsloth/NVIDIA-Nemotron-3-Ultra-550B-A55B-GGUF, totalB: 550, activeB: 55, contextK: 1024, inputs: [text], license: OpenMDW-1.1, commercial: "yes", trait: 本系列最大的版本，給公司伺服器處理複雜的多步驟工作；支援中文、日文、韓文等 10 種語言，只處理文字。, status: current, src: ultra }
+      - { id: nemotron-3-super, name: Nemotron 3 Super 120B, released: "2026-03-11", version: nemotron-3-super, repo: nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-NVFP4, gguf: unsloth/NVIDIA-Nemotron-3-Super-120B-A12B-GGUF, totalB: 120, activeB: 12, contextK: 1024, inputs: [text], license: NVIDIA Nemotron Open Model License, commercial: "yes", trait: Super VL 的前一代，不能看圖，但支援語言明列中文；需要中文又用不到圖片時仍可考慮。, status: older, src: super3 }
+  - id: code
+    name: 寫程式
+    what: 專門訓練來改程式與操作終端機的研究版。
+    variants:
+      - { id: nemotron-labs-cascade-3, task: code, name: Nemotron-Labs Cascade-3 30B, released: "2026-12-18", version: nemotron-labs-cascade-3, repo: nvidia/Nemotron-Labs-Cascade-3-30B-A3B, gguf: bartowski/Nemotron-Labs-Cascade-3-30B-A3B-GGUF, totalB: 31.6, activeB: 3, contextK: 1024, inputs: [text], license: OpenMDW-1.1, commercial: "yes", trait: 和 3 Nano 30B 同一個底子，另用近 100 萬個程式練習環境訓練；適合接到 OpenCode、OpenHands 這類寫程式工具。, status: current, src: cascade }
+community:
+  - { name: Nemotron 3.5 Bolt E4B Artemis GGUF, by: TurinTech, kind: quant, what: Bolt E4B 的九種壓縮檔，從 2.67 到 8.14 GB，可以依自己的記憶體挑大小。, license: OpenMDW-1.1, repo: turintech/Nemotron-3.5-Bolt-E4B-Artemis-GGUF, src: artemis }
+  - { name: Nemotron 3.5 Super VL LiteRT-LM, by: LiteRT 社群, kind: quant, what: 給 128 GB 記憶體的 Mac 用，檔案約 71 GB；在 M4 Max 上每秒約 35 個 Token，執行時約占 80 GB 記憶體。, license: OpenMDW-1.1, repo: litert-community/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-LiteRT-LM, src: litert }
+  - { name: Nemotron 3.5 Lightning DeepResearch, by: Scale AI, kind: finetune, what: 用 Lightning 再訓練的研究助理版，會反覆搜尋、讀網頁、跑 Python，再寫成報告。, license: OpenMDW-1.1, repo: ScaleAI/Nemotron-3.5-Lightning-30B-A3B-DeepResearch, src: scale }
+  - { name: Fastino Nemotron 3.5 Super VL Healthcare, by: Fastino, kind: finetune, what: 和輝達合作、針對醫療文字再訓練的版本；只保留文字功能，不能看圖。, license: Apache-2.0, repo: fastino/Fastino-Nemotron-3.5-Super-VL-Healthcare, src: fastino }
+sources:
+  lightning: { title: "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4 model card", publisher: NVIDIA（Hugging Face）, url: "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4", type: docs, lang: en, accessed: "2026-12-31" }
+  bolt74: { title: "nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB model card", publisher: NVIDIA（Hugging Face）, url: "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB", type: docs, lang: en, accessed: "2026-12-31" }
+  nano3: { title: "nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-NVFP4 model card", publisher: NVIDIA（Hugging Face）, url: "https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-NVFP4", type: docs, lang: en, accessed: "2026-12-31" }
+  e4b: { title: "nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16 model card", publisher: NVIDIA（Hugging Face）, url: "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16", type: docs, lang: en, accessed: "2026-12-31" }
+  e2b: { title: "nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-BF16 model card", publisher: NVIDIA（Hugging Face）, url: "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-BF16", type: docs, lang: en, accessed: "2026-12-31" }
+  dory: { title: "nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16 model card", publisher: NVIDIA（Hugging Face）, url: "https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16", type: docs, lang: en, accessed: "2026-12-31" }
+  nano4b: { title: "nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16 model card", publisher: NVIDIA（Hugging Face）, url: "https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16", type: docs, lang: en, accessed: "2026-12-31" }
+  omni: { title: "nvidia/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-BF16 model card", publisher: NVIDIA（Hugging Face）, url: "https://huggingface.co/nvidia/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-BF16", type: docs, lang: en, accessed: "2026-12-31" }
+  transcribe: { title: "nvidia/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B model card", publisher: NVIDIA（Hugging Face）, url: "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B", type: docs, lang: en, accessed: "2026-12-31" }
+  supervl: { title: "nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4 model card", publisher: NVIDIA（Hugging Face）, url: "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4", type: docs, lang: en, accessed: "2026-12-31" }
+  ultra: { title: "nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B-NVFP4 model card", publisher: NVIDIA（Hugging Face）, url: "https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B-NVFP4", type: docs, lang: en, accessed: "2026-12-31" }
+  super3: { title: "nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-NVFP4 model card", publisher: NVIDIA（Hugging Face）, url: "https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-NVFP4", type: docs, lang: en, accessed: "2026-12-31" }
+  cascade: { title: "nvidia/Nemotron-Labs-Cascade-3-30B-A3B model card", publisher: NVIDIA（Hugging Face）, url: "https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B", type: docs, lang: en, accessed: "2026-12-31" }
+  openmdw: { title: "OpenMDW License Agreement, version 1.1", publisher: OpenMDW, url: "https://openmdw.ai/license/1-1/", type: docs, lang: en, accessed: "2026-12-31" }
+  artemis: { title: "turintech/Nemotron-3.5-Bolt-E4B-Artemis-GGUF model card", publisher: TurinTech（Hugging Face）, url: "https://huggingface.co/turintech/Nemotron-3.5-Bolt-E4B-Artemis-GGUF", type: docs, lang: en, accessed: "2026-12-31" }
+  litert: { title: "litert-community/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-LiteRT-LM model card", publisher: LiteRT Community（Hugging Face）, url: "https://huggingface.co/litert-community/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-LiteRT-LM", type: docs, lang: en, accessed: "2026-12-31" }
+  scale: { title: "ScaleAI/Nemotron-3.5-Lightning-30B-A3B-DeepResearch model card", publisher: Scale AI（Hugging Face）, url: "https://huggingface.co/ScaleAI/Nemotron-3.5-Lightning-30B-A3B-DeepResearch", type: docs, lang: en, accessed: "2026-12-31" }
+  fastino: { title: "fastino/Fastino-Nemotron-3.5-Super-VL-Healthcare model card", publisher: Fastino（Hugging Face）, url: "https://huggingface.co/fastino/Fastino-Nemotron-3.5-Super-VL-Healthcare", type: docs, lang: en, accessed: "2026-12-31" }
+asOf: "2026-12-31"
+editorial: { status: researched, author: open-c }

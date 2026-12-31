@@ -1,0 +1,59 @@
+---
+/** /models/open/compare/ 「開源模型比較表」: every version in one table (VariantTable). */
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import PageHero from '../../../components/ui/PageHero.astro';
+import DataAsOf from '../../../components/ui/DataAsOf.astro';
+import VariantTable from '../../../components/open/VariantTable.astro';
+import { getScores } from '../../../components/open/open-view';
+import { allVariants, getHf, getOpenFamilies, openAsOf } from '../../../lib/open-models';
+import { sectionHref } from '../../../lib/paths';
+
+const scores = await getScores();
+const n = allVariants().length;
+const description = `${getOpenFamilies().length} 個開源模型系列、${n} 個版本放在一張表：參數、檔案大小、需要的記憶體、上下文、評測分數、授權與下載次數，可以依記憶體與用途篩選。`;
+---
+
+<BaseLayout
+  title="開源模型比較表"
+  description={description}
+  breadcrumbs={[{ label: '大模型', href: sectionHref('models') }, { label: '開源模型', href: sectionHref('openModels') }, { label: '比較表' }]}
+  section="models"
+  modifiedTime={openAsOf()}
+>
+  <span hidden data-pagefind-filter="類型:專題"></span>
+  <PageHero title="開源模型比較表" lede={`${n} 個版本放在一起比。先選你的記憶體大小，再點欄位名稱排序。`} accent="var(--hue-foundation-models)">
+    <DataAsOf date={openAsOf()} />
+  </PageHero>
+  <div class="container oc">
+    <VariantTable scores={scores} />
+    <div class="oc__notes">
+      <p>
+        <b>檔案與記憶體</b>：檔案是 4 位元壓縮檔（多為 Q4_K_M）的實際大小，由程式讀取 Hugging Face 上的檔案清單（{getHf().asOf}）；沒有壓縮檔的，用參數量估算並標「約」。需要的記憶體再加一成二（最少 1.5 GB、最多 8 GB）給對話與程式，是本站的估計。「低壓縮檔」指改用 2 到 3 位元的檔案，會更笨一點。
+      </p>
+      <p>
+        <b>AA 指數</b>：Artificial Analysis 綜合智慧指數 v5，點分數看來源。這項指數在 2026-12 修訂過，新版平均低約 3 分，標「舊版」的不宜直接相比；「—」是 AA 還沒有評測，不代表比較差。分數是用原始精度測的，壓縮後會略低。
+      </p>
+      <p>
+        <b>混合專家</b>（MoE）：參數很多，但每產生一個字只動用一小部分，所以比同樣大小的模型快。「每次動用」就是那一小部分。
+      </p>
+      <p>參數、上下文與授權的出處，在各系列頁。</p>
+    </div>
+  </div>
+</BaseLayout>
+
+<style>
+  .oc__notes {
+    display: grid;
+    gap: var(--space-2);
+    max-width: 60em;
+    margin-block: var(--space-5) var(--space-8);
+    font-size: var(--fs-s);
+    color: var(--c-fg-muted);
+  }
+  .oc__notes p {
+    margin: 0;
+  }
+  .oc__notes b {
+    color: var(--c-fg);
+  }
+</style>

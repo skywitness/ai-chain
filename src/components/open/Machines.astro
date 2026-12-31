@@ -1,0 +1,193 @@
+---
+/**
+ * Machine comparison: memory (how large a model fits), bandwidth (how fast it answers), power and price, with one bar
+ * per number. All bars of a column share one scale that starts at zero. Prices of cards exclude the computer around them.
+ */
+import { GROUP_LABEL, trim, twd, type OpenMachine, type OpenMachines } from '../../lib/open-models';
+import Cites from '../tools/Cites.astro';
+
+interface Props {
+  data: OpenMachines;
+}
+const { machines } = Astro.props.data;
+const groups = (Object.keys(GROUP_LABEL) as OpenMachine['group'][]).map((g) => ({ g, list: machines.filter((m) => m.group === g) })).filter((x) => x.list.length > 0);
+const top = { mem: Math.max(...machines.map((m) => m.usableGB)), bw: Math.max(...machines.map((m) => m.bandwidthGBs)) };
+const pct = (n: number, max: number) => `--w: ${Math.max(1, Math.round((n / max) * 1000) / 10)}%`;
+---
+
+<div class="mt">
+  <table>
+    <caption class="sr-only">可以跑開源模型的機器：可用記憶體、記憶體頻寬、功耗與台灣售價</caption>
+    <thead>
+      <tr>
+        <th scope="col">機器</th>
+        <th scope="col">模型能用的記憶體<small>決定裝得下多大的模型</small></th>
+        <th scope="col">記憶體頻寬<small>決定回答的速度</small></th>
+        <th scope="col" class="num">最大功耗</th>
+        <th scope="col" class="num">台灣售價</th>
+      </tr>
+    </thead>
+    {
+      groups.map(({ g, list }) => (
+        <tbody>
+          <tr class="mt__g">
+            <th scope="rowgroup" colspan="5">
+              {GROUP_LABEL[g]}
+              <small>{list[0]!.scope === 'card' ? '只算卡，還要配一台電腦' : '整機價'}</small>
+            </th>
+          </tr>
+          {list.map((m) => (
+            <tr id={m.id}>
+              <th scope="row">
+                {m.name}
+                <small>{m.good}</small>
+                <small class="mt__bad">{m.bad}</small>
+              </th>
+              <td data-label="模型能用的記憶體">
+                <span class="mt__n">
+                  {trim(m.usableGB)} GB
+                  {m.usableGB < m.memoryGB && <small>共 {trim(m.memoryGB)} GB</small>}
+                </span>
+                <i style={pct(m.usableGB, top.mem)} />
+              </td>
+              <td data-label="記憶體頻寬">
+                <span class="mt__n">
+                  {m.bandwidthGBs.toLocaleString('en-US')} GB/s
+                  <Cites keys={[m.srcSpec]} />
+                </span>
+                <i style={pct(m.bandwidthGBs, top.bw)} />
+              </td>
+              <td class="num" data-label="最大功耗">{m.powerW ? `${m.powerW} W` : '—'}</td>
+              <td class="num" data-label="台灣售價">
+                <b>{twd(m.priceTWD)}</b>
+                <Cites keys={[m.srcPrice]} />
+                {m.priceNote && <small>{m.priceNote}</small>}
+                <small>每 GB {twd(Math.round(m.priceTWD / m.usableGB / 10) * 10)}</small>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      ))
+    }
+  </table>
+</div>
+
+<style>
+  @layer components {
+    .mt table {
+      inline-size: 100%;
+      border-collapse: collapse;
+    }
+    .mt th {
+      text-align: start;
+      font-weight: var(--fw-semibold);
+    }
+    .mt small {
+      display: block;
+      font-size: var(--fs-s);
+      font-weight: var(--fw-regular);
+      line-height: 1.6;
+      color: var(--c-fg-muted);
+    }
+    .mt__g small {
+      display: inline;
+      margin-inline-start: 0.6em;
+    }
+    .mt__n {
+      display: block;
+      font-variant-numeric: tabular-nums;
+    }
+    .mt__n small {
+      display: inline;
+      margin-inline-start: 0.4em;
+    }
+    .mt i {
+      display: block;
+      inline-size: var(--w);
+      block-size: 0.6rem;
+      margin-block-start: 0.35rem;
+      border-radius: 0 4px 4px 0;
+      background: var(--chart-1);
+    }
+    .mt td:nth-of-type(2) i {
+      background: var(--chart-3);
+    }
+    .mt__bad::before {
+      content: '但是：';
+    }
+    .mt tr[id] {
+      scroll-margin-block-start: calc(var(--header-h) + 7rem);
+    }
+    .mt tr:target {
+      background: color-mix(in oklab, var(--hue-foundation-models) 14%, var(--c-bg));
+    }
+    @media (min-width: 60rem) {
+      .mt table {
+        table-layout: fixed;
+      }
+      .mt thead th {
+        padding: var(--space-2) var(--space-5) var(--space-2) 0;
+        border-block-end: 1px solid var(--c-border-strong);
+        vertical-align: bottom;
+      }
+      .mt thead th:first-child {
+        inline-size: 34%;
+      }
+      .mt thead th:nth-child(4) {
+        inline-size: 8rem;
+      }
+      .mt thead th:nth-child(5) {
+        inline-size: 13rem;
+      }
+      .mt .num {
+        padding-inline-end: 0;
+        text-align: end;
+        font-variant-numeric: tabular-nums;
+      }
+      .mt tr[id] > * {
+        padding: var(--space-3) var(--space-5) var(--space-3) 0;
+        border-block-end: 1px solid var(--c-border);
+        vertical-align: top;
+      }
+      .mt__g th {
+        padding-block: var(--space-6) var(--space-2);
+        font-size: var(--fs-l);
+      }
+    }
+    @media (max-width: 59.99rem) {
+      .mt thead {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+      .mt :is(table, tbody, .mt__g, .mt__g th) {
+        display: block;
+      }
+      .mt__g {
+        padding-block: var(--space-5) var(--space-2);
+        font-size: var(--fs-l);
+      }
+      .mt tr[id] {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: var(--space-3) var(--space-4);
+        padding-block: var(--space-4);
+        border-block-end: 1px solid var(--c-border);
+      }
+      .mt tr[id] > th {
+        grid-column: 1 / -1;
+      }
+      .mt td {
+        padding: 0;
+      }
+      .mt td::before {
+        content: attr(data-label);
+        display: block;
+        font-size: var(--fs-s);
+        color: var(--c-fg-muted);
+      }
+    }
+  }
+</style>

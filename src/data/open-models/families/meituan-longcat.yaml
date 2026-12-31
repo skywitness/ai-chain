@@ -1,0 +1,47 @@
+id: meituan-longcat
+model: meituan-longcat
+name: 美團 LongCat
+maker: { company: meituan, name: 美團 }
+origin: CN
+order: 280
+tagline: 旗艦上兆參數只能放機房，個人可看 690 億的 Lite 版
+summary: 美團公開的模型以大型為主。旗艦 LongCat-2.0 與 2.5 總共約 1.6 兆參數，需要整台甚至兩台伺服器；比較小的是 690 億參數的 Flash-Lite-Sparse，以及能看圖、聽聲音、說話與畫圖的 LongCat-Next。全部採 MIT 授權，可以商用，但一般人常用的 Ollama、LM Studio 幾乎都還不支援。
+traits:
+  - { text: "LongCat-2.5 在 2.0 的基礎上加入看圖片與影片的能力，並可切換要不要先思考再回答。", src: card-25 }
+  - { text: "LongCat-Flash-Lite-Sparse 採用稀疏注意力：處理長文件時只看相關的部分，上下文約 100 萬個 Token，單張 H20-141G 就能架設。", src: card-lite }
+  - { text: "LongCat-Next 用同一個模型處理文字、圖片與聲音，也能產生圖片與語音，還能模仿指定的聲音。", src: card-next }
+limits:
+  - { text: "LongCat-2.5 的模型卡目前只寫了在 NPU（中國國產 AI 晶片）上的架設方式，沒有 NVIDIA GPU 的說明。", src: card-25 }
+  - { text: "LongCat-2.0 就算用 FP8 壓縮格式，也要 8 張 B300，或兩台共 16 張 H200。", src: sglang-20 }
+  - { text: "LongCat-Next 照官方範例執行，至少要 3 張 80 GB 的 GPU。", src: card-next }
+startWith: { variant: longcat-flash-lite-sparse, why: 本系列記憶體需求最低，64 GB 以上的 Mac 有社群的 4 位元版可以試。 }
+branches:
+  - id: lite
+    name: 輕量文字版
+    what: 690 億參數，單張大記憶體 GPU 就能架設，適合讀長文件與寫程式。
+    variants:
+      - { id: longcat-flash-lite-sparse, name: LongCat-Flash-Lite-Sparse, released: "2026-07-31", version: longcat-flash-lite-sparse, repo: meituan-longcat/LongCat-Flash-Lite-Sparse, totalB: 69, activeB: 3, contextK: 1024, inputs: [text], license: MIT, commercial: "yes", trait: 每次只動用 30 億參數，不會先思考，回答直接；上下文約 100 萬 Token，適合一次讀完整個專案或長報告。, status: current, src: card-lite }
+  - id: omni
+    name: 能看能聽能說
+    what: 同一個模型處理文字、圖片與聲音，也能產生圖片與語音。
+    variants:
+      - { id: longcat-next, name: LongCat-Next, released: "2026-03-25", version: longcat-next, repo: meituan-longcat/LongCat-Next, totalB: 74, activeB: 3, contextK: 128, inputs: [text, image, audio], license: MIT, commercial: "yes", trait: 本系列唯一能聽聲音、又能輸出語音與圖片的版本；適合研究語音助理與看圖說話。, status: current, src: card-next }
+  - id: flagship
+    name: 旗艦（機房等級）
+    what: 約 1.6 兆參數，要整台以上的伺服器，適合大公司或雲端業者。
+    variants:
+      - { id: longcat-2-5, name: LongCat-2.5, released: "2026-11-02", version: longcat-2-5, repo: meituan-longcat/LongCat-2.5, totalB: 1600, activeB: 48, contextK: 1024, inputs: [text, image, video], license: MIT, commercial: "yes", trait: 最新的旗艦，看得懂圖片與影片，偏重看畫面操作與寫程式；目前只有 NPU 的架設說明。, status: current, src: card-25 }
+      - { id: longcat-2-0, name: LongCat-2.0, released: "2026-06-30", version: longcat-2-0, repo: meituan-longcat/LongCat-2.0, totalB: 1600, activeB: 48, contextK: 1024, inputs: [text], license: MIT, commercial: "yes", trait: 前一代，只處理文字；好處是有現成的 NVIDIA GPU 架設方式，想在 GPU 上跑就選它。, status: older, src: card-20 }
+community:
+  - { name: LongCat-Flash-Lite-Sparse 4bit（MLX）, by: mlx-community, kind: quant, what: 給 Mac 用的 4 位元版，約 36 GB，64 GB 記憶體的 Mac 可跑；要裝還沒正式合併的 mlx-vlm 分支。, license: MIT, repo: mlx-community/LongCat-Flash-Lite-Sparse-4bit, src: mlx-lite }
+  - { name: LongCat-Next w8a8（GB10）, by: InquiringMinds-AI, kind: quant, what: 8 位元版，約 90 GB，把看、聽、說、畫的功能都放進一台 DGX Spark。, license: MIT, repo: InquiringMinds-AI/LongCat-Next-w8a8-int8-GB10, src: im-next }
+sources:
+  card-25: { title: "meituan-longcat/LongCat-2.5 model card", publisher: 美團 LongCat（Hugging Face）, url: "https://huggingface.co/meituan-longcat/LongCat-2.5", type: docs, lang: en, accessed: "2026-12-31" }
+  card-20: { title: "meituan-longcat/LongCat-2.0 model card", publisher: 美團 LongCat（Hugging Face）, url: "https://huggingface.co/meituan-longcat/LongCat-2.0", type: docs, lang: en, accessed: "2026-12-31" }
+  sglang-20: { title: "LongCat-2.0 - SGLang Cookbook", publisher: SGLang, url: "https://docs.sglang.io/cookbook/autoregressive/Meituan/LongCat-2.0", type: docs, lang: en, accessed: "2026-12-31" }
+  card-lite: { title: "meituan-longcat/LongCat-Flash-Lite-Sparse model card", publisher: 美團 LongCat（Hugging Face）, url: "https://huggingface.co/meituan-longcat/LongCat-Flash-Lite-Sparse", type: docs, lang: en, accessed: "2026-12-31" }
+  card-next: { title: "meituan-longcat/LongCat-Next model card", publisher: 美團 LongCat（Hugging Face）, url: "https://huggingface.co/meituan-longcat/LongCat-Next", type: docs, lang: en, accessed: "2026-12-31" }
+  mlx-lite: { title: "mlx-community/LongCat-Flash-Lite-Sparse-4bit", publisher: MLX Community（Hugging Face）, url: "https://huggingface.co/mlx-community/LongCat-Flash-Lite-Sparse-4bit", type: docs, lang: en, accessed: "2026-12-31" }
+  im-next: { title: "InquiringMinds-AI/LongCat-Next-w8a8-int8-GB10", publisher: InquiringMinds-AI（Hugging Face）, url: "https://huggingface.co/InquiringMinds-AI/LongCat-Next-w8a8-int8-GB10", type: docs, lang: en, accessed: "2026-12-31" }
+asOf: "2026-12-31"
+editorial: { status: researched, author: open-e }

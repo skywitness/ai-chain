@@ -60,6 +60,10 @@ export const ROUTES = {
   companies: '/companies/',
   models: '/models/',
   modelsCompare: '/models/compare/',
+  /** 開源模型: hub (src/pages/models/open/), one page per family (/models/open/<id>/), all versions, and which machine to buy */
+  openModels: '/models/open/',
+  openCompare: '/models/open/compare/',
+  openHardware: '/models/open/hardware/',
   trends: '/trends/',
   taiwan: '/taiwan/',
   memory: '/memory/',
@@ -89,6 +93,7 @@ export function sectionHref(key: RouteKey): string {
 export const learnHref = (slug: IdLike): string => withBase(`/learn/${idOf(slug)}/`);
 export const companyHref = (id: IdLike): string => withBase(`/companies/${idOf(id)}/`);
 export const modelHref = (id: IdLike): string => withBase(`/models/${idOf(id)}/`);
+export const openModelHref = (id: IdLike): string => withBase(`/models/open/${idOf(id)}/`);
 export const segmentHref = (id: IdLike): string => withBase(`/chain/${idOf(id)}/`);
 export const toolHref = (id: IdLike): string => withBase(`/tools/${idOf(id)}/`);
 export const trendHref = (slug: IdLike): string => withBase(`/trends/${idOf(slug)}/`);

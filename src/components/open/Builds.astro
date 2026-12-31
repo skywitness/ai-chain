@@ -1,0 +1,196 @@
+---
+/** Recommended machines by budget: what to buy, the parts with today's prices, and what it runs. Totals are added up here. */
+import { openModelHref } from '../../lib/paths';
+import { allVariants, fits, gbText, twd, twdWan, type OpenMachines } from '../../lib/open-models';
+import Cites from '../tools/Cites.astro';
+import OpenArt from './OpenArt.astro';
+import { keyOf, type Score } from './open-view';
+
+interface Props {
+  data: OpenMachines;
+  scores: ReadonlyMap<string, Score>;
+}
+const { data, scores } = Astro.props;
+const views = new Map(allVariants().map((x) => [x.v.id, x]));
+const HUES = ['ai-accelerators', 'servers-systems', 'networking-optics', 'memory-storage', 'cloud-neocloud', 'foundry-packaging', 'semi-equipment-materials', 'datacenter-infra'];
+const builds = data.builds
+  .map((b) => {
+    const m = data.machines.find((x) => x.id === b.machine)!;
+    return { ...b, m, total: b.parts.reduce((s, p) => s + p.priceTWD, 0), runs: b.runs.flatMap((r) => { const x = views.get(r.variant); return x ? [{ ...r, x, fit: fits(x.size.mem, m.usableGB * b.count) }] : []; }) };
+  })
+  .sort((a, b) => a.total - b.total);
+---
+
+<ol class="bd" role="list">
+  {
+    builds.map((b, i) => (
+      <li class:list={['bd__c', { 'bd__c--pick': b.pick }]} id={`build-${b.id}`} style={`--k: var(--hue-${HUES[i % HUES.length]})`}>
+        <div class="bd__room">
+          <OpenArt machine={b.m.group === 'gpu' ? 'pc' : b.m.group} hue={`var(--hue-${HUES[i % HUES.length]})`} class="bd__art" />
+          <div>
+            {b.pick && <p class="bd__flag">多數人從這裡開始</p>}
+            <h3>{b.title}</h3>
+            <p class="bd__price">
+              {twdWan(b.total)}元
+              <small>{twd(b.total)}</small>
+            </p>
+          </div>
+        </div>
+        <div class="bd__body">
+          <p>{b.who}</p>
+          <dl class="bd__parts">
+            {b.parts.map((p) => (
+              <div>
+                <dt>{p.what}</dt>
+                <dd>
+                  {p.name}
+                  <Cites keys={[p.src]} />
+                </dd>
+                <dd class="num">{p.priceTWD > 0 ? twd(p.priceTWD) : '含在內'}</dd>
+              </div>
+            ))}
+          </dl>
+          <h4>跑得動</h4>
+          <ul class="bd__runs">
+            {b.runs.map((r) => (
+              <li>
+                <a href={`${openModelHref(r.x.family.id)}#${r.x.v.id}`}>{r.x.v.name}</a>
+                <span>
+                  {scores.get(keyOf(r.x)) && `AA 指數 ${scores.get(keyOf(r.x))!.score}・`}
+                  {gbText(r.x.size.gb)}
+                  {r.x.v.offloadGB ? `（其中 ${gbText(r.x.v.offloadGB)} 留在 SSD）` : ''}
+                  {r.fit === 'tight' ? '，剛好裝下' : ''}。{r.note}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p class="bd__caveat">
+            <b>要知道</b>：{b.caveat}
+          </p>
+        </div>
+      </li>
+    ))
+  }
+</ol>
+
+<style>
+  @layer components {
+    .bd {
+      display: grid;
+      gap: var(--space-5);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    @media (min-width: 60rem) {
+      .bd {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+    .bd__c {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      border-radius: var(--radius-l);
+      background: var(--c-bg-elev);
+      scroll-margin-block-start: calc(var(--header-h) + 4.5rem);
+    }
+    .bd__room {
+      display: flex;
+      align-items: end;
+      gap: var(--space-5);
+      padding: var(--space-5) var(--space-5) 0;
+      background: color-mix(in oklab, var(--k) var(--room-tint), var(--room-base));
+      border-block-end: 0.375rem solid color-mix(in oklab, var(--art-ink) 86%, var(--art-paper));
+    }
+    .bd__room > div {
+      min-inline-size: 0;
+      padding-block-end: var(--space-4);
+    }
+    .bd__room > :global(.bd__art) {
+      flex: none;
+      inline-size: clamp(6rem, 24vw, 9rem);
+      block-size: auto;
+      margin-block-end: -1px;
+      overflow: visible;
+    }
+    .bd h3 {
+      margin: 0;
+      font-size: var(--fs-xl);
+      line-height: 1.35;
+    }
+    .bd p {
+      margin: 0;
+    }
+    .bd__flag {
+      inline-size: fit-content;
+      padding: 0.1em 0.8em;
+      border-radius: var(--radius-pill);
+      background: var(--c-accent);
+      color: var(--c-accent-fg);
+      font-size: var(--fs-s);
+      font-weight: var(--fw-semibold);
+    }
+    .bd__price {
+      font-size: var(--fs-l);
+      font-weight: var(--fw-semibold);
+      font-variant-numeric: tabular-nums;
+    }
+    .bd__price small {
+      margin-inline-start: 0.5em;
+      font-size: var(--fs-s);
+      font-weight: var(--fw-regular);
+      color: var(--c-fg-muted);
+    }
+    .bd__body {
+      display: grid;
+      gap: var(--space-3);
+      padding: var(--space-5);
+    }
+    .bd__parts {
+      display: grid;
+      margin: 0;
+      font-size: var(--fs-s);
+    }
+    .bd__parts > div {
+      display: grid;
+      grid-template-columns: 5.5em minmax(0, 1fr) auto;
+      gap: 0 var(--space-3);
+      padding-block: var(--space-2);
+      border-block-start: 1px solid var(--c-border);
+    }
+    .bd__parts dt {
+      color: var(--c-fg-muted);
+    }
+    .bd__parts dd {
+      margin: 0;
+    }
+    .bd__parts .num {
+      text-align: end;
+      font-variant-numeric: tabular-nums;
+    }
+    .bd h4 {
+      margin: 0;
+      font-size: 1rem;
+    }
+    .bd__runs {
+      display: grid;
+      gap: var(--space-2);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .bd__runs a {
+      font-weight: var(--fw-semibold);
+    }
+    .bd__runs span {
+      margin-inline-start: 0.5em;
+      font-size: var(--fs-s);
+      color: var(--c-fg-muted);
+    }
+    .bd__caveat {
+      font-size: var(--fs-s);
+      line-height: 1.75;
+    }
+  }
+</style>

@@ -1,0 +1,193 @@
+---
+/**
+ * 「有哪些開源模型」: one line per family, grouped by where the lab is, with a strip that shows for which memory sizes
+ * the family has a version (the number in a cell = how many). The strip is one real table, so the column heads stay.
+ */
+import { openModelHref, sectionHref } from '../../lib/paths';
+import { ORIGIN_LABEL, TIERS, getOpenFamilies, paramsZh, variantsOf, type OpenFamily } from '../../lib/open-models';
+import { tierCounts } from './open-view';
+
+const GROUPS: ReadonlyArray<{ label: string; origins: ReadonlyArray<OpenFamily['origin']> }> = [
+  { label: '台灣', origins: ['TW'] },
+  { label: '美國', origins: ['US'] },
+  { label: '中國', origins: ['CN'] },
+  { label: '歐洲、加拿大', origins: ['EU', 'CA'] },
+  { label: '韓國與其他地區', origins: ['KR', 'other'] },
+];
+const families = getOpenFamilies();
+const groups = GROUPS.map((g) => ({ ...g, list: families.filter((f) => g.origins.includes(f.origin)) })).filter((g) => g.list.length > 0);
+const range = (f: OpenFamily): string => {
+  const n = variantsOf(f).map((x) => x.v.totalB).sort((a, b) => a - b);
+  const [lo, hi] = [n[0]!, n.at(-1)!];
+  return lo === hi ? paramsZh(lo) : `${paramsZh(lo)}到 ${paramsZh(hi)}`;
+};
+const short = (label: string) => label.replace(' GB', '');
+---
+
+<div class="fm">
+  <table>
+    <caption class="sr-only">各開源模型系列在每種記憶體大小有幾個版本</caption>
+    <thead>
+      <tr>
+        <th scope="col">系列</th>
+        <th scope="col">特色</th>
+        {TIERS.map((t) => <th scope="col" class="fm__t"><span>{short(t.label)}</span>{/^t(?!4$)/.test(t.id) && <small>GB</small>}</th>)}
+      </tr>
+    </thead>
+    {
+      groups.map((g) => (
+        <tbody>
+          <tr class="fm__group">
+            <th scope="rowgroup" colspan={TIERS.length + 2}>
+              {g.label}
+              <small>{g.list.length} 個系列</small>
+            </th>
+          </tr>
+          {g.list.map((f) => {
+            const views = variantsOf(f);
+            const n = tierCounts(views);
+            return (
+              <tr>
+                <th scope="row">
+                  <a href={openModelHref(f.id)}>{f.name}</a>
+                  <small>
+                    {f.maker.name}
+                    {g.origins.length > 1 && f.origin !== 'other' && `・${ORIGIN_LABEL[f.origin]}`}
+                  </small>
+                </th>
+                <td class="fm__what">
+                  {f.tagline}
+                  <small>
+                    {views.length} 個版本，{range(f)}參數
+                  </small>
+                </td>
+                {n.map((c, i) => (
+                  <td class="fm__c" data-n={c || undefined} data-label={short(TIERS[i]!.label)}>
+                    {c > 0 ? <span>{c}</span> : <span class="sr-only">0</span>}
+                  </td>
+                ))}
+              </tr>
+            );
+          })}
+        </tbody>
+      ))
+    }
+  </table>
+</div>
+<p class="fm__note">
+  格子裡的數字是「剛好需要這麼多記憶體」的版本數，以 4 位元壓縮檔計算；右邊的機器都能跑左邊的模型。<a href={sectionHref('openCompare')}>把全部版本放在一張表比較</a>
+</p>
+
+<style>
+  @layer components {
+    .fm table {
+      inline-size: 100%;
+      border-collapse: collapse;
+    }
+    .fm th {
+      text-align: start;
+      font-weight: var(--fw-semibold);
+    }
+    .fm small {
+      display: block;
+      font-size: var(--fs-s);
+      font-weight: var(--fw-regular);
+      color: var(--c-fg-muted);
+    }
+    .fm__group small {
+      display: inline;
+      margin-inline-start: 0.6em;
+    }
+    .fm__c {
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+    .fm__c span:not(.sr-only) {
+      display: grid;
+      place-items: center;
+      min-block-size: 2.25rem;
+      border-radius: var(--radius-s);
+      background: color-mix(in oklab, var(--hue-foundation-models) 34%, var(--room-base));
+      font-weight: var(--fw-semibold);
+    }
+    .fm__note {
+      margin: var(--space-4) 0 0;
+      max-width: 60em;
+      font-size: var(--fs-s);
+      color: var(--c-fg-muted);
+    }
+    @media (min-width: 56rem) {
+      .fm thead th {
+        position: sticky;
+        inset-block-start: calc(var(--header-h) + 3.25rem);
+        z-index: 1;
+        padding: var(--space-2) var(--space-3) var(--space-2) 0;
+        background: var(--c-bg);
+        border-block-end: 1px solid var(--c-border-strong);
+        font-size: var(--fs-s);
+        vertical-align: bottom;
+      }
+      .fm thead .fm__t {
+        inline-size: 3.1rem;
+        padding-inline: 0;
+        text-align: center;
+      }
+      .fm__t small {
+        font-size: var(--fs-xs);
+      }
+      .fm tr:not(.fm__group) > :is(th[scope='row'], td) {
+        padding: var(--space-3) var(--space-4) var(--space-3) 0;
+        border-block-end: 1px solid var(--c-border);
+        vertical-align: middle;
+      }
+      .fm th[scope='row'] {
+        inline-size: 13rem;
+      }
+      .fm tr:not(.fm__group) > .fm__c {
+        padding: 2px;
+      }
+      .fm__group th {
+        padding-block: var(--space-6) var(--space-2);
+        font-size: var(--fs-l);
+      }
+    }
+    /* narrow: one block per family; the strip keeps eleven columns and carries its own heads */
+    @media (max-width: 55.99rem) {
+      .fm thead {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+      .fm :is(table, tbody) {
+        display: block;
+      }
+      .fm__group {
+        display: block;
+        padding-block: var(--space-5) var(--space-2);
+        font-size: var(--fs-l);
+      }
+      .fm tr:not(.fm__group) {
+        display: grid;
+        grid-template-columns: repeat(11, minmax(0, 1fr));
+        gap: var(--space-2) 2px;
+        padding-block: var(--space-4);
+        border-block-end: 1px solid var(--c-border);
+      }
+      .fm tr:not(.fm__group) > :is(th, .fm__what) {
+        grid-column: 1 / -1;
+        padding: 0;
+      }
+      .fm__c {
+        padding: 0;
+      }
+      .fm__c::before {
+        content: attr(data-label);
+        display: block;
+        font-size: var(--fs-xs);
+        color: var(--c-fg-muted);
+      }
+    }
+  }
+</style>

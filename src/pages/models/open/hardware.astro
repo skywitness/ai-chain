@@ -1,0 +1,150 @@
+---
+/**
+ * /models/open/hardware/ 「跑開源模型要買什麼機器」: recommended builds by budget (Builds) → which machine holds which
+ * model (FitMatrix) → all machines side by side (Machines) → measured speeds (Speeds) → buy, rent or API (Cost) → tips.
+ * Data: src/data/open-models/machines.yaml. Prices are a snapshot; the date stands in the title band.
+ */
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import Button from '../../../components/ui/Button.astro';
+import DataAsOf from '../../../components/ui/DataAsOf.astro';
+import PageHero from '../../../components/ui/PageHero.astro';
+import SourcesList from '../../../components/content/SourcesList.astro';
+import { registerSources } from '../../../components/content/page-state';
+import Builds from '../../../components/open/Builds.astro';
+import Cost from '../../../components/open/Cost.astro';
+import FitMatrix from '../../../components/open/FitMatrix.astro';
+import Machines from '../../../components/open/Machines.astro';
+import OpenArt from '../../../components/open/OpenArt.astro';
+import Worth from '../../../components/open/Worth.astro';
+import Speeds from '../../../components/open/Speeds.astro';
+import { getScores, sourcesOf } from '../../../components/open/open-view';
+import Cites from '../../../components/tools/Cites.astro';
+import Sec from '../../../components/tools/Sec.astro';
+import TopicBar from '../../../components/tools/TopicBar.astro';
+import { getOpenMachines, twdWan } from '../../../lib/open-models';
+import { learnHref, sectionHref } from '../../../lib/paths';
+import { articleJsonLd } from '../../../lib/seo';
+
+const data = getOpenMachines();
+if (!data) throw new Error('src/data/open-models/machines.yaml is missing or invalid: run npx tsx scripts/check-open-models.ts');
+const sources = sourcesOf(data);
+const scores = await getScores();
+registerSources(Astro, sources);
+const totals = data.builds.map((b) => b.parts.reduce((s, p) => s + p.priceTWD, 0)).sort((a, b) => a - b);
+const title = '跑開源模型要買什麼機器、花多少錢';
+const description = `從 ${twdWan(totals[0]!)}到 ${twdWan(totals.at(-1)!)}元的 ${data.builds.length} 套建議配置，附台灣售價、跑得動的模型與實測速度，並比較買機器、租 GPU 與用 API 哪個省錢。`;
+const toc = [
+  { href: '#builds', label: '依預算挑一套' },
+  { href: '#worth', label: '多花錢值不值得' },
+  { href: '#fit', label: '裝得下哪些模型' },
+  { href: '#machines', label: '機器比較' },
+  ...(data.speeds.length ? [{ href: '#speeds', label: '實測速度' }] : []),
+  { href: '#cost', label: '買、租還是用 API' },
+  ...(data.tips.length ? [{ href: '#tips', label: '買之前注意' }] : []),
+  { href: '#sources', label: '資料來源' },
+];
+const jsonLd = articleJsonLd({ title, description, path: Astro.url, site: Astro.site, dateModified: data.asOf, section: '大模型', keywords: ['本機 AI', '顯示卡', 'Mac Studio', 'DGX Spark', '開源模型'] });
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  type="article"
+  breadcrumbs={[{ label: '大模型', href: sectionHref('models') }, { label: '開源模型', href: sectionHref('openModels') }, { label: '買什麼機器' }]}
+  section="models"
+  sources={sources}
+  modifiedTime={data.asOf}
+  jsonLd={jsonLd}
+>
+  <span hidden data-pagefind-filter="類型:專題"></span>
+  <span hidden data-pagefind-sort={`updated:${data.asOf}`}></span>
+  <PageHero title={title} lede="先看兩個數字：記憶體決定裝得下多大的模型，記憶體頻寬決定回答有多快。運算晶片的型號反而是其次。" accent="var(--hue-servers-systems)">
+    <span slot="title">跑開源模型要買什麼機器、<wbr />花多少錢</span>
+    <OpenArt slot="art" shop />
+    <div class="hw-act">
+      <Button href="#builds" variant="primary">依預算挑一套</Button>
+      <Button href={sectionHref('openModels')}>先看有哪些模型</Button>
+    </div>
+    <DataAsOf date={data.asOf} note="價格為當日含稅售價，會變動" />
+  </PageHero>
+  <TopicBar items={toc} accent="var(--hue-servers-systems)" />
+
+  <Sec id="builds" title={`依預算挑一套，從 ${twdWan(totals[0]!)}到 ${twdWan(totals.at(-1)!)}元`} lede="每一套都用當天的台灣售價加總。已經有電腦的人，只要看顯示卡那一行。">
+    <Builds data={data} scores={scores} />
+  </Sec>
+
+  <Sec id="worth" title="多花錢，能換到多強的模型" lede="每套配置裝得下的最強模型，用 AA 綜合指數比。過了 32 GB，要多花很多錢才會再強一點。">
+    <Worth data={data} scores={scores} />
+  </Sec>
+
+  <Sec id="fit" title="哪台機器裝得下哪些模型" lede="以 4 位元壓縮檔計算，並留一成二（最少 1.5 GB、最多 8 GB）給對話與程式。有實測速度的格子直接寫速度。">
+    <FitMatrix data={data} />
+    <p class="hw-note">「裝不下」不代表完全不能跑：可以把一部分放在一般記憶體，但速度會掉很多。混合專家模型受影響較小。</p>
+  </Sec>
+
+  <Sec id="machines" title="機器比較" lede="橫條越長越好。Mac 與 AI 小主機的記憶體大，適合大型的混合專家模型；顯示卡的頻寬高，適合中小型模型。">
+    <Machines data={data} />
+  </Sec>
+
+  {
+    data.speeds.length > 0 && (
+      <Sec id="speeds" title="實測速度" lede="單位是每秒產生幾個 Token。同一個模型放在一組比，都沒有開加速用的推測解碼。軟體、版本與壓縮方式不同，結果會有落差。">
+        <p slot="lede">一個中文字換成幾個 Token 依模型而異，DeepSeek 估計約 0.6 個。<a href={learnHref('tokens-and-embeddings')}>Token 是什麼</a></p>
+        <Speeds data={data} />
+      </Sec>
+    )
+  }
+
+  <Sec id="cost" title="買、租還是用 API" lede="只算錢的話，多數人用 API 比較便宜。買機器換到的是隱私、離線可用、不限次數，以及學習。">
+    <Cost data={data} />
+  </Sec>
+
+  {
+    data.tips.length > 0 && (
+      <Sec id="tips" title="買之前注意">
+        <dl class="hw-tips">
+          {data.tips.map((t) => (
+            <div>
+              <dt>{t.title}</dt>
+              <dd>
+                {t.text}
+                <Cites keys={[t.src]} />
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </Sec>
+    )
+  }
+  <section class="container"><SourcesList sources={sources} note="價格只是當日快照，本站與任何店家都沒有合作或分潤。" /></section>
+</BaseLayout>
+
+<style>
+  .hw-act {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+  }
+  .hw-note {
+    margin: var(--space-3) 0 0;
+    font-size: var(--fs-s);
+    color: var(--c-fg-muted);
+  }
+  .hw-tips {
+    display: grid;
+    gap: var(--space-5) var(--space-6);
+    margin: 0;
+  }
+  @media (min-width: 48rem) {
+    .hw-tips {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .hw-tips dt {
+    font-size: var(--fs-l);
+    font-weight: var(--fw-semibold);
+  }
+  .hw-tips dd {
+    margin: 0;
+  }
+</style>

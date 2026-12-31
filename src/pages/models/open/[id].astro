@@ -1,0 +1,216 @@
+---
+/** /models/open/<id>/ — one open-model family: what it is, its branches and versions, which machines hold them, limits. */
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import Button from '../../../components/ui/Button.astro';
+import DataAsOf from '../../../components/ui/DataAsOf.astro';
+import PageHero from '../../../components/ui/PageHero.astro';
+import SourcesList from '../../../components/content/SourcesList.astro';
+import { registerSources } from '../../../components/content/page-state';
+import { exhibit } from '../../../components/model/family-art';
+import '../../../components/plates/plates.css';
+import '../../../components/model/family-art.css';
+import Cites from '../../../components/tools/Cites.astro';
+import Sec from '../../../components/tools/Sec.astro';
+import TopicBar from '../../../components/tools/TopicBar.astro';
+import Variant from '../../../components/open/Variant.astro';
+import { getScores, keyOf, sourcesOf } from '../../../components/open/open-view';
+import { COMMUNITY_LABEL, ORIGIN_LABEL, allVariants, getOpenFamilies, gbText, sizeOf, variantsOf } from '../../../lib/open-models';
+import { companyHref, modelHref, openModelHref, sectionHref } from '../../../lib/paths';
+import { articleJsonLd } from '../../../lib/seo';
+
+export const getStaticPaths = () => getOpenFamilies().map((f) => ({ params: { id: f.id } }));
+const { id } = Astro.params as { id: string };
+const all = getOpenFamilies();
+const at = all.findIndex((f) => f.id === id);
+const f = all[at]!;
+const views = variantsOf(f);
+const scores = await getScores();
+const sources = sourcesOf(f);
+registerSources(Astro, sources);
+
+/** versions made by others that have their own entry in another family */
+const own = new Map(allVariants().map((x) => [x.v.repo, `${openModelHref(x.family.id)}#${x.v.id}`]));
+const start = views.find((x) => x.v.id === f.startWith.variant)!;
+const sizes = views.map((x) => sizeOf(x.v).gb).sort((a, b) => a - b);
+const title = `${f.name} 開源模型：分支、特性與需要的機器`;
+const near = [all[at - 1], all[at + 1]].filter((x) => x !== undefined);
+// crates of the family, small to large, on one floor line
+const crates = [...new Set(views.map((x) => x.v.totalB))].sort((a, b) => a - b).filter((_, i, l) => l.length <= 4 || i % Math.ceil(l.length / 4) === 0 || i === l.length - 1).slice(-4);
+let x0 = 0;
+const drawn = crates.map((b, i) => {
+  const d = exhibit({ id: `${f.id}-${b}`, kind: 'llm', openness: 'open', capability: Math.min(60, 8 + 16 * Math.log10(1 + b)) });
+  x0 += d.left + (i ? 6 : 0);
+  const g = `<g transform="translate(${x0} 120)">${d.svg}</g>`;
+  x0 += d.right;
+  return g;
+});
+const toc = [
+  { href: '#branches', label: '分支與版本' },
+  { href: '#traits', label: '特性與限制' },
+  ...(f.community.length ? [{ href: '#community', label: '別人做的版本' }] : []),
+  { href: '#sources', label: '資料來源' },
+];
+const jsonLd = articleJsonLd({ title, description: f.summary, path: Astro.url, site: Astro.site, dateModified: f.asOf, section: '大模型', keywords: [f.name, ...views.slice(0, 8).map((x) => x.v.name)] });
+---
+
+<BaseLayout
+  title={title}
+  description={f.summary}
+  type="article"
+  breadcrumbs={[{ label: '大模型', href: sectionHref('models') }, { label: '開源模型', href: sectionHref('openModels') }, { label: f.name }]}
+  section="models"
+  sources={sources}
+  modifiedTime={f.asOf}
+  jsonLd={jsonLd}
+>
+  <span hidden data-pagefind-filter="類型:模型"></span>
+  <PageHero title={f.name} lede={f.summary} kicker={`開源模型・${f.maker.name}・${ORIGIN_LABEL[f.origin]}`} accent="var(--hue-foundation-models)">
+    <span slot="title">{f.name}</span>
+    <svg slot="art" class="art" viewBox={`0 0 ${Math.max(300, Math.round(x0))} 122`} preserveAspectRatio="xMidYMax meet" style="--k: var(--hue-foundation-models)" aria-hidden="true" focusable="false" set:html={drawn.join('')} />
+    <p class="of-start">
+      想先試，從 <a href={`#${start.v.id}`}>{start.v.name}</a> 開始：{f.startWith.why}{!f.startWith.why.includes('GB') && (start.tier.id === 'server' ? '不過要用伺服器才跑得動。' : `檔案 ${gbText(start.size.gb)}，${start.tier.label} 記憶體的機器就裝得下。`)}
+    </p>
+    <div class="of-act">
+      {f.model && <Button href={modelHref(f.model)}>價格、評測與版本演進</Button>}
+      {f.maker.company && <Button href={companyHref(f.maker.company)} variant="ghost">{f.maker.name}</Button>}
+      <DataAsOf date={f.asOf} />
+    </div>
+  </PageHero>
+  <TopicBar items={toc} accent="var(--hue-foundation-models)" />
+
+  <Sec id="branches" title={`${f.branches.length} 個分支、${views.length} 個版本`} lede={`4 位元壓縮檔從 ${gbText(sizes[0]!)} 到 ${gbText(sizes.at(-1)!)}。${views.some((x) => x.tier.id === 'server') ? '最大的版本要用伺服器。' : ''}`}>
+    <div class="of-branches">
+      {
+        f.branches.map((b) => (
+          <section aria-labelledby={`b-${b.id}`}>
+            <h3 id={`b-${b.id}`}>{b.name}</h3>
+            <p>{b.what}</p>
+            {b.variants.map((v) => {
+              const view = views.find((x) => x.v.id === v.id)!;
+              return <Variant view={view} score={scores.get(keyOf(view))} start={v.id === f.startWith.variant} />;
+            })}
+          </section>
+        ))
+      }
+    </div>
+  </Sec>
+
+  <Sec id="traits" title="特性與限制">
+    <div class="of-two">
+      <div>
+        <h3>特性</h3>
+        <ul>{f.traits.map((t) => <li>{t.text}<Cites keys={[t.src]} /></li>)}</ul>
+      </div>
+      <div>
+        <h3>限制與要注意的事</h3>
+        <ul>{f.limits.map((t) => <li>{t.text}<Cites keys={[t.src]} /></li>)}</ul>
+      </div>
+    </div>
+  </Sec>
+
+  {
+    f.community.length > 0 && (
+      <Sec id="community" title="別人用它做的版本" lede="開放權重可以拿來改。以下由其他團隊製作，授權與品質要自己看過再用。">
+        <ul class="of-com" role="list">
+          {f.community.map((c) => (
+            <li>
+              <p>
+                {own.has(c.repo) ? <a href={own.get(c.repo)}>{c.name}</a> : <a href={`https://huggingface.co/${c.repo}`} rel="noopener noreferrer">{c.name}</a>}
+                <span>{COMMUNITY_LABEL[c.kind]}・{c.by}{c.license && `・${c.license}`}</span>
+              </p>
+              <p>{c.what}<Cites keys={[c.src]} /></p>
+            </li>
+          ))}
+        </ul>
+      </Sec>
+    )
+  }
+
+  <nav class="container of-next" aria-label="其他開源模型" data-pagefind-ignore>
+    <a href={sectionHref('openModels')}>全部開源模型</a>
+    <a href={sectionHref('openHardware')}>建議買什麼機器</a>
+    {near.map((n) => <a href={openModelHref(n.id)}>{n.name}</a>)}
+  </nav>
+  <section class="container"><SourcesList sources={sources} /></section>
+</BaseLayout>
+
+<style>
+  .of-start {
+    margin: 0;
+    max-width: 36em;
+  }
+  .of-act {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3) var(--space-4);
+  }
+  .of-branches {
+    display: grid;
+    gap: var(--space-7);
+  }
+  .of-branches h3 {
+    margin: 0;
+    font-size: var(--fs-xl);
+  }
+  .of-branches h3 + p {
+    margin: var(--space-1) 0 var(--space-4);
+    max-width: 52em;
+    color: var(--c-fg-muted);
+  }
+  .of-two {
+    display: grid;
+    gap: var(--space-5);
+  }
+  .of-two > div {
+    padding: var(--space-5);
+    border-radius: var(--radius-l);
+    background: var(--c-bg-elev);
+  }
+  .of-two h3 {
+    margin: 0 0 var(--space-2);
+    font-size: var(--fs-l);
+  }
+  .of-two ul {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding-inline-start: 1.2em;
+  }
+  @media (min-width: 56rem) {
+    .of-two {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+  .of-com {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .of-com li {
+    padding-block: var(--space-4);
+    border-block-start: 1px solid var(--c-border);
+  }
+  .of-com p {
+    margin: 0;
+    max-width: 56em;
+  }
+  .of-com p:first-child {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 0.75em;
+    font-weight: var(--fw-semibold);
+  }
+  .of-com span {
+    font-size: var(--fs-s);
+    font-weight: var(--fw-regular);
+    color: var(--c-fg-muted);
+  }
+  .of-next {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-5);
+    margin-block: var(--space-6);
+  }
+</style>

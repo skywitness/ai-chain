@@ -1,0 +1,76 @@
+id: google-gemma
+model: google-gemma
+name: Gemma
+maker: { company: alphabet, name: Google }
+origin: US
+order: 20
+tagline: 手機也能跑，還有醫療、翻譯等專用版本
+summary: Google 的開源模型。2026 年 4 月起推出的 Gemma 4 有五種尺寸，最小的手機就能跑，最大的壓縮後 24 GB 顯示卡放得下，而且改用 Apache 2.0 授權，可以自由商用。另外還有生成速度特別快的實驗版，以及醫療、翻譯與搜尋專用的版本；這些專用版本有的採用不同的授權，下載前要看清楚。
+traits:
+  - { text: "Gemma 4 全部尺寸都能看圖片與影片，也都可以切換要不要先思考再回答。", src: card-e2b }
+  - { text: "官方稱可直接使用的語言超過 35 種，訓練資料涵蓋 140 種以上的語言。", src: card-e2b }
+  - { text: "Google 自己提供「量化感知訓練」（QAT）版：訓練時就先適應壓縮，所以壓成 4 位元後品質仍接近原版，記憶體需求少很多。", src: card-qat }
+limits:
+  - { text: "只有 E2B、E4B 與 12B 聽得懂聲音，一次最長 30 秒；影片以每秒一張畫面計算，最長 60 秒。", src: card-e2b }
+  - { text: "預訓練資料只到 2025 年 1 月，之後的新聞與產品要靠搜尋工具補上。", src: card-e2b }
+  - { text: "MedGemma 的輸出不能直接當成診斷或治療建議，用在醫療產品前必須自行驗證。", src: medgemma-card }
+startWith: { variant: gemma-4-12b, why: 壓縮後約 7 GB，8–12 GB 顯示卡或 16 GB 的筆電就能跑，文字、圖片與聲音都能處理。 }
+branches:
+  - id: phone
+    name: 手機與輕薄筆電
+    what: 名稱裡的 E 代表「有效參數」：一部分資料是查詢表，不必全部放進快速記憶體，所以比檔案大小看起來更省。
+    variants:
+      - { id: gemma-4-e2b, name: Gemma 4 E2B, released: "2026-04-02", repo: google/gemma-4-E2B-it, gguf: unsloth/gemma-4-E2B-it-GGUF, totalB: 5.12, contextK: 128, inputs: [text, image, audio, video], license: Apache-2.0, commercial: "yes", trait: Gemma 4 最小的一個，有效參數 23 億；適合在手機上離線做語音轉文字、看圖與簡短問答。, status: current, src: card-e2b }
+      - { id: gemma-4-e4b, name: Gemma 4 E4B, released: "2026-04-02", version: gemma-4-e4b, repo: google/gemma-4-E4B-it, gguf: unsloth/gemma-4-E4B-it-GGUF, totalB: 8, contextK: 128, inputs: [text, image, audio, video], license: Apache-2.0, commercial: "yes", trait: 有效參數 45 億，回答比 E2B 穩定，壓縮後約 5 GB；適合新一點的手機與 8 GB 以上的筆電。, status: current, src: card-e4b }
+  - id: desktop
+    name: 桌機與筆電
+    what: 一般家用電腦的主力，依記憶體大小挑選。
+    variants:
+      - { id: gemma-4-12b, name: Gemma 4 12B, released: "2026-06-03", version: gemma-4-12b, repo: google/gemma-4-12B-it, gguf: unsloth/gemma-4-12b-it-GGUF, totalB: 11.96, contextK: 256, inputs: [text, image, audio, video], license: Apache-2.0, commercial: "yes", trait: 能聽聲音的版本中最大的一個，圖片與聲音直接由主模型處理；官方的語音評測沒有納入中文，要先自己試。, status: current, src: card-12b }
+      - { id: gemma-4-26b-a4b, name: Gemma 4 26B A4B, released: "2026-04-02", version: gemma-4-26b-a4b, repo: google/gemma-4-26B-A4B-it, gguf: unsloth/gemma-4-26B-A4B-it-GGUF, totalB: 25.8, activeB: 3.8, contextK: 256, inputs: [text, image, video], license: Apache-2.0, commercial: "yes", trait: 混合專家（MoE）：每次只動用 38 億參數，官方稱速度接近 4B 的小模型；適合重視速度的人，不能聽聲音。, status: current, src: card-26b }
+      - { id: gemma-4-31b, name: Gemma 4 31B, released: "2026-04-02", version: gemma-4-31b, repo: google/gemma-4-31B-it, gguf: unsloth/gemma-4-31B-it-GGUF, totalB: 31.3, contextK: 256, inputs: [text, image, video], license: Apache-2.0, commercial: "yes", trait: Gemma 4 最大的一個，每次動用全部參數，所以比 26B 慢；適合 24 GB 以上的顯示卡，重視品質勝過速度。, status: current, src: card-31b }
+  - id: diffusion
+    name: 快速生成（實驗版）
+    what: 不是一個字一個字往下寫，而是一次產生一整段再逐步修正，所以速度快很多。
+    variants:
+      - { id: diffusiongemma-26b-a4b, task: research, name: DiffusionGemma 26B A4B, released: "2026-06-10", repo: google/diffusiongemma-26B-A4B-it, gguf: unsloth/diffusiongemma-26B-A4B-it-GGUF, totalB: 25.8, activeB: 3.8, contextK: 256, inputs: [text, image, video], license: Apache-2.0, commercial: "yes", trait: 官方稱在顯示卡上最快可達 4 倍速，但品質低於一般的 Gemma 4；適合試驗需要即時回應的用途，重視品質時官方建議改用一般版。, status: current, src: blog-diffusion }
+  - id: medical
+    name: 醫療（MedGemma 2）
+    what: 用去識別化的醫療資料訓練，看得懂 X 光、病理切片與病歷文字，給醫療軟體的開發者使用。
+    variants:
+      - { id: medgemma-2-e4b, task: medical, name: MedGemma 2 E4B, released: "2026-12-03", version: medgemma-2, repo: google/medgemma-2-E4B-it, gguf: unsloth/medgemma-2-E4B-it-GGUF, totalB: 8, contextK: 128, inputs: [text, image, audio, video], license: Health AI Developer Foundations 條款, commercial: conditions, trait: 小版本，官方定位是行動裝置與本機開發；比 26B 多了醫療語音的訓練，可以整理口述內容。, status: current, src: medgemma-card }
+      - { id: medgemma-2-26b-a4b, task: medical, name: MedGemma 2 26B A4B, released: "2026-12-03", version: medgemma-2, repo: google/medgemma-2-26B-A4B-it, gguf: unsloth/medgemma-2-26B-A4B-it-GGUF, totalB: 25.8, activeB: 3.8, contextK: 128, inputs: [text, image, video], license: Health AI Developer Foundations 條款, commercial: conditions, trait: 大版本，官方定位是放在醫院自己的伺服器或私有雲；不能聽聲音。, status: current, src: medgemma-card }
+  - id: translate
+    name: 翻譯（TranslateGemma）
+    what: 用 Gemma 3 微調的翻譯專用模型，支援 55 種語言（含中文），也能直接翻譯圖片裡的文字。
+    variants:
+      - { id: translategemma-4b, task: translate, name: TranslateGemma 4B, released: "2026-01-15", repo: google/translategemma-4b-it, gguf: mradermacher/translategemma-4b-it-GGUF, totalB: 4.3, contextK: 2, inputs: [text, image], license: Gemma 使用條款, commercial: conditions, trait: 翻譯系列最小的版本，筆電就能跑；原文加圖片一次最多約 2K Token，長文章要分段翻譯。, status: current, src: card-translate }
+      - { id: translategemma-12b, task: translate, name: TranslateGemma 12B, released: "2026-01-15", repo: google/translategemma-12b-it, gguf: mradermacher/translategemma-12b-it-GGUF, totalB: 12.2, contextK: 2, inputs: [text, image], license: Gemma 使用條款, commercial: conditions, trait: 官方稱翻譯品質超過原本的 Gemma 3 27B，參數不到一半；適合有 12 GB 顯示卡的電腦。, status: current, src: blog-translate }
+  - id: tiny
+    name: 單一工作與搜尋
+    what: 不適合聊天的小模型：一個拿來微調做固定的工作，一個用來做搜尋。
+    variants:
+      - { id: gemma-3-270m, task: research, name: Gemma 3 270M, released: "2025-08-14", version: gemma-3-270m, repo: google/gemma-3-270m-it, gguf: unsloth/gemma-3-270m-it-GGUF, totalB: 0.27, contextK: 32, inputs: [text], license: Gemma 使用條款, commercial: conditions, trait: 官方在 Pixel 9 Pro 上測試，25 次對話只用掉 0.75% 電量；要先微調，再做分類、擷取欄位這類固定工作。, status: current, src: blog-270m }
+      - { id: embeddinggemma-2, task: embed, name: EmbeddingGemma 2, released: "2026-10-06", repo: google/embeddinggemma-2, gguf: unsloth/embeddinggemma-2-GGUF, totalB: 0.74, contextK: 8, inputs: [text, image, audio, video], license: Apache-2.0, commercial: "yes", trait: 把文字、圖片、聲音與影片轉成可以互相比對的數字，用一句話就能找到影片或錄音；用不到的部分可以不載入。, status: current, src: card-emb2 }
+community:
+  - { name: Gemma-3-TAIDE-12b-Chat-2602, by: 國研院 TAIDE, kind: finetune, what: 臺灣團隊以 Gemma 3 12B 訓練的繁體中文版，加強臺灣文化、地理與用語，並修正翻譯腔；下載前須登入並同意條款。, license: Gemma-TAIDE 模型授權條款, repo: taide/Gemma-3-TAIDE-12b-Chat-2602, src: com-taide }
+  - { name: Gemma 4 E2B LiteRT-LM, by: Google LiteRT 社群, kind: quant, what: 給手機、網頁與桌面 App 用的格式，Android 與 iOS 都支援；文字部分最少只占約 0.8 GB 記憶體，上下文最長 32K。, license: Apache-2.0, repo: litert-community/gemma-4-E2B-it-litert-lm, src: com-litert }
+  - { name: Gemma-4-31B-IT-NVFP4, by: NVIDIA, kind: quant, what: NVIDIA 用自家 4 位元格式壓縮的版本，適合用新款 NVIDIA 顯示卡架設伺服器的人。, license: Apache-2.0, repo: nvidia/Gemma-4-31B-IT-NVFP4, src: com-nvfp4 }
+sources:
+  card-e2b: { title: "google/gemma-4-E2B-it model card", publisher: Google（Hugging Face）, url: "https://huggingface.co/google/gemma-4-E2B-it", type: docs, lang: en, accessed: "2026-12-31" }
+  card-e4b: { title: "google/gemma-4-E4B-it model card", publisher: Google（Hugging Face）, url: "https://huggingface.co/google/gemma-4-E4B-it", type: docs, lang: en, accessed: "2026-12-31" }
+  card-12b: { title: "google/gemma-4-12B-it model card", publisher: Google（Hugging Face）, url: "https://huggingface.co/google/gemma-4-12B-it", type: docs, lang: en, accessed: "2026-12-31" }
+  card-26b: { title: "google/gemma-4-26B-A4B-it model card", publisher: Google（Hugging Face）, url: "https://huggingface.co/google/gemma-4-26B-A4B-it", type: docs, lang: en, accessed: "2026-12-31" }
+  card-31b: { title: "google/gemma-4-31B-it model card", publisher: Google（Hugging Face）, url: "https://huggingface.co/google/gemma-4-31B-it", type: docs, lang: en, accessed: "2026-12-31" }
+  card-qat: { title: "google/gemma-4-12B-it-qat-q4_0-gguf model card", publisher: Google（Hugging Face）, url: "https://huggingface.co/google/gemma-4-12B-it-qat-q4_0-gguf", type: docs, lang: en, accessed: "2026-12-31" }
+  blog-diffusion: { title: "DiffusionGemma: 4x faster text generation", publisher: Google, url: "https://blog.google/innovation-and-ai/technology/developers-tools/diffusion-gemma-faster-text-generation/", type: press-release, lang: en, accessed: "2026-12-31" }
+  medgemma-card: { title: "MedGemma 2 model card", publisher: Google for Developers, url: "https://developers.google.com/health-ai-developer-foundations/medgemma/model-card", type: docs, lang: en, accessed: "2026-12-31" }
+  blog-translate: { title: "TranslateGemma: A new suite of open translation models", publisher: Google, url: "https://blog.google/innovation-and-ai/technology/developers-tools/translategemma/", type: press-release, lang: en, accessed: "2026-12-31" }
+  card-translate: { title: "vllm-translategemma-4b-it（轉載 Google 官方模型卡）", publisher: Infomaniak（Hugging Face）, url: "https://huggingface.co/Infomaniak-AI/vllm-translategemma-4b-it", type: docs, lang: en, accessed: "2026-12-31" }
+  blog-270m: { title: "Introducing Gemma 3 270M", publisher: Google Developers Blog, url: "https://developers.googleblog.com/en/introducing-gemma-3-270m/", type: press-release, lang: en, accessed: "2026-12-31" }
+  card-emb2: { title: "google/embeddinggemma-2 model card", publisher: Google（Hugging Face）, url: "https://huggingface.co/google/embeddinggemma-2", type: docs, lang: en, accessed: "2026-12-31" }
+  com-taide: { title: TAIDE 官網（最新動態與模型版本）, publisher: 國研院 TAIDE, url: "https://taide.stpi.niar.org.tw/index", type: government, lang: zh-TW, accessed: "2026-12-31" }
+  com-litert: { title: "litert-community/gemma-4-E2B-it-litert-lm", publisher: LiteRT Community（Hugging Face）, url: "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm", type: docs, lang: en, accessed: "2026-12-31" }
+  com-nvfp4: { title: "nvidia/Gemma-4-31B-IT-NVFP4", publisher: NVIDIA（Hugging Face）, url: "https://huggingface.co/nvidia/Gemma-4-31B-IT-NVFP4", type: docs, lang: en, accessed: "2026-12-31" }
+asOf: "2026-12-31"
+editorial: { status: researched, author: open-a }

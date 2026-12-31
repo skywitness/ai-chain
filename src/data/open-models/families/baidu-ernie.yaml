@@ -1,0 +1,61 @@
+id: baidu-ernie
+model: baidu-ernie
+name: 百度文心 ERNIE
+maker: { company: baidu, name: 百度 }
+origin: CN
+order: 260
+tagline: 文件辨識小模型最實用，新的大模型還是預覽版
+summary: 百度的開放模型有兩條線。一條是文心（ERNIE）通用模型：2025 年的 4.5 系列大小齊全、一般電腦也能跑，2026 年 11 月的 5.5 Flash Preview 則要伺服器。另一條是只有 30–50 億參數的文件辨識模型，能把掃描檔與 PDF 轉成可編輯的文字，下載次數比通用模型還多。
+traits:
+  - { text: "Unlimited-OCR-2 用固定大小的「注意力視窗」讀文件，頁數再多，記憶體用量與每一步的時間都幾乎不變，多頁文件可以一次辨識完。", src: card-ocr2 }
+  - { text: "ERNIE 5.5 Flash Preview 的思考可以關掉，也可以選低、中、高三段；上下文最長約 100 萬個 token（模型計算文字的單位）。", src: card-55 }
+  - { text: "ERNIE 4.5 同一個模型有兩種檔案：名稱結尾是「-PT」的給 PyTorch 用，「-Paddle」的給百度自家的 PaddlePaddle 用。一般人下載 -PT 版即可。", src: card-21b }
+limits:
+  - { text: "ERNIE 5.5 Flash Preview 是訓練途中先公開的版本，官方說明後續訓練還沒完成，正式版的表現可能不同。", src: card-55 }
+  - { text: "ERNIE 5.5 Flash Preview 即使用約 155 GB 的 4 位元格式，也要 2 張 B300 或 4 張 B200 才能照官方方式架設。", src: sglang-55 }
+  - { text: "Unlimited-OCR-2 要用 Transformers 或百度改過的 SGLang 才能跑，一般的 llama.cpp、Ollama 還不支援。", src: card-ocr2 }
+startWith: { variant: qianfan-ocr, why: 不到 50 億參數，有現成的 GGUF 檔，一般顯示卡就能把圖片與掃描檔轉成文字。 }
+branches:
+  - id: document
+    name: 文件辨識與圖片轉檔
+    what: 30–50 億參數的小模型，專門把圖片變成文字、表格或向量圖，不是拿來聊天的。
+    variants:
+      - { id: unlimited-ocr-2, task: docs, name: Unlimited-OCR-2, released: "2026-10-27", repo: baidu/Unlimited-OCR-2, totalB: 3.3, contextK: 128, inputs: [text, image], license: MIT, commercial: "yes", trait: 適合上百頁的長文件，頁數變多也不會變慢；上下文是第一代的四倍，但要裝指定的軟體。, status: current, src: card-ocr2 }
+      - { id: unlimited-ocr, task: docs, name: Unlimited-OCR, released: "2026-06-22", repo: baidu/Unlimited-OCR, totalB: 3.3, contextK: 32, inputs: [text, image], license: MIT, commercial: "yes", trait: 第一代，一次約能讀數十頁；可以用常見的 vLLM 架設，安裝比第二代簡單。, status: older, src: card-ocr1 }
+      - { id: qianfan-ocr, task: docs, name: Qianfan-OCR, released: "2026-03-18", repo: baidu/Qianfan-OCR, gguf: ggml-org/Qianfan-OCR-GGUF, totalB: 4.7, contextK: 32, inputs: [text, image], license: Apache-2.0, commercial: "yes", trait: 除了轉成 Markdown，還能讀表格與圖表、回答文件問題、抓出指定欄位；支援 192 種語言。, status: current, src: card-qf }
+      - { id: unlimited-svg, task: docs, name: Unlimited-SVG, released: "2026-12-01", repo: baidu/Unlimited-SVG, totalB: 3.3, activeB: 0.5, contextK: 32, inputs: [text, image], license: MIT, commercial: "yes", trait: 把圖片重畫成可以編輯的 SVG 向量圖；流程圖、圖表與照片都能處理，官方對兩類圖建議不同的設定。, status: current, src: card-svg }
+  - id: ernie-45
+    name: 一般電腦（ERNIE 4.5）
+    what: 2025 年的通用模型，從手機等級到單張顯示卡都有。
+    variants:
+      - { id: ernie-4-5-21b-thinking, name: ERNIE-4.5-21B-A3B-Thinking, released: "2025-09-08", version: ernie-4-5-open, repo: baidu/ERNIE-4.5-21B-A3B-Thinking, gguf: unsloth/ERNIE-4.5-21B-A3B-Thinking-GGUF, totalB: 21, activeB: 3, contextK: 128, inputs: [text], license: Apache-2.0, commercial: "yes", trait: 21B 的推理版，回答前會想比較久，也能呼叫工具；適合數學、邏輯與程式題。, status: older, src: card-21b-think }
+      - { id: ernie-4-5-21b, name: ERNIE-4.5-21B-A3B, released: "2025-06-30", version: ernie-4-5-open, repo: baidu/ERNIE-4.5-21B-A3B-PT, gguf: unsloth/ERNIE-4.5-21B-A3B-PT-GGUF, totalB: 21, activeB: 3, contextK: 128, inputs: [text], license: Apache-2.0, commercial: "yes", trait: 不先思考、直接回答的版本，每次只動用 30 億參數；適合摘要、改寫與一般問答。, status: older, src: card-21b }
+      - { id: ernie-4-5-0-3b, name: ERNIE-4.5-0.3B, released: "2025-06-30", version: ernie-4-5-open, repo: baidu/ERNIE-4.5-0.3B-PT, gguf: unsloth/ERNIE-4.5-0.3B-PT-GGUF, totalB: 0.36, contextK: 128, inputs: [text], license: Apache-2.0, commercial: "yes", trait: 只有 3.6 億參數，手機或舊筆電也跑得動；只適合簡單的分類、補字與練習微調。, status: older, src: card-03b }
+      - { id: ernie-4-5-vl-28b-thinking, name: ERNIE-4.5-VL-28B-A3B-Thinking, released: "2025-11", version: ernie-4-5-open, repo: baidu/ERNIE-4.5-VL-28B-A3B-Thinking, totalB: 28, activeB: 3, contextK: 128, inputs: [text, image, video], license: Apache-2.0, commercial: "yes", trait: 會看圖與影片的推理版，能放大圖片細節再回答，適合拍照解題與讀圖表；官方說單卡至少要 48 GB。, status: older, src: card-vl }
+  - id: server
+    name: 大型伺服器
+    what: 要多張資料中心 GPU，適合公司自己架設。
+    variants:
+      - { id: ernie-5-5-flash-preview, name: ERNIE 5.5 Flash Preview, released: "2026-11-11", version: ernie-5-5-flash-preview, repo: baidu/ERNIE-5.5-Flash-Preview, totalB: 280, activeB: 14, contextK: 1024, inputs: [text], license: Apache-2.0, commercial: "yes", trait: 百度最新的通用模型，上下文是 4.5 的八倍，偏重寫程式、用程式碼做 3D 模型與文書工作；只處理文字。, status: current, src: card-55 }
+      - { id: ernie-4-5-300b, name: ERNIE-4.5-300B-A47B, released: "2025-06-30", version: ernie-4-5-open, repo: baidu/ERNIE-4.5-300B-A47B-PT, gguf: unsloth/ERNIE-4.5-300B-A47B-PT-GGUF, totalB: 300, activeB: 47, contextK: 128, inputs: [text], license: Apache-2.0, commercial: "yes", trait: 4.5 系列最大的文字版；每次動用 470 億參數，是 5.5 Flash 的三倍多，所以比較慢，新專案不必選它。, status: older, src: card-300b }
+community:
+  - { name: ERNIE-5.5-Flash-Preview GGUF, by: Xylolabs, kind: quant, what: 73–139 GB 的壓縮檔，讓 128 GB 記憶體的機器有機會跑；要自己編譯還沒合併進正式版的 llama.cpp。, license: Apache-2.0, repo: Xylolabs/ERNIE-5.5-Flash-Preview-GGUF, src: xylo-55 }
+  - { name: Unlimited-OCR-2 GGUF, by: AtomicChat, kind: quant, what: 8 位元檔約 3.1 GB；要用作者改過的 llama.cpp 才能跑，一般版本不支援。, license: MIT, repo: AtomicChat/Unlimited-OCR-2-GGUF, src: atomic-ocr2 }
+  - { name: Unlimited-SVG GGUF, by: markldn, kind: quant, what: 8 位元檔約 3.1 GB，另外要下載約 0.8 GB 的看圖元件（mmproj）。, license: MIT, repo: markldn/Unlimited-SVG-GGUF, src: markldn-svg }
+sources:
+  card-55: { title: "baidu/ERNIE-5.5-Flash-Preview model card", publisher: 百度（Hugging Face）, url: "https://huggingface.co/baidu/ERNIE-5.5-Flash-Preview", type: docs, lang: en, accessed: "2026-12-31" }
+  sglang-55: { title: "ERNIE-5.5-Flash - SGLang Cookbook", publisher: SGLang, url: "https://docs.sglang.io/cookbook/autoregressive/Baidu/ERNIE-5.5-Flash", type: docs, lang: en, accessed: "2026-12-31" }
+  card-ocr2: { title: "baidu/Unlimited-OCR-2 model card", publisher: 百度（Hugging Face）, url: "https://huggingface.co/baidu/Unlimited-OCR-2", type: docs, lang: en, accessed: "2026-12-31" }
+  card-ocr1: { title: "baidu/Unlimited-OCR model card", publisher: 百度（Hugging Face）, url: "https://huggingface.co/baidu/Unlimited-OCR", type: docs, lang: en, accessed: "2026-12-31" }
+  card-qf: { title: "baidu/Qianfan-OCR model card", publisher: 百度（Hugging Face）, url: "https://huggingface.co/baidu/Qianfan-OCR", type: docs, lang: en, accessed: "2026-12-31" }
+  card-svg: { title: "baidu/Unlimited-SVG model card", publisher: 百度（Hugging Face）, url: "https://huggingface.co/baidu/Unlimited-SVG", type: docs, lang: en, accessed: "2026-12-31" }
+  card-21b-think: { title: "baidu/ERNIE-4.5-21B-A3B-Thinking model card", publisher: 百度（Hugging Face）, url: "https://huggingface.co/baidu/ERNIE-4.5-21B-A3B-Thinking", type: docs, lang: en, accessed: "2026-12-31" }
+  card-21b: { title: "baidu/ERNIE-4.5-21B-A3B-PT model card", publisher: 百度（Hugging Face）, url: "https://huggingface.co/baidu/ERNIE-4.5-21B-A3B-PT", type: docs, lang: en, accessed: "2026-12-31" }
+  card-03b: { title: "baidu/ERNIE-4.5-0.3B-PT model card", publisher: 百度（Hugging Face）, url: "https://huggingface.co/baidu/ERNIE-4.5-0.3B-PT", type: docs, lang: en, accessed: "2026-12-31" }
+  card-300b: { title: "baidu/ERNIE-4.5-300B-A47B-PT model card", publisher: 百度（Hugging Face）, url: "https://huggingface.co/baidu/ERNIE-4.5-300B-A47B-PT", type: docs, lang: en, accessed: "2026-12-31" }
+  card-vl: { title: "baidu/ERNIE-4.5-VL-28B-A3B-Thinking model card", publisher: 百度（Hugging Face）, url: "https://huggingface.co/baidu/ERNIE-4.5-VL-28B-A3B-Thinking", type: docs, lang: en, accessed: "2026-12-31" }
+  xylo-55: { title: "Xylolabs/ERNIE-5.5-Flash-Preview-GGUF", publisher: Xylolabs（Hugging Face）, url: "https://huggingface.co/Xylolabs/ERNIE-5.5-Flash-Preview-GGUF", type: docs, lang: en, accessed: "2026-12-31" }
+  atomic-ocr2: { title: "AtomicChat/Unlimited-OCR-2-GGUF", publisher: AtomicChat（Hugging Face）, url: "https://huggingface.co/AtomicChat/Unlimited-OCR-2-GGUF", type: docs, lang: en, accessed: "2026-12-31" }
+  markldn-svg: { title: "markldn/Unlimited-SVG-GGUF", publisher: markldn（Hugging Face）, url: "https://huggingface.co/markldn/Unlimited-SVG-GGUF", type: docs, lang: en, accessed: "2026-12-31" }
+asOf: "2026-12-31"
+editorial: { status: researched, author: open-e }

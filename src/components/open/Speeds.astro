@@ -1,0 +1,93 @@
+---
+/** Measured speeds, one group per model so that a bar only compares the same model on different machines. */
+import { trim, type OpenMachines } from '../../lib/open-models';
+import Cites from '../tools/Cites.astro';
+
+interface Props {
+  data: OpenMachines;
+}
+const { data } = Astro.props;
+const name = new Map(data.machines.map((m) => [m.id, m.name]));
+const models = [...new Set(data.speeds.map((s) => s.model))]
+  .map((model) => ({ model, list: data.speeds.filter((s) => s.model === model).sort((a, b) => b.genTps - a.genTps) }))
+  .sort((a, b) => b.list.length - a.list.length);
+---
+
+<div class="sp">
+  {
+    models.map((g) => {
+      const top = g.list[0]!.genTps;
+      return (
+        <figure>
+          <figcaption>{g.model}</figcaption>
+          <ul role="list">
+            {g.list.map((s) => (
+              <li>
+                <span class="sp__m">{name.get(s.machine)}</span>
+                <span class="sp__b">
+                  <i style={`--w: ${Math.max(0.01, Math.round((s.genTps / top) * 100) / 100)}`} />
+                  <b>{trim(s.genTps)}</b>
+                  <Cites keys={[s.src]} />
+                </span>
+                <small>
+                  {[s.quant, s.engine, s.promptTps && `讀題每秒 ${trim(s.promptTps)}`, s.date, s.note].filter(Boolean).join('・')}
+                </small>
+              </li>
+            ))}
+          </ul>
+        </figure>
+      );
+    })
+  }
+</div>
+
+<style>
+  @layer components {
+    .sp {
+      display: grid;
+      gap: var(--space-6) var(--space-7);
+    }
+    @media (min-width: 60rem) {
+      .sp {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+    .sp figure {
+      margin: 0;
+      min-inline-size: 0;
+    }
+    .sp figcaption {
+      margin-block-end: var(--space-2);
+      font-size: var(--fs-l);
+      font-weight: var(--fw-semibold);
+    }
+    .sp ul {
+      display: grid;
+      gap: var(--space-3);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .sp li {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .sp__b {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      font-variant-numeric: tabular-nums;
+    }
+    .sp i {
+      flex: none;
+      inline-size: calc((100% - 5.5rem) * var(--w)); /* room for the number and the source mark */
+      block-size: 0.8rem;
+      border-radius: 0 4px 4px 0;
+      background: var(--chart-1);
+    }
+    .sp small {
+      font-size: var(--fs-s);
+      color: var(--c-fg-muted);
+    }
+  }
+</style>

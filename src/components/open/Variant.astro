@@ -1,0 +1,145 @@
+---
+/** One version of a family: what sets it apart, its numbers, and the machines that hold the 4-bit file. */
+import Cites from '../tools/Cites.astro';
+import { sectionHref } from '../../lib/paths';
+import { COMMERCIAL_LABEL, TASK_LABEL, contextZh, countZh, gbText, otherSizes, paramsZh, type VariantView } from '../../lib/open-models';
+import { inputsText, machinesFor, needText, type Score } from './open-view';
+
+interface Props {
+  view: VariantView;
+  score?: Score | undefined;
+  start?: boolean | undefined;
+}
+const { view: x, score, start = false } = Astro.props;
+const { v } = x;
+const machines = machinesFor(x.size.mem);
+const others = otherSizes(v);
+---
+
+<article class="va" id={v.id}>
+  <header>
+    <h4>
+      {v.name}
+      {start && <span class="va__tag">建議先試這個</span>}
+      {v.task && <span class="va__tag va__tag--old">{TASK_LABEL[v.task]}</span>}
+      {v.status === 'older' && <span class="va__tag va__tag--old">已有更新的版本</span>}
+    </h4>
+    <p>{v.trait}<Cites keys={[v.src]} /></p>
+  </header>
+  <dl>
+    <div><dt>參數</dt><dd>{paramsZh(v.totalB)}{v.activeB && <small>每次動用 {paramsZh(v.activeB)}</small>}</dd></div>
+    <div><dt>上下文</dt><dd>{contextZh(v.contextK)}<small>Token</small></dd></div>
+    <div><dt>輸入</dt><dd>{inputsText(v.inputs) ? `文字、${inputsText(v.inputs)}` : '文字'}</dd></div>
+    <div><dt>授權</dt><dd>{v.license}<small>{COMMERCIAL_LABEL[v.commercial]}</small></dd></div>
+    {score && <div><dt>AA 指數</dt><dd><a href={score.url} rel="noopener noreferrer">{score.score}</a><small>v{score.release}</small></dd></div>}
+    <div><dt>推出</dt><dd>{v.released}</dd></div>
+  </dl>
+  <div class="va__run">
+    <p>
+      <b>{x.size.estimated ? '約 ' : ''}{gbText(x.size.gb)}</b> 的{x.size.label === '官方檔案' ? '官方檔案' : x.size.estimated ? ' 4 位元檔（用參數量估算）' : ` ${x.size.label} 檔`}，需要{needText(x.size.mem)} 記憶體。{v.offloadGB && `檔案裡約 ${gbText(v.offloadGB)} 是查詢表，可以留在 SSD，不必放進顯示卡。`}
+      {others.length > 0 && <span>其他大小：{others.map((o) => `${o.what} ${gbText(o.gb)}`).join('、')}。</span>}
+    </p>
+    {
+      machines.length > 0 ? (
+        <p>
+          <span class="va__k">裝得下的機器</span>
+          {machines.map((m) => (
+            <a href={`${sectionHref('openHardware')}#${m.machine.id}`}>
+              {m.machine.name}
+              {m.fit === 'tight' && '（剛好）'}
+            </a>
+          ))}
+        </p>
+      ) : (
+        <p><span class="va__k">裝得下的機器</span><span>一般人買得到的單一機器都裝不下，請用 API 或租 GPU。</span></p>
+      )
+    }
+    <p>
+      <span class="va__k">下載</span>
+      <a href={`https://huggingface.co/${v.repo}`} rel="noopener noreferrer">官方權重</a>
+      {v.gguf && <a href={`https://huggingface.co/${v.gguf}`} rel="noopener noreferrer">壓縮檔（GGUF）</a>}
+      {x.downloads && <span>近 30 天 {countZh(x.downloads)}次</span>}
+    </p>
+  </div>
+</article>
+
+<style>
+  @layer components {
+    .va {
+      display: grid;
+      gap: var(--space-3);
+      padding-block: var(--space-5);
+      border-block-start: 1px solid var(--c-border);
+      scroll-margin-block-start: calc(var(--header-h) + 4rem);
+    }
+    .va:target {
+      box-shadow: -0.75rem 0 0 var(--c-bg), -1rem 0 0 var(--hue-foundation-models);
+    }
+    .va h4 {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 0 0.6em;
+      margin: 0;
+      font-size: var(--fs-l);
+    }
+    .va__tag {
+      padding: 0.1em 0.7em;
+      border-radius: var(--radius-s);
+      background: color-mix(in oklab, var(--hue-foundation-models) 30%, var(--room-base));
+      font-size: var(--fs-xs);
+      line-height: 1.7;
+    }
+    .va__tag--old {
+      background: var(--c-chip);
+      color: var(--c-fg-muted);
+    }
+    .va p {
+      margin: 0;
+      max-width: 52em;
+      line-height: 1.75;
+    }
+    .va dl {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(7.5rem, max-content));
+      gap: var(--space-2) var(--space-6);
+      margin: 0;
+    }
+    .va dt {
+      font-size: var(--fs-s);
+      color: var(--c-fg-muted);
+    }
+    .va dd {
+      margin: 0;
+      max-inline-size: 15rem;
+      font-weight: var(--fw-semibold);
+      line-height: 1.5;
+      font-variant-numeric: tabular-nums;
+    }
+    .va dd small {
+      margin-inline-start: 0.4em;
+      font-size: var(--fs-s);
+      font-weight: var(--fw-regular);
+      color: var(--c-fg-muted);
+    }
+    .va__run {
+      display: grid;
+      gap: var(--space-1);
+      padding: var(--space-3) var(--space-4);
+      border-radius: var(--radius-m);
+      background: var(--c-bg-elev);
+      font-size: var(--fs-s);
+    }
+    .va__run p {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 var(--space-4);
+    }
+    .va__run p:first-child {
+      display: block;
+    }
+    .va__k {
+      font-weight: var(--fw-semibold);
+    }
+  }
+</style>

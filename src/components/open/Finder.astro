@@ -1,0 +1,249 @@
+---
+/**
+ * 「依你的機器找模型」: pick a memory size, see the models that just fill it. Radio buttons read by :has(), so it works
+ * without JavaScript; a browser without :has() shows every size one after another. Which variants appear and in which
+ * order is computed (open-view.ts, picksFor), not chosen by hand.
+ */
+import { openModelHref, sectionHref } from '../../lib/paths';
+import { COMMERCIAL_LABEL, TIERS, allVariants, countZh, gbText, largestFile, paramsZh } from '../../lib/open-models';
+import { zh } from '../model/model-data';
+import OpenArt from './OpenArt.astro';
+import { inputsText, keyOf, picksFor, smallerPicks, type Score } from './open-view';
+
+interface Props {
+  scores: ReadonlyMap<string, Score>;
+  limit?: number;
+}
+const { scores, limit = 6 } = Astro.props;
+const ART = { t4: 'phone', t8: 'laptop', t12: 'gpu', t16: 'gpu', t24: 'gpu', t32: 'mac', t64: 'mac', t128: 'mini', t256: 'mac', t512: 'mac', server: 'workstation' } as const;
+const total = allVariants().filter((x) => x.v.status === 'current');
+const tiers = TIERS.map((t) => ({ ...t, all: total.filter((x) => x.tier.id === t.id).length, picks: picksFor(t.id, scores).slice(0, limit), art: ART[t.id as keyof typeof ART] }));
+// a size with few models of its own also shows the best smaller ones
+const MIN = 4;
+const smaller = new Map(tiers.map((t) => [t.id, t.id === 'server' ? [] : smallerPicks(t.id, scores, Math.max(0, MIN - t.picks.length))]));
+const start = 't16';
+---
+
+<div class="fd">
+  <fieldset class="fd__pick">
+    <legend>顯示卡或 Mac 的記憶體有多大？</legend>
+    <div class="fd__opts">
+      {
+        tiers.map((t) => (
+          <label>
+            <input type="radio" name="fd-tier" value={t.id} checked={t.id === start} />
+            <span>{t.label}</span>
+          </label>
+        ))
+      }
+    </div>
+  </fieldset>
+  {
+    tiers.map((t) => (
+      <section class="fd__tier" data-tier={t.id} aria-labelledby={`fd-${t.id}`}>
+        <div class="fd__room">
+          <OpenArt machine={t.art} class="fd__art" />
+          <h3 id={`fd-${t.id}`}>{t.id === 'server' ? '需要伺服器的模型' : t.id === 't4' ? '手機也能跑' : `${t.label} 記憶體`}</h3>
+          <p>{t.id === 'server' ? '一般人買不起也放不下，改用 API 或租 GPU。' : zh('例如', t.machines)}</p>
+          <p class="fd__use">{Number.isFinite(t.usable) ? `扣掉系統與對話，模型檔最大約 ${Math.floor(largestFile(t.usable))} GB` : `4 位元檔案超過 ${Math.floor(largestFile(TIERS.at(-2)!.usable))} GB`}</p>
+        </div>
+        {t.picks.length > 0 ? (
+          <ul class="fd__list" role="list">
+            {[...t.picks, ...smaller.get(t.id)!].map((x, i) => {
+              const s = scores.get(keyOf(x));
+              const see = inputsText(x.v.inputs);
+              return (
+                <li>
+                  <p class="fd__name">
+                    <a href={`${openModelHref(x.family.id)}#${x.v.id}`}>{x.v.name}</a>
+                    <span>{x.family.maker.name}{i >= t.picks.length && '・較小，更有餘裕'}</span>
+                  </p>
+                  <p class="fd__trait">{x.v.trait}</p>
+                  <p class="fd__facts">
+                    <span><b>{gbText(x.size.gb)}</b> 檔案</span>
+                    <span>{paramsZh(x.v.totalB)}參數{x.v.activeB && `，每次動用 ${paramsZh(x.v.activeB)}`}</span>
+                    {s && <span>AA 指數 <b>{s.score}</b></span>}
+                    {see && <span>看得懂{see}</span>}
+                    <span>{COMMERCIAL_LABEL[x.v.commercial]}</span>
+                    {x.downloads && <span class="fd__dl">近 30 天下載 {countZh(x.downloads)}</span>}
+                  </p>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p class="fd__none">目前收錄的模型沒有剛好需要這個大小的，較小的模型都能跑。</p>
+        )}
+        <p class="fd__more">
+          {t.all > t.picks.length ? (
+            <a href={`${sectionHref('openCompare')}?tier=${t.id}`}>這個大小共有 {t.all} 個版本，全部並排比較</a>
+          ) : (
+            <a href={`${sectionHref('openCompare')}`}>並排比較全部版本</a>
+          )}
+        </p>
+      </section>
+    ))
+  }
+</div>
+
+<style>
+  @layer components {
+    .fd {
+      display: grid;
+      gap: var(--space-5);
+    }
+    .fd__pick {
+      margin: 0;
+      padding: 0;
+      border: 0;
+    }
+    .fd__pick legend {
+      margin-block-end: var(--space-2);
+      padding: 0;
+      font-weight: var(--fw-semibold);
+    }
+    .fd__opts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2);
+    }
+    .fd__opts label {
+      position: relative;
+    }
+    .fd__opts input {
+      position: absolute;
+      inset: 0;
+      margin: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+    .fd__opts span {
+      display: inline-flex;
+      align-items: center;
+      min-block-size: 2.75rem;
+      padding: 0 1.15rem;
+      border-radius: var(--radius-pill);
+      background: var(--c-chip);
+      font-weight: var(--fw-medium);
+      font-variant-numeric: tabular-nums;
+    }
+    .fd__opts label:hover span {
+      background: var(--c-chip-hover);
+    }
+    .fd__opts input:checked + span {
+      background: var(--c-accent);
+      color: var(--c-accent-fg);
+    }
+    .fd__opts input:focus-visible + span {
+      outline: 2px solid var(--c-focus);
+      outline-offset: 2px;
+    }
+    .fd__tier {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      overflow: hidden;
+      border-radius: var(--radius-l);
+      background: var(--c-bg-elev);
+    }
+    .fd__room {
+      display: grid;
+      align-content: end;
+      gap: var(--space-1);
+      padding: var(--space-5);
+      background: color-mix(in oklab, var(--hue-foundation-models) var(--room-tint), var(--room-base));
+    }
+    .fd__room h3 {
+      margin: var(--space-2) 0 0;
+      font-size: var(--fs-xl);
+    }
+    .fd__room p {
+      margin: 0;
+      line-height: 1.7;
+    }
+    .fd__room .fd__use {
+      font-size: var(--fs-s);
+      color: var(--c-fg-muted);
+    }
+    .fd__room > :global(.fd__art) {
+      display: block;
+      inline-size: 8.5rem;
+      block-size: auto;
+      overflow: visible;
+    }
+    .fd__list {
+      display: grid;
+      margin: 0;
+      padding: var(--space-3) var(--space-5) 0;
+      list-style: none;
+    }
+    .fd__list li {
+      padding-block: var(--space-4);
+    }
+    .fd__list li + li {
+      border-block-start: 1px solid var(--c-border);
+    }
+    .fd__list p {
+      margin: 0;
+    }
+    .fd__name {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 0 0.75em;
+      font-size: 1.125rem;
+      font-weight: var(--fw-semibold);
+    }
+    .fd__name span {
+      font-size: var(--fs-s);
+      font-weight: var(--fw-regular);
+      color: var(--c-fg-muted);
+    }
+    .fd__trait {
+      max-width: 44em;
+      line-height: 1.7;
+    }
+    .fd__facts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 var(--space-4);
+      margin-block-start: var(--space-1) !important;
+      font-size: var(--fs-s);
+      color: var(--c-fg-muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .fd__facts b {
+      color: var(--c-fg);
+    }
+    .fd__none {
+      margin: var(--space-5);
+    }
+    .fd__more {
+      margin: 0;
+      padding: var(--space-3) var(--space-5) var(--space-5);
+      font-size: var(--fs-s);
+    }
+    @media (min-width: 60rem) {
+      .fd__tier {
+        grid-template-columns: 18rem minmax(0, 1fr);
+        grid-template-rows: 1fr auto;
+      }
+      .fd__room {
+        grid-row: 1 / -1;
+        align-content: start;
+      }
+    }
+    .fd:has(input[value='t4']:checked) .fd__tier:not([data-tier='t4']),
+    .fd:has(input[value='t8']:checked) .fd__tier:not([data-tier='t8']),
+    .fd:has(input[value='t12']:checked) .fd__tier:not([data-tier='t12']),
+    .fd:has(input[value='t16']:checked) .fd__tier:not([data-tier='t16']),
+    .fd:has(input[value='t24']:checked) .fd__tier:not([data-tier='t24']),
+    .fd:has(input[value='t32']:checked) .fd__tier:not([data-tier='t32']),
+    .fd:has(input[value='t64']:checked) .fd__tier:not([data-tier='t64']),
+    .fd:has(input[value='t128']:checked) .fd__tier:not([data-tier='t128']),
+    .fd:has(input[value='t256']:checked) .fd__tier:not([data-tier='t256']),
+    .fd:has(input[value='t512']:checked) .fd__tier:not([data-tier='t512']),
+    .fd:has(input[value='server']:checked) .fd__tier:not([data-tier='server']) {
+      display: none;
+    }
+  }
+</style>

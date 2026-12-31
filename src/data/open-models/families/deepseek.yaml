@@ -1,0 +1,64 @@
+id: deepseek
+model: deepseek
+name: DeepSeek
+maker: { company: deepseek, name: DeepSeek（深度求索） }
+origin: CN
+order: 50
+tagline: 主力模型要大記憶體，家用電腦可選 R1 蒸餾版
+summary: DeepSeek 的模型幾乎都用 MIT 授權，可以自由商用。目前主力是 V4.1 Flash 與 V4 Pro，前者能看圖，後者更大但只處理文字，兩個都需要工作站或伺服器等級的記憶體。一般電腦跑得動的是 2025 年推出的 R1 蒸餾版：用大模型的答案去教 Qwen、Llama 這些小模型，名字裡有 DeepSeek，底子其實是別家的小模型。
+traits:
+  - { text: "主力模型採用混合專家（MoE）架構：每次只動用一部分參數，所以比同樣大小的模型快。V4 Flash 總共約 2,840 億參數，每次只動用約 130 億。", src: card-v4f }
+  - { text: "V4.1 Flash 多了一張「查表記憶」（Engram）：把常見的字詞組合存成表，用到才查。這張表占約 1,960 億參數，但每次只讀幾筆，所以可以放在 SSD 上，不必全部塞進記憶體。", src: ista }
+  - { text: "V4.1 Flash 的思考強度可以從 1 調到 100，簡單的問題調低就能少等一點。", src: card-v41 }
+  - { text: "權重與程式碼採 MIT 授權，可以商用、修改與再散布，沒有營收門檻。", src: card-1214 }
+limits:
+  - { text: "V4.1 Flash 就算壓到最小，一般格式的檔案也超過 230 GB，下載與硬碟空間都要先算好。", src: unsloth-1214 }
+  - { text: "R1 蒸餾版是拿 Qwen2.5 或 Llama 3 的小模型，用 R1 產生的回答再訓練而成，不是縮小的 DeepSeek；都是 2025 年的舊模型，別期待和主力版一樣的表現。", src: card-r1 }
+  - { text: "DeepSeek 自己在模型卡上承認，V4.1 Flash 仍落後最前段的封閉模型。", src: card-1214 }
+startWith: { variant: deepseek-r1-0528-qwen3-8b, why: 4 位元壓縮後約 5 GB，一般筆電就能跑，可以先體驗會「先想再答」的模型。 }
+branches:
+  - id: flash
+    name: 快速版 Flash
+    what: 主力版本，速度與能力兼顧，適合寫程式與 Agent；要 128 GB 以上記憶體的工作站或 Mac。
+    variants:
+      - { id: deepseek-v4-1-flash-1214, name: DeepSeek-V4.1-Flash-1214, released: "2026-12-14", version: deepseek-v4-1-flash-1214, repo: deepseek-ai/DeepSeek-V4.1-Flash-1214, gguf: unsloth/DeepSeek-V4.1-Flash-1214-GGUF, totalB: 748, activeB: 16, offloadGB: 110.6, contextK: 1024, inputs: [text, image], license: MIT, commercial: "yes", trait: "最新版，看得懂圖片，也能一次呼叫多個工具。總參數含 1,960 億的查表記憶，扣掉後主體是 5,520 億。", status: current, src: card-1214 }
+      - { id: deepseek-v4-flash-0731, name: DeepSeek-V4-Flash-0731, released: "2026-07-31", version: deepseek-v4-flash-0731, repo: deepseek-ai/DeepSeek-V4-Flash-0731, gguf: unsloth/DeepSeek-V4-Flash-0731-GGUF, totalB: 284, activeB: 13, contextK: 1024, inputs: [text], license: MIT, commercial: "yes", trait: 前一代，只處理文字，但主體只有 V4.1 的一半大；壓到 2 至 3 位元後，128 GB 的機器還有機會放得下。, status: older, src: card-v4f }
+  - id: large
+    name: 大型（伺服器）
+    what: 參數最多的版本，要多張資料中心 GPU，適合公司自己架設。
+    variants:
+      - { id: deepseek-v4-pro-0813, name: DeepSeek-V4-Pro-0813, released: "2026-08-13", version: deepseek-v4-pro-0813, repo: deepseek-ai/DeepSeek-V4-Pro-0813, gguf: unsloth/DeepSeek-V4-Pro-0813-GGUF, totalB: 1600, activeB: 49, contextK: 1024, inputs: [text], license: MIT, commercial: "yes", trait: 本系列最大的版本，只處理文字，思考強度有低、高、最高三段；官方範例用一台裝 4 張 GB300 的伺服器跑。, status: current, src: card-v4p }
+      - { id: deepseek-v3-2, name: DeepSeek-V3.2, released: "2025-12-01", version: deepseek-v3-2, repo: deepseek-ai/DeepSeek-V3.2, gguf: unsloth/DeepSeek-V3.2-GGUF, totalB: 671, activeB: 37, contextK: 160, inputs: [text], license: MIT, commercial: "yes", trait: 上一代主力，下載量仍然很高；上下文比 V4 短很多，體積又比 V4 Flash 大，新架設的話不必選它。, status: older, src: card-v32 }
+  - id: distill
+    name: 小型蒸餾版（家用電腦）
+    what: 用 R1 的回答去訓練別家的小模型，回答前會先寫出思考過程；一般筆電或單張顯示卡就能跑。
+    variants:
+      - { id: deepseek-r1-0528-qwen3-8b, name: DeepSeek-R1-0528-Qwen3-8B, released: "2025-05-29", repo: deepseek-ai/DeepSeek-R1-0528-Qwen3-8B, gguf: unsloth/DeepSeek-R1-0528-Qwen3-8B-GGUF, totalB: 8.2, contextK: 128, inputs: [text], license: MIT, commercial: "yes", trait: 蒸餾版裡最新的一個，用改良後的 R1-0528 教 Qwen3 8B；8 GB 顯示卡或 16 GB 筆電可以先試這個。, status: older, src: card-0528 }
+      - { id: deepseek-r1-distill-qwen-1-5b, name: DeepSeek-R1-Distill-Qwen-1.5B, released: "2025-01-20", repo: deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B, totalB: 1.8, contextK: 128, inputs: [text], license: MIT, commercial: "yes", trait: 最小的一個，舊電腦也跑得動；適合拿來練習安裝與實驗，不適合認真工作。, status: older, src: card-r1 }
+      - { id: deepseek-r1-distill-qwen-7b, name: DeepSeek-R1-Distill-Qwen-7B, released: "2025-01-20", repo: deepseek-ai/DeepSeek-R1-Distill-Qwen-7B, gguf: unsloth/DeepSeek-R1-Distill-Qwen-7B-GGUF, totalB: 7.6, contextK: 128, inputs: [text], license: MIT, commercial: "yes", trait: 底子是專攻數學的 Qwen2.5-Math 7B，所以偏向解數學題；大小和 0528 的 8B 版差不多，後者較新。, status: older, src: card-r1 }
+      - { id: deepseek-r1-distill-qwen-14b, name: DeepSeek-R1-Distill-Qwen-14B, released: "2025-01-20", repo: deepseek-ai/DeepSeek-R1-Distill-Qwen-14B, gguf: unsloth/DeepSeek-R1-Distill-Qwen-14B-GGUF, totalB: 14.8, contextK: 128, inputs: [text], license: MIT, commercial: "yes", trait: 中間尺寸，4 位元壓縮後約 9 GB，剛好給 12 至 16 GB 的顯示卡用。, status: older, src: card-r1 }
+      - { id: deepseek-r1-distill-qwen-32b, name: DeepSeek-R1-Distill-Qwen-32B, released: "2025-01-20", repo: deepseek-ai/DeepSeek-R1-Distill-Qwen-32B, gguf: bartowski/DeepSeek-R1-Distill-Qwen-32B-GGUF, totalB: 32.8, contextK: 128, inputs: [text], license: MIT, commercial: "yes", trait: 蒸餾版裡下載最多的一個，底子是 Qwen2.5 32B；4 位元約 20 GB，要 24 GB 的顯示卡才舒服。, status: older, src: card-r1 }
+  - id: ocr
+    name: 文件辨識
+    what: 把掃描檔、照片裡的文件轉成文字或 Markdown，不是拿來聊天的。
+    variants:
+      - { id: deepseek-ocr-2, task: docs, name: DeepSeek-OCR-2, released: "2026-01-27", repo: deepseek-ai/DeepSeek-OCR-2, gguf: sabafallah/DeepSeek-OCR-2-GGUF, totalB: 3.4, contextK: 8, inputs: [text, image], license: Apache-2.0, commercial: "yes", trait: 可以把整頁轉成 Markdown，也可以只抓純文字；體積小，一般顯示卡就夠，但上下文只有 8K，適合一頁一頁處理。, status: current, src: card-ocr2 }
+community:
+  - { name: DeepSeek-V4.1-Flash-1214 GSQ-RCO GGUF, by: ISTA DASLab（奧地利科技研究所）, kind: quant, what: "把主體壓到約 104 至 139 GB，另外要 111 GB 的查表檔，可留在 SSD。搭配 Strata 軟體，12 GB 顯示卡加上夠大的系統記憶體也能跑。", license: MIT, repo: ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF, src: ista }
+  - { name: DeepSeek V4.1 Flash GGUF（DwarfStar）, by: antirez, kind: quant, what: "給 Mac 用的 2 位元版，查表資料直接從 SSD 讀，128 GB 的 Mac 就能跑；檔案約 366 GB，而且只能搭配作者自己的 DwarfStar 軟體。", license: MIT, repo: antirez/deepseek-v4.1-flash-gguf, src: antirez-41 }
+  - { name: DeepSeek V4 Flash GGUF（ds4）, by: antirez, kind: quant, what: "同一位作者做的前一代版本，2 位元檔約 87 GB，作者建議 128 GB 的 Mac 用這個，256 GB 以上再選 4 位元。", license: MIT, repo: antirez/deepseek-v4-gguf, src: antirez-4 }
+sources:
+  card-1214: { title: "deepseek-ai/DeepSeek-V4.1-Flash-1214 model card", publisher: DeepSeek（Hugging Face）, url: "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214", type: docs, lang: en, accessed: "2026-12-31" }
+  card-v41: { title: "deepseek-ai/DeepSeek-V4.1-Flash model card", publisher: DeepSeek（Hugging Face）, url: "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash", type: docs, lang: en, accessed: "2026-12-31" }
+  card-v4f: { title: "deepseek-ai/DeepSeek-V4-Flash-0731 model card", publisher: DeepSeek（Hugging Face）, url: "https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash-0731", type: docs, lang: en, accessed: "2026-12-31" }
+  card-v4p: { title: "deepseek-ai/DeepSeek-V4-Pro-0813 model card", publisher: DeepSeek（Hugging Face）, url: "https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro-0813", type: docs, lang: en, accessed: "2026-12-31" }
+  card-v32: { title: "deepseek-ai/DeepSeek-V3.2 model card", publisher: DeepSeek（Hugging Face）, url: "https://huggingface.co/deepseek-ai/DeepSeek-V3.2", type: docs, lang: en, accessed: "2026-12-31" }
+  card-r1: { title: "deepseek-ai/DeepSeek-R1-Distill-Qwen-32B model card", publisher: DeepSeek（Hugging Face）, url: "https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-32B", type: docs, lang: en, accessed: "2026-12-31" }
+  card-0528: { title: "deepseek-ai/DeepSeek-R1-0528-Qwen3-8B model card", publisher: DeepSeek（Hugging Face）, url: "https://huggingface.co/deepseek-ai/DeepSeek-R1-0528-Qwen3-8B", type: docs, lang: en, accessed: "2026-12-31" }
+  card-ocr2: { title: "deepseek-ai/DeepSeek-OCR-2 model card", publisher: DeepSeek（Hugging Face）, url: "https://huggingface.co/deepseek-ai/DeepSeek-OCR-2", type: docs, lang: en, accessed: "2026-12-31" }
+  unsloth-1214: { title: "unsloth/DeepSeek-V4.1-Flash-1214-GGUF", publisher: Unsloth（Hugging Face）, url: "https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1214-GGUF", type: docs, lang: en, accessed: "2026-12-31" }
+  ista: { title: "ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF", publisher: ISTA DASLab（Hugging Face）, url: "https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF", type: docs, lang: en, accessed: "2026-12-31" }
+  antirez-41: { title: "DeepSeek V4.1 Flash GGUF for DwarfStar", publisher: antirez（Hugging Face）, url: "https://huggingface.co/antirez/deepseek-v4.1-flash-gguf", type: docs, lang: en, accessed: "2026-12-31" }
+  antirez-4: { title: "DeepSeek V4 Flash — GGUF for ds4", publisher: antirez（Hugging Face）, url: "https://huggingface.co/antirez/deepseek-v4-gguf", type: docs, lang: en, accessed: "2026-12-31" }
+asOf: "2026-12-31"
+editorial: { status: researched, author: open-b }

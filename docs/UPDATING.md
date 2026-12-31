@@ -265,6 +265,25 @@ TrendForce 新聞稿的**附表是圖片**，內文不一定寫出全部季度�
 - 文章在學習路徑的「資安線」與「模型線」（`src/data/curriculum.yaml`），更新方式同 §2.5。資安內容只寫防護，不放可以直接拿去攻擊的字串或步驟。
 - 驗證：`npx tsx scripts/check-topics.ts`（可加檔案路徑檢查暫存檔）。
 
+### 2.12 「開源模型」專題（`/models/open/`）
+
+| 檔案 | 內容 |
+|---|---|
+| `src/data/open-models/families/<id>.yaml` | 一個模型系列一個檔：分支、每個版本的特性與授權、限制、別人做的版本（格式 `src/schemas/open-models.ts`） |
+| `src/data/open-models/media.yaml` | 圖像、影片、語音與音樂的開源模型 |
+| `src/data/open-models/machines.yaml` | 機器規格與台灣售價、建議配置、實測速度、租 GPU 與 API 價格、電費 |
+| `src/data/open-models/hf.json` | 檔案大小、下載次數、授權標籤。**由腳本產生，不要手改** |
+
+- 頁面：首頁 `/models/open/`、每個系列 `/models/open/<id>/`、全部版本 `/models/open/compare/`、買什麼機器 `/models/open/hardware/`。`/models/<id>/` 也會自動多出「可以下載的版本」一段（系列檔有填 `model` 時）。
+- 「需要多少記憶體」「裝得下哪些機器」全部由 `src/lib/open-models.ts` 用檔案大小計算，不要手寫。機器分級在同一個檔案的 `TIERS`。
+- 檔案裡有一部分可以留在 SSD（例如 Qwen4、DeepSeek V4.1、Hy4.1 的查詢表）時，在版本填 `offloadGB`，並在 `traits` 寫明來源；計算記憶體時會扣掉。
+- 專門用途的版本要填 `task`（寫程式 `code`、文件辨識 `docs`、搜尋 `embed`、翻譯 `translate`、語音 `speech`、操作電腦 `computer`、審查 `guard`、醫療 `medical`、研究 `research`）。「依你的機器找模型」只列一般模型（不填）與 `code`；AA 指數 10 分以上的排前面，其餘依近 30 天下載次數。
+- 實測速度（`speeds`）只收單一使用者、沒有開推測解碼的數字；廠商自測的要在 `note` 註明。
+- 有新模型時：複製一個現有系列檔改寫（或在系列檔加一個 `variants` 項目，舊版改成 `status: older`），再執行 `npx tsx scripts/harvest/open-models.ts --as-of <今天> --missing` 補檔案大小。不加 `--missing` 會重抓全部，用來更新下載次數。
+- 機器價格變動很快，**建議每月檢查一次**：原價屋 `evaluate.php`、Apple 台灣購買頁。更新 `priceTWD`、建議配置的 `parts` 與 `asOf`，總價會自動加總。
+- 不收錄「uncensored」「abliterated」這類移除安全限制的版本。
+- 驗證：`npx tsx scripts/check-open-models.ts`（`--dir` 改查暫存區，`--only` 只查指定檔案）。它會比對參數、授權與日期是否和 Hugging Face 一致。
+
 ## 3. 給新 session 的指令範本（直接貼上）
 
 > 請讀 `CLAUDE.md` 與 `docs/UPDATING.md`，把網站的資料基準日更新為 2027-01-31，執行 §2.1 的每季財報更新（一線上市公司），完成後跑 `docs/QA.md` §5.0 的精簡驗證並回報。

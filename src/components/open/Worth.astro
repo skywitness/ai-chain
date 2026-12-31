@@ -1,0 +1,128 @@
+---
+/**
+ * What more money buys: the strongest model that fits on each build, by AA Intelligence Index, with the strongest
+ * closed model as a yardstick. Computed from the file sizes and the scores on the model pages.
+ */
+import { modelHref, openModelHref } from '../../lib/paths';
+import { twdWan, type OpenMachines } from '../../lib/open-models';
+import { indexRelease, CAPABILITY_BENCHMARK } from '../../lib/scene-data/models';
+import { getFamilies, pickBenchmark } from '../model/model-data';
+import { STRONG, strongestFor, type Score } from './open-view';
+
+interface Props {
+  data: OpenMachines;
+  scores: ReadonlyMap<string, Score>;
+}
+const { data, scores } = Astro.props;
+const rows = data.builds
+  .map((b) => {
+    const m = data.machines.find((x) => x.id === b.machine)!;
+    return { b, total: b.parts.reduce((s, p) => s + p.priceTWD, 0), best: strongestFor(m.usableGB * b.count, scores) };
+  })
+  .sort((a, b) => a.total - b.total);
+// the yardstick: highest index of a version whose weights are closed
+const closed = (await getFamilies())
+  .flatMap((f) => f.versions.flatMap((v) => { const s = pickBenchmark(v, CAPABILITY_BENCHMARK); return s && v.weights === 'closed' && indexRelease(s) === '5.1' ? [{ f, v, s }] : []; }))
+  .sort((a, b) => b.s.score - a.s.score)[0];
+const top = Math.max(closed?.s.score ?? 0, ...rows.map((r) => r.best?.s.score ?? 0));
+const old = rows.some((r) => r.best?.s.release === '5.0');
+---
+
+<ul class="wo" role="list">
+  {
+    rows.map(({ b, total, best }) => (
+      <li>
+        <p class="wo__b">
+          <a href={`#build-${b.id}`}>{b.title}</a>
+          <small>{twdWan(total)}元</small>
+        </p>
+        {best ? (
+          <p class="wo__v">
+            <span class="wo__bar">
+              <i style={`--w: ${best.s.score / top}`} />
+              <b>{best.s.score}</b>
+            </span>
+            <a href={`${openModelHref(best.x.family.id)}#${best.x.v.id}`}>{best.x.v.name}</a>
+          </p>
+        ) : (
+          <p class="wo__v wo__none">裝得下又有評測的模型都沒有到 {STRONG} 分，適合摘要、翻譯與簡單問答。</p>
+        )}
+      </li>
+    ))
+  }
+  {
+    closed && (
+      <li class="wo__ref">
+        <p class="wo__b">
+          對照：只能用 API 的模型
+          <small>目前收錄最高分</small>
+        </p>
+        <p class="wo__v">
+          <span class="wo__bar">
+            <i style={`--w: ${closed.s.score / top}`} />
+            <b>{closed.s.score}</b>
+          </span>
+          <a href={modelHref(closed.f.id)}>{closed.v.name}</a>
+        </p>
+      </li>
+    )
+  }
+</ul>
+<p class="wo__note">
+  分數是 Artificial Analysis 的 Intelligence Index v5，測的是未壓縮的模型；4 位元檔會略低。{old && '部分是舊版 v5.0 的分數，比 v5.1 約高 3 分。'}同樣裝得下，速度可能差很多：每次動用全部參數的模型，在頻寬低的機器上會慢。
+</p>
+
+<style>
+  @layer components {
+    .wo {
+      display: grid;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .wo li {
+      display: grid;
+      gap: var(--space-1) var(--space-6);
+      padding-block: var(--space-3);
+      border-block-end: 1px solid var(--c-border);
+    }
+    @media (min-width: 48rem) {
+      .wo li {
+        grid-template-columns: 17rem minmax(0, 1fr);
+        align-items: center;
+      }
+    }
+    .wo p {
+      margin: 0;
+    }
+    .wo small {
+      display: block;
+      font-size: var(--fs-s);
+      color: var(--c-fg-muted);
+    }
+    .wo__bar {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      font-variant-numeric: tabular-nums;
+    }
+    .wo__bar i {
+      flex: none;
+      inline-size: calc((100% - 3.5rem) * var(--w));
+      block-size: 0.8rem;
+      border-radius: 0 4px 4px 0;
+      background: var(--chart-1);
+    }
+    .wo__ref i {
+      background: var(--c-fg-muted);
+    }
+    .wo__none {
+      color: var(--c-fg-muted);
+    }
+    .wo__note {
+      margin: var(--space-3) 0 0;
+      font-size: var(--fs-s);
+      color: var(--c-fg-muted);
+    }
+  }
+</style>

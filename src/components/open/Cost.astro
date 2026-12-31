@@ -1,0 +1,165 @@
+---
+/**
+ * Buy, rent or use an API: how many tokens the price of a build would buy from an API that serves the same model, and
+ * the electricity. Every figure is computed from machines.yaml (prices, power, exchange rate); the assumptions are in the note.
+ */
+import { allVariants, trim, twd, twdWan, type OpenMachines } from '../../lib/open-models';
+import Cites from '../tools/Cites.astro';
+
+interface Props {
+  data: OpenMachines;
+}
+const { data } = Astro.props;
+const rate = data.usdTwd.rate;
+const views = new Map(allVariants().map((x) => [x.v.id, x]));
+const HOURS = 3; // hours of full load a day
+const DAILY = 10; // million tokens a day, a heavy user of coding agents
+const rows = data.builds
+  .flatMap((b) => {
+    const m = data.machines.find((x) => x.id === b.machine)!;
+    // the largest model of the build that has an API price
+    const api = b.runs.map((r) => data.api.find((a) => a.variant === r.variant)).filter((a) => a !== undefined).sort((x, y) => (views.get(y.variant)?.size.gb ?? 0) - (views.get(x.variant)?.size.gb ?? 0))[0];
+    if (!api) return [];
+    const total = b.parts.reduce((s, p) => s + p.priceTWD, 0);
+    const perM = ((3 * api.inputUsd + api.outputUsd) / 4) * rate; // NT$ per million tokens, 3:1 input to output
+    const watts = (m.powerW ?? 0) * b.count + (m.scope === 'card' ? 150 : 0);
+    return [{ b, api, total, perM, model: views.get(api.variant)?.v.name ?? api.variant, tokens: total / perM, years: total / perM / DAILY / 365, power: (watts / 1000) * HOURS * 30 * data.electricity.twdPerKwh }];
+  })
+  .sort((a, b) => a.total - b.total);
+const big = (millions: number) => (millions >= 100 ? `${trim(millions / 100, 0)} 億` : `${trim(millions * 100, 0)} 萬`);
+---
+
+{
+  rows.length > 0 && (
+    <div class="co scroll-x" role="region" aria-label="買機器與用 API 的費用比較（可左右捲動）" tabindex="0">
+      <table>
+        <caption class="sr-only">每套機器的價格，等於用 API 跑同一個模型多少 Token</caption>
+        <thead>
+          <tr>
+            <th scope="col">買這套機器</th>
+            <th scope="col">跑這個模型</th>
+            <th scope="col" class="num">API 每百萬 Token</th>
+            <th scope="col" class="num">機器的錢可以買</th>
+            <th scope="col" class="num">每天用 {(DAILY * 100).toLocaleString('en-US')} 萬 Token</th>
+            <th scope="col" class="num">每月電費</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr>
+              <th scope="row">
+                <a href={`#build-${r.b.id}`}>{r.b.title}</a>
+                <small>{twdWan(r.total)}元</small>
+              </th>
+              <td>{r.model}</td>
+              <td class="num">
+                NT${trim(r.perM, 1)}
+                <Cites keys={[r.api.src]} />
+                <small>{r.api.provider}</small>
+              </td>
+              <td class="num">{big(r.tokens)} Token</td>
+              <td class="num">{r.years >= 1 ? `要 ${trim(r.years, r.years < 10 ? 1 : 0)} 年才回本` : `${Math.ceil(r.years * 12)} 個月回本`}</td>
+              <td class="num">{r.power > 0 ? `約 ${twd(Math.round(r.power / 10) * 10)}` : '—'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+<p class="co__note">
+  計算方式：API 價格取輸入與輸出 3：1 混合，1 美元換 {rate} 元新台幣<Cites keys={[data.usdTwd.src]} />；電費以每天全速運轉 {HOURS} 小時、每度 {data.electricity.twdPerKwh} 元計<Cites keys={[data.electricity.src]} />，顯示卡另加電腦本體 150 瓦。回本年數沒有扣電費，也沒有算維護、折舊與轉賣價值。
+</p>
+
+{
+  data.rental.length > 0 && (
+    <>
+      <h3>先租再決定</h3>
+      <p class="co__lede">雲端 GPU 按小時計費。花幾百元租來跑一個週末，就知道要不要買。</p>
+      <ul class="co__rent" role="list">
+        {data.rental.map((r) => (
+          <li>
+            <b>
+              {r.gpu}，{trim(r.memoryGB)} GB
+            </b>
+            <span>
+              每小時 {r.usdPerHour} 美元（約 NT${trim(r.usdPerHour * rate, 0)}）
+              <Cites keys={[r.src]} />
+            </span>
+            <small>
+              {r.provider}
+              {r.note && `，${r.note}`}
+            </small>
+          </li>
+        ))}
+      </ul>
+    </>
+  )
+}
+
+<style>
+  @layer components {
+    .co table {
+      inline-size: 100%;
+      min-inline-size: 54rem;
+      border-collapse: collapse;
+      font-size: var(--fs-s);
+    }
+    .co :is(th, td) {
+      padding: var(--space-3) var(--space-4) var(--space-3) 0;
+      border-block-end: 1px solid var(--c-border);
+      text-align: start;
+      vertical-align: top;
+      font-weight: var(--fw-regular);
+    }
+    .co th {
+      font-weight: var(--fw-semibold);
+    }
+    .co thead th {
+      border-block-end-color: var(--c-border-strong);
+      vertical-align: bottom;
+    }
+    .co .num {
+      text-align: end;
+      font-variant-numeric: tabular-nums;
+    }
+    .co .num:last-child {
+      padding-inline-end: 0;
+    }
+    .co small {
+      display: block;
+      font-size: var(--fs-xs);
+      font-weight: var(--fw-regular);
+      color: var(--c-fg-muted);
+    }
+    .co__note {
+      margin: var(--space-3) 0 var(--space-6);
+      max-width: 60em;
+      font-size: var(--fs-s);
+      color: var(--c-fg-muted);
+    }
+    .co__lede {
+      margin-block: var(--space-1) var(--space-4);
+    }
+    .co__rent {
+      display: grid;
+      gap: var(--space-4) var(--space-6);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    @media (min-width: 40rem) {
+      .co__rent {
+        grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+      }
+    }
+    .co__rent li {
+      display: grid;
+      align-content: start;
+    }
+    .co__rent small {
+      font-size: var(--fs-s);
+      color: var(--c-fg-muted);
+    }
+  }
+</style>

@@ -1,0 +1,338 @@
+---
+/**
+ * Every version of every family in one table, with filters and sortable columns. Complete without JavaScript; the
+ * script hides rows, sorts them and keeps the choice in the URL (?tier= &use= &task= &origin=).
+ */
+import { openModelHref } from '../../lib/paths';
+import { COMMERCIAL_LABEL, ORIGIN_LABEL, TASK_LABEL, TIERS, allVariants, contextZh, countZh, getOpenFamilies, paramsZh, tierIndex, trim } from '../../lib/open-models';
+import { inputsText, keyOf, type Score } from './open-view';
+
+interface Props {
+  scores: ReadonlyMap<string, Score>;
+}
+const { scores } = Astro.props;
+const order = new Map(getOpenFamilies().map((f, i) => [f.id, i]));
+const rows = allVariants().sort((a, b) => order.get(a.family.id)! - order.get(b.family.id)!);
+const origins = [...new Set(rows.map((x) => x.family.origin))];
+const filters = [
+  { name: 'tier', legend: '我的記憶體', all: '不限', options: TIERS.filter((t) => t.id !== 'server').map((t) => ({ id: t.id, label: t.label })) },
+  {
+    name: 'use',
+    legend: '需要',
+    all: '不限',
+    options: [
+      { id: 'commercial', label: '可以商用' },
+      { id: 'image', label: '看得懂圖片' },
+      { id: 'audio', label: '聽得懂聲音' },
+      { id: 'moe', label: '混合專家（較快）' },
+    ],
+  },
+  { name: 'task', legend: '用途', all: '不限', options: [{ id: 'chat', label: '一般聊天與問答' }, ...Object.entries(TASK_LABEL).map(([id, label]) => ({ id, label: label as string }))] },
+  { name: 'origin', legend: '來源地', all: '不限', options: origins.map((o) => ({ id: o as string, label: ORIGIN_LABEL[o] })) },
+];
+const cols = [
+  { id: 'params', label: '參數', sub: '每次動用' },
+  { id: 'size', label: '檔案', sub: 'GB，4 位元' },
+  { id: 'tier', label: '記憶體', sub: '最低需要' },
+  { id: 'context', label: '上下文', sub: 'Token' },
+  { id: 'score', label: 'AA 指數', sub: 'v5，越高越強' },
+  { id: 'downloads', label: '下載', sub: '近 30 天' },
+  { id: 'released', label: '推出', sub: '年月' },
+];
+---
+
+<form class="vt-f" data-open-filters aria-label="篩選開源模型" data-pagefind-ignore>
+  {
+    filters.map((f) => (
+      <fieldset>
+        <legend>{f.legend}</legend>
+        <div>
+          {[{ id: '', label: f.all }, ...f.options].map((o, i) => (
+            <label>
+              <input type="radio" name={f.name} value={o.id} checked={i === 0} />
+              <span>{o.label}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+    ))
+  }
+  <p aria-live="polite">
+    顯示 <strong data-count>{rows.length}</strong>／{rows.length} 個版本
+  </p>
+</form>
+<div class="vt scroll-x" role="region" aria-label="全部版本比較表（可左右捲動）" tabindex="0">
+  <table data-open-table>
+    <caption class="sr-only">開源模型全部版本：參數、檔案大小、需要的記憶體、上下文、評測、授權、下載次數與推出日期</caption>
+    <thead>
+      <tr>
+        <th scope="col" class="vt__name">版本<small>系列・實驗室</small></th>
+        {
+          cols.map((c) => (
+            <th scope="col" class="num" data-col={c.id}>
+              <span>{c.label}</span>
+              <small>{c.sub}</small>
+            </th>
+          ))
+        }
+        <th scope="col">輸入</th>
+        <th scope="col">授權</th>
+      </tr>
+    </thead>
+    <tbody>
+      {
+        rows.map((x) => {
+          const { v } = x;
+          const s = scores.get(keyOf(x));
+          const ti = tierIndex(x.size.mem);
+          const uses = [v.commercial === 'yes' && 'commercial', v.inputs.includes('image') && 'image', v.inputs.includes('audio') && 'audio', v.activeB && 'moe'].filter(Boolean).join(' ');
+          return (
+            <tr data-t={ti} data-u={uses} data-o={x.family.origin} data-k={v.task ?? 'chat'}>
+              <th scope="row" class="vt__name">
+                <a href={`${openModelHref(x.family.id)}#${v.id}`}>{v.name}</a>
+                <small>
+                  {x.family.name}・{x.family.maker.name}
+                  {v.task && `・${TASK_LABEL[v.task]}`}
+                </small>
+              </th>
+              <td class="num" data-v={v.totalB}>
+                {paramsZh(v.totalB)}
+                {v.activeB && <small>{paramsZh(v.activeB)}</small>}
+              </td>
+              <td class="num" data-v={x.size.gb}>
+                {x.size.estimated ? '約 ' : ''}
+                {trim(x.size.gb)}
+              </td>
+              <td class="num" data-v={ti}>
+                {x.tier.label}
+                {x.lowTier && <small>低壓縮檔 {x.lowTier.label}</small>}
+              </td>
+              <td class="num" data-v={v.contextK}>{contextZh(v.contextK)}</td>
+              <td class="num" data-v={s?.score ?? ''}>
+                {s ? (
+                  <a href={s.url} rel="noopener noreferrer">
+                    {s.score}
+                  </a>
+                ) : (
+                  <span class="vt__na">—</span>
+                )}
+                {s && s.release === '5.0' && <small>舊版 v5.0</small>}
+              </td>
+              <td class="num" data-v={x.downloads ?? ''}>{x.downloads ? countZh(x.downloads) : <span class="vt__na">—</span>}</td>
+              <td class="num" data-v={v.released.replaceAll('-', '')}>{v.released.slice(0, 7)}</td>
+              <td>{inputsText(v.inputs) ? `文字、${inputsText(v.inputs)}` : '文字'}</td>
+              <td>
+                {v.license}
+                <small>{COMMERCIAL_LABEL[v.commercial]}</small>
+              </td>
+            </tr>
+          );
+        })
+      }
+    </tbody>
+  </table>
+</div>
+<p class="vt__none" data-open-empty hidden>沒有符合條件的版本，請放寬條件。</p>
+
+<script>
+  const form = document.querySelector<HTMLFormElement>('[data-open-filters]');
+  const table = document.querySelector<HTMLTableElement>('[data-open-table]');
+  if (form && table) {
+    const body = table.tBodies[0]!;
+    const rows = [...body.rows];
+    const heads = [...table.tHead!.rows[0]!.cells];
+    const KEYS = ['tier', 'use', 'task', 'origin'];
+    const TIER = [...form.querySelectorAll<HTMLInputElement>('input[name="tier"]')].map((i) => i.value).filter(Boolean);
+    const val = (k: string) => (form.elements.namedItem(k) as RadioNodeList).value;
+    const params = new URLSearchParams(location.search);
+    for (const k of KEYS) {
+      const input = [...form.querySelectorAll<HTMLInputElement>(`input[name="${k}"]`)].find((i) => i.value === params.get(k));
+      if (input) input.checked = true;
+    }
+    const apply = (sync: boolean) => {
+      const tier = val('tier') ? TIER.indexOf(val('tier')) : 99;
+      const [use, origin, task] = [val('use'), val('origin'), val('task')];
+      let n = 0;
+      for (const r of rows) {
+        const ok = Number(r.dataset['t']) <= tier && (!use || r.dataset['u']!.split(' ').includes(use)) && (!origin || r.dataset['o'] === origin) && (!task || r.dataset['k'] === task);
+        r.hidden = !ok;
+        if (ok) n++;
+      }
+      form.querySelector('[data-count]')!.textContent = String(n);
+      document.querySelector<HTMLElement>('[data-open-empty]')!.hidden = n > 0;
+      if (!sync) return;
+      const url = new URL(location.href);
+      for (const k of KEYS) val(k) ? url.searchParams.set(k, val(k)) : url.searchParams.delete(k);
+      history.replaceState(history.state, '', url);
+    };
+    form.addEventListener('change', () => apply(true));
+    form.addEventListener('submit', (e) => e.preventDefault());
+    apply(false);
+
+    const sortBy = (th: HTMLTableCellElement) => {
+      const i = heads.indexOf(th);
+      const small = th.dataset['col'] === 'size' || th.dataset['col'] === 'tier';
+      const dir = th.getAttribute('aria-sort') === (small ? 'ascending' : 'descending') ? (small ? -1 : 1) : small ? 1 : -1;
+      for (const h of heads) h.removeAttribute('aria-sort');
+      th.setAttribute('aria-sort', dir > 0 ? 'ascending' : 'descending');
+      const at = (r: HTMLTableRowElement) => r.cells[i]!.dataset['v'] ?? '';
+      // rows without a value stay at the end in both directions
+      rows.sort((a, b) => Number(at(a) === '') - Number(at(b) === '') || dir * (Number(at(a)) - Number(at(b))));
+      body.append(...rows);
+    };
+    for (const th of heads.filter((h) => h.dataset['col'])) {
+      const label = th.querySelector('span')!;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = label.textContent;
+      label.replaceWith(button);
+      button.addEventListener('click', () => sortBy(th));
+    }
+  }
+</script>
+
+<style>
+  @layer components {
+    .vt-f {
+      display: grid;
+      gap: var(--space-3);
+      margin-block-end: var(--space-5);
+    }
+    :global(html:not(.js)) .vt-f {
+      display: none;
+    }
+    .vt-f fieldset {
+      display: grid;
+      gap: var(--space-2);
+      margin: 0;
+      padding: 0;
+      border: 0;
+      min-width: 0;
+    }
+    .vt-f legend {
+      float: inline-start;
+      padding: 0;
+      font-size: var(--fs-s);
+      font-weight: var(--fw-bold);
+    }
+    .vt-f fieldset > div {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2);
+    }
+    @media (min-width: 48rem) {
+      .vt-f fieldset {
+        grid-template-columns: 6em minmax(0, 1fr);
+        align-items: center;
+      }
+    }
+    .vt-f label {
+      position: relative;
+    }
+    .vt-f input {
+      position: absolute;
+      inset: 0;
+      margin: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+    .vt-f span {
+      display: inline-flex;
+      align-items: center;
+      min-block-size: 2.5rem;
+      padding: 0 1rem;
+      border-radius: var(--radius-pill);
+      background: var(--c-chip);
+      font-size: var(--fs-s);
+      font-weight: var(--fw-medium);
+    }
+    .vt-f label:hover span {
+      background: var(--c-chip-hover);
+    }
+    .vt-f input:checked + span {
+      background: var(--c-accent);
+      color: var(--c-accent-fg);
+    }
+    .vt-f input:focus-visible + span {
+      outline: 2px solid var(--c-focus);
+      outline-offset: 2px;
+    }
+    .vt-f p {
+      margin: 0;
+      font-size: var(--fs-s);
+      color: var(--c-fg-muted);
+    }
+    .vt {
+      max-block-size: 85vh;
+      overflow: auto;
+    }
+    .vt table {
+      inline-size: 100%;
+      min-inline-size: 66rem;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: var(--fs-s);
+      line-height: 1.5;
+    }
+    .vt :is(th, td) {
+      padding: var(--space-2) var(--space-4) var(--space-2) 0;
+      border-block-end: 1px solid var(--c-border);
+      text-align: start;
+      vertical-align: top;
+    }
+    .vt .num {
+      text-align: end;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    .vt small {
+      display: block;
+      font-size: var(--fs-xs);
+      font-weight: var(--fw-regular);
+      color: var(--c-fg-muted);
+    }
+    .vt thead th {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 2;
+      background: var(--c-bg);
+      border-block-end-color: var(--c-border-strong);
+      font-weight: var(--fw-semibold);
+      vertical-align: bottom;
+    }
+    .vt .vt__name {
+      position: sticky;
+      inset-inline-start: 0;
+      z-index: 1;
+      min-inline-size: 11rem;
+      max-inline-size: 16rem;
+      background: var(--c-bg);
+      font-weight: var(--fw-semibold);
+    }
+    .vt thead .vt__name {
+      z-index: 3;
+    }
+    .vt__na {
+      color: var(--c-fg-subtle);
+    }
+    .vt :global(thead button) {
+      padding: 0.2em 0.5em;
+      margin-inline-end: -0.5em;
+      border: 0;
+      border-radius: var(--radius-s);
+      background: none;
+      color: var(--c-link);
+      font: inherit;
+      cursor: pointer;
+    }
+    .vt :global(thead button:hover) {
+      background: var(--c-hover);
+    }
+    .vt :global([aria-sort='ascending'] button::after) {
+      content: ' ↑';
+    }
+    .vt :global([aria-sort='descending'] button::after) {
+      content: ' ↓';
+    }
+  }
+</style>

@@ -47,9 +47,10 @@ import {
 } from '../../components/model/model-data';
 import { getModelsIndex, getRosterCompany, levelMeta, segmentMeta } from '../../lib/collections';
 import { formatDate } from '../../lib/format';
-import { learnHref, modelsCompareHref, sectionHref, toolHref } from '../../lib/paths';
+import { learnHref, modelsCompareHref, openModelHref, sectionHref, toolHref } from '../../lib/paths';
 import { articleJsonLd } from '../../lib/seo';
 import { KIND_META, getTools, type ToolKind } from '../../lib/tools-data';
+import { gbText, openFamilyOfModel, variantsOf } from '../../lib/open-models';
 
 export function getStaticPaths() {
   return getModelsIndex().map((f) => ({ params: { slug: f.id } }));
@@ -155,6 +156,10 @@ const toolGroups = [
 ].filter((g) => g.list.length > 0);
 const toolsDate = tools.map((t) => t.asOf).sort().at(-1);
 
+// ── versions to download and the memory they need (src/data/open-models/) ──
+const open = openFamilyOfModel(family.id);
+const openViews = open ? variantsOf(open).filter((x) => x.v.status === 'current').sort((a, b) => a.size.gb - b.size.gb) : [];
+
 // ── table of contents ──
 const toc: MarkdownHeading[] = d
   ? [
@@ -162,6 +167,7 @@ const toc: MarkdownHeading[] = d
       { depth: 2, slug: 'traits', text: '優勢與限制' },
       { depth: 2, slug: 'versions', text: '版本時間軸' },
       { depth: 2, slug: 'specs', text: '規格比較' },
+      ...(openViews.length ? [{ depth: 2, slug: 'download', text: '可以下載的版本' }] : []),
       { depth: 2, slug: 'pricing', text: 'API 價格' },
       ...(benchGroups.length ? [{ depth: 2, slug: 'benchmarks', text: '評測分數' }] : []),
       ...(Content ? [{ depth: 2, slug: 'analysis', text: '特性分析全文' }] : []),
@@ -306,6 +312,43 @@ const jsonLd = d
           <p class="mp-lede">各版本的權重開放方式、架構、輸入與輸出模態、上下文長度與取用方式。參數量只列官方公開者。</p>
           <SpecTable versions={family.versions} flagship={fv?.id} kind={family.kind} caption={zh(family.title, '各版本規格')} />
         </section>
+
+        {open && openViews.length > 0 && (
+          <section class="mp-sec" aria-labelledby="download">
+            <h2 id="download">可以下載的版本，與需要的記憶體</h2>
+            <p class="mp-lede">
+              檔案大小以 4 位元壓縮檔計算。<a href={openModelHref(open.id)}>各分支的特性、下載位置與裝得下的機器</a>
+            </p>
+            <div class="scroll-x">
+              <table class="bench-single__table">
+                <caption class="sr-only">{zh(family.title, '可以下載的版本與需要的記憶體')}</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">版本</th>
+                    <th scope="col">特性</th>
+                    <th scope="col" class="num">檔案</th>
+                    <th scope="col" class="num">機器的記憶體</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {openViews.map((x) => (
+                    <tr>
+                      <th scope="row">
+                        <a href={`${openModelHref(open.id)}#${x.v.id}`}>{x.v.name}</a>
+                      </th>
+                      <td>{x.v.trait}</td>
+                      <td class="num">
+                        {x.size.estimated ? '約 ' : ''}
+                        {gbText(x.size.gb)}
+                      </td>
+                      <td class="num">{x.tier.label}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
 
         <section class="mp-sec" aria-labelledby="pricing">
           <h2 id="pricing">API 價格</h2>

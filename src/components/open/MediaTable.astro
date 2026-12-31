@@ -1,0 +1,122 @@
+---
+/** Open image, video, speech and music models: one table per kind, with memory need where a document states it. */
+import Cites from '../tools/Cites.astro';
+import { modelHref } from '../../lib/paths';
+import { COMMERCIAL_LABEL, MEDIA_LABEL, getHf, getOpenMedia, trim, type OpenMedia } from '../../lib/open-models';
+
+interface Props {
+  /** prefix of the merged source keys on this page */
+  prefix: string;
+}
+const { prefix } = Astro.props;
+const media = getOpenMedia();
+const kinds = Object.keys(MEDIA_LABEL) as OpenMedia['kind'][];
+const { repos } = getHf();
+const ZH = { yes: '懂中文', partial: '部分支援中文', no: '不懂中文', unconfirmed: '中文能力未證實' } as const;
+const key = (k: string | undefined) => (k ? `${prefix}-${k}` : undefined);
+---
+
+{
+  media && (
+    <div class="md">
+      {kinds.map((k) => {
+        const list = media.models.filter((m) => m.kind === k);
+        return (
+          list.length > 0 && (
+            <section aria-labelledby={`md-${k}`}>
+              <h3 id={`md-${k}`}>{MEDIA_LABEL[k]}</h3>
+              <ul role="list">
+                {list.map((m) => (
+                  <li>
+                    <p class="md__name">
+                      {m.model ? <a href={modelHref(m.model)}>{m.name}</a> : <b>{m.name}</b>}
+                      <span>{m.maker.name}・{m.released.slice(0, 7)}</span>
+                    </p>
+                    <p>
+                      {m.what}
+                      <Cites keys={[key(m.src)]} />
+                    </p>
+                    <p class="md__facts">
+                      {m.memoryGB && (
+                        <span>
+                          記憶體 <b>{trim(m.memoryGB)} GB</b>
+                          <Cites keys={[key(m.memorySrc ?? m.src)]} />
+                        </span>
+                      )}
+                      {!m.memoryGB && repos[m.repo]?.bytesGB && (
+                        <span>
+                          官方檔案 <b>{trim(repos[m.repo]!.bytesGB!)} GB</b>
+                        </span>
+                      )}
+                      {m.memoryNote && <span>{m.memoryNote}</span>}
+                      <span>{m.zhNote ?? ZH[m.zh]}</span>
+                      <span>
+                        {m.license}，{COMMERCIAL_LABEL[m.commercial]}
+                      </span>
+                      <a href={`https://huggingface.co/${m.repo}`} rel="noopener noreferrer">
+                        下載頁
+                      </a>
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )
+        );
+      })}
+    </div>
+  )
+}
+
+<style>
+  @layer components {
+    .md {
+      display: grid;
+      gap: var(--space-6) var(--space-7);
+    }
+    @media (min-width: 60rem) {
+      .md {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+    .md h3 {
+      margin: 0 0 var(--space-2);
+      font-size: var(--fs-xl);
+    }
+    .md ul {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .md li {
+      padding-block: var(--space-4);
+      border-block-start: 1px solid var(--c-border);
+    }
+    .md p {
+      margin: 0;
+      line-height: 1.7;
+    }
+    .md__name {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 0 0.75em;
+      font-weight: var(--fw-semibold);
+    }
+    .md__name span {
+      font-size: var(--fs-s);
+      font-weight: var(--fw-regular);
+      color: var(--c-fg-muted);
+    }
+    .md__facts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 var(--space-4);
+      font-size: var(--fs-s);
+      color: var(--c-fg-muted);
+    }
+    .md__facts b {
+      color: var(--c-fg);
+    }
+  }
+</style>
