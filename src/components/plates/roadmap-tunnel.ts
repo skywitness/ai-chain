@@ -18,53 +18,46 @@ const sum = (ns: readonly number[]) => ns.reduce((a, b) => a + b, 0);
 // ── the flags: [trend id, date, part of the label, short name, steps], most important first ──
 type Pick = readonly [id: string, date: string, find: string, name: string, show?: string];
 const TOPICS: Record<TrendCategory, string> = {
-  hardware: '製程、封裝、記憶體、互連、機櫃、散熱與供電',
-  software: '推理模型、Agent、開放權重與世界模型',
-  market: '資本支出、融資、推論需求、營收化與電力',
-  policy: '出口管制、各國法規、主權 AI 與在地影響',
+  hardware: '先進製程、自研晶片、推論晶片、端側 AI 與太空機房',
+  software: 'AI 寫程式、長上下文、世界模型、科學研究與網安',
+  market: '資本支出、推論需求、電力、上市潮與營收化',
+  policy: '出口管制、晶片自主、主權 AI、著作權與在地影響',
 };
 const PICKS: Record<TrendCategory, readonly Pick[]> = {
   hardware: [
-    ['gpu-roadmap-rubin-feynman', '2024-03', 'Blackwell', '輝達發表 Blackwell'],
-    ['rack-scale-systems', '2026-08', 'Vera Rubin 全面量產', 'Vera Rubin 全面量產'],
-    ['hbm4-custom-base-die', '2025-04', 'JEDEC', 'HBM4 標準發布'],
-    ['process-roadmap-2nm-and-beyond', '2027', 'A16', '台積電 A16 量產', '0 3'],
-    ['gpu-roadmap-rubin-feynman', '2028', 'Feynman 世代', '輝達 Feynman', '0 3'],
-    ['process-roadmap-2nm-and-beyond', '2030', 'High-NA', 'High-NA EUV', '3'],
-    ['space-data-centers', '2031', '百 kW', '百 kW 級運算衛星', '0 4'],
-    ['cowos-capacity-panel-level', '2028', 'CoPoS', 'CoPoS 封裝量產', '4'],
-    ['liquid-cooling-mainstream', '2030', '微流道', '晶片內微流道冷卻', '4'],
+    ['custom-asic-rise', '2025-10', '10 GW', 'OpenAI 自研晶片'],
+    ['custom-asic-rise', '2026-04', '第八代 TPU', '第八代 TPU'],
+    ['process-roadmap-2nm-and-beyond', '2025', 'N2', '台積電 N2 量產'],
+    ['process-roadmap-2nm-and-beyond', '2027', 'A16', '台積電 A16 放量', '0 3'],
+    ['process-roadmap-2nm-and-beyond', '2029', 'A13', '台積電 A13 量產', '0 3'],
+    ['space-data-centers', '2027', '運算衛星', '運算衛星升空', '0 4'],
+    ['inference-chips-new-paradigms', '2027', 'CS-5', 'Cerebras CS-5', '4'],
+    ['process-roadmap-2nm-and-beyond', '2028-03', 'Rapidus', 'Rapidus 2 奈米', '4'],
   ],
   software: [
-    ['open-weights-race', '2025-01', 'DeepSeek-R1', 'DeepSeek-R1 釋出'],
-    ['long-context-memory', '2024-02', '100 萬 Token', '百萬 Token 上下文'],
-    ['agentic-ai-standards', '2026-03', 'A2A', 'A2A 協定 1.0 發布'],
-    ['frontier-cyber-capabilities', '2027', '後量子密碼', 'AI 廠商換後量子密碼', '0 3'],
-    ['ai-coding', '2028', '75%', '75% 工程師用 AI', '0 3'],
-    ['long-context-memory', '2030', '無限', '無限長上下文', '0 4'],
-    ['open-weights-race', '2027', '封閉旗艦', '開放模型追上 2026 旗艦', '4'],
-    ['reasoning-test-time-compute', '2028', '一週', 'Agent 連做一週', '4'],
+    ['ai-coding', '2024-03', 'Devin', 'Devin 發表'],
+    ['ai-for-science', '2024-10', '諾貝爾', '蛋白質 AI 得諾貝爾獎'],
+    ['frontier-cyber-capabilities', '2026-04-07', 'Mythos', 'Claude Mythos 預覽'],
+    ['world-models-spatial-intelligence', '2026-10-27', 'Genie 4', 'Genie 4 發表'],
+    ['frontier-cyber-capabilities', '2027-06', '抗量子', 'AI 廠商換抗量子加密', '0 3'],
   ],
   market: [
     ['ai-ipo-wave', '2026-11', 'Anthropic', 'Anthropic 上市'],
-    ['nuclear-smr-for-ai', '2024-09', '三哩島', '三哩島核電重啟簽約'],
-    ['physical-ai-commercialization', '2025-06', 'Robotaxi', 'Robotaxi 上路'],
-    ['physical-ai-commercialization', '2027', '東京', 'Waymo 前進東京', '0 3'],
-    ['nuclear-smr-for-ai', '2028', 'Helion Orion', '核融合開始供電', '0 3'],
-    ['nuclear-smr-for-ai', '2030', 'SMR', '首批 SMR 上線', '3'],
-    ['power-bottleneck-onsite-generation', '2030', '離網', '1/3 機房離網', '0 4'],
-    ['ai-ipo-wave', '2027', 'OpenAI', 'OpenAI 可能上市', '4'],
-    ['nuclear-smr-for-ai', '2028', '核三', '核三廠恢復發電', '4'],
+    ['power-bottleneck-onsite-generation', '2024-09', '三哩島', '三哩島核電重啟簽約'],
+    ['ai-ipo-wave', '2025-03', 'CoreWeave', 'CoreWeave 上市'],
+    ['inference-demand', '2027', '超過訓練', '推論用量超過訓練', '0 3'],
+    ['power-bottleneck-onsite-generation', '2028', 'Helion Orion', '核融合開始供電', '0 3'],
+    ['power-bottleneck-onsite-generation', '2029', 'Duane Arnold', '美國核電廠重啟', '0 4'],
+    ['ai-ipo-wave', '2027-03', '月之暗面', '月之暗面可能上市', '4'],
   ],
   policy: [
-    ['ai-regulation-global', '2024-08-01', '歐盟 AI 法', '歐盟 AI 法生效'],
     ['taiwan-ai-policy', '2026-01-14', '基本法', '台灣 AI 基本法施行'],
-    ['export-controls-us-china', '2025-04', 'H20', 'H20 出口受限'],
-    ['ai-regulation-global', '2027-12-02', '附件三', '歐盟高風險規則', '0 3'],
-    ['taiwan-ai-policy', '2028-01', '基本法', '台灣修法期限', '0 3'],
-    ['export-controls-us-china', '2027', '遠端存取規則', '遠端存取規則定案', '4'],
-    ['datacenter-local-impact', '2030', '台灣資料中心', '台灣機房 +1 GW', '0 4'],
-    ['china-self-sufficiency', '2028', 'EUV', '中國 EUV 原型', '4'],
+    ['export-controls-us-china', '2024-12-02', 'HBM', 'HBM 納入出口管制'],
+    ['datacenter-local-impact', '2026-07', '紐約州', '紐約州暫停蓋機房'],
+    ['export-controls-us-china', '2027-06-23', '301', '中國晶片關稅調高', '0 3'],
+    ['china-self-sufficiency', '2028', '昇騰 970', '華為昇騰 970', '0 3'],
+    ['datacenter-local-impact', '2028', '用電占比', '機房用電占比再升', '0 4'],
+    ['taiwan-ai-policy', '2027-06', '盤點', '台灣盤點 AI 法規', '4'],
   ],
 };
 
@@ -81,7 +74,7 @@ const when = (k: Mark) => `${k.status === 'done' ? '' : k.status === 'expected' 
 export async function roadmapData(input: unknown) {
   const trends = Array.isArray(input) ? (input as TrendSceneDatum[]) : (buildTrendsSceneData(await getTrendViews()) ?? []);
   const all: Mark[] = trends.flatMap((t) =>
-    t.milestones.map((k) => ({
+    t.milestones.filter((k) => Number(k.date.slice(0, 4)) >= FROM).map((k) => ({
       id: t.id, date: k.date, label: k.label, status: k.status, href: t.href, lane: TREND_CATEGORIES.indexOf(t.category), y: Number(k.date.slice(0, 4)), m: Number(k.date.slice(5, 7)) || 0,
     })),
   );

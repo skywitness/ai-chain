@@ -1,15 +1,29 @@
 ---
-/** Cost estimates of a humanoid, one bar per agency; shares are never averaged across agencies. */
+/** Cost estimates, one card per agency; shares are never averaged across agencies: <CostBreakdown costs={shown.costs} unit="一台" /> */
 import { money } from '../../lib/topic-kit';
-import type { RobotParts } from '../../schemas/robots';
 import Cites from '../tools/Cites.astro';
 
-interface Props {
-  costs: RobotParts['costs'];
+interface Cost {
+  agency: string;
+  /** what was estimated */
+  robot?: string | undefined;
+  system?: string | undefined;
+  date: string;
+  totalLow?: number | undefined;
+  totalHigh?: number | undefined;
+  currency?: string | undefined;
+  shares: ReadonlyArray<{ label: string; part?: string | undefined; pct: number }>;
+  note?: string | undefined;
+  src: string;
 }
-const { costs } = Astro.props;
+interface Props {
+  costs: readonly Cost[];
+  /** 一台, 一座 */
+  unit: string;
+}
+const { costs, unit } = Astro.props;
 const HUES = ['physical-ai', 'servers-systems', 'energy-power', 'cloud-neocloud', 'ai-accelerators', 'foundation-models', 'memory-storage', 'networking-optics', 'semi-equipment-materials', 'datacenter-infra'];
-const total = (c: RobotParts['costs'][number]) => {
+const total = (c: Cost) => {
   const ends = [...new Set([c.totalLow, c.totalHigh].filter((v): v is number => v !== undefined))];
   const text = c.currency ? ends.map((v) => money(v, c.currency as string)).join(' 到 ') : '';
   return text && c.totalLow === undefined ? `低於 ${text}` : text;
@@ -24,8 +38,8 @@ const total = (c: RobotParts['costs'][number]) => {
       return (
         <article>
           <h3>{c.agency}</h3>
-          <p class="cb__by">{c.robot}・{c.date}<Cites keys={[c.src]} /></p>
-          {total(c) && <p class="cb__total"><b>{total(c)}</b> 一台的成本</p>}
+          <p class="cb__by">{c.robot ?? c.system}・{c.date}<Cites keys={[c.src]} /></p>
+          {total(c) && <p class="cb__total"><b>{total(c)}</b> {unit}的成本</p>}
           {shares.length > 0 && (
             <ul role="list">
               {shares.map((s, i) => (

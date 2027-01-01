@@ -299,29 +299,6 @@ const evaluation =
   pa('M184 -52h22v10a11 11 0 0 1 -22 0zM192 -32h6v8h-6zM187 -24h16v5h-16z', 'g') +
   r(6, -62, 92, 38, 'n', 3) + times(3, (i) => r(12, -56 + i * 10.500, [78, 60, 44][i]!, 6, i ? 'b' : 'g', 1.5)) + sheet(262, -66, 50, 56, 4) + tick(290, -44, 1.2, 'sa') + tick(290, -28, 1.2, 'sa');
 
-const fet = (x: number, label: string, inner: string) => r(x, 66, 68, 38, 'm', 2) + inner + T(x + 34, 88.5, 12, label, 'n');
-const transistors =
-  r(0, 104, 320, 16, 'n', 2) +
-  fet(6, '平面', r(6, 56, 68, 10, 'a') + r(24, 50, 32, 6, 'p') + r(24, 26, 32, 24, 'd', 2)) +
-  fet(86, 'FinFET', r(86, 60, 68, 6, 'p') + pa('M94 66v-46h52v46z', 'd') + times(2, (i) => r(103 + i * 21, 26, 13, 40, 'p', 2) + r(105 + i * 21, 28, 9, 38, 'a', 1))) +
-  fet(166, 'GAA', r(174, -10, 52, 76, 'd', 2) + times(4, (i) => r(180, -4 + i * 17, 40, 12, 'p', 3) + r(183, -1.5 + i * 17, 34, 7, 'a', 2))) +
-  fet(246, 'CFET', r(254, -58, 52, 124, 'd', 2) + times(3, (i) => r(260, -52 + i * 17, 40, 12, 'p', 3) + K('apps-agents', r(263, -49.500 + i * 17, 34, 7, 'a', 2)) + r(260, 11 + i * 17, 40, 12, 'p', 3) + r(263, 13.5 + i * 17, 34, 7, 'a', 2))) +
-  G(40, 26, 1.1, person(0, 0, { top: 'p', skin: 2, arm: 'up' })) + G(120, 20, 1.1, person(0, 0, { top: 'a', skin: 1, hair: 1, arm: 'up' }));
-
-const bonding =
-  r(10, -66, 300, 10, 'n', 2) + r(22, -56, 8, 176, 'n') + r(290, -56, 8, 176, 'n') + r(130, -58, 60, 12, 'g', 2) + pa('M144 -46V-28M176 -46V-28', 'sn') +
-  r(82, -28, 156, 34, 'a', 3) + times(7, (i) => r(90 + i * 21, -22, 14, 14, i % 2 ? 'b' : 'd', 1.5)) + times(14, (i) => r(87 + i * 10.700, 2, 6, 7, 'g', 1)) +
-  P('M100 16V34M130 16V34M160 16V34M190 16V34M220 16V34', 'flow', 2.2) +
-  times(14, (i) => r(87 + i * 10.7, 40, 6, 7, 'g', 1)) + r(82, 45, 156, 34, 'b', 3) + times(5, (i) => r(90 + i * 29.5, 53, 22, 18, i % 2 ? 'c' : 'd', 1.5)) +
-  r(62, 79, 196, 12, 'm', 2) + times(12, (i) => ci(72 + i * 16, 95, 4.5, 'g')) + r(40, 99, 240, 21, 'd', 3) + times(9, (i) => r(50 + i * 26, 106, 14, 7, i % 2 ? 'a' : 'b', 1)) +
-  G(56, 99, 1, person(0, 0, { top: 'p', skin: 1, arm: 'up' })) + G(264, 99, 1, person(0, 0, { top: 'a', skin: 3, arm: 'up', flip: true }));
-
-const hbmTower =
-  r(10, 104, 300, 16, 'n', 2) + P('M20 112H300', 'flow', 3) +
-  r(34, -58, 132, 10, 'd', 2) + times(9, (i) => r(38, -46 + i * 14, 124, 12, i % 2 ? 'b' : 'a', 1.5) + times(4, (j) => r(42 + j * 31.4, -43.5 + i * 14, 16, 7, (i + j) % 3 ? 'c' : 'p', 1))) + r(34, 80, 132, 24, 'd', 2) +
-  times(3, (j) => r(61.5 + j * 31.4, -47, 8.500, 150, 'night', 1) + P(`M${65.700 + j * 31.4} 100V-44`, 'flow', 3)) + G(52, 104, 0.6, person(0, 0, { top: 'p', skin: 1, arm: 'out' })) + G(148, 104, 0.6, person(0, 0, { top: 'p', skin: 2, arm: 'up', flip: true })) +
-  K('ai-accelerators', r(186, -10, 118, 114, 'n', 3) + r(191, -5, 108, 104, 'c', 2) + times(4, (i) => times(4, (j) => r(196 + j * 25.500, 0 + i * 24.500, 21, 20, (i + j) % 2 ? 'a' : 'd', 1.5))) + r(191, 45.500, 108, 4, 'g')) +
-  P('M10 -64H312', 'sg', 2.6) + `<g class="spin" style="transform-origin:246px -36px">${times(4, (i) => `<path d="M246 -36c7 -6 10 -16 6 -23c-9 3 -12 12 -6 23z" class="b" transform="rotate(${i * 90} 246 -36)"/>`)}</g>` + ci(246, -36, 4, 'n') + pa('M246 -32v22', 'sm');
 
 const train =
   r(0, 62, 320, 10, 'n', 1) + P('M4 67H316', 'flow', 3) + times(6, (i) => pa(`M${20 + i * 56} 72h16l-4 48h-8z`, 'm')) + r(0, 116, 320, 4, 'd') +
@@ -493,10 +470,7 @@ export const LEARN_ART: Record<string, LearnDrawing> = {
   'mixture-of-experts': { hue: 'eda-ip-design', svg: moe },
   'inference-optimization': { hue: 'apps-agents', svg: inference },
   'model-evaluation': { hue: 'devtools-data-mlops', svg: evaluation },
-  'transistor-evolution': { hue: 'ai-accelerators', svg: transistors },
   'lithography-euv-high-na': { hue: 'semi-equipment-materials', svg: room('semi-equipment-materials', 1.74) },
-  'advanced-packaging-deep': { hue: 'foundry-packaging', svg: bonding },
-  'hbm-deep': { hue: 'memory-storage', svg: hbmTower },
   'interconnect-deep': { hue: 'networking-optics', svg: train },
   'datacenter-power-cooling': { hue: 'datacenter-infra', svg: powerCool },
   'ai-capex-economics': { hue: 'servers-systems', svg: capex },

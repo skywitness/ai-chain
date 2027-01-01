@@ -3,6 +3,7 @@
 import Term from '../content/Term.astro';
 import Cites from '../tools/Cites.astro';
 import { regionOf, type FactT, type MakerT } from '../../lib/topic-kit';
+import Fold from './Fold.astro';
 import Facts from './Facts.astro';
 import Who from './Who.astro';
 
@@ -24,19 +25,17 @@ interface Part {
 }
 interface Props {
   parts: readonly Part[];
+  /** one line per part, opened on demand: for long lists */
+  fold?: boolean | undefined;
 }
-const { parts } = Astro.props;
+const { parts, fold = false } = Astro.props;
 const first = (r: string) => (r === 'TW' ? 0 : 1);
 ---
 
 {
-  parts.map((p) => (
-    <article class="pt" id={p.id}>
-      <header>
-        <h3>{p.name}</h3>
-        <p class="pt__en">{p.nameEn}</p>
-        <p class="pt__like">{p.like}</p>
-      </header>
+  parts.map((p) => {
+    const body = (
+      <>
       <div class="pt__body">
         <p>{p.what}</p>
         <dl>
@@ -63,8 +62,21 @@ const first = (r: string) => (r === 'TW' ? 0 : 1);
           ))}
         </ul>
       </div>
+      </>
+    );
+    return fold ? (
+      <Fold id={p.id} name={p.name} by={p.nameEn} what={p.like}><div class="pt pt--in">{body}</div></Fold>
+    ) : (
+    <article class="pt" id={p.id}>
+      <header>
+        <h3>{p.name}</h3>
+        <p class="pt__en">{p.nameEn}</p>
+        <p class="pt__like">{p.like}</p>
+      </header>
+      {body}
     </article>
-  ))
+    );
+  })
 }
 
 <style>
@@ -76,11 +88,17 @@ const first = (r: string) => (r === 'TW' ? 0 : 1);
       border-block-start: 1px solid var(--c-border);
       scroll-margin-block-start: calc(var(--header-h) + 4rem);
     }
+    .pt--in {
+      padding-block: 0;
+      border: 0;
+    }
     .pt :is(h3, h4, p, dl, dd, ul) {
       margin: 0;
     }
     .pt h3 {
       font-size: var(--fs-xl);
+      word-break: keep-all;
+      overflow-wrap: anywhere;
     }
     .pt h4 {
       margin-block-end: var(--space-2);
@@ -142,6 +160,9 @@ const first = (r: string) => (r === 'TW' ? 0 : 1);
     @media (min-width: 60rem) {
       .pt {
         grid-template-columns: 11rem minmax(0, 1.35fr) minmax(0, 1fr);
+      }
+      .pt--in {
+        grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
       }
     }
   }

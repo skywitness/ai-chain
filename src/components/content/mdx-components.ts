@@ -9,6 +9,7 @@ import ModelChip from './ModelChip.astro';
 import SegmentChip from './SegmentChip.astro';
 import LearnLink from './LearnLink.astro';
 import TrendLink from './TrendLink.astro';
+import TopicLink from './TopicLink.astro';
 import Callout from './Callout.astro';
 import DeepDive from './DeepDive.astro';
 import LevelSection from './LevelSection.astro';
@@ -31,6 +32,7 @@ export const mdxComponents = {
   SegmentChip,
   LearnLink,
   TrendLink,
+  TopicLink,
   Callout,
   DeepDive,
   LevelSection,

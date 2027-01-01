@@ -1,0 +1,115 @@
+---
+/** Latest monthly revenue of Taiwanese suppliers by what they make, one group open at first; figures computed from src/content/financials/. */
+import Sparkline from '../charts/Sparkline.astro';
+import { formatMoney, formatSignedPercent, monthLabel } from '../../lib/format';
+import { companyHref } from '../../lib/paths';
+import type { RevenueGroup } from '../../lib/servers';
+
+interface Props {
+  groups: readonly RevenueGroup[];
+}
+const { groups } = Astro.props;
+const months = groups.flatMap((g) => g.rows.map((r) => r.month)).sort();
+const month = months.at(-1)!;
+---
+
+<div class="rv scroll-x" role="region" aria-label="台灣供應商月營收（可左右捲動）" tabindex="0">
+  <table>
+    <caption class="sr-only">台灣 AI 伺服器供應商最近一個月的營收與年增率</caption>
+    <thead><tr><th scope="col">公司</th><th scope="col" class="num">{monthLabel(month)}營收</th><th scope="col" class="num">比去年同月</th><th scope="col" class="num">當年累計</th><th scope="col">近 13 個月</th></tr></thead>
+    {groups.map((g, n) => (
+      <tbody>
+        <tr class="rv__g"><th scope="rowgroup" colspan="5"><div><label><input type="checkbox" checked={n === 0} aria-label={`顯示${g.name}的 ${g.rows.length} 家公司`} />{g.name}（{g.rows.length} 家）</label><small>{g.what}{g.yoy !== null && `，合計比去年同月 ${formatSignedPercent(g.yoy, 0)}`}</small></div></th></tr>
+        {g.rows.map((r) => (
+          <tr>
+            <th scope="row"><a href={companyHref(r.id)}>{r.name}</a>{r.ticker && <small>{r.ticker}</small>}</th>
+            <td class="num">{formatMoney(r.value, 'TWD')}{r.month !== month && <small>{monthLabel(r.month)}</small>}</td>
+            <td class="num"><b>{r.yoy === null ? '—' : formatSignedPercent(r.yoy, 0)}</b></td>
+            <td class="num">{r.ytdYoy === null ? '—' : formatSignedPercent(r.ytdYoy, 0)}</td>
+            <td><Sparkline values={r.trend} kind="bars" zeroBased label={`${r.name}近 ${r.trend.length} 個月營收`} /></td>
+          </tr>
+        ))}
+      </tbody>
+    ))}
+  </table>
+</div>
+
+<style>
+  @layer components {
+    .rv table {
+      inline-size: 100%;
+      min-inline-size: 42rem;
+      border-collapse: collapse;
+    }
+    .rv :is(th, td) {
+      padding: var(--space-2) var(--space-3);
+      border-block-end: 1px solid var(--c-border);
+      text-align: start;
+      line-height: 1.6;
+    }
+    .rv tr > :first-child {
+      padding-inline-start: 0;
+    }
+    .rv .rv__g th {
+      position: relative;
+      font-size: var(--fs-l);
+    }
+    /* stays in view while the table scrolls sideways on a phone */
+    .rv .rv__g div {
+      position: sticky;
+      inset-inline-start: 0;
+      inline-size: fit-content;
+      max-inline-size: min(100%, calc(100vw - 2.5rem));
+      padding-inline-start: 1.6rem;
+    }
+    .rv tbody:has(.rv__g input:not(:checked)) tr:not(.rv__g) {
+      display: none;
+    }
+    .rv label::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      cursor: pointer;
+    }
+    .rv label::after {
+      content: '';
+      position: absolute;
+      inset-block-start: 0.45rem;
+      inset-inline-start: 0.2rem;
+      inline-size: 0.6rem;
+      block-size: 0.6rem;
+      border: solid var(--c-fg-muted);
+      border-width: 0 2px 2px 0;
+      transform: rotate(45deg);
+      pointer-events: none;
+    }
+    .rv label:has(:checked)::after {
+      transform: translateY(0.3rem) rotate(225deg);
+    }
+    .rv .rv__g:hover th {
+      background: var(--c-hover);
+    }
+    .rv input {
+      position: absolute;
+      opacity: 0;
+    }
+    .rv .rv__g:has(:focus-visible) th {
+      outline: 2px solid var(--c-accent);
+      outline-offset: -2px;
+    }
+    .rv .num {
+      text-align: end;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .rv small {
+      margin-inline-start: 0.6em;
+      font-size: var(--fs-s);
+      font-weight: var(--fw-regular);
+      color: var(--c-fg-muted);
+    }
+    .rv .rv__g small {
+      margin-inline-start: 0.8em;
+    }
+  }
+</style>

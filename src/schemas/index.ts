@@ -406,12 +406,12 @@ export function makeSchemas(ref: Ref) {
     confidenceRationale: z.string().min(20),
     impact: z.enum(['high', 'medium', 'low']),
     milestones: z
-      .array(z.strictObject({ date: PartialDate, label: z.string(), status: z.enum(['done', 'expected', 'speculative']) }))
+      .array(z.strictObject({ date: PartialDate, label: z.string(), status: z.enum(['done', 'expected', 'speculative']), src: z.string().optional() })) // src: key of sources[]
       .default([]), // feeds the roadmap-tunnel scene
     signals: z
       .array(z.strictObject({ text: z.string(), date: IsoDate.optional(), source: Source.optional() }))
       .min(2),
-    counterpoints: z.array(z.string()).min(1),
+    counterpoints: z.array(z.union([z.string(), z.strictObject({ text: z.string(), src: z.string().optional() })])).min(1), // src: key of sources[]
     relatedSegments: z.array(ref('segments')).min(1),
     relatedCompanies: z.array(ref('companies')).default([]),
     relatedModels: z.array(ref('models')).default([]),

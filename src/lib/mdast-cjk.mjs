@@ -31,7 +31,7 @@ const isCJK = (/** @type {string | undefined} */ ch) => !!ch && (HAN.test(ch) ||
 /** Inline elements whose rendered box is atomic (inline-flex chips; <Term> renders a button). */
 const ATOMIC = new Set(['CompanyChip', 'ModelChip', 'SegmentChip', 'Term']);
 /** Inline elements whose own text decides rule 1. */
-const INLINE_JSX = new Set(['Term', 'CompanyChip', 'ModelChip', 'SegmentChip', 'LearnLink', 'TrendLink']);
+const INLINE_JSX = new Set(['Term', 'CompanyChip', 'ModelChip', 'SegmentChip', 'LearnLink', 'TrendLink', 'TopicLink']);
 const INLINE_MD = new Set(['strong', 'emphasis', 'link', 'delete']);
 
 /**

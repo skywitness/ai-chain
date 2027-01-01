@@ -140,6 +140,10 @@ for (const file of files) {
     for (const v of d.versions) for (const b of v.benchmarks) if (!R.benchmarks.has(b.benchmark)) err(file, `unknown benchmark id "${b.benchmark}" (see src/data/benchmarks.yaml)`);
   }
   if (coll === 'trends' && !R.trends.has(id)) err(file, `trend "${id}" not in src/data/trends-index.yaml`);
+  if (coll === 'trends') {
+    const keys = new Set((d.sources ?? []).map((x: { key?: string }) => x.key));
+    for (const x of [...(d.milestones ?? []), ...(d.counterpoints ?? [])]) if (x?.src && !keys.has(x.src)) err(file, `src "${x.src}" is not a key of sources`);
+  }
   if (coll === 'glossary' && R.glossary.size && !R.glossary.has(id)) err(file, `term "${id}" not in src/data/glossary-index/*.yaml`);
   if (coll === 'segments' && !R.segments.has(id)) err(file, `segment "${id}" is not one of SEGMENT_IDS`);
 
@@ -163,8 +167,9 @@ for (const file of files) {
     for (const c of componentUses(body, 'SegmentChip', 'id')) if (!R.segments.has(c)) err(file, `<SegmentChip id="${c}"> unknown segment`);
     for (const c of componentUses(body, 'LearnLink', 'id')) if (!R.curriculum.has(c)) err(file, `<LearnLink id="${c}"> not in curriculum`);
     for (const c of componentUses(body, 'TrendLink', 'id')) if (!R.trends.has(c)) err(file, `<TrendLink id="${c}"> not in trends-index`);
-    const opens = (body.match(/<(Callout|DeepDive|LevelSection|Term|CompanyChip|LearnLink|TrendLink|ModelChip|SegmentChip)\b[^>]*[^/]>/g) ?? []).length;
-    const closes = (body.match(/<\/(Callout|DeepDive|LevelSection|Term|CompanyChip|LearnLink|TrendLink|ModelChip|SegmentChip)>/g) ?? []).length;
+    for (const c of componentUses(body, 'TopicLink', 'to')) if (!/^\/[a-z0-9/-]+\/(?:#[a-z0-9-]+)?$/.test(c)) err(file, `<TopicLink to="${c}"> is not a page path like /servers/tech/#cooling`);
+    const opens = (body.match(/<(Callout|DeepDive|LevelSection|Term|CompanyChip|LearnLink|TrendLink|TopicLink|ModelChip|SegmentChip)\b[^>]*[^/]>/g) ?? []).length;
+    const closes = (body.match(/<\/(Callout|DeepDive|LevelSection|Term|CompanyChip|LearnLink|TrendLink|TopicLink|ModelChip|SegmentChip)>/g) ?? []).length;
     if (opens !== closes) err(file, `unbalanced component tags (${opens} opening vs ${closes} closing)`);
     if (/(^|[^\\])[{}]/.test(body.replace(/\{\{[\s\S]*?\}\}|=\{[\s\S]*?\}(?=[\s/>])/g, '').replace(/`[^`]*`/g, '')))
       warn(file, 'stray { or } in MDX body text (MDX treats braces as JS expressions; escape as \\{ \\})');

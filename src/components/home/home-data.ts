@@ -177,12 +177,12 @@ export interface FeaturedTrend {
 const HORIZON: Record<string, string> = { near: '2026–27', mid: '2028–30', long: '2030 以後' };
 const LEVEL3: Record<string, string> = { high: '高', medium: '中', low: '低' };
 export const PREFERRED_TRENDS = [
-  'gpu-roadmap-rubin-feynman',
-  'cowos-capacity-panel-level',
-  'co-packaged-optics',
+  'hyperscaler-capex',
   'power-bottleneck-onsite-generation',
-  'reasoning-test-time-compute',
-  'agentic-ai-standards',
+  'process-roadmap-2nm-and-beyond',
+  'inference-demand',
+  'custom-asic-rise',
+  'ai-coding',
 ];
 
 export async function getFeaturedTrends(n = 6): Promise<FeaturedTrend[]> {

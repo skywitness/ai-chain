@@ -1,0 +1,73 @@
+---
+/** /servers/parts/ 「零件與供應商」: the rack taken apart → thirteen parts → what it costs → how it is assembled → risks. Data: src/data/servers/parts.yaml. */
+import RackCutaway from '../../components/servers/RackCutaway.astro';
+import Cites from '../../components/tools/Cites.astro';
+import Sec from '../../components/tools/Sec.astro';
+import CostBreakdown from '../../components/topic/CostBreakdown.astro';
+import Facts from '../../components/topic/Facts.astro';
+import PartList from '../../components/topic/PartList.astro';
+import TopicArt from '../../components/topic/TopicArt.astro';
+import TopicLayout from '../../components/topic/TopicLayout.astro';
+import Who from '../../components/topic/Who.astro';
+import Button from '../../components/ui/Button.astro';
+import { sectionHref } from '../../lib/paths';
+import { PARTS, getParts } from '../../lib/servers';
+import { pageSourcesOf } from '../../lib/topic-kit';
+
+const data = getParts();
+if (!data) throw new Error('src/data/servers/parts.yaml is missing or invalid: run npx tsx scripts/check-servers.ts');
+const { shown, sources } = pageSourcesOf([data], { parts: PARTS.map((id) => data.parts.find((p) => p.id === id)!), costs: data.costs, steps: data.steps, risks: data.risks });
+const makers = new Map(shown.parts.flatMap((p) => p.suppliers.map((s) => [s.name, s.region] as const)));
+const taiwan = [...makers.values()].filter((r) => r === 'TW').length;
+const title = '拆開一座 AI 機櫃：零件與供應商';
+const description = `把 AI 伺服器機櫃拆成 ${data.parts.length} 個部分，說明每個零件做什麼、一座要幾個、難在哪裡，以及 ${makers.size} 家供應商（其中 ${taiwan} 家是台灣公司）各做什麼。`;
+const toc = [{ href: '#look', label: '拆開來看' }, { href: '#parts', label: '每個零件' }, { href: '#cost', label: '成本' }, { href: '#steps', label: '怎麼組裝' }, { href: '#risks', label: '風險' }];
+---
+
+<TopicLayout topic="servers" page="serversParts" title={title} seoTitle="AI 伺服器零件與供應商：散熱、電源、機殼、連接器" description={description} lede={data.summary} toc={toc} sources={sources} asOf={data.asOf} keywords={['AI 伺服器零件', '水冷板', '電源供應器', '滑軌', 'BMC', 'PCB', '連接器', 'GB300 供應鏈', '台灣廠商']}>
+  <TopicArt slot="art" hero="serversParts" />
+  <Fragment slot="hero">
+    <Button href="#look" variant="primary">拆開來看</Button>
+    <Button href={`${sectionHref('servers')}#taiwan`}>台灣廠商的營收</Button>
+  </Fragment>
+
+  <Sec id="look" title="一座機櫃裡有什麼" lede="左邊是機櫃正面，右邊是抽出來的一個運算托盤。點編號或清單，跳到那個零件的說明。"><RackCutaway parts={shown.parts} /></Sec>
+  <Sec id="parts" title="一個一個看" lede="點開看一座要幾個、多少錢、難在哪裡，以及誰在做。"><PartList parts={shown.parts} fold /></Sec>
+  <Sec id="cost" title="一座的成本花在哪裡" lede="每家機構估的機櫃、時間和算法都不同，所以分開放，不能拿來平均。"><CostBreakdown costs={shown.costs} unit="一座" /></Sec>
+  <Sec id="steps" title="從零件到整櫃，分成哪些步驟" lede="業界用 L1 到 L12 表示組裝到哪一步。數字越大，做的事越完整，要先墊的錢也越多。">
+    <ol class="st" role="list">
+      {shown.steps.map((s) => <li><b>{s.level}</b><div><h3>{s.name}</h3><p>{s.what}<Cites keys={[s.src]} /></p>{s.who.length > 0 && <p class="st__w">誰在做：{s.who.map((w, i) => <>{i > 0 && '、'}<Who maker={w} /></>)}</p>}</div></li>)}
+    </ol>
+  </Sec>
+  <Sec id="risks" title="供應鏈的風險"><Facts items={shown.risks} wide /></Sec>
+</TopicLayout>
+
+<style>
+  .st {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .st li {
+    display: grid;
+    grid-template-columns: 6rem minmax(0, 1fr);
+    gap: var(--space-4);
+    padding-block: var(--space-4);
+    border-block-start: 1px solid var(--c-border);
+    line-height: 1.7;
+  }
+  .st li > b {
+    font-size: var(--fs-l);
+    white-space: nowrap;
+  }
+  .st :is(h3, p) {
+    margin: 0;
+  }
+  .st h3 {
+    font-size: var(--fs-l);
+  }
+  .st__w {
+    font-size: var(--fs-s);
+    color: var(--c-fg-muted);
+  }
+</style>

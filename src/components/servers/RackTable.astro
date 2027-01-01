@@ -1,0 +1,93 @@
+---
+/** Every rack system side by side, the newest first; a checkbox leaves only what is being shipped. */
+import { COOLING, RACK_STATUS_LABEL, powerText, type Rack } from '../../lib/servers';
+import { num } from '../../lib/topic-kit';
+
+interface Props {
+  racks: readonly Rack[];
+}
+const { racks } = Astro.props;
+const out = racks.filter((r) => r.status === 'shipping' || r.status === 'ramping').length;
+---
+
+<div class="rk">
+  <p class="rk__f"><label><input type="checkbox" class="rk__out" /> 只看已經在出貨的（{out} 種）</label></p>
+  <div class="scroll-x" role="region" aria-label="機櫃系統比較表（可左右捲動）" tabindex="0">
+    <table>
+      <caption class="sr-only">機櫃系統的現況、晶片、數量、記憶體、互連頻寬、用電與散熱</caption>
+      <thead>
+        <tr><th scope="col">系統</th><th scope="col">現況</th><th scope="col">出貨</th><th scope="col">晶片</th><th scope="col" class="num">幾顆連成一台</th><th scope="col" class="num">高速記憶體</th><th scope="col" class="num">互連頻寬</th><th scope="col" class="num">用電</th><th scope="col">散熱</th></tr>
+      </thead>
+      <tbody>
+        {racks.map((r) => (
+          <tr data-out={r.status === 'shipping' || r.status === 'ramping' ? '' : undefined}>
+            <th scope="row"><a href={`#${r.id}`}>{r.name}</a><small>{r.maker.name}</small></th>
+            <td class="rk__s">{RACK_STATUS_LABEL[r.status]}</td>
+            <td class="rk__s">{r.released.slice(0, 7)}</td>
+            <td>{r.chip}</td>
+            <td class="num">{num(r.chips, 0)}</td>
+            <td class="num">{r.memoryTB ? `${num(r.memoryTB)} TB` : '—'}</td>
+            <td class="num">{r.linkTBs ? `${num(r.linkTBs)} TB/s` : '—'}{r.linkName && <small>{r.linkName}</small>}</td>
+            <td class="num">{powerText(r)}{r.powerKW && r.powerKW.status !== 'actual' && <small>{r.powerKW.status === 'estimate' ? '估計' : '預測'}</small>}</td>
+            <td>{COOLING[r.cooling]}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<style>
+  @layer components {
+    .rk__f {
+      margin: 0 0 var(--space-3);
+    }
+    .rk__f label {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5em;
+      min-block-size: var(--tap);
+      cursor: pointer;
+    }
+    .rk__f input {
+      inline-size: 1.2rem;
+      block-size: 1.2rem;
+    }
+    .rk:has(.rk__out:checked) tbody tr:not([data-out]) {
+      display: none;
+    }
+    .rk table {
+      inline-size: 100%;
+      min-inline-size: 68rem;
+      border-collapse: collapse;
+    }
+    .rk :is(th, td) {
+      padding: var(--space-2) var(--space-3);
+      border-block-end: 1px solid var(--c-border);
+      text-align: start;
+      vertical-align: top;
+      line-height: 1.6;
+    }
+    .rk tr > :first-child {
+      position: sticky;
+      inset-inline-start: 0;
+      padding-inline-start: 0;
+      min-inline-size: 10rem;
+      background: var(--c-bg);
+    }
+    .rk .num {
+      text-align: end;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .rk__s {
+      white-space: nowrap;
+    }
+    .rk small {
+      display: block;
+      font-size: var(--fs-s);
+      font-weight: var(--fw-regular);
+      color: var(--c-fg-muted);
+    }
+  }
+</style>

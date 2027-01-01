@@ -3,12 +3,18 @@ import { defineConfig } from 'astro/config';
 import mdx from '@astrojs/mdx';
 import sitemap from '@astrojs/sitemap';
 import cjkTypography from './src/lib/mdast-cjk.mjs';
+import merged from './src/data/merged.json' with { type: 'json' };
+
+// Articles merged into another page (src/data/merged.json): their old addresses lead to the new page.
+const BASE = `/${(process.env.BASE_PATH ?? '').replace(/^\/+|\/+$/g, '')}`.replace(/\/$/, '');
+const redirects = Object.fromEntries(Object.entries({ trends: merged.trends, learn: merged.learn }).flatMap(([c, pages]) => Object.entries(pages).map(([id, to]) => [`/${c}/${id}/`, `${BASE}${to}`])));
 
 export default defineConfig({
   site: process.env.SITE_URL ?? 'https://ai-chain-atlas.example.org',
   base: process.env.BASE_PATH ?? '/',
   trailingSlash: 'always',
   build: { format: 'directory' },
+  redirects,
   prefetch: { prefetchAll: false, defaultStrategy: 'hover' },
   integrations: [
     // zh-TW typography at the seams between text and inline elements (src/lib/mdast-cjk.mjs). Astro 7 renders

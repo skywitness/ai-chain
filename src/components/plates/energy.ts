@@ -322,10 +322,10 @@ export const DAY = [
   { id: SUN, name: '太陽能', note: '只在白天發電', d: `M60 38${row(25, (i) => `L${60 + i * 5} ${top(0.75 * Math.sin((i / 24) * Math.PI))}`).join('')}`, cap: true, hot: 'solar' },
   { id: BAT, name: '儲能', note: '白天存，晚上放', d: 'M170 20C176 6 186 4 196 4S214 8 222 20', store: 'M94 20C100 34 110 36 121 36S142 34 148 20', cap: false, hot: 'battery-storage' },
 ];
-/** Lead times in years, all from the site: power-bottleneck-onsite-generation (halls), power-transformer and
- * interconnection-queue (glossary: NLR, LBNL), energy-power (lines: IEA). */
+/** Lead times in years, from IEA, Energy and AI, 2025 (halls: demand chapter; lines: executive summary, also in energy-power) and the glossary:
+ * power-transformer, interconnection-queue (NLR, LBNL). */
 export const LEAD: { name: string; min: number; max: number; text: string; id: string }[] = [
-  { name: '蓋一棟機房', min: 1, max: 2, text: '1–2 年', id: DC },
+  { name: '蓋一棟機房', min: 2, max: 3, text: '2–3 年', id: DC },
   { name: '大型變壓器', min: 2.5, max: 5, text: '2.5–5 年', id: GRID },
   { name: '新電廠併網', min: 5.1, max: 5.1, text: '中位數約 5 年', id: GAS },
   { name: '新建輸電線', min: 4, max: 8, text: '4–8 年', id: NUC },

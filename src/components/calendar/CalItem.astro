@@ -1,0 +1,77 @@
+---
+/** One date: when, what, what to look at, who, where it is tracked, and the source. */
+import Who from '../topic/Who.astro';
+import { getRosterCompany } from '../../lib/collections';
+import { CAL_KINDS, dayText, lastDay, type CalItem } from '../../lib/calendar';
+
+interface Props {
+  item: CalItem;
+  hidden?: boolean | undefined;
+}
+const { item: i, hidden } = Astro.props;
+---
+
+<li class="ca" data-kind={i.kind} data-last={lastDay(i)} hidden={hidden}>
+  <p class="ca__d"><time datetime={i.date}>{dayText(i)}</time>{i.note && <small>{i.note}</small>}</p>
+  <div>
+    <p class="ca__t">{i.href ? <a href={i.href}>{i.title}</a> : i.title}</p>
+    {i.look && <p>{i.look}</p>}
+    <p class="ca__m">
+      <span>{CAL_KINDS[i.kind]}</span>
+      {!i.confirmed && <span>{i.from ? '預定' : '日期是推估'}</span>}
+      {i.from && <span>{i.from}</span>}
+      {!i.from && i.companies.length > 0 && <span>{i.companies.map((c, n) => <>{n > 0 && '、'}<Who maker={{ company: c, name: getRosterCompany(c)?.nameZh ?? c }} /></>)}</span>}
+      {i.source && <a href={i.source.url} rel="noopener noreferrer">{i.source.publisher}<span class="sr-only">：{i.source.title}</span></a>}
+    </p>
+  </div>
+</li>
+
+<style>
+  @layer components {
+    .ca {
+      display: grid;
+      gap: var(--space-1) var(--space-5);
+      padding-block: var(--space-3);
+      border-block-start: 1px solid var(--c-border);
+      line-height: 1.65;
+    }
+    .ca[hidden] {
+      display: none;
+    }
+    .ca p {
+      margin: 0;
+    }
+    .ca__d {
+      font-weight: var(--fw-semibold);
+      font-variant-numeric: tabular-nums;
+    }
+    .ca__d small {
+      display: block;
+      font-size: var(--fs-s);
+      font-weight: var(--fw-regular);
+      color: var(--c-fg-muted);
+    }
+    .ca__t {
+      font-weight: var(--fw-semibold);
+    }
+    .ca__t a {
+      color: var(--c-fg);
+      text-decoration-color: var(--c-border-strong);
+    }
+    .ca__m {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 var(--space-4);
+      font-size: var(--fs-s);
+      color: var(--c-fg-muted);
+    }
+    .ca__m > a {
+      color: inherit;
+    }
+    @media (min-width: 40rem) {
+      .ca {
+        grid-template-columns: 10rem minmax(0, 1fr);
+      }
+    }
+  }
+</style>

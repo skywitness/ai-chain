@@ -1,0 +1,99 @@
+---
+/** A rack taken apart: numbers in the drawing, the same numbers in the list beside it, each a link to the part below. */
+import '../plates/plates.css';
+import { RACK_ART, RACK_BOX, RACK_MARKS } from '../topic/server-art';
+
+interface Props {
+  parts: ReadonlyArray<{ id: string; name: string; like: string }>;
+}
+const { parts } = Astro.props;
+---
+
+<div class="rc">
+  <svg class="art" viewBox={RACK_BOX} style="--k: var(--hue-servers-systems)" role="img" aria-label="一座機櫃的正面，以及抽出來的一個運算托盤；圖上的編號對應旁邊的零件清單">
+    <g set:html={RACK_ART} />
+    {parts.map((p, i) => {
+      const at = RACK_MARKS[p.id];
+      return at && (
+        <a href={`#${p.id}`} tabindex="-1" aria-hidden="true">
+          <circle cx={at[0]} cy={at[1]} r="11" class="rc__c" />
+          <text x={at[0]} y={at[1] + 4.5} class="rc__t">{i + 1}</text>
+        </a>
+      );
+    })}
+  </svg>
+  <ol role="list">
+    {parts.map((p, i) => <li><a href={`#${p.id}`}><i aria-hidden="true">{i + 1}</i><b>{p.name}</b><span>{p.like}</span></a></li>)}
+  </ol>
+</div>
+
+<style>
+  @layer components {
+    .rc {
+      display: grid;
+      gap: var(--space-5) var(--space-7);
+      align-items: start;
+    }
+    .rc svg {
+      inline-size: 100%;
+      max-inline-size: 30rem;
+      margin-inline: auto;
+      padding: var(--space-4);
+      border-radius: var(--radius-l);
+      background: var(--plate-bg);
+    }
+    .rc__c {
+      fill: var(--c-bg);
+      stroke: var(--c-fg);
+      stroke-width: 2;
+    }
+    .rc__t {
+      fill: var(--c-fg);
+      font-size: 12.5px;
+      font-weight: 700;
+      text-anchor: middle;
+    }
+    .rc ol {
+      display: grid;
+      gap: var(--space-2);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .rc li a {
+      display: grid;
+      grid-template-columns: 2rem minmax(0, 1fr);
+      align-items: baseline;
+      block-size: 100%;
+      padding: var(--space-2) var(--space-3);
+      border-radius: var(--radius-m);
+      background: var(--c-bg-elev);
+      color: var(--c-fg);
+      text-decoration: none;
+    }
+    .rc li a:hover {
+      background: var(--c-hover);
+    }
+    .rc i {
+      grid-row: span 2;
+      font-style: normal;
+      font-weight: var(--fw-bold);
+      font-variant-numeric: tabular-nums;
+    }
+    .rc span {
+      grid-column: 2;
+      font-size: var(--fs-s);
+      color: var(--c-fg-muted);
+    }
+    @media (min-width: 40rem) {
+      .rc ol {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+    @media (min-width: 64rem) {
+      .rc {
+        grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      }
+    }
+  }
+</style>

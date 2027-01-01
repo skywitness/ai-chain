@@ -21,15 +21,12 @@ import TrendAffected from '../../components/trend/TrendAffected.astro';
 import { categoryMeta, getTrendView, getTrendViews, type TrendView } from '../../components/trend/trend-meta';
 import { getTrendsIndex, safeEntry, segmentMeta } from '../../lib/collections';
 import { sectionHref, trendHref } from '../../lib/paths';
-import MemoryTopicCard from '../../components/memory/MemoryTopicCard.astro';
 
 export function getStaticPaths() {
   return getTrendsIndex().map((t) => ({ params: { slug: t.id }, props: { id: t.id } }));
 }
 
 const { id } = Astro.props as { id: string };
-// trends whose numbers the 記憶體與儲存專題 (/memory/) tracks: a 「相關專題」 card before 追蹤重點
-const TOPIC_MEMORY = new Set(['memory-supercycle', 'hbm4-custom-base-die']);
 const entry = await safeEntry('trends', id);
 const view = (await getTrendView(id, entry)) as TrendView;
 const all = await getTrendViews();
@@ -87,8 +84,7 @@ const affectedTitle = `受影響的${['環節', companies.length ? '公司' : nu
   .replace(/、([^、]+)$/, '與$1')}`;
 const hasTrack = !!d || view.milestones.length > 0 || hasAffected;
 
-// The body already has prose sections named 觀察指標 / 反方觀點…; the structured lists join the table of
-// contents as a single entry so the TOC does not repeat those names.
+// The lists come from the frontmatter; the body never repeats them (docs/CONTENT-GUIDE.md §4.6).
 const tocHeadings: MarkdownHeading[] = [...headings];
 if (hasTrack) tocHeadings.push({ depth: 2, slug: 'trend-track', text: '追蹤重點' });
 
@@ -177,7 +173,6 @@ const trackParts = [
   }
 
   <Fragment slot="after">
-    {TOPIC_MEMORY.has(id) && <MemoryTopicCard variant="related" class="tr-topic" />}
     {
       hasTrack && (
         <section class="tr-track" aria-labelledby="trend-track">
@@ -185,7 +180,7 @@ const trackParts = [
             <h2 id="trend-track" class="tr-track__h">
               追蹤重點
             </h2>
-            <p class="tr-track__lede">把這個趨勢的{trackParts.join('、')}整理成清單，方便日後回來對照進度。</p>
+            <p class="tr-track__lede">把這個趨勢的{trackParts.join('、')}整理成清單，方便日後回來對照進度。未來的日期也會出現在<a href={sectionHref('calendar')}>行事曆</a>。</p>
           </header>
 
           {view.milestones.length > 0 && (
@@ -279,10 +274,6 @@ const trackParts = [
     list-style: none;
   }
 
-  /* 「相關專題」 card (memory trends), between the body and 追蹤重點 */
-  :global(.tr-topic) {
-    margin-block-start: var(--space-7);
-  }
   .tr-track {
     margin-block-start: var(--space-8);
   }

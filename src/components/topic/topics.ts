@@ -1,9 +1,20 @@
-// The pages of the 機器人 and 自駕車 topics, in reading order.
+// The pages of the AI 伺服器, 機器人 and 自駕車 topics, in reading order.
 import type { RouteKey } from '../../lib/paths';
 
-export type TopicId = 'robots' | 'driving';
+export type TopicId = 'servers' | 'robots' | 'driving';
 interface Topic { name: string; accent: string; pages: ReadonlyArray<{ key: RouteKey; label: string; what: string }> }
 export const TOPICS: Record<TopicId, Topic> = {
+  servers: {
+    name: 'AI 伺服器',
+    accent: 'var(--hue-servers-systems)',
+    pages: [
+      { key: 'servers', label: '總覽', what: '一座機櫃怎麼做出來、市場與台灣廠商的營收' },
+      { key: 'serversRacks', label: '每一代機櫃', what: '輝達、AMD、Google、華為的機櫃比較與晶片藍圖' },
+      { key: 'serversParts', label: '零件與供應商', what: '拆開一座機櫃，看每個零件誰在做、多少錢' },
+      { key: 'serversTech', label: '正在換的六件事', what: '液冷、800V 供電、光學、互連、封裝與電路板' },
+      { key: 'serversFuture', label: '未來發展', what: '時程、預測、關卡與台灣的機會' },
+    ],
+  },
   robots: {
     name: '機器人',
     accent: 'var(--hue-physical-ai)',

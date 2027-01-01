@@ -317,6 +317,46 @@ TrendForce 新聞稿的**附表是圖片**，內文不一定寫出全部季度�
 - 不收錄武裝或軍用的機器人。
 - 驗證：`npx tsx scripts/check-robots.ts`、`npx tsx scripts/check-driving.ts`（`--dir research/staging/robots` 改查暫存區，`--only parts,brains` 只查指定檔案）。
 
+### 2.14 「AI 伺服器供應鏈」專題（`/servers/`）
+
+架構與機器人、自駕車專題相同（§2.13）：格式在 `src/schemas/servers.ts`，讀取在 `src/lib/servers.ts`，專用元件在 `src/components/servers/`，插圖在 `src/components/topic/server-art.ts`。
+
+| 檔案 | 內容 | 頁面 |
+|---|---|---|
+| `src/data/servers/racks.yaml` | 每一種機櫃系統、各家晶片藍圖 | `/servers/racks/` |
+| `src/data/servers/parts.yaml` | 十三種零件與供應商、成本估計、L1–L12 組裝步驟 | `/servers/parts/` |
+| `src/data/servers/tech.yaml` | 液冷、800V、光學、互連、封裝、電路板：現況、做法、廠商、反方觀點 | `/servers/tech/` |
+| `src/data/servers/market.yaml` | 出貨、市場、市占、大事、台灣；`revenue` 是月營收表的公司分組 | `/servers/` |
+| `src/data/servers/future.yaml` | 時程、預測、關卡、過去的承諾 | `/servers/future/` |
+
+- **台灣廠商的月營收不用另外更新**：數字在建置時由 `src/content/financials/` 計算，更新月營收（§2.1）後會自動換成新月份。
+- 每季檢查 `racks.yaml` 的現況（已發表 → 剛出貨 → 量產）、`tech.yaml` 的滲透率與產能、`market.yaml` 的出貨與市占。GTC、Computex、OCP 之後檢查晶片藍圖。
+- 買一台或租一台的價格與速度寫在開源模型專題的 `src/data/open-models/servers.yaml`，這裡不要重複。
+- 驗證：`npx tsx scripts/check-servers.ts`（`--dir research/staging/servers`、`--only racks,parts`）。
+
+### 2.15 「行事曆」（`/calendar/` 與首頁的「接下來看什麼」）
+
+行事曆從四個地方收集未來的日期（`src/lib/calendar.ts`）：
+
+1. `src/data/calendar/money.yaml`（財報、月營收、上市與併購）與 `industry.yaml`（展覽、產品、法規、判決）。格式見 `src/schemas/calendar.ts`。
+2. AI 伺服器、機器人、自駕車專題 `future.yaml` 的 `roadmap`。
+3. 趨勢文章 `milestones` 裡 `status: expected` 的項目。
+
+- **同一個日期只寫在一個地方**：專題與趨勢已經有的，不要再寫進 `src/data/calendar/`。
+- 過去的日子在建置時不會列出，網站放著沒更新時也會由頁面自動藏起來，所以舊項目可以留到下次整理再刪。
+- 公司公布正式日期後，把 `certainty: expected` 改成 `confirmed`，並刪掉 `dateNote` 的推估說明。
+- **建議每月補一次**：下一季的財報日期通常在前一個月公布。
+- 驗證：`npx tsx scripts/check-calendar.ts`。
+
+### 2.16 合併文章（避免內容重複）
+
+每個主題只有一個主頁，對照表在 `docs/CONTENT-GUIDE.md` §7。要把一篇文章併入另一頁時：
+
+1. 把還有用的內容寫進主頁（走暫存區），刪掉舊的 `.mdx`。
+2. 從 `src/data/trends-index.yaml` 或 `src/data/curriculum.yaml`（文章與 `paths`）拿掉舊 id，並在 `src/data/merged.json` 加一行「舊 id → 新網址」，舊網址會自動轉到新頁面。
+3. 把其他檔案裡指向舊 id 的 `<TrendLink>`、`<LearnLink>`、`relatedTrends`、`relatedLearn` 改掉；`validate-data` 會列出漏改的。
+4. 首頁精選（`src/components/home/home-data.ts`）、趨勢時間軸的旗標（`src/components/plates/roadmap-tunnel.ts`）與圖解連結若用到舊 id 也要改。
+
 ## 3. 給新 session 的指令範本（直接貼上）
 
 > 請讀 `CLAUDE.md` 與 `docs/UPDATING.md`，把網站的資料基準日更新為 2027-01-31，執行 §2.1 的每季財報更新（一線上市公司），完成後跑 `docs/QA.md` §5.0 的精簡驗證並回報。

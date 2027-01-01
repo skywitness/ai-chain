@@ -1,4 +1,4 @@
-// Shared checker of the 機器人 and 自駕車 topics: schema, source keys, roster / glossary / model ids, robots named across files.
+// Shared checker of the topics built on topic-kit (機器人, 自駕車, AI 伺服器, 行事曆): schema, source keys, roster / glossary / model ids, robots named across files.
 //   --dir <folder>   check a staging copy instead of src/data/<topic>
 //   --only a,b       check some files only (catalogue files are catalog/<name>)
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
@@ -17,6 +17,7 @@ export function checkTopic(topic: string, schemas: Record<string, z.ZodType>, ca
   const roster = loadRoster();
   const models = new Set<string>((read('src/data/models-index.yaml').families as { id: string }[]).map((m) => m.id));
   const terms = new Set<string>(yamlIn('src/data/glossary-index').flatMap((f) => (read(`src/data/glossary-index/${f}.yaml`).terms as { id: string }[]).map((t) => t.id)));
+  const learn = new Set<string>((read('src/data/curriculum.yaml').articles as { slug: string }[]).map((a) => a.slug));
   const errorsOf = new Map<string, string[]>();
   const fail = (f: string, m: string) => errorsOf.set(f, [...(errorsOf.get(f) ?? []), m]);
 
@@ -47,11 +48,12 @@ export function checkTopic(topic: string, schemas: Record<string, z.ZodType>, ca
       if (v && typeof v === 'object') { for (const [k, x] of Object.entries(v)) if (k !== 'sources') walk(x, k, at ? `${at}.${k}` : k); return; }
       if (typeof v !== 'string') return;
       if (['src', 'srcSpec', 'srcs', 'srcOutcome'].includes(key)) used.add(v);
-      else if (key === 'company' && !roster.has(v)) fail(f, `${at}: company "${v}" is not in the roster`);
+      else if ((key === 'company' || key === 'companies') && !roster.has(v)) fail(f, `${at}: company "${v}" is not in the roster`);
+      else if (key === 'learn' && !learn.has(v)) fail(f, `${at}: learn "${v}" is not in the curriculum`);
       else if (key === 'glossary' && !terms.has(v)) fail(f, `${at}: glossary "${v}" is not in the index`);
       else if (key === 'model' && !models.has(v)) fail(f, `${at}: model "${v}" is not in the index`);
       else if (key === 'robot' && !at.startsWith('costs') && !robots.has(v)) fail(f, `${at}: robot "${v}" is not in the catalogue`);
-      else if (['released', 'date', 'saidOn', 'published'].includes(key) && !at.startsWith('rules') && v > today) warn(`${f} ${at}: ${v} is in the future`);
+      else if (['released', 'date', 'saidOn', 'published'].includes(key) && !at.startsWith('rules') && topic !== 'calendar' && v > today) warn(`${f} ${at}: ${v} is in the future`);
     };
     walk(d, '', '');
     for (const k of used) if (!(k in d.sources)) fail(f, `unknown src key "${k}"`);

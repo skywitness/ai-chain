@@ -1,64 +1,28 @@
 ---
 title: "訓練與推論的經濟學"
 subtitle: "一次性的大投資，與每天都在跑的帳單：AI 的成本從哪裡來"
-description: "訓練像研發一道招牌菜，是一次性的巨額投入；推論像每天出餐，成本隨使用量累積。本文用 6ND 與 2N 兩個公式估算運算量，說明 GPU 租金、批次與記憶體頻寬如何決定每個 Token 的成本，以及這筆帳如何牽動晶片、雲端與電力。"
+description: "訓練像研發一道招牌菜，是一次性的巨額投入；推論像每天出餐，成本隨使用量累積。本文用 6ND 與 2N 兩個簡單公式估算運算量，說明 GPU 租金、批次處理與記憶體頻寬如何決定每個 Token 的成本，以及推論何時會超過訓練。"
 level: 2
 order: 210
 track: infra-business
 prerequisites: [cloud-and-ai-business, gpu-architecture]
 next: [inference-optimization, scaling-laws, ai-capex-economics]
-relatedSegments: [cloud-neocloud, foundation-models, ai-accelerators, memory-storage, devtools-data-mlops, datacenter-infra, energy-power]
-relatedCompanies: [openai, anthropic, meta, deepseek, alphabet, microsoft, nvidia, amd, broadcom, coreweave, lambda, together-ai, groq, fireworks-ai, baseten, sk-hynix, samsung-electronics, micron]
-relatedModels: [meta-muse-llama, deepseek, google-gemini, openai-gpt]
-relatedTrends: [inference-demand, reasoning-test-time-compute, small-models-distillation, inference-chips-new-paradigms, custom-asic-rise, ai-monetization, hyperscaler-capex]
-glossary:
-  - training
-  - inference
-  - token
-  - parameter
-  - flops
-  - gpu
-  - pretraining
-  - mfu
-  - hbm
-  - data-parallelism
-  - tensor-parallelism
-  - all-reduce
-  - gpu-as-a-service
-  - moe
-  - active-parameters
-  - prefill
-  - decode
-  - kv-cache
-  - batching
-  - throughput
-  - latency
-  - memory-wall
-  - inference-engine
-  - gigawatt
-  - arr
-  - scaling-laws
-  - compute-optimal
-  - asic
-  - tpu
-  - post-training
-  - neocloud
-  - hyperscaler
-  - gross-margin
-  - capex
-  - reasoning-model
-  - test-time-compute
+relatedSegments: [cloud-neocloud, foundation-models, ai-accelerators, memory-storage, devtools-data-mlops]
+relatedCompanies: [openai, meta, deepseek, nvidia, coreweave, lambda, together-ai, fireworks-ai, baseten]
+relatedModels: [meta-muse-llama, deepseek]
+relatedTrends: [inference-demand, ai-monetization, hyperscaler-capex, inference-chips-new-paradigms, custom-asic-rise]
+glossary: [training, inference, token, parameter, pretraining, mfu, hbm, data-parallelism, tensor-parallelism, all-reduce, moe, active-parameters, prefill, decode, kv-cache, batching, throughput, latency, memory-wall, inference-engine, scaling-laws, compute-optimal, neocloud, gross-margin, reasoning-model]
 scenes:
   - id: train-infer
     variant: training
 keyTakeaways:
   - "訓練是一次性投資，運算量約 6 × 參數量 × 訓練 Token 數；推論每產生一個 Token 約需 2 × 參數量。"
   - "Llama 3 405B 預訓練約用 3.8 × 10²⁵ 次運算，與 6ND 公式的估算一致。"
-  - "推論成本高度取決於批次：一次讀取權重服務越多請求，每個 Token 分攤的 GPU 租金就越低。"
-  - "粗估來說，模型上線後處理的 Token 數超過訓練資料的 3 倍，推論累積的運算量就超過訓練。"
-  - "Epoch AI 2025 年的分析：達到同一能力水準的推論價格每年下降 9 到 900 倍，依任務而異。"
-  - "訓練拚規模與同步，推論拚每個 Token 的成本與延遲，因此帶動客製 ASIC、HBM 與推論雲的需求。"
-estimatedMinutes: 16
+  - "推論分成讀題（Prefill）與寫答案（Decode）：前者卡在算力，後者卡在記憶體頻寬。"
+  - "批次越大，每個 Token 分攤的 GPU 租金越低，但每個人等待的時間也越長。"
+  - "粗估來說，上線後處理的 Token 數超過訓練資料的 3 倍，推論累積的運算量就超過訓練。"
+  - "預期使用量很大時，把較小的模型訓練得更久，一生的總成本反而更低。"
+estimatedMinutes: 14
 sources:
   - key: eleuther
     title: "Transformer Math 101"
@@ -104,15 +68,6 @@ sources:
     published: "2024-06-03"
     accessed: "2026-10-15"
     note: "前沿模型最終訓練的攤提硬體與能源成本，自 2016 年起每年成長 2.4 倍（95% 信賴區間 2.0–3.1 倍）；若趨勢延續，最大型訓練到 2027 年將超過 10 億美元；GPT-4、Gemini Ultra 等前沿模型的開發成本中，硬體占 47–67%、研發人員 29–49%（含股權）、能源 2–6%。"
-  - key: epoch-price
-    title: "LLM inference prices have fallen rapidly but unequally across tasks"
-    publisher: Epoch AI
-    url: "https://epoch.ai/data-insights/llm-inference-price-trends"
-    type: analyst
-    lang: en
-    published: "2025-03-12"
-    accessed: "2026-10-15"
-    note: "達到特定效能門檻的最低推論價格，每年下降 9 倍到 900 倍，依門檻而異；例如在博士級科學問題上達到 GPT-4 水準的價格每年下降 40 倍；最快的降幅集中在最近一年，未必能持續。"
   - key: pope-inference
     title: "Efficiently Scaling Transformer Inference"
     publisher: "Pope et al.（arXiv）"
@@ -131,6 +86,15 @@ sources:
     published: "2023-09-12"
     accessed: "2026-10-15"
     note: "高吞吐量服務需要一次批次處理足夠多的請求；每個請求的 KV Cache 很大，而且會動態增減；vLLM 在相同延遲下把吞吐量提高 2–4 倍。"
+  - key: deepseek-infer
+    title: "Day 6: One More Thing, DeepSeek-V3/R1 Inference System Overview"
+    publisher: "DeepSeek（GitHub open-infra-index）"
+    url: "https://github.com/deepseek-ai/open-infra-index/blob/main/202502OpenSourceWeek/day_6_one_more_thing_deepseekV3R1_inference_system_overview.md"
+    type: docs
+    lang: en
+    published: "2025-03-01"
+    accessed: "2026-10-15"
+    note: "採 Prefill／Decode 分離與跨節點專家平行；矩陣乘法與 dispatch 傳輸用 FP8，MLA 核心運算與 combine 傳輸用 BF16。統計期間 2025-02-27 12:00 至 02-28 12:00（UTC+8）：V3 與 R1 推論服務尖峰占用 278 個節點、平均 226.75 個（每節點 8 顆 H800），以每 GPU 小時 2 美元計每日成本 87,072 美元；輸入 6,080 億個 Token，其中 3,420 億個（56.3%）命中磁碟上的 KV Cache；輸出 1,680 億個 Token，平均輸出速度每秒 20 到 22 個，每個輸出 Token 平均的 KV Cache 長度 4,989；每個 H800 節點 Prefill 平均每秒約 7.37 萬個輸入 Token（含快取命中），Decode 約每秒 1.48 萬個輸出 Token。若全部以 R1 價格計費（快取命中輸入每百萬 0.14 美元、未命中 0.55 美元、輸出 2.19 美元），每日營收 562,027 美元，成本利潤率 545%；實際營收遠低於此，因為 V3 較便宜、網頁與 App 免費、離峰有折扣。"
   - key: nvidia-h100
     title: "NVIDIA H100 Tensor Core GPU"
     publisher: NVIDIA
@@ -139,24 +103,15 @@ sources:
     lang: en
     accessed: "2026-10-15"
     note: "H100 SXM：BF16 Tensor Core 1,979 TFLOPS（含稀疏加速，稠密約 989 TFLOPS）；80 GB；記憶體頻寬 3.35 TB/s。"
-  - key: lambda-pricing
-    title: "AI cloud pricing"
-    publisher: Lambda
-    url: "https://lambda.ai/pricing"
-    type: company-site
+  - key: goog-q3-2026
+    title: "Q3 2026 earnings call: Remarks from our CEO"
+    publisher: Google
+    url: "https://blog.google/company-news/inside-google/message-ceo/alphabet-earnings-q3-2026/"
+    type: earnings-call
     lang: en
-    accessed: "2026-10-15"
-    archiveUrl: "https://web.archive.org/web/20261006150056/https://lambda.ai/pricing"
-    note: "隨選執行個體（8 顆 GPU 方案）每 GPU 小時：H100 SXM 3.99 美元、B200 SXM6 6.69 美元、A100 SXM 80GB 2.79 美元（未稅）。2026-10-06 的網頁存檔價格相同。"
-  - key: goog-q2-2026
-    title: "Alphabet Announces Second Quarter 2026 Results (Form 8-K Exhibit 99.1)"
-    publisher: Alphabet
-    url: "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000066/googexhibit991q22026.htm"
-    type: press-release
-    lang: en
-    published: "2026-07-22"
-    accessed: "2026-10-15"
-    note: "Gemini 模型每分鐘處理 220 億個 API Token；Gemini App 每月活躍使用者 9.5 億；Google Cloud 的產品營收主要來自銷售 TPU 系統。"
+    published: "2026-10-28"
+    accessed: "2027-01-01"
+    note: "客戶直接呼叫的模型 API 每分鐘處理近 320 億個 Token；換算每天約 46 兆個為本站計算。"
   - key: oa-business
     title: "A business that scales with the value of intelligence"
     publisher: OpenAI
@@ -185,45 +140,14 @@ sources:
     published: "2023-12-31"
     accessed: "2026-10-15"
     note: "把推論成本納入縮放定律；預期推論需求相當大（約 10 億次請求）時，應訓練比 Chinchilla 最適更小、訓練更久的模型；實驗中每個參數的訓練 Token 數擴大到 10,000，模型品質仍持續提升。"
-  - key: google-cloud-tpu
-    title: "Tensor Processing Units (TPUs)"
-    publisher: Google Cloud
-    url: "https://cloud.google.com/tpu"
-    type: company-site
-    lang: en
-    accessed: "2026-10-15"
-    note: "TPU 8t 為大規模預訓練打造，單一 superpod 9,600 顆晶片；TPU 8i 針對後訓練與推論最佳化，在大型 MoE 模型的低延遲推論上每美元效能比前代高 80%；兩者標示為即將推出。"
-  - key: ms-maia200
-    title: "Maia 200: The AI accelerator built for inference"
-    publisher: Microsoft
-    url: "https://blogs.microsoft.com/blog/2026/01/26/maia-200-the-ai-accelerator-built-for-inference/"
-    type: press-release
-    lang: en
-    published: "2026-01-26"
-    accessed: "2026-10-15"
-    note: "專為推論設計，目標是大幅改善 AI Token 生成的經濟效益；每美元效能比微軟機群中最新一代硬體高 30%；216 GB HBM3e、7 TB/s、272 MB 晶片上 SRAM。"
-  - key: openai-broadcom
-    title: "OpenAI and Broadcom announce strategic collaboration to deploy 10 gigawatts of OpenAI-designed AI accelerators"
-    publisher: OpenAI
-    url: "https://openai.com/index/openai-and-broadcom-announce-strategic-collaboration/"
-    type: press-release
-    lang: en
-    published: "2025-10-13"
-    accessed: "2026-10-15"
-    note: "OpenAI 設計加速器與系統，與博通共同開發與部署，共 10 GW；目標 2026 年下半年開始部署，2029 年底前完成。"
-updated: "2026-10-15"
-lastVerified: "2026-10-15"
-editorial:
-  status: fact-checked
-  author: learn-10
-  checkedBy: "learn-10-check"
-  checkedOn: "2026-10-06"
-  notes: "查核：所有數字已於 2026-10-15 對照原始論文、模型卡、Alphabet 8-K、OpenAI、Google Cloud、微軟官方頁面與 Epoch AI；Lambda 價格另以 2026-10-06 網頁存檔確認相同。6ND 驗算、租金粗估、批次成本表與 Token 量比較等換算值已重算。修正 Epoch AI 網址，補上 Llama 3 與 Llama 3.1 的對應、MoE 的記憶體限制、TPU 8t／8i 的上市狀態，並把 OpenAI 營收與算力的關係改為引述公司說法。"
+updated: "2027-01-01"
+lastVerified: "2027-01-01"
+editorial: { status: fact-checked, author: demand, checkedBy: demand-check, checkedOn: "2027-01-01", notes: "2027-01-01 查核（demand-check）：重讀 Google 2026 年第三季談話，並重算 6ND、GPU 年數、記憶體、訓練成本、批次與單價表，以及推論超過訓練的門檻，全部相符。整併（demand）：本文只保留長期成立的原理。Token 用量移到「推論需求」，營收與單價移到「AI 營收化」，GPU 租金行情移到 /models/open/servers/，新晶片移到推論專用晶片與客製化 ASIC。租金試算改用每 GPU 小時 4 美元的整數假設。論文與模型卡的數字沿用 2026-10 的查核。" }
 ---
 
 ## 一句話解釋
 
-<Term id="training">訓練</Term>是「做出」模型的一次性投資：運算量大約等於 6 × 參數量 × 訓練 Token 數，必須在幾週到幾個月內集中投入成千上萬顆 GPU。<Term id="inference">推論</Term>是「使用」模型的持續成本：每產生一個 <Term id="token">Token</Term> 大約要做 2 × 參數量次運算，用的人越多，帳單就越大。前者像研發費用，後者像每賣出一份商品的成本，兩者需要的硬體與商業邏輯都不一樣。
+<Term id="training">訓練</Term>是「做出」模型的一次性投資，像研發費用；<Term id="inference">推論</Term>是「使用」模型的持續成本，像每賣出一份商品的成本。用的人越多，推論的帳單就越大，最後往往超過訓練。
 
 ## 生活化比喻
 
@@ -231,10 +155,10 @@ editorial:
 
 想像一家連鎖餐廳推出新的招牌菜：
 
-- **訓練像研發菜色**：主廚團隊關在實驗廚房好幾個月，試做上千次、用掉大量食材，最後得到的只是一份食譜（模型的權重）。這筆錢不管之後賣出幾份，都已經花掉了。
-- **推論像每天出餐**：菜單上線後，每來一位客人，廚房就要開火做一份。單份成本不高，但一天賣出幾百萬份，累積起來可能比研發還貴。
+- **訓練像研發菜色**：主廚關在實驗廚房好幾個月，用掉大量食材，最後得到一份食譜（模型的權重）。不管之後賣出幾份，這筆錢都已經花掉了。
+- **推論像每天出餐**：每來一位客人，廚房就要開火做一份。單份不貴，但一天賣出幾百萬份，累積起來可能比研發還貴。
 - **一鍋炒十份，比一份一份炒便宜得多**：這就是推論時的批次處理。
-- **預期客人很多時，值得多花研發時間把食譜改得更簡單**：做菜步驟少一點，每份的成本就低一點。這對應到「把小模型訓練得更久」的策略。
+- **預期客人很多時，值得多花時間把食譜改簡單**：每份的成本都會低一點。這對應到「把小模型訓練得更久」的策略。
 
 </Callout>
 
@@ -242,47 +166,48 @@ editorial:
 
 ### 訓練的帳：6ND
 
-EleutherAI 整理的經驗公式是：訓練一個模型的總運算量 C，約等於 6 × 參數量 N × 訓練 Token 數 D。其中前向傳播（讓資料流過模型、算出預測）約占 2ND，反向傳播（算出每個<Term id="parameter">參數</Term>該怎麼調整）約占 4ND<Cite k="eleuther" />。
+訓練一個模型的總運算量 C，約等於 6 × <Term id="parameter">參數</Term>量 N × 訓練 <Term id="token">Token</Term> 數 D<Cite k="eleuther" />。其中三分之一用在讓資料流過模型、算出預測（前向傳播），三分之二用在算出每個參數該怎麼調整（反向傳播）。6 這個數字就是這樣來的：前向約 2ND，反向約 4ND。
 
 <MathTeX tex="C \approx 6 N D" display label="訓練運算量約等於 6 乘以參數量乘以訓練 Token 數" />
 
-用 Meta 的 Llama 3 論文驗算（論文中的結果皆屬於 2024 年 7 月發布的 Llama 3.1 系列）：旗艦模型有 4,050 億個參數，以 15.6 兆個 Token <Term id="pretraining">預訓練</Term>。代入公式，6 × 4,050 億 × 15.6 兆 ≈ 3.8 × 10²⁵ 次運算，和論文公布的 3.8 × 10²⁵ <Term id="flops">FLOPs</Term> 一致<Cite k="llama3" />。這個數字有多大？就算一顆 H100 的 16 位元稠密算力每秒約 989 兆次<Cite k="nvidia-h100" />，也要算上 1,200 多年。
+用 Meta 的 Llama 3 論文驗算：旗艦模型有 4,050 億個參數，以 15.6 兆個 Token <Term id="pretraining">預訓練</Term>。6 × 4,050 億 × 15.6 兆 ≈ 3.8 × 10²⁵ 次運算，和論文公布的數字一致<Cite k="llama3" />。就算一顆 H100 每秒能做約 989 兆次 16 位元運算<Cite k="nvidia-h100" />，單獨一顆也要算上 1,200 多年。
 
-所以訓練一定要「人多」。Llama 3 最多同時用了 1.6 萬顆 H100，但並不是每一顆都能全速運轉：衡量實際效率的<Term id="mfu">模型運算使用率（MFU）</Term>為 38–43%<Cite k="llama3" />，也就是峰值算力有一半以上沒有變成有用的訓練運算：GPU 會花時間等資料、等其他 GPU 傳來結果，也要處理矩陣乘法以外的工作。大型叢集也很容易出狀況：在 54 天的觀察期間，Llama 3 的訓練遇到 419 次非預期中斷，其中 58.7% 和 GPU 有關，靠著自動化的故障處理，有效訓練時間才維持在 90% 以上<Cite k="llama3" />。
+所以訓練一定要「人多」，而且有兩個麻煩：
 
-為什麼一定要切給這麼多 GPU？除了算力，還有記憶體。用常見的混合精度搭配 AdamW 優化器訓練時，每個參數要存權重、梯度與優化器狀態，合計約 16 位元組<Cite k="eleuther" />。4,050 億個參數就是約 6.5 TB，而一顆 H100 只有 80 GB 的 <Term id="hbm">HBM</Term><Cite k="nvidia-h100" />，光是放下這些狀態就要 80 多顆。因此訓練要把資料切給不同 GPU（<Term id="data-parallelism">資料平行</Term>）、把模型本身切開（<Term id="tensor-parallelism">張量平行</Term>），再用 <Term id="all-reduce">All-Reduce</Term> 讓所有 GPU 交換、平均梯度。
+- **用不滿。** Llama 3 最多同時用了 1.6 萬顆 H100，<Term id="mfu">實際運算使用率</Term>只有 38–43%<Cite k="llama3" />，其餘時間在等資料、等其他 GPU。54 天內還遇到 419 次非預期中斷，其中 58.7% 和 GPU 有關。
+- **放不下。** 訓練時每個參數要存權重、梯度與優化器狀態，約 16 位元組<Cite k="eleuther" />。4,050 億個參數就要約 6.5 TB，一顆 H100 只有 80 GB 的 <Term id="hbm">HBM</Term>。
 
-<Scene3D id="train-infer" variant="training" caption="訓練視角：小批次資料分給多張 GPU，各自前向傳播、算出損失、反向傳播算梯度，再以環狀 All-Reduce 交換並平均梯度，所有副本做出相同的更新。點選「批次推論」之後的步驟，可以看到批次處理、Prefill／Decode 與 KV Cache。GPU 數量與曲線皆為示意。" />
+解法是把資料分給不同 GPU（<Term id="data-parallelism">資料平行</Term>）、把模型切開（<Term id="tensor-parallelism">張量平行</Term>），再用 <Term id="all-reduce">All-Reduce</Term> 讓所有 GPU 交換並平均梯度。
+
+<Scene3D id="train-infer" variant="training" caption="訓練視角：小批次資料分給多張 GPU，各自前向傳播、算出損失、反向傳播算梯度，再以環狀 All-Reduce 交換並平均梯度，所有副本做出相同的更新。GPU 數量與曲線皆為示意。" />
 
 ### 把 GPU 時數換成錢
 
-最直接的估算方式是「GPU 時數 × 每小時租金」。DeepSeek 在 DeepSeek-V3 的技術報告中公開了這筆帳：完整訓練用了 278.8 萬個 H800 GPU 小時，以每 GPU 小時 2 美元的租金計算，約 557.6 萬美元；報告也強調，這只是正式訓練那一次的成本，不含先前的研究與實驗<Cite k="deepseek-v3" />。
+最直接的估算是「GPU 時數 × 每小時租金」。下面是兩個公開的例子：
 
-<StatGrid
-  title="幾個公開的訓練帳"
-  items={[
-    { label: "Llama 3 405B 預訓練運算量", value: "3.8 × 10²⁵", unit: "FLOPs", note: "15.6 兆個 Token" },
-    { label: "Llama 3.1 405B 訓練時數", value: "3,084 萬", unit: "H100 小時", note: "官方模型卡" },
-    { label: "DeepSeek-V3 訓練時數", value: "278.8 萬", unit: "H800 小時", note: "含後訓練" },
-    { label: "DeepSeek-V3 租金估算", value: "557.6 萬", unit: "美元", note: "以每小時 2 美元計" }]}
-  caption="資料來源：Llama 3 論文、Llama 3.1 模型卡、DeepSeek-V3 技術報告。"
-/>
+| 模型 | GPU 時數 | 每小時 2 美元 | 每小時 4 美元 |
+|---|---|---|---|
+| DeepSeek-V3<Cite k="deepseek-v3" /> | 278.8 萬（H800） | 約 558 萬美元 | 約 1,115 萬美元 |
+| Llama 3.1 405B<Cite k="llama31-card" /> | 3,084 萬（H100） | 約 6,200 萬美元 | 約 1.2 億美元 |
 
-Meta 的模型卡顯示，Llama 3.1 405B 的訓練用了 3,084 萬個 H100 GPU 小時<Cite k="llama31-card" />。若套用 DeepSeek 的 2 美元假設，約 6,200 萬美元；若改用 Lambda 在 2026 年 10 月的 H100 隨選牌價（每 GPU 小時 3.99 美元）<Cite k="lambda-pricing" />，約 1.2 億美元。這兩個數字是本站的粗估，只計算 GPU 租金，用來感受數量級。
+2 美元是 DeepSeek 論文自己用的假設，4 美元是本站為了比較取的整數。實際租金會隨供需變動，行情見<TopicLink to="/models/open/servers/">AI 伺服器的租金與價格</TopicLink>。
 
-真實的開發成本遠不只最後一次訓練。研究機構 Epoch AI 在 2024 年的分析中估計，GPT-4、Gemini Ultra 等前沿模型的開發成本裡，硬體占 47–67%、研發人員占 29–49%、能源只占 2–6%；前沿模型最終訓練的硬體與能源攤提成本，自 2016 年起每年成長約 2.4 倍，並推估若趨勢延續，最大型的訓練在 2027 年將超過 10 億美元<Cite k="epoch-train-cost" />。對模型公司來說，訓練比較像一筆研發投資，或是租用 <Term id="gpu-as-a-service">GPU 算力服務</Term>的大額支出，而不是隨營收增減的成本。
+真實的開發成本遠不只最後這一次訓練。DeepSeek 強調，上面的數字不含先前的研究與實驗<Cite k="deepseek-v3" />。Epoch AI 在 2024 年估計，前沿模型的開發成本裡，硬體占 47–67%、研發人員占 29–49%、能源只占 2–6%<Cite k="epoch-train-cost" />。這筆錢在第一位使用者上門之前就要付清，所以公司通常會先用小規模實驗確認方向，再投入最後那一次大訓練。
 
 ### 推論的帳：每個 Token 都要付錢
 
-推論只需要前向傳播，所以每產生一個 Token，約需 2 × 參數量次運算<Cite k="eleuther" />。這也是 <Term id="moe">MoE</Term>（混合專家）架構在經濟上的意義：DeepSeek-V3 總共有 6,710 億個參數，但每個 Token 只啟用其中 370 億個<Cite k="deepseek-v3" />。以<Term id="active-parameters">啟用參數</Term>計算，每個 Token 約 740 億次運算，只有同樣大小稠密模型的 18 分之 1 左右。不過，全部 6,710 億個參數仍要放在記憶體裡，所以 MoE 省下的是運算量，而不是記憶體容量。
+推論只需要前向傳播，所以每產生一個 Token，約需 2 × 參數量次運算<Cite k="eleuther" />。<Term id="moe">MoE</Term>（混合專家）模型每次只啟用一部分參數，帳要用<Term id="active-parameters">啟用參數</Term>算：DeepSeek-V3 有 6,710 億個參數，每個 Token 只啟用 370 億個<Cite k="deepseek-v3" />，運算量約為同樣大小稠密模型的 18 分之 1。不過全部參數仍要放在記憶體裡。
 
-推論又分成兩個階段。<Term id="prefill">Prefill</Term> 一次讀完整段提示詞，可以大量平行計算，屬於「算力受限」；Google 研究者在 5,400 億參數的 PaLM 上，大批次處理輸入時的運算使用率達 76%<Cite k="pope-inference" />。<Term id="decode">Decode</Term> 則是一個 Token 接一個 Token 產生，每一步都得把權重從記憶體讀一遍；同一篇研究在小批次生成時，把每個 Token 的延遲壓到 29 毫秒，用的方法之一正是把權重量化成 8 位元整數，減少每一步要讀的資料量<Cite k="pope-inference" />。<LearnLink id="gpu-architecture">GPU 與 AI 加速器架構</LearnLink>提到的<Term id="memory-wall">記憶體牆</Term>，在 Decode 階段最明顯。
+推論分成兩個階段，卡住的地方不一樣：
 
-推論的成本可以用一個簡單的公式表示：每百萬個 Token 的成本 c，等於 GPU 每小時成本 p，除以每小時能產生的 Token 數，再乘以一百萬（r 是每秒產生的 Token 數）。
+- **<Term id="prefill">Prefill</Term>（讀題）**：一次讀完整段提示詞，可以大量平行計算，卡在算力。
+- **<Term id="decode">Decode</Term>（寫答案）**：一個 Token 接一個 Token 產生，每一步都要把權重從記憶體讀一遍，卡在記憶體頻寬。這就是<Term id="memory-wall">記憶體牆</Term>最明顯的地方，原因見<LearnLink id="memory-and-hbm">記憶體與 HBM</LearnLink>。
 
-<MathTeX tex="c = p / (3600 \times r) \times 10^6" display label="每百萬 Token 成本等於每小時 GPU 成本除以每小時產生的 Token 數，再乘以一百萬" />
+成本可以用一個公式表示：每百萬個 Token 的成本 c，等於 GPU 每小時成本 p，除以每小時能產生的 Token 數，再乘以一百萬。
 
-關鍵在 r。以 80 億參數的 Llama 3.1 8B 為例，用 16 位元儲存時權重約 16 GB；放在記憶體頻寬每秒 3.35 TB 的 H100 上<Cite k="nvidia-h100" />，讀一遍權重約需 4.8 毫秒。<Term id="batching">批次處理</Term>讓讀一次權重就能同時替許多請求各產生一個 Token，於是：
+<MathTeX tex="c = p / (3600 \times r) \times 10^6" display label="每百萬 Token 成本等於每小時 GPU 成本除以每小時產生的 Token 數，再乘以一百萬；r 是每秒產生的 Token 數" />
+
+關鍵在每秒產生的 Token 數 r。以 80 億參數的 Llama 3.1 8B 為例，權重約 16 GB；H100 的記憶體頻寬是每秒 3.35 TB<Cite k="nvidia-h100" />，讀一遍約需 4.8 毫秒。<Term id="batching">批次處理</Term>讓讀一次權重，就能同時替許多人各產生一個 Token：
 
 | 同時處理的請求數 | 每秒產生的 Token 數（理想上限） | 每百萬 Token 的 GPU 租金 |
 |---|---|---|
@@ -290,49 +215,38 @@ Meta 的模型卡顯示，Llama 3.1 405B 的訓練用了 3,084 萬個 H100 GPU �
 | 8 | 約 1,680 | 約 0.66 美元 |
 | 64 | 約 13,400 | 約 0.08 美元 |
 
-這張表是本站以 H100 頻寬規格與 Lambda 每小時 3.99 美元的隨選價格<Cite k="lambda-pricing" />推算的理想化示意，沒有計入 KV Cache 讀取、注意力運算與排程開銷，實際<Term id="throughput">吞吐量</Term>會更低。但方向很清楚：同一張 GPU、同一個模型，批次越大，每個 Token 的成本就越低。vLLM 的論文也指出，高吞吐量的服務必須一次批次處理足夠多的請求；難處在於每個請求的 <Term id="kv-cache">KV Cache</Term> 都很大，而且會隨對話長度動態增減。vLLM 改善記憶體管理後，在相同延遲下把吞吐量提高 2–4 倍<Cite k="vllm" />。這類<Term id="inference-engine">推論引擎</Term>軟體，直接決定了推論業者的毛利。
+這張表是本站以每小時 4 美元推算的理想情況，沒有計入其他開銷，實際<Term id="throughput">吞吐量</Term>會更低。但方向很清楚：同一張 GPU、同一個模型，批次越大，每個 Token 越便宜。
 
-不過批次不能無限加大。批次越大，每位使用者等下一個字的時間通常越長，也就是<Term id="latency">延遲</Term>變差。推論的經濟學，就是在成本、吞吐量與延遲之間找平衡。
+批次也不能無限加大。第一，批次越大，每個人等下一個字的時間通常越長，也就是<Term id="latency">延遲</Term>變差<Cite k="pope-inference" />。第二，每個請求都要在記憶體裡保留自己的對話紀錄（<Term id="kv-cache">KV Cache</Term>），人多就放不下。vLLM 這類<Term id="inference-engine">推論引擎</Term>改善了記憶體管理，在相同延遲下把吞吐量提高 2–4 倍<Cite k="vllm" />。推論的經濟學，就是在成本、吞吐量與延遲之間找平衡。
+
+### 帳單為什麼常比公式貴
+
+公式算的是理想情況，實際經營還有兩件事會把成本拉高：
+
+- **機器閒著也要付錢。** 大家白天用、晚上睡覺，但 GPU 是按小時計費的。DeepSeek 公開的一天統計裡，尖峰占用 278 台伺服器，平均只有約 227 台；晚上用不到的機器，就拿去做研究與訓練<Cite k="deepseek-infer" />。所以許多業者會給離峰時段或不趕時間的工作打折，把空檔填滿。
+- **答案越長越貴。** 讀題便宜、寫答案貴，因為 Decode 沒辦法一次平行算完。<Term id="reasoning-model">推理模型</Term>會先寫一長串思考過程，才給出簡短的答案；使用者只看到幾行字，背後卻可能用掉幾千個 Token，見<LearnLink id="reasoning-models">推理模型</LearnLink>。
+
+因此同樣一個問題，交給大模型還是小模型、要不要先思考、能不能等一等，成本可以差上幾十倍。這也是為什麼許多服務會先判斷題目難度，再決定派哪個模型來答。
 
 ### 推論什麼時候超過訓練？
 
-把兩個公式擺在一起，可以算出一個有趣的交叉點：
+把兩個公式擺在一起，可以算出交叉點：
 
 <MathTeX tex="6ND = 2NT \Rightarrow T = 3D" display label="當推論處理的 Token 數 T 等於訓練 Token 數 D 的 3 倍時，推論累積的運算量就等於訓練" />
 
-也就是說，一個稠密模型在上線後處理的 Token 數，只要超過訓練資料的 3 倍，推論花掉的運算就超過訓練。以 Llama 3 405B 為例，門檻約是 47 兆個 Token。這個量大嗎？Alphabet 在 2026 年 7 月公布的第二季財報中表示，Gemini 模型每分鐘處理 220 億個 API Token<Cite k="goog-q2-2026" />，換算每天約 31.7 兆個，大約 1.5 天就會處理 47 兆個 Token。兩者是不同的模型，這裡只是比較 Token 的數量級：一個熱門模型上線服務幾個月，推論累積的運算量很容易遠遠超過當初的訓練。
+也就是說，模型上線後處理的 Token 數，只要超過訓練資料的 3 倍，推論花掉的運算就超過訓練。直覺是這樣：訓練時每個 Token 要做 6N 次運算，推論只要 2N 次，所以訓練 1 個 Token 的工夫，大約等於回答時寫 3 個 Token。以 Llama 3 405B 來說，門檻約是 47 兆個 Token。這聽起來很多，但 Google 的模型 API 在 2026 年 10 月每分鐘處理近 320 億個 Token<Cite k="goog-q3-2026" />，一天就約 46 兆個。兩者是不同的模型，這裡只比數量級：熱門模型很快就會跨過門檻。
 
-推論量這麼大，算力多寡也就直接限制了模型公司能賣出多少服務。OpenAI 財務長 Sarah Friar 在 2026 年 1 月撰文指出，公司營收與可用算力幾乎同步成長：可用算力從 2023 年的 0.2 <Term id="gigawatt">GW</Term> 增加到 2025 年約 1.9 GW，<Term id="arr">年化經常性營收</Term>則從 20 億美元成長到逾 200 億美元<Cite k="oa-business" />。下圖把兩者換算成以 2023 年為 1 的倍數（數字皆為 OpenAI 自行公布）：
+整個產業的用量變化見<TrendLink id="inference-demand">推論需求</TrendLink>；單價怎麼變、模型公司收多少錢，見<TrendLink id="ai-monetization">AI 營收化</TrendLink>。
 
-<LineChart
-  title="OpenAI 的算力與營收（以 2023 年為 1）"
-  unit="倍"
-  series={[
-    { name: "可用算力", points: [{ x: "2023", y: 1 }, { x: "2024", y: 3 }, { x: "2025", y: 9.5 }] },
-    { name: "年化經常性營收", points: [{ x: "2023", y: 1 }, { x: "2024", y: 3 }, { x: "2025", y: 10 }] }]}
-  source="oa-business"
-  note="本站以 OpenAI 公布的數字換算：算力 0.2、0.6、約 1.9 GW；年化營收 20 億、60 億、逾 200 億美元。"
-/>
-
-同一篇文章也描述了他們的分工：在高階硬體上訓練前沿模型，在成本較低的基礎設施上服務大量的推論工作，讓成本降到每百萬 Token 只要幾美分<Cite k="oa-business" />。
-
-### 價格一路往下掉
-
-推論的單價下降得非常快。Epoch AI 追蹤多項評測後發現，要達到某個固定的能力水準，最便宜的推論價格每年下降 9 倍到 900 倍，依任務而異；例如在博士級科學問題上達到 GPT-4 水準的價格，每年下降約 40 倍。不過最快的降幅集中在最近一年，未必能一直持續<Cite k="epoch-price" />。
-
-降價來自三個方向：硬體（更低精度的運算格式、更大更快的 HBM）、軟體（更好的批次與 KV Cache 管理），以及模型本身（MoE、較小但訓練更久的模型）。但單價下降不代表總帳單變小：<Term id="reasoning-model">推理模型</Term>會先產生大量思考用的 Token 才給出答案，這種<Term id="test-time-compute">推論時運算</Term>讓每個問題消耗的 Token 數大增，詳見<LearnLink id="reasoning-models">推理模型</LearnLink>。
-
-### 訓練與推論，需要不同的硬體
+### 需要的硬體也不同
 
 <Compare
   title="訓練與推論的差異"
-  left={{ title: "訓練", items: ["一次性投入，集中在數週到數月內完成", "運算量約 6 × 參數量 × 訓練 Token 數", "數千到數萬顆 GPU 必須同步，網路與穩定性是關鍵", "每個參數要存權重、梯度與優化器狀態，約 16 位元組", "追求整體吞吐量與運算使用率"] }}
-  right={{ title: "推論", items: ["上線後持續發生，成本隨使用量累積", "每個 Token 約 2 × 參數量（MoE 只算啟用參數）", "可以分散在各地機房，延遲直接影響使用者體驗", "記憶體主要放權重與 KV Cache，Decode 受頻寬限制", "追求每個 Token 的成本、延遲與每瓦效能"] }}
+  left={{ title: "訓練", items: ["一次性投入，集中在數週到數月內完成", "數千到數萬顆 GPU 必須同步，網路與穩定性是關鍵", "每個參數約占 16 位元組記憶體", "追求整體速度與運算使用率"] }}
+  right={{ title: "推論", items: ["上線後持續發生，成本隨使用量累積", "可以分散在各地機房，延遲直接影響使用者", "記憶體主要放權重與對話紀錄", "追求每個 Token 的成本、延遲與省電"] }}
 />
 
-需求不同，晶片也開始分家。Google 第八代 <Term id="tpu">TPU</Term> 分成兩款：8t 為大規模預訓練打造，單一 superpod 有 9,600 顆晶片；8i 則針對<Term id="post-training">後訓練</Term>與推論最佳化，Google 表示它在大型 MoE 模型的低延遲推論上，每美元效能比前代高 80%；截至 2026 年 10 月，兩款在 Google Cloud 網站上仍標示為即將推出<Cite k="google-cloud-tpu" />。微軟的 Maia 200 是專為推論打造的 <Term id="asic">ASIC</Term>，微軟稱它的每美元效能比自家機群中最新一代硬體高 30%<Cite k="ms-maia200" />。
-
-衡量推論硬體的標準，最後都會回到「每個 Token 的成本」。以 Lambda 的隨選價格為例，B200 每 GPU 小時 6.69 美元，比 H100 的 3.99 美元貴<Cite k="lambda-pricing" />；新晶片每小時比較貴，只要每小時產生的 Token 夠多，每個 Token 反而可能更便宜。
+OpenAI 財務長說過他們的分工：在高階硬體上訓練前沿模型，把大量日常工作放在成本較低的基礎設施上<Cite k="oa-business" />。晶片業者也因此推出推論專用的產品，見<TrendLink id="inference-chips-new-paradigms">推論專用晶片</TrendLink>與<TrendLink id="custom-asic-rise">客製化 ASIC</TrendLink>。
 
 <DeepDive title="深入一點：為什麼要把小模型訓練得更久？">
 
@@ -340,19 +254,19 @@ Meta 的模型卡顯示，Llama 3.1 405B 的訓練用了 3,084 萬個 H100 GPU �
 
 <MathTeX tex="C \approx 6ND + 2NT" display label="總運算量約等於訓練的 6ND 加上推論的 2NT" />
 
-2022 年的 Chinchilla 研究訓練了 400 多個模型，結論是：在固定的訓練預算下，參數量與訓練 Token 數應該等比例放大。依此訓練的 700 億參數 Chinchilla，用和 2,800 億參數 Gopher 相同的運算預算、多 4 倍的資料，表現全面勝出，而且因為模型小，微調與推論都便宜得多<Cite k="chinchilla" />。這就是<Term id="compute-optimal">運算最適化</Term>的概念，也是<Term id="scaling-laws">縮放定律</Term>最常被引用的結果之一。
+2022 年的 Chinchilla 研究訓練了 400 多個模型，結論是：在固定的訓練預算下，參數量與訓練 Token 數應該等比例放大<Cite k="chinchilla" />。這就是<Term id="compute-optimal">運算最適化</Term>的概念，也是<Term id="scaling-laws">縮放定律</Term>最常被引用的結果之一。
 
-但 Chinchilla 只最小化公式的第一項。如果預期推論量 T 很大，第二項 2NT 會主導總成本，這時比較省錢的做法是縮小 N、加大 D：多花一點訓練運算，換來之後每個 Token 都更便宜。Sardana 等人把推論成本納入縮放定律後發現，預期推論需求相當大（例如約 10 億次請求）時，就應該訓練比 Chinchilla 最適更小、訓練更久的模型；他們的實驗把每個參數的訓練 Token 數拉到 10,000，模型品質仍在提升<Cite k="sardana" />。
+但 Chinchilla 只最小化公式的第一項。如果預期推論量 T 很大，第二項會主導總成本，這時比較省錢的做法是縮小 N、加大 D：多花一點訓練運算，換來之後每個 Token 都更便宜。Sardana 等人把推論成本納入後發現，預期需求相當大（例如約 10 億次請求）時，就應該訓練更小、更久的模型；他們把每個參數的訓練 Token 數拉到 10,000，品質仍在提升<Cite k="sardana" />。
 
-實際的例子是 Llama 3.1 8B：只有 80 億個參數，卻用了約 15 兆個 Token 訓練<Cite k="llama31-card" />，換算每個參數約 1,900 個 Token，遠多於 Chinchilla 的配置。小模型、大資料，正是為了讓推論更便宜。更進一步的技巧，例如量化、推測解碼與分離式推論，見<LearnLink id="inference-optimization">推論最佳化</LearnLink>；縮放定律的細節見<LearnLink id="scaling-laws">縮放定律與運算最適化</LearnLink>。
+實際的例子是 Llama 3.1 8B：只有 80 億個參數，卻用了約 15 兆個 Token 訓練<Cite k="llama31-card" />，每個參數約 1,900 個，遠多於 Chinchilla 建議的配置。細節見<LearnLink id="scaling-laws">縮放定律與運算最適化</LearnLink>。
 
 </DeepDive>
 
 ## 與產業鏈的連結
 
-訓練與推論的帳，決定了錢往產業鏈的哪裡流：
+- **訓練要「大而集中」**：上萬顆 GPU 必須擠在同一個園區同步運作，帶動 <SegmentChip id="ai-accelerators" />、<SegmentChip id="networking-optics" />、<SegmentChip id="datacenter-infra" /> 與 <SegmentChip id="energy-power" />。
+- **推論要「便宜而分散」**：Decode 卡在記憶體頻寬，帶動 <SegmentChip id="memory-storage" /> 的 HBM；追求低單價，也讓自研晶片更有吸引力。
+- **中間商賺差價**：<CompanyChip id="coreweave" />、<CompanyChip id="lambda" /> 等<Term id="neocloud">新雲</Term>按 GPU 小時出租算力；<CompanyChip id="together-ai" />、<CompanyChip id="fireworks-ai" />、<CompanyChip id="baseten" /> 等平台按 Token 收費，靠批次與推論引擎壓低成本，屬於 <SegmentChip id="devtools-data-mlops" />。
+- **模型公司的毛利**：對 <SegmentChip id="foundation-models" /> 來說，訓練像研發費用，推論像銷貨成本，直接決定<Term id="gross-margin">毛利率</Term>。算力合約與資本支出的帳，見<LearnLink id="ai-capex-economics">AI 資本支出與雲端經濟學</LearnLink>。
 
-- **訓練帶動「大而集中」的需求** → <SegmentChip id="ai-accelerators" />、<SegmentChip id="networking-optics" />、<SegmentChip id="datacenter-infra" />、<SegmentChip id="energy-power" />：上萬顆 GPU 必須擠在同一個園區同步運作，需要 <CompanyChip id="nvidia" />、<CompanyChip id="amd" /> 的加速器、高速網路，以及 GW 等級的電力與液冷。OpenAI 2025 年的可用算力已達約 1.9 GW<Cite k="oa-business" />。
-- **推論帶動「便宜而分散」的需求** → <SegmentChip id="ai-accelerators" />、<SegmentChip id="memory-storage" />：追求每個 Token 的成本，讓雲端業者自研晶片更有吸引力，例如 <CompanyChip id="alphabet" /> 的 TPU 8i、<CompanyChip id="microsoft" /> 的 Maia 200，以及 <CompanyChip id="openai" /> 與 <CompanyChip id="broadcom" /> 合作、規模 10 GW 的自研加速器<Cite k="openai-broadcom" />。Alphabet 也在財報中說明，Google Cloud 的產品營收主要來自銷售 TPU 系統<Cite k="goog-q2-2026" />。Decode 受記憶體頻寬限制，則讓 <CompanyChip id="sk-hynix" />、<CompanyChip id="samsung-electronics" />、<CompanyChip id="micron" /> 的 HBM 更加關鍵。延伸閱讀：<TrendLink id="custom-asic-rise">客製化 ASIC 崛起</TrendLink>、<TrendLink id="inference-chips-new-paradigms">推論專用晶片</TrendLink>。
-- **雲端與推論平台** → <SegmentChip id="cloud-neocloud" />、<SegmentChip id="devtools-data-mlops" />：<Term id="hyperscaler">超大規模業者</Term>與 <CompanyChip id="coreweave" />、<CompanyChip id="lambda" /> 等<Term id="neocloud">新雲</Term>按 GPU 小時出租算力；<CompanyChip id="together-ai" />、<CompanyChip id="groq" />、<CompanyChip id="fireworks-ai" />、<CompanyChip id="baseten" /> 等推論平台則按 Token 收費，靠批次處理與推論引擎把成本壓低，賺取中間的差價。
-- **模型公司** → <SegmentChip id="foundation-models" />：對 <CompanyChip id="openai" />、<CompanyChip id="anthropic" />、<CompanyChip id="deepseek" /> 這些按用量或訂閱收費的模型公司來說，訓練像研發投資，推論則接近銷貨成本，直接決定<Term id="gross-margin">毛利率</Term>；<CompanyChip id="meta" /> 在自家產品中提供 AI 功能，同樣要負擔龐大的推論成本。推論量越大，越需要預先簽下長期算力合約，推升整條產業鏈的<Term id="capex">資本支出</Term>。延伸閱讀：<LearnLink id="ai-capex-economics">AI 資本支出與雲端經濟學</LearnLink>、<TrendLink id="inference-demand">推論需求超越訓練</TrendLink>、<TrendLink id="ai-monetization">AI 營收化</TrendLink>、<TrendLink id="reasoning-test-time-compute">推理模型與推論時運算</TrendLink>、<TrendLink id="small-models-distillation">小模型與蒸餾</TrendLink>、<TrendLink id="hyperscaler-capex">超大規模業者的 AI 資本支出</TrendLink>。
+想知道工程師怎麼把推論的帳單壓低，下一篇是<LearnLink id="inference-optimization">推論最佳化</LearnLink>。

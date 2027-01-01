@@ -31,28 +31,28 @@ export const CATEGORY_META: Record<TrendCategory, CategoryMeta> = {
     label: TREND_CATEGORY_LABELS.hardware,
     en: 'Hardware',
     color: 'var(--hue-servers-systems)',
-    blurb: '製程、封裝、記憶體、互連、機櫃、散熱與供電：算力的物理基礎怎麼演進。',
+    blurb: '先進製程、自研與推論晶片、端側 AI 與太空機房：算力的物理基礎怎麼演進。',
   },
   software: {
     id: 'software',
     label: TREND_CATEGORY_LABELS.software,
     en: 'Software',
     color: 'var(--hue-cloud-neocloud)',
-    blurb: '推理模型、Agent、開放權重與世界模型：模型與應用層正在發生的轉變。',
+    blurb: 'AI 寫程式、長上下文、世界模型、科學研究與網安：模型與應用層正在發生的轉變。',
   },
   market: {
     id: 'market',
     label: TREND_CATEGORY_LABELS.market,
     en: 'Market',
     color: 'var(--hue-energy-power)',
-    blurb: '資本支出、融資、需求與營收化，以及電力這個最現實的限制。',
+    blurb: '資本支出、推論需求、上市潮與營收化，以及電力這個最現實的限制。',
   },
   policy: {
     id: 'policy',
     label: TREND_CATEGORY_LABELS.policy,
     en: 'Policy',
     color: 'var(--hue-ai-accelerators)',
-    blurb: '出口管制、各國法規、主權 AI 與在地影響：規則如何重塑產業鏈。',
+    blurb: '出口管制、晶片自主、主權 AI、著作權與在地影響：規則如何重塑產業鏈。',
   },
 };
 export function categoryMeta(c: string): CategoryMeta {
@@ -87,6 +87,8 @@ export interface Milestone {
   date: string; // YYYY | YYYY-MM | YYYY-MM-DD
   label: string;
   status: MilestoneStatus;
+  /** key of the article's sources */
+  src?: string | undefined;
 }
 
 export interface TrendView {
@@ -182,7 +184,7 @@ export function milestoneDateLabel(date: string, style: 'long' | 'short' = 'long
 }
 
 /** Whether a milestone date lies in the past relative to the data date (bare years count as current). */
-export function isPast(date: string, today = DATA_DATE): boolean {
+export function isPast(date: string, today = NOW_DATE): boolean {
   return milestoneKey(date) < milestoneKey(today);
 }
 

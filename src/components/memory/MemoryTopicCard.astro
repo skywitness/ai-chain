@@ -1,9 +1,7 @@
 ---
 /**
  * Link card to the 記憶體與儲存專題 (/memory/) with the current supply–demand state of each market, computed from
- * src/data/memory/*.yaml. Used on the memory-storage segment page, the home page and related trend pages.
- *   <MemoryTopicCard />                       → card (segment page)
- *   <MemoryTopicCard variant="related" />     → compact 「相關專題」 card (trend pages)
+ * src/data/memory/*.yaml. Used on the memory-storage segment page.
  * Renders nothing when the data is missing.
  */
 import './memory-core.css';
@@ -15,41 +13,35 @@ import { sectionHref } from '../../lib/paths';
 import { uid } from '../content/page-state';
 
 interface Props {
-  variant?: 'card' | 'related' | undefined;
   class?: string | undefined;
 }
-const { variant = 'card', class: className } = Astro.props;
+const { class: className } = Astro.props;
 const data = getMemoryData();
 const rows = data.markets
   .map((m) => ({ m, now: balanceNow(m, data.asOf).current }))
   .filter((r): r is { m: (typeof data.markets)[number]; now: NonNullable<typeof r.now> } => !!r.now);
 const href = sectionHref('memory');
 const hid = uid(Astro, 'mem-topic');
-const kicker = variant === 'related' ? '相關專題' : '專題';
 ---
 
 {
   rows.length > 0 && (
-    <section class:list={['mem-topic', `mem-topic--${variant}`, className]} aria-labelledby={hid} data-pagefind-ignore>
+    <section class:list={['mem-topic', className]} aria-labelledby={hid} data-pagefind-ignore>
       <div class="mem-topic__text">
         <p class="mem-topic__kicker">
-          <span class="mem-topic__badge">{kicker}</span>
+          <span class="mem-topic__badge">專題</span>
           資料截至 {data.asOf}
         </p>
         <h2 class="mem-topic__title" id={hid}>
           <a href={href}>記憶體與儲存專題：供需、市占、產能與擴產</a>
         </h2>
         <p class="mem-topic__desc">
-          {variant === 'related'
-            ? '這篇趨勢的數字背景：HBM、DRAM、NAND 與硬碟各自缺多少貨、誰在供貨、全球廠區在哪裡、新產能何時開出。'
-            : 'AI 讓記憶體從景氣循環變成算力瓶頸。一頁看懂 HBM、DRAM、NAND 與硬碟的供需燈號、市占、全球產能地圖與擴產時程。'}
+          AI 讓記憶體從景氣循環變成算力瓶頸。一頁看懂 HBM、DRAM、NAND 與硬碟的供需燈號、市占、全球產能地圖與擴產時程。
         </p>
-        {variant !== 'related' && (
-          <a class="mem-topic__cta" href={href}>
-            前往專題
-            <Icon name="arrow-right" />
-          </a>
-        )}
+        <a class="mem-topic__cta" href={href}>
+          前往專題
+          <Icon name="arrow-right" />
+        </a>
       </div>
       <ul class="mem-topic__lights" role="list" aria-label="目前供需燈號">
         {rows.map(({ m, now }) => (
@@ -68,12 +60,6 @@ const kicker = variant === 'related' ? '相關專題' : '專題';
           </li>
         ))}
       </ul>
-      {variant === 'related' && (
-        <a class="mem-topic__cta" href={href}>
-          前往專題
-          <Icon name="arrow-right" />
-        </a>
-      )}
     </section>
   )
 }

@@ -105,9 +105,8 @@ export const CARDS: Record<string, CardText> = {
     subtitle: 'Hybrid bonding・Cu–Cu',
     body: detail('hybrid-bonding'),
     items: [co('tsmc', '台積電（TSMC）', 'SoIC')],
-    // The planned deep lesson (/learn/advanced-packaging-deep/) does not exist yet; link a live page.
-    href: '/chain/foundry-packaging/',
-    linkLabel: '代工封裝環節 →',
+    href: '/learn/advanced-packaging-intro/',
+    linkLabel: '學習：先進封裝 →',
     swatch: 'seg-foundry-packaging',
   },
 };

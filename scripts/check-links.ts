@@ -202,7 +202,12 @@ async function main(): Promise<number> {
 
   const homeUrl = prefix;
   const inbound = inboundLinks(files, prefix);
+  // old addresses of merged articles (src/data/merged.json) only forward: nothing should link to them
+  const forwards = new Set(
+    files.filter((f) => readFileSync(resolve(dist, f), 'utf8').slice(0, 400).includes('http-equiv="refresh"')).map((f) => pageUrl(prefix, f)),
+  );
   const orphans = starts
+    .filter((u) => !forwards.has(u))
     .filter((u) => u !== homeUrl && !/404\.html$/.test(u) && !(inbound.get(u)?.size))
     .map(rel);
 

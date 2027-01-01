@@ -56,5 +56,5 @@
 
 ## 不要做的事
 - 不要出現 TODO、待查、XXX、lorem 等佔位字。
-- 不要在內文寫原始站內連結 `](/...)`；請用 `<CompanyChip id>`、`<LearnLink id>`、`<SegmentChip id>`、`<ModelChip id>`、`<TrendLink id>`、`<Term id>`。
+- 不要在內文寫原始站內連結 `](/...)`；請用 `<CompanyChip id>`、`<LearnLink id>`、`<SegmentChip id>`、`<ModelChip id>`、`<TopicLink to>`（專題頁）、`<TrendLink id>`、`<Term id>`。
 - 不要使用 emoji。

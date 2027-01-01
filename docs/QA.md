@@ -19,6 +19,7 @@
 | AI 工具與資安專題資料 | `npx tsx scripts/check-topics.ts` | — | `src/data/tools/`、`src/data/security/` 的 schema、來源 key，以及名冊、文章、模型、名詞與工具 id |
 | 開源模型專題資料 | `npx tsx scripts/check-open-models.ts` | — | `src/data/open-models/` 的 schema、來源 key、名冊與模型 id、版本引用，以及參數、授權與日期是否和 `hf.json` 一致；暫存區用 `--dir <資料夾>` |
 | 機器人、自駕車專題資料 | `npx tsx scripts/check-robots.ts`、`npx tsx scripts/check-driving.ts` | — | `src/data/robots/`、`src/data/driving/` 的 schema、來源 key、名冊 id，以及互相引用的機器人與零件；暫存區用 `--dir <資料夾>` |
+| AI 伺服器專題與行事曆資料 | `npx tsx scripts/check-servers.ts`、`npx tsx scripts/check-calendar.ts` | — | `src/data/servers/`、`src/data/calendar/` 的 schema、來源 key、名冊 id 與日期 |
 | 覆蓋率報告 | `npm run coverage` | — | 預設只報告；`--strict` 時缺檔即失敗 |
 | 建置 | `npm run build` | — | 建置失敗 |
 | 站內連結 | `npm run links` | `dist/` | 站內失效連結、`#錨點` 不存在 |
@@ -258,6 +259,8 @@ npx tsx scripts/check-topics.ts
 npx tsx scripts/check-open-models.ts
 npx tsx scripts/check-robots.ts
 npx tsx scripts/check-driving.ts
+npx tsx scripts/check-servers.ts
+npx tsx scripts/check-calendar.ts
 npm run coverage
 
 # 2. 建置（只有整合者可以執行；會同時建立 Pagefind 索引）

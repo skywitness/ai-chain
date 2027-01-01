@@ -11,8 +11,8 @@ import { trackProblems } from '../helpers/page-checks';
 
 /** query → acceptable result paths (base-less; a glossary hit may land on its #anchor). */
 const CASES: [string, RegExp][] = [
-  ['先進封裝', /^\/(learn\/advanced-packaging-(intro|deep)|chain\/foundry-packaging|glossary)\//],
-  ['高頻寬記憶體', /^\/(learn\/(memory-and-hbm|hbm-deep)|chain\/memory-storage|glossary)\//],
+  ['先進封裝', /^\/(learn\/advanced-packaging-intro|chain\/foundry-packaging|glossary)\//],
+  ['高頻寬記憶體', /^\/(learn\/memory-and-hbm|chain\/memory-storage|glossary)\//],
   ['TSMC', /^\/companies\/tsmc\/$/],
   ['台積電', /^\/companies\/tsmc\/$/],
   ['輝達', /^\/companies\/nvidia\/$/],
@@ -20,7 +20,9 @@ const CASES: [string, RegExp][] = [
   ['資安', /^\/security\/$/],
   ['大模型', /^\/models\/$/],
   ['AI 工具', /^\/tools\/$/],
-  // Retried by the client-side fallback in src/client/search-loader.ts (no direct hit in Pagefind).
+  ['AI 伺服器', /^\/servers\/$/],
+  ['行事曆', /^\/calendar\/$/],
+  // Retried by the client-side fallback in src/client/search-loader.ts (no or few direct hits in Pagefind).
   ['三星電子', /^\/companies\/samsung-electronics\/$/],
   ['艾司摩爾', /^\/companies\/asml\/$/],
 ];
@@ -34,7 +36,8 @@ test.describe('site search', () => {
 
   test('Chinese and English queries find the expected pages', async ({ page }) => {
     const tracker = trackProblems(page, { origin: urlFor('/') });
-    await page.goto(urlFor('/'), { waitUntil: 'load' });
+    // A short page: the trace records the whole page at every step, which made the home page run out of time.
+    await page.goto(urlFor('/about/'), { waitUntil: 'load' });
     await page.locator('[data-search-trigger]').first().click();
     const input = page.locator('pagefind-modal input').first();
     await expect(input).toBeVisible({ timeout: 15_000 });

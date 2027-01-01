@@ -11,7 +11,7 @@ import Meter from '../trend/Meter.astro';
 import TrendArt from '../trend/TrendArt.astro';
 import { RISK_ART } from './taiwan-art';
 import { CATEGORY_META, HORIZON_META, MILESTONE_STATUS_META, isPast, milestoneDateLabel, yearsLabel, type TrendView } from '../trend/trend-meta';
-import { trendHref } from '../../lib/paths';
+import { learnHref, sectionHref } from '../../lib/paths';
 
 interface Props {
   trends: readonly TrendView[];
@@ -20,7 +20,7 @@ interface Props {
 const { trends, class: className } = Astro.props;
 const byId = new Map(trends.map((t) => [t.id, t]));
 const lead = byId.get('taiwan-ai-policy');
-const policyRelated = ['ai-regulation-global', 'sovereign-ai'].map((id) => byId.get(id)).filter((t): t is TrendView => !!t);
+const policyRelated = [{ href: learnHref('ai-safety-and-regulation'), title: 'AI 安全與各國法規' }, ...['sovereign-ai'].map((id) => byId.get(id)).filter((t): t is TrendView => !!t)];
 
 const RISKS = [
   {
@@ -39,15 +39,17 @@ const RISKS = [
     art: 'concentration',
     title: '產能與客戶集中',
     text: '先進製程與先進封裝集中在少數廠區，伺服器代工也高度仰賴少數雲端大客戶；任何一端的變化，都會沿著供應鏈被放大。',
-    trends: ['cowos-capacity-panel-level', 'hyperscaler-capex', 'custom-asic-rise'],
+    trends: ['hyperscaler-capex', 'custom-asic-rise'],
+    pages: [{ href: `${sectionHref('serversTech')}#packaging`, title: '先進封裝的產能' }],
   },
   {
     art: 'cycle',
     title: '投資循環與需求波動',
     text: 'AI 基礎設施投資擴張得很快，一旦需求、融資或庫存出現變化，記憶體、零組件等循環性較強的環節通常最先感受到。',
-    trends: ['ai-infra-financing-bubble', 'memory-supercycle'],
+    trends: ['hyperscaler-capex'],
+    pages: [{ href: sectionHref('memory'), title: '記憶體的供需與價格' }],
   },
-].map((r) => ({ ...r, links: r.trends.map((id) => byId.get(id)).filter((t): t is TrendView => !!t) }));
+].map((r) => ({ ...r, links: [...(r.pages ?? []), ...r.trends.map((id) => byId.get(id)).filter((t): t is TrendView => !!t)] }));
 
 // 「近期」: up to two milestones before the data date and the next ones after it (milestones are date-sorted).
 const allMs = lead?.milestones ?? [];
@@ -108,7 +110,6 @@ const leadMilestones = allMs.slice(msStart, msStart + 4);
             {policyRelated.map((t) => (
               <span>
                 <a href={t.href}>{t.title}</a>
-                {!t.hasEntry && <span class="tp-soon">整理中</span>}
               </span>
             ))}
           </p>
@@ -131,9 +132,8 @@ const leadMilestones = allMs.slice(msStart, msStart + 4);
               <ul class="tp-risk__links" role="list" aria-label={`延伸閱讀：${r.title}`}>
                 {r.links.map((t) => (
                   <li>
-                    <a href={trendHref(t.id)}>{t.title}</a>
-                    {!t.hasEntry && <span class="tp-soon">整理中</span>}
-                  </li>
+                    <a href={t.href}>{t.title}</a>
+                      </li>
                 ))}
               </ul>
             )}
@@ -298,11 +298,5 @@ const leadMilestones = allMs.slice(msStart, msStart + 4);
     margin-block-start: var(--space-2);
     font-size: var(--fs-s);
     line-height: 1.6;
-  }
-  .tp-soon {
-    margin-inline-start: 0.5em;
-    font-size: var(--fs-s);
-    color: var(--c-fg-muted);
-    white-space: nowrap;
   }
 </style>

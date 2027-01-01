@@ -2,6 +2,7 @@
 // page heroes. Every figure stands on its own origin (0, 0 = floor point under its middle); heroes stand on y = 120 of 480 × 122.
 import type { ROBOT_KINDS } from '../../schemas/robots';
 import { ci, pa, person, plant, r, rack, times } from '../plates/draw';
+import { SERVER_HEROES } from './server-art';
 
 type Kind = (typeof ROBOT_KINDS)[number];
 const G = (x: number, y: number, inner: string, s = 1, flip = false) => `<g transform="translate(${x} ${y})${s === 1 && !flip ? '' : ` scale(${flip ? -s : s} ${s})`}">${inner}</g>`;
@@ -58,6 +59,7 @@ const chip = r(-12, -12, 24, 24, 'n', 3) + r(-8, -8, 16, 16, 'a', 2) + r(-3.500,
 /* ───────────── page heroes ───────────── */
 const H = 120;
 export const HEROES = {
+  ...SERVER_HEROES,
   // a workshop: an arm, a humanoid with a box, a person, a dog, shelves on a mobile robot, a serving robot
   robots: K('energy-power', G(46, H, industrial, 1.15)) + r(78, 104, 34, 16, 'c', 1) + box(86, 92, 16, 12) + G(140, H, humanoid('carry'), 1.3) + who(222, H, 2.5, { top: 'p', skin: 2, hair: 1, arm: 'out' }) + K('servers-systems', G(290, H, quadruped, 1.02)) + K('cloud-neocloud', G(358, H, mobile, 1.3)) + K('ai-accelerators', G(416, H, service, 1.25)) + plant(456, H),
   // a line-up against a ruler

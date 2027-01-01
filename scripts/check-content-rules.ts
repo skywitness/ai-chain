@@ -11,16 +11,18 @@ const length = (body: string) => {
   return (t.match(/[一-鿿]/g)?.length ?? 0) + (t.match(/[A-Za-z0-9]+/g)?.length ?? 0);
 };
 const RANGE: Record<string, [number, number]> = {
-  'learn-1': [1800, 3600], 'learn-2': [2700, 5600], 'learn-3': [3600, 7800],
-  'segments': [2200, 5000], 'companies-full': [1300, 3500], 'companies-compact': [150, 800],
-  'models': [1000, 2800], 'trends': [1300, 3400],
+  'learn-1': [1600, 3600], 'learn-2': [2400, 6200], 'learn-3': [2800, 7800],
+  'segments': [1200, 3200], 'companies-full': [1300, 3500], 'companies-compact': [150, 800],
+  'models': [1000, 2800], 'trends': [600, 2000],
 };
 const REQUIRED: Record<string, string[]> = {
   learn: ['## 一句話解釋', '## 生活化比喻', '## 與產業鏈的連結'],
   models: ['## 系列概覽', '## 特性分析', '## 適合與不適合的用途', '## 版本演進', '## 評測解讀'],
-  trends: ['## 趨勢摘要', '## 為什麼重要', '## 反方觀點與風險', '## 觀察指標'],
+  trends: ['## 趨勢摘要', '## 為什麼重要', '## 關鍵驅動力'],
   segments: ['## 台灣的角色'],
 };
+// The trend page prints these from the frontmatter (milestones, signals, counterpoints, related…): not in the body as well.
+const FRONTMATTER_ONLY = ['## 時間表與里程碑', '## 受影響的環節與公司', '## 反方觀點與風險', '## 觀察指標'];
 let errors = 0, warnings = 0;
 for (const f of files) {
   const c = collectionOf(f);
@@ -34,7 +36,8 @@ for (const f of files) {
   const range = RANGE[key];
   if (range && (n < range[0] || n > range[1])) { warnings++; console.log(`⚠ ${f}: body length ${n} outside target ${range[0]}–${range[1]}`); }
   for (const h of REQUIRED[c] ?? []) if (!r.body.includes(h)) { errors++; console.log(`✗ ${f}: missing heading "${h}"`); }
-  if (c === 'segments') for (const lvl of [1, 2, 3]) if (!new RegExp(`<LevelSection[^>]*level=\{${lvl}\}`).test(r.body)) { errors++; console.log(`✗ ${f}: missing <LevelSection level={${lvl}}>`); }
+  if (c === 'trends') for (const h of FRONTMATTER_ONLY) if (r.body.includes(h)) { errors++; console.log(`✗ ${f}: "${h}" belongs in the frontmatter, the page already lists it`); }
+  if (c === 'segments') for (const lvl of [1, 2, 3]) if (!new RegExp(`<LevelSection[^>]*level=\\{${lvl}\\}`).test(r.body)) { errors++; console.log(`✗ ${f}: missing <LevelSection level={${lvl}}>`); }
   if (c === 'learn' && !/<DeepDive\b/.test(r.body)) { warnings++; console.log(`⚠ ${f}: no <DeepDive> section`); }
   const heads = [...r.body.matchAll(/^(#{2,6})\s/gm)].map((m) => m[1]!.length);
   heads.forEach((h, i) => { if (i > 0 && h > heads[i - 1]! + 1) { warnings++; console.log(`⚠ ${f}: heading level jumps from H${heads[i - 1]} to H${h}`); } });

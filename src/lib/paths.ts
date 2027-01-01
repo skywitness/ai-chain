@@ -78,6 +78,14 @@ export const ROUTES = {
   tools: '/tools/',
   /** 資安專題 (src/pages/security/index.astro) */
   security: '/security/',
+  /** AI 伺服器供應鏈專題 (src/pages/servers/): hub, rack generations and chip roadmap, parts and suppliers, six shifts, outlook */
+  servers: '/servers/',
+  serversRacks: '/servers/racks/',
+  serversParts: '/servers/parts/',
+  serversTech: '/servers/tech/',
+  serversFuture: '/servers/future/',
+  /** 行事曆 (src/pages/calendar/index.astro): what comes next, collected from the topics, the trends and src/data/calendar/ */
+  calendar: '/calendar/',
   /** 機器人專題 (src/pages/robots/): hub, all robots side by side, parts and suppliers, models and computers, what to buy, outlook */
   robots: '/robots/',
   robotsCompare: '/robots/compare/',
@@ -136,11 +144,13 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { key: 'tools', label: 'AI 工具', path: ROUTES.tools },
   { key: 'trends', label: '趨勢', path: ROUTES.trends },
   { key: 'taiwan', label: '台灣', path: ROUTES.taiwan },
+  { key: 'servers', label: 'AI 伺服器', path: ROUTES.servers, topic: true },
   { key: 'robots', label: '機器人', path: ROUTES.robots, topic: true },
   { key: 'driving', label: '自駕車', path: ROUTES.driving, topic: true },
   { key: 'security', label: '資安', path: ROUTES.security, topic: true },
   { key: 'memory', label: '記憶體', path: ROUTES.memory, topic: true },
   { key: 'forecast', label: '財報模型', path: ROUTES.forecast, topic: true },
+  { key: 'calendar', label: '行事曆', path: ROUTES.calendar, topic: true },
   { key: 'glossary', label: '名詞', path: ROUTES.glossary },
 ];
 

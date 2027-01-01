@@ -1,0 +1,22 @@
+---
+/** /servers/tech/ 「正在換的六件事」: cooling, power, optics, interconnects, packaging, boards. Data: src/data/servers/tech.yaml. */
+import ShiftBody from '../../components/servers/ShiftBody.astro';
+import Sec from '../../components/tools/Sec.astro';
+import TopicArt from '../../components/topic/TopicArt.astro';
+import TopicLayout from '../../components/topic/TopicLayout.astro';
+import { SHIFTS, getTech } from '../../lib/servers';
+import { pageSourcesOf } from '../../lib/topic-kit';
+
+const data = getTech();
+if (!data) throw new Error('src/data/servers/tech.yaml is missing or invalid: run npx tsx scripts/check-servers.ts');
+const { shown, sources } = pageSourcesOf([data], { shifts: SHIFTS.map((id) => data.shifts.find((s) => s.id === id)!) });
+const HUE: Record<(typeof SHIFTS)[number], string> = { cooling: 'datacenter-infra', power: 'energy-power', optics: 'networking-optics', fabric: 'ai-accelerators', packaging: 'foundry-packaging', board: 'semi-equipment-materials' };
+const title = 'AI 機櫃正在換的六件事';
+const description = `${data.shifts.map((s) => s.name).join('、')}：為什麼非換不可、現在做到哪裡、有哪些做法、誰在做，以及反方觀點。`;
+const toc = shown.shifts.map((s) => ({ href: `#${s.id}`, label: s.name }));
+---
+
+<TopicLayout topic="servers" page="serversTech" title={title} seoTitle="液冷、800V、CPO、CoWoS：AI 機櫃的六項技術轉換" description={description} lede={data.summary} toc={toc} sources={sources} asOf={data.asOf} keywords={['液冷', '800V HVDC', 'CPO', '矽光子', 'NVLink', 'UALink', 'CoWoS', 'CoPoS', 'PCB', 'CCL']}>
+  <TopicArt slot="art" hero="serversTech" />
+  {shown.shifts.map((s) => <Sec id={s.id} title={s.name}><div style={`--k:var(--hue-${HUE[s.id]})`}><ShiftBody shift={s} /></div></Sec>)}
+</TopicLayout>

@@ -1,0 +1,215 @@
+---
+/** One of the six shifts: from → to, why, where it is now, the ways to do it, who makes it, doubts, and the sign that it is done. */
+import Term from '../content/Term.astro';
+import LearnLink from '../content/LearnLink.astro';
+import Cites from '../tools/Cites.astro';
+import Facts from '../topic/Facts.astro';
+import Who from '../topic/Who.astro';
+import { OPTION_STAGE, type Shift } from '../../lib/servers';
+import { num, regionOf } from '../../lib/topic-kit';
+
+interface Props {
+  shift: Shift;
+}
+const { shift: s } = Astro.props;
+const makers = [...s.makers].sort((a, b) => Number(b.region === 'TW') - Number(a.region === 'TW'));
+const taiwan = makers.filter((m) => m.region === 'TW').length;
+const STATUS = { actual: '', estimate: '估計', forecast: '預測' } as const;
+---
+
+<div class="sh">
+  <p class="sh__ft"><span><small>以前</small>{s.from}</span><i aria-hidden="true">→</i><span class="is-to"><small>正在換成</small>{s.to}</span></p>
+  <p class="sh__why">{s.why}</p>
+  <div class="sh__two">
+    <div>
+      <h3>現在做到哪裡</h3>
+      <Facts items={s.now} />
+    </div>
+    <div>
+      <h3>反方觀點與風險</h3>
+      <Facts items={s.doubts} />
+    </div>
+  </div>
+  {s.series.map((x) => {
+    const max = Math.max(...x.points.map((p) => Math.abs(p.value)));
+    return (
+      <figure>
+        <figcaption><b>{x.label}</b><small>{x.agency}，單位：{x.unit}<Cites keys={[x.src]} /></small></figcaption>
+        <ul role="list">{x.points.map((p) => <li class:list={{ 'is-f': p.status !== 'actual' }}><span>{p.period}{STATUS[p.status] && <small>{STATUS[p.status]}</small>}</span><i style={`--w:${(Math.abs(p.value) / max) * 100}%`} aria-hidden="true" /><b>{num(p.value)}</b></li>)}</ul>
+      </figure>
+    );
+  })}
+  <h3>有哪幾種做法</h3>
+  <div class="scroll-x" role="region" aria-label={`${s.name}的做法比較（可左右捲動）`} tabindex="0">
+    <table>
+      <caption class="sr-only">{s.name}的做法比較</caption>
+      <thead><tr><th scope="col">做法</th><th scope="col">階段</th><th scope="col">是什麼</th><th scope="col">規格</th><th scope="col">誰在用</th></tr></thead>
+      <tbody>{s.options.map((o) => <tr><th scope="row">{o.name}</th><td class="sh__st">{OPTION_STAGE[o.stage]}</td><td>{o.what}<Cites keys={[o.src]} /></td><td>{o.spec ?? '—'}</td><td>{o.who ?? '—'}</td></tr>)}</tbody>
+    </table>
+  </div>
+  <h3>誰在做{taiwan > 0 && <small>{makers.length} 家，其中 {taiwan} 家是台灣公司</small>}</h3>
+  <ul class="sh__mk" role="list">{makers.map((m) => <li><b><Who maker={m} /></b><small>{regionOf(m)}</small><span>{m.what}<Cites keys={[m.src]} /></span></li>)}</ul>
+  <p class="sh__sign"><b>看到這個，就代表真的換過去了</b>{s.signal}</p>
+  {(s.learn.length > 0 || s.glossary.length > 0) && (
+    <p class="sh__more">
+      {s.learn.length > 0 && <>想懂原理：{s.learn.map((l, i) => <>{i > 0 && '、'}<LearnLink id={l} /></>)}。</>}
+      {s.glossary.length > 0 && <>名詞：{s.glossary.map((g, i) => <>{i > 0 && '、'}<Term id={g} /></>)}</>}
+    </p>
+  )}
+</div>
+
+<style>
+  @layer components {
+    .sh {
+      display: grid;
+      gap: var(--space-5);
+      min-inline-size: 0;
+    }
+    .sh > * {
+      min-inline-size: 0;
+    }
+    .sh :is(h3, p, figure, ul) {
+      margin: 0;
+    }
+    .sh h3 {
+      font-size: var(--fs-l);
+    }
+    .sh h3 small,
+    .sh figcaption small {
+      margin-inline-start: 0.8em;
+      font-size: var(--fs-s);
+      font-weight: var(--fw-regular);
+      color: var(--c-fg-muted);
+    }
+    .sh__ft {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: stretch;
+      gap: var(--space-3);
+    }
+    .sh__ft span {
+      display: grid;
+      padding: var(--space-3) var(--space-5);
+      border-radius: var(--radius-l);
+      background: var(--c-bg-elev);
+      font-size: var(--fs-l);
+      font-weight: var(--fw-semibold);
+    }
+    .sh__ft .is-to {
+      background: color-mix(in oklab, var(--k) var(--room-tint), var(--room-base));
+    }
+    .sh__ft small {
+      font-size: var(--fs-s);
+      font-weight: var(--fw-regular);
+      color: var(--c-fg-muted);
+    }
+    .sh__ft i {
+      align-self: center;
+      font-style: normal;
+      font-size: var(--fs-xl);
+    }
+    .sh__why {
+      max-inline-size: 46em;
+      font-size: var(--fs-l);
+      line-height: 1.8;
+    }
+    .sh__two {
+      display: grid;
+      gap: var(--space-5) var(--space-7);
+    }
+    .sh__two > div {
+      display: grid;
+      align-content: start;
+      gap: var(--space-3);
+    }
+    .sh figure {
+      display: grid;
+      gap: var(--space-3);
+      max-inline-size: 44rem;
+    }
+    .sh figure ul {
+      display: grid;
+      gap: var(--space-2);
+      padding: 0;
+      list-style: none;
+    }
+    .sh figure li {
+      display: grid;
+      grid-template-columns: 6.5rem minmax(0, 1fr) 4.5rem;
+      align-items: center;
+      gap: var(--space-3);
+      font-variant-numeric: tabular-nums;
+    }
+    .sh figure li small {
+      margin-inline-start: 0.5em;
+      font-size: var(--fs-s);
+      color: var(--c-fg-muted);
+    }
+    .sh figure i {
+      inline-size: var(--w);
+      block-size: 1.1rem;
+      border-radius: 0 4px 4px 0;
+      background: var(--k);
+    }
+    .sh figure .is-f i {
+      background: color-mix(in oklab, var(--k) 45%, var(--c-bg));
+      outline: 1.5px dashed var(--k);
+      outline-offset: -1.5px;
+    }
+    .sh table {
+      inline-size: 100%;
+      min-inline-size: 52rem;
+      border-collapse: collapse;
+    }
+    .sh :is(th, td) {
+      padding: var(--space-2) var(--space-3);
+      border-block-end: 1px solid var(--c-border);
+      text-align: start;
+      vertical-align: top;
+      line-height: 1.6;
+    }
+    .sh tr > :first-child {
+      padding-inline-start: 0;
+      min-inline-size: 9rem;
+    }
+    .sh__st {
+      white-space: nowrap;
+    }
+    .sh__mk {
+      display: grid;
+      gap: var(--space-3) var(--space-6);
+      padding: 0;
+      list-style: none;
+    }
+    .sh__mk li {
+      line-height: 1.6;
+    }
+    .sh__mk small {
+      margin-inline-start: 0.5em;
+      color: var(--c-fg-muted);
+    }
+    .sh__mk span {
+      display: block;
+    }
+    .sh__sign {
+      padding: var(--space-4) var(--space-5);
+      border-radius: var(--radius-l);
+      background: var(--c-bg-elev);
+      line-height: 1.7;
+    }
+    .sh__sign b {
+      display: block;
+    }
+    @media (min-width: 48rem) {
+      .sh__two,
+      .sh__mk {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+    @media (min-width: 72rem) {
+      .sh__mk {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+  }
+</style>

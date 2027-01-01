@@ -1,0 +1,534 @@
+# AI 伺服器供應鏈：一座機櫃由內往外的 13 種零件、成本拆解與 L1–L12 組裝層級（格式見 src/schemas/servers.ts 的 serverParts）
+summary: "一座 AI 機櫃其實是一台大電腦。輝達的 Vera Rubin NVL72 把 72 顆 GPU、36 顆 CPU 和 288 條記憶體模組裝進同一個櫃子，摩根士丹利估計要價約 780 萬美元：GPU 約占一半，記憶體約占四分之一。剩下的電路板、電源、散熱、機殼與組裝金額較小，卻是台灣廠商最多的地方，少一樣都不能出貨。下面從晶片往外，看 13 種零件做什麼、要幾個、難在哪裡、誰在供應。"
+
+parts:
+  # ── 晶片 ──
+  - id: gpu
+    name: "GPU 與 AI 晶片"
+    nameEn: "GPU / AI Accelerator"
+    like: "像工廠的主力生產線，真正的計算都在這裡做"
+    what: "負責 AI 最大量的計算，是機櫃裡最貴的零件。輝達與超微賣 GPU；Google、亞馬遜等雲端公司也自己設計 AI 晶片（ASIC），多半請台積電代工。晶片做好後還要經過好幾道測試，才能裝上機櫃。"
+    count: { text: "一座 Vera Rubin NVL72 有 72 顆 Rubin GPU；上一代 GB300 NVL72 也是 72 顆，換的是單顆的速度與記憶體。", src: nv-vr }
+    cost: { text: "摩根士丹利 2026 年 5 月估計，整櫃 GPU 約 396 萬美元，平均每顆約 5.5 萬美元，占整櫃約 51%；GB300 的 GPU 是 252 萬美元。", src: ms-bom }
+    hard: { text: "卡在先進封裝。台積電董事長 2026 年 7 月說，封裝產能緊到限制了客戶的成長。", src: tsmc-2q26 }
+    types:
+      - { name: "輝達 Rubin", what: "每顆配 288GB HBM4，記憶體頻寬每秒 19.2TB；72 顆用 NVLink 6 連成一體。", src: nv-vr }
+      - { name: "超微 Instinct MI455X", what: "每顆最多 432GB HBM4，記憶體比 Rubin 多；Helios 機櫃同樣裝 72 顆。", src: korea-helios }
+      - { name: "Google TPU 8t", what: "訓練專用，一組最多連接 9,600 顆；推論另有 TPU 8i。", src: google-tpu8 }
+      - { name: "亞馬遜 Trainium3", what: "AWS 自研晶片，一組 UltraServer 最多裝 144 顆。", src: aws-trn3 }
+      - { name: "微軟 Maia 200", what: "微軟自研的推論晶片，2026 年 1 月發表，用在自家資料中心。", src: maia200 }
+    suppliers:
+      - { company: tsmc, name: "台積電", region: TW, what: "替 Vera Rubin 代工晶片，也負責先進封裝", src: newtalk-list }
+      - { company: alchip, name: "世芯-KY", region: TW, what: "替北美雲端客戶設計並量產 3 奈米 AI 加速器", src: alchip-q2 }
+      - { company: guc, name: "創意", region: TW, what: "AI 晶片設計服務，提供 HBM4 介面的矽智財", src: guc-ir }
+      - { company: mediatek, name: "聯發科", region: TW, what: "Google 第八代 TPU 的合作廠；美系券商 11 月說出貨照進度走", src: wr-mtk }
+      - { company: kyec, name: "京元電", region: TW, what: "晶片測試代工", src: newtalk-list }
+      - { company: winway, name: "穎崴", region: TW, what: "測試座：晶片封裝好之後，靠它接上機台測試", src: winway-ir }
+      - { company: mpi, name: "旺矽", region: TW, what: "探針卡：晶圓切割前，先測每一顆晶粒好不好", src: mpi-ir }
+      - { company: chpt, name: "中華精測", region: TW, what: "探針卡與晶片測試板，做高效能運算晶片的測試", src: chpt-ir }
+      - { company: hon-precision, name: "鴻勁", region: TW, what: "測試分類機；上半年訂單 77% 來自 AI、高效能運算與 ASIC", src: honprec-ir }
+      - { company: nvidia, name: "輝達", region: US, what: "Blackwell 與 Rubin GPU", src: nv-vr }
+      - { company: amd, name: "超微", region: US, what: "Instinct MI400 系列 GPU 與 Helios 機櫃設計", src: korea-helios }
+      - { company: broadcom, name: "博通", region: US, what: "和 Google 共同設計 TPU", src: tf-nvl72 }
+      - { company: alphabet, name: "Google", region: US, what: "自研 TPU，自用也租給客戶", src: google-tpu8 }
+      - { company: huawei, name: "華為", region: CN, what: "昇騰晶片與 Atlas 950 超節點，9 月表示已大規模商用", src: huawei-hc26 }
+    trends:
+      - { text: "測試時間愈來愈長。野村證券估計，Blackwell 的最終測試要花上一代 Hopper 的 4 倍時間，Rubin 可能要 7 倍，封裝測試產能因此更緊。", src: tfn-cowos-price }
+      - { text: "代工價格可能再漲。《工商時報》2026 年 12 月報導，台積電打算從 2027 年第一季起把先進製程漲價 5% 至 10%；台積電不評論價格。", src: tfn-wafer-price }
+    glossary: [gpu, ai-accelerator, asic, tpu, probe-card, nvl72]
+
+  - id: hbm
+    name: "HBM 高頻寬記憶體"
+    nameEn: "High Bandwidth Memory"
+    like: "像緊貼廚房的備料台，食材不用走遠就能下鍋"
+    what: "把多層記憶體疊成小塔，緊貼在 GPU 旁邊，讓資料來得及餵給 GPU。AI 晶片常常不是算得慢，而是在等資料。"
+    count: { text: "每顆 Rubin GPU 旁邊有 8 疊 HBM4、共 288GB；72 顆 GPU 合計就是 576 疊、約 20.7TB。", src: semi-vr }
+    cost: { text: "美國銀行估計，Vera Rubin 整櫃的 HBM4 約 38.2 萬美元，占約 600 萬美元售價的 6.4%，換算每 GB 約 18.4 美元。", src: bofa-wccf }
+    hard: { text: "供不應求。美光 2026 年 12 月表示，2027 年的 HBM 已經賣完，價格與數量都談定了。", src: mu-q1fy27 }
+    types:
+      - { name: "HBM3E", what: "GB300 這一代用的規格；整櫃約 20.7TB，和 Vera Rubin 差不多，但速度較慢。", src: bofa-wccf }
+      - { name: "HBM4", what: "Rubin 與 MI455X 採用，傳輸通道從約 1,000 條加倍到約 2,000 條。", src: korea-helios }
+      - { name: "HBM4E", what: "下一代。美光說容量比 HBM4 多 33%，每條通道的速度快 45% 以上。", src: mu-q1fy27 }
+    suppliers:
+      - { company: tsmc, name: "台積電", region: TW, what: "為 SK海力士的 HBM4 製作最底層的邏輯晶片", src: skh-tsmc }
+      - { company: sk-hynix, name: "SK海力士", region: KR, what: "HBM 營收市占第一（Counterpoint，2026 年第三季）", src: counterpoint-hbm }
+      - { company: samsung-electronics, name: "三星", region: KR, what: "2 月起出貨 HBM4，也是超微 MI455X 的主要供應商", src: korea-helios }
+      - { company: micron, name: "美光", region: US, what: "2026 年 3 月宣布替 Vera Rubin 大量生產 HBM4", src: mu-vr }
+      - { company: cxmt, name: "長鑫存儲", region: CN, what: "據報導已送樣 HBM3E 給中國 AI 晶片公司", src: tfn-cxmt }
+    trends: []
+    glossary: [hbm, hbm4, base-die, dram]
+
+  - id: cpu
+    name: "CPU 中央處理器"
+    nameEn: "CPU"
+    like: "像工地主任，自己不搬磚，但負責派工和叫料"
+    what: "負責排程、準備資料和跑作業系統，讓 GPU 專心計算。AI 代理要一直呼叫工具、查資料，CPU 的工作也跟著變多。"
+    count: { text: "一座 Vera Rubin NVL72 有 36 顆 Vera CPU，每顆 88 個核心，等於 1 顆 CPU 搭配 2 顆 GPU。", src: nv-vr }
+    cost: { text: "摩根士丹利估計每顆 Vera CPU 約 5,000 美元，大約是一顆 Rubin GPU（5.5 萬美元）的十一分之一。", src: ms-toms }
+    hard: { text: "伺服器處理器也缺貨。TVBS 2026 年 12 月報導，HBM、處理器、載板與電容器短缺，都可能讓整櫃延後出貨。", src: tvbs-odm }
+    types:
+      - { name: "輝達 Vera", what: "88 核心，和 Rubin GPU 用高速通道直接相連，每秒傳 1.8TB。", src: nv-vr }
+      - { name: "超微 EPYC Venice", what: "第 6 代 EPYC，最多 256 核心，用在 Helios 機櫃。", src: tfn-helios }
+      - { name: "Google Axion", what: "Google 自研的 Arm 架構 CPU，負責帶動第八代 TPU。", src: google-tpu8 }
+      - { name: "英特爾 Xeon 6", what: "用在裝 8 顆 GPU 的伺服器，例如英業達的 HGX Rubin NVL8 機種。", src: inventec-ocp }
+    suppliers:
+      - { company: tsmc, name: "台積電", region: TW, what: "輝達 Vera Rubin 平台的晶片主要由它代工", src: cnyes-liquid }
+      - { company: lotes, name: "嘉澤", region: TW, what: "CPU 插槽；英特爾與超微新平台第四季起放量", src: lotes-q2 }
+      - { company: nvidia, name: "輝達", region: US, what: "Vera CPU，隨機櫃出貨，也單獨賣", src: tf-vera-lpdram }
+      - { company: amd, name: "超微", region: US, what: "EPYC 伺服器處理器", src: tfn-helios }
+      - { company: intel, name: "英特爾", region: US, what: "Xeon 6 伺服器處理器", src: inventec-ocp }
+      - { company: arm, name: "安謀（Arm）", region: UK, what: "提供 CPU 架構，Google Axion 就是 Arm 架構", src: google-tpu8 }
+    trends:
+      - { text: "TrendForce 指出，輝達除了整櫃方案，也大力推廣單獨出貨的 Vera CPU 機櫃，想擴大在推論市場的占比。", src: tf-vera-lpdram }
+    glossary: [cpu, soc]
+
+  - id: substrate
+    name: "載板與先進封裝"
+    nameEn: "IC Substrate & Advanced Packaging"
+    like: "像晶片和電路板之間的轉接座"
+    what: "晶片的接點太細，不能直接焊在電路板上。先進封裝把 GPU 和 HBM 並排放在同一塊底座，載板再把細線路放大，接到電路板。"
+    count: { text: "每顆大晶片都要一片載板。整櫃有 72 顆 GPU，NVLink 交換晶片從 GB300 的 18 顆增加到 36 顆，載板用量跟著增加。", src: ms-bom }
+    cost: { text: "摩根士丹利估計整櫃 ABF 載板約 2.03 萬美元，比 GB300 多 82%；Rubin GPU 用的每片約 200 美元，是上一代的兩倍。", src: ms-bom }
+    hard: { text: "產能跟不上。景碩預期，2027 年下半年限制載板供應的，會從缺材料變成載板廠自己的產能不夠。", src: tvbs-materials }
+    types:
+      - { name: "CoWoS 封裝", what: "台積電的做法，把 GPU 與 HBM 並排放在同一塊底板上。TrendForce 預期，到 2028 年都還是主流。", src: tf-cowosl }
+      - { name: "ABF 載板", what: "用味之素的絕緣膜一層層疊出細線路，AI 晶片越大，需要的層數越多。", src: ajinomoto-h1 }
+      - { name: "EFB 橋接封裝", what: "超微和日月光、力成合作的做法，用在第 6 代 EPYC 處理器。", src: evertiq-amd }
+      - { name: "T-glass 玻纖布", what: "載板的骨架材料，受熱不容易變形；價格是一般玻纖布的好幾倍。", src: tf-pcb }
+    suppliers:
+      - { company: tsmc, name: "台積電", region: TW, what: "CoWoS 先進封裝", src: tf-cowosl }
+      - { company: unimicron, name: "欣興", region: TW, what: "ABF 載板；2027 年資本支出上調到新台幣 891 億元", src: tvbs-materials }
+      - { company: nan-ya-pcb, name: "南電", region: TW, what: "載板，超微 Helios 計畫的夥伴", src: evertiq-amd }
+      - { company: kinsus, name: "景碩", region: TW, what: "載板；新產線目標 2027 年第二季底前量產", src: tvbs-materials }
+      - { company: zhen-ding, name: "臻鼎-KY", region: TW, what: "旗下禮鼎做高階 IC 載板", src: zd-ir }
+      - { company: ase, name: "日月光", region: TW, what: "與超微開發 2.5D 橋接封裝", src: evertiq-amd }
+      - { company: powertech, name: "力成", region: TW, what: "與超微驗證方形面板的 2.5D 封裝", src: evertiq-amd }
+      - { company: ibiden, name: "揖斐電（Ibiden）", region: JP, what: "AI 伺服器載板，預估需求會大幅超過業界產能", src: ibiden-plan }
+      - { company: ajinomoto, name: "味之素", region: JP, what: "ABF 絕緣膜，AI 與伺服器用銷售強勁", src: ajinomoto-h1 }
+      - { company: nittobo, name: "日東紡", region: JP, what: "T-glass 低熱膨脹玻纖布", src: nittobo-h1 }
+      - { company: samsung-electro-mechanics, name: "三星電機", region: KR, what: "AI 加速器與伺服器 CPU 的載板", src: semco-q2 }
+      - { company: at-s, name: "奧特斯（AT&S）", region: EU, what: "馬來西亞居林廠擴產高階載板", src: ats-kulim }
+      - { company: amkor, name: "艾克爾", region: US, what: "2.5D 與 3D 晶片封裝代工", src: amkor-25d }
+    trends:
+      - { text: "TVBS 2026 年 12 月報導，輝達承諾投入景碩逾 10 億美元，並要求載板廠規劃在 2030 年前把產能擴到目前的 4 倍。", src: tvbs-materials }
+      - { text: "封裝可能漲價。《工商時報》2026 年 10 月報導，台積電考慮把 CoWoS 調漲最多 20%，封裝設備的交期也拉長到 6 至 8 個月。", src: tfn-cowos-price }
+    glossary: [ic-substrate, abf, cowos, interposer, advanced-packaging, chiplet]
+
+  # ── 板與記憶體 ──
+  - id: pcb
+    name: "電路板與板材"
+    nameEn: "PCB & Copper-Clad Laminate"
+    like: "像城市的道路網，讓電和訊號在零件之間跑"
+    what: "所有晶片都裝在電路板上。AI 機櫃的訊號又快又多，電路板要疊到幾十層，還要用損耗更低的銅箔基板、銅箔和玻纖布。"
+    count: { text: "Vera Rubin 每櫃新增 72 片網卡模組板和 18 片中介板，GB300 都沒有；運算板也從 22 層加到 26 層。", src: ms-bom }
+    cost: { text: "摩根士丹利估計整櫃電路板約 11.67 萬美元，是 GB300（3.51 萬美元）的 3.3 倍，在下游零組件裡增幅最大。", src: ms-bom }
+    hard: { text: "想擴產也買不到機器。台光電 2026 年 10 月表示，板材壓合機的交期從約 1 年拉長到 18 至 24 個月。", src: tvbs-materials }
+    types:
+      - { name: "運算板", what: "裝 GPU 與 CPU 的主板，Vera Rubin 用 26 層，板材從 M7 升級到 M8。", src: ms-bom }
+      - { name: "交換器板", what: "裝 NVLink 交換晶片，從 24 層加到 32 層。", src: ms-bom }
+      - { name: "中介板", what: "44 層，立在托盤中間，讓前後模組直接對插，取代原本的線材。", src: ms-bom }
+      - { name: "銅箔基板（CCL）", what: "電路板的原料板。等級從 M6、M7、M8 到 M9，數字越大，訊號損失越少。", src: iteq-ir }
+      - { name: "HVLP4 銅箔", what: "表面極平滑的銅箔，訊號損失少；但升級後良率約掉五成，所以常缺貨。", src: tf-pcb }
+    suppliers:
+      - { company: gce, name: "金像電", region: TW, what: "四大雲端業者 ASIC 伺服器電路板的主要供應商", src: gce-amzn }
+      - { company: zhen-ding, name: "臻鼎-KY", region: TW, what: "GPU 與 ASIC 伺服器板陸續量產", src: zd-ir }
+      - { company: compeq, name: "華通", region: TW, what: "AI 加速模組、底板與光模組用電路板", src: compeq-ir }
+      - { company: unimicron, name: "欣興", region: TW, what: "2 到 68 層的多層板，可結合高密度（HDI）設計", src: unimicron-ml }
+      - { company: tripod-technology, name: "健鼎", region: TW, what: "伺服器與記憶體模組用電路板", src: tripod-site }
+      - { company: emc, name: "台光電", region: TW, what: "銅箔基板，2025 年營收全球第一（Prismark）", src: emc-q2 }
+      - { company: tuc, name: "台燿", region: TW, what: "高速銅箔基板", src: udn-pcb }
+      - { company: iteq, name: "聯茂", region: TW, what: "M6 到 M9 等級的銅箔基板", src: iteq-ir }
+      - { company: co-tech, name: "金居", region: TW, what: "高階銅箔，HVLP3、HVLP4 月產能約 150 噸", src: cotech-news }
+      - { company: fulltech, name: "富喬", region: TW, what: "低損耗與低熱膨脹玻纖布，12 月再度漲價", src: tvbs-materials }
+      - { company: victory-giant, name: "勝宏科技", region: CN, what: "高階 HDI 板與高層數電路板", src: vgt-about }
+      - { company: wus, name: "滬電股份", region: CN, what: "高速運算伺服器與 AI 用電路板，台商楠梓電轉投資", src: udn-wus }
+      - { company: isu-petasys, name: "ISU Petasys", region: KR, what: "AI 伺服器用電路板，正規劃第六座工廠的後續投資", src: isu-news }
+    trends:
+      - { text: "台灣電路板協會估計，材料與電路板的短缺最快要到 2028 年中才會緩解。", src: tvbs-materials }
+      - { text: "台光電表示，合約產能已被客戶預訂到 2028 年，並計畫在 2028 年把月產能提高到 1,125 萬張。", src: tvbs-materials }
+    glossary: [pcb, ccl]
+
+  - id: memory
+    name: "系統記憶體與 SSD"
+    nameEn: "System Memory & SSD"
+    like: "像工作桌和倉庫：一個隨手拿，一個放得多"
+    what: "系統記憶體給 CPU 暫放資料，SSD 長期存放模型與對話紀錄。GPU 旁邊的 HBM 放不下時，就往這兩層搬。"
+    count: { text: "每顆 Vera CPU 插 8 條 SOCAMM 記憶體模組，整櫃 288 條。規格上限是整櫃 54TB，但輝達後來縮減了容量。", src: semi-vr }
+    cost: { text: "摩根士丹利 2026 年 5 月估計整櫃記憶體約 200 萬美元，占成本約 25% 至 30%，比 GB300 多 435%。", src: ms-bom }
+    hard: { text: "缺貨到要改規格。TrendForce 2026 年 6 月指出，照三大廠初步的 2027 年配額，輝達只拿得到約六成，所以把 SOCAMM 容量砍半。", src: tf-vera-lpdram }
+    types:
+      - { name: "SOCAMM2", what: "可以拔換的低功耗記憶體模組，以前這種記憶體都是焊死的；用在 Vera CPU。", src: mu-vr }
+      - { name: "DDR5 伺服器記憶體", what: "一般 x86 伺服器用的記憶體條，模組上有專門的介面晶片幫忙穩定訊號。", src: montage-ar }
+      - { name: "液冷 SSD", what: "用水冷板散熱的固態硬碟，配合沒有風扇的機櫃。", src: solidigm-cold }
+    suppliers:
+      - { company: nanya-tech, name: "南亞科", region: TW, what: "LPDDR5X 等低功耗記憶體與模組", src: nanya-lpddr }
+      - { company: phison, name: "群聯", region: TW, what: "企業級 SSD，單顆最高 245.76TB", src: phison-ssd }
+      - { company: lotes, name: "嘉澤", region: TW, what: "SOCAMM 連接器，已經量產", src: lotes-q2 }
+      - { company: micron, name: "美光", region: US, what: "SOCAMM2 與 PCIe 6.0 SSD，都為 Vera Rubin 量產", src: mu-vr }
+      - { company: sandisk, name: "SanDisk", region: US, what: "大容量企業級 SSD", src: sandisk-ultra }
+      - { company: solidigm, name: "Solidigm", region: US, what: "水冷板散熱的企業級 SSD", src: solidigm-cold }
+      - { company: sk-hynix, name: "SK海力士", region: KR, what: "192GB SOCAMM2，2026 年 4 月量產", src: skh-socamm }
+      - { company: samsung-electronics, name: "三星", region: KR, what: "供應輝達低功耗記憶體的三大廠之一", src: tf-vera-lpdram }
+      - { company: kioxia, name: "鎧俠", region: JP, what: "PCIe 6.0 企業級 SSD，已向特定客戶送樣", src: kioxia-cm10 }
+      - { company: montage-technology, name: "瀾起科技", region: CN, what: "伺服器記憶體模組上的介面晶片", src: montage-ar }
+    trends:
+      - { text: "多了一層儲存。輝達在 Vera Rubin 這一代推出 ICMS，專門存放 AI 對話的暫存資料；HBM 放不下時，就搬到這裡。", src: nv-dev }
+    glossary: [dram, lpddr, socamm, ssd, nand-flash]
+
+  # ── 連線 ──
+  - id: switch
+    name: "交換晶片與網卡"
+    nameEn: "Switch Chips & NICs"
+    like: "像機場塔台，指揮每筆資料走哪條跑道"
+    what: "NVLink 交換晶片讓同一櫃的 GPU 直接交換資料，像一顆大 GPU。網卡與乙太網路交換器再把很多座機櫃接成一個叢集。"
+    count: { text: "Vera Rubin 機櫃有 9 個交換器托盤，每盤 4 顆，共 36 顆 NVLink 6 交換晶片；GB300 是 18 顆。", src: semi-vr }
+    hard: { text: "速度越快越燙。智邦說明，102.4T 乙太網路交換器整機耗電超過 4,000 瓦，氣冷已到極限，建議改用水冷板。", src: accton-102t }
+    types:
+      - { name: "NVLink 6", what: "輝達的櫃內高速互連，整櫃頻寬每秒 216TB。", src: nv-vr }
+      - { name: "UALink 與 ESUN", what: "其他公司推的開放標準；UALink 在 2026 年 4 月公布新版規格。", src: ualink2 }
+      - { name: "網卡與 DPU", what: "ConnectX-9 負責對外連線，BlueField-4 分擔網路、儲存與資安工作。", src: nv-dev }
+      - { name: "乙太網路交換器", what: "把機櫃接成叢集；新一代單顆晶片每秒處理 102.4Tb。", src: mrvl-t100 }
+      - { name: "共同封裝光學交換器", what: "把光學元件搬到交換晶片旁邊，少走銅線就能省電；輝達的產品已投產。", src: nv-full-prod }
+    suppliers:
+      - { company: accton, name: "智邦", region: TW, what: "800G 與 1.6T 資料中心交換器", src: accton-102t }
+      - { company: foxconn, name: "鴻海", region: TW, what: "共同封裝光學交換器，預估 2026 年出貨 1 萬台，2027 年增到數倍", src: tvbs-odm }
+      - { company: nvidia, name: "輝達", region: US, what: "NVLink 交換晶片、網卡與 Spectrum-X 交換器", src: nv-full-prod }
+      - { company: broadcom, name: "博通", region: US, what: "Tomahawk 6 交換晶片", src: accton-102t }
+      - { company: marvell, name: "邁威爾", region: US, what: "Teralynx T100 交換晶片", src: mrvl-t100 }
+      - { company: arista, name: "Arista", region: US, what: "AI 叢集用的 1.6T 交換器", src: arista-xe7 }
+      - { company: huawei, name: "華為", region: CN, what: "自有的超節點互連，用在 Atlas 950", src: huawei-hc26 }
+    trends:
+      - { text: "Dell'Oro 統計，2026 年第二季 AI 叢集內部網路的交換器銷售額，首次超過一般前端網路。", src: delloro-be }
+    glossary: [nvlink, network-switch, ethernet, nic, ualink, scale-up, scale-out]
+
+  - id: cable
+    name: "連接器、線材與光模組"
+    nameEn: "Connectors, Cables & Optics"
+    like: "像神經和血管，把每個托盤接在一起"
+    what: "櫃內距離短，多半用銅纜與連接器；跨機櫃距離長，要用光模組把電訊號變成光，再走光纖。"
+    count: { text: "Vera Rubin 機櫃背後約有 5,000 條銅纜，總長超過 2 英里（約 3.2 公里）。", src: toms-lab }
+    hard: { text: "線材怕刮傷。SemiAnalysis 指出，GB300 托盤裡的線在組裝時容易受損而故障，Vera Rubin 乾脆改成托盤內無線材。", src: semi-vr }
+    types:
+      - { name: "銅纜背板", what: "機櫃背後的一整片銅纜，托盤推進去就接通，連接所有 GPU。", src: toms-lab }
+      - { name: "板對板連接器", what: "模組直接對插，取代托盤裡的線材，組裝時間從約 1.5 小時縮到約 5 分鐘。", src: nv-dev }
+      - { name: "直連銅纜（DAC）", what: "機櫃內與相鄰設備用的短線，最新規格是 1.6T。", src: bizlink-dac }
+      - { name: "可插拔光模組", what: "插在交換器面板上的電光轉換器，主流正從 800G 走向 1.6T。", src: innolight-h1 }
+      - { name: "共同封裝光學（CPO）", what: "把電光轉換搬到晶片旁。SemiAnalysis 估計可省約 70% 的光模組耗電，但只占整個叢集用電的約 1%。", src: semi-vr }
+    suppliers:
+      - { company: bizlink, name: "貿聯-KY", region: TW, what: "高速銅纜與伺服器線材，含 1.6T 直連銅纜", src: bizlink-dac }
+      - { company: browave, name: "波若威", region: TW, what: "光纖元件，名列輝達矽光子夥伴", src: browave-nv }
+      - { company: foci, name: "上詮", region: TW, what: "光纖陣列與光纖跳接線", src: foci-site }
+      - { company: landmark, name: "聯亞", region: TW, what: "光通訊雷射的磊晶片", src: landmark-ir }
+      - { company: luxnet, name: "華星光", region: TW, what: "光模組用雷射晶片", src: luxnet-ir }
+      - { company: elite-advanced-laser, name: "聯鈞", region: TW, what: "雷射元件封裝", src: newtalk-list }
+      - { company: amphenol, name: "安費諾", region: US, what: "Paladin 高速連接器，用在 Vera Rubin 托盤", src: semi-vr }
+      - { company: corning, name: "康寧", region: US, what: "AI 資料中心用高密度光纖", src: corning-glass }
+      - { company: lumentum, name: "Lumentum", region: US, what: "共同封裝光學用的高功率雷射", src: lumentum-ofc }
+      - { company: coherent, name: "Coherent", region: US, what: "雷射與光模組，名列輝達矽光子夥伴", src: browave-nv }
+      - { company: credo, name: "Credo", region: US, what: "1.6T 光模組與訊號晶片", src: credo-opt }
+      - { company: innolight, name: "中際旭創", region: CN, what: "率先出貨 1.6T 光模組", src: innolight-h1 }
+      - { company: eoptolink, name: "新易盛", region: CN, what: "800G 與 1.6T 光模組", src: eoptolink-h1 }
+    trends:
+      - { text: "TrendForce 說，2026 年底中國現貨市場的 1.6T 光模組急單漲了 25% 至 30%；雲端大廠議價能力強，合約價暫時漲不多。", src: tf-16t }
+    glossary: [optical-transceiver, optical-fiber, silicon-photonics, cpo, aec]
+
+  # ── 電 ──
+  - id: power
+    name: "電源架與匯流排"
+    nameEn: "Power Shelf & Busbar"
+    like: "像大樓的總電箱"
+    what: "把機房的交流電轉成約 50 伏特直流電，再用一根粗銅排（匯流排）送到每個托盤；托盤裡的轉換器再降到晶片要的約 1 伏特。"
+    count: { text: "每櫃 4 組 110kW 電源架，3 組供電、1 組備援；每組 6 顆電源供應器，共 24 顆。", src: semi-model }
+    cost: { text: "摩根士丹利估計整櫃電源約 7.6 萬美元，比 GB300 多 32%。", src: ms-bom }
+    hard: { text: "用電忽高忽低。輝達說明，機櫃的用電可能在幾毫秒內從約 30% 跳到 100%，零件必須照最高峰來設計。", src: nv-800eco }
+    types:
+      - { name: "電源架", what: "抽屜式的整排電源。偉創力的 Vera Rubin 款一架 110kW，單顆 18.4kW。", src: flex-shelf }
+      - { name: "液冷匯流排", what: "額定超過 5,000 安培，GB200 是 2,900 安培；因為太燙，銅排本身也要水冷。", src: semi-model }
+      - { name: "800V 電源櫃", what: "把電源搬到旁邊的櫃子，用高壓直流送電；對 Vera Rubin 只是選配。", src: tf-800v }
+      - { name: "板上電源模組", what: "裝在晶片旁邊，把 48 至 54 伏特降到 12 伏特或更低。", src: acbel-qodn }
+    suppliers:
+      - { company: delta-electronics, name: "台達電", region: TW, what: "電源架與高壓直流電源，第三季起量產 ±400V 與 800V", src: delta-2q }
+      - { company: lite-on, name: "光寶科", region: TW, what: "110kW 電源架與 800V 液冷電源櫃", src: liteon-computex }
+      - { company: acbel, name: "康舒", region: TW, what: "旗下 OmniOn 做 48V 轉 12V 轉換器", src: acbel-qodn }
+      - { company: chicony-power, name: "群電", region: TW, what: "伺服器電源；10 月說要在 OCP 大會展示全水冷電源", src: chicony-oct }
+      - { company: alltop, name: "凡甲", region: TW, what: "電源連接器，匯流排夾每支可走 250 安培", src: alltop-power }
+      - { company: bizlink, name: "貿聯-KY", region: TW, what: "電源連接元件，輝達 800V 計畫夥伴", src: nv-800eco }
+      - { company: yageo, name: "國巨", region: TW, what: "電容與電阻，AI 需求帶動第二季成長", src: yageo-q2 }
+      - { company: flex, name: "偉創力（Flex）", region: US, what: "Vera Rubin 用 110kW 電源架", src: flex-shelf }
+      - { name: "麥格米特", region: CN, what: "輝達 800V 供電計畫的電源夥伴", src: nv-800eco }
+      - { company: infineon, name: "英飛凌", region: EU, what: "功率晶片，輝達 800V 計畫夥伴", src: nv-800eco }
+      - { company: monolithic-power-systems, name: "芯源系統（MPS）", region: US, what: "電源管理晶片，輝達 800V 計畫夥伴", src: nv-800eco }
+      - { company: navitas, name: "納微（Navitas）", region: US, what: "氮化鎵功率晶片，輝達 800V 計畫夥伴", src: nv-800eco }
+      - { company: murata, name: "村田", region: JP, what: "伺服器用電容與電源模組", src: murata-fy }
+    trends:
+      - { text: "用的電容變多。摩根士丹利估計，整櫃積層陶瓷電容（MLCC）約 4,320 美元，GB300 約 1,530 美元。", src: ms-bom }
+      - { text: "AI 級電容很缺。TrendForce 2026 年 12 月說，部分代工廠的庫存不到兩週，日本與韓國的新產能 2028 年以前不太可能開出來。", src: tf-mlcc }
+    glossary: [psu, 800v-dc, hvdc]
+
+  - id: battery
+    name: "備援電池與電容"
+    nameEn: "BBU & Capacitors"
+    like: "像避震器，停電或用電暴衝時先頂一下"
+    what: "備援電池（BBU）在斷電時撐住機櫃，讓系統來得及切換。電容反應更快，專門吸收幾毫秒內的用電起伏，讓電網看到的用電比較平穩。"
+    count: { text: "GB300 的電源約有一半體積是電容，每顆 GPU 分到約 65 焦耳；輝達說可把電網尖峰負載降低最多 30%。", src: nv-gb300pow }
+    hard: { text: "高壓款比預期慢。法人 2026 年 12 月說，400V 與 800V 的備援電池還在送樣驗證，大量出貨可能要等到 2028 年。", src: mdj-hvbbu }
+    types:
+      - { name: "備援電池（BBU）", what: "裝在機櫃裡的鋰電池，體積約是傳統鉛酸電池的一半，壽命較長。", src: setn-bbu }
+      - { name: "電源內建電容", what: "偉創力的 18.4kW 電源內建超過 1,200 焦耳的緩衝，讓輸入電流保持平順。", src: flex-shelf }
+      - { name: "電容備援架（CBU）", what: "獨立的電容架。Meta 考慮把它和 BBU 一起放進旁邊的交換器機櫃，才裝得下更多。", src: semi-vr }
+      - { name: "園區級儲能電池", what: "放在資料中心外面的大型電池，幫電網吸收更長時間的起伏。", src: nv-dev }
+    suppliers:
+      - { name: "順達", region: TW, what: "BBU 模組；法人預估 12kW 新款 2027 年第一季起放量", src: mdj-bbu }
+      - { name: "新盛力", region: TW, what: "BBU 模組，已有兩條自動化產線量產", src: mdj-bbu }
+      - { name: "AES-KY", region: TW, what: "BBU 模組，±400V 款希望 2027 年年中量產", src: mdj-hvbbu }
+      - { name: "加百裕", region: TW, what: "電池模組，法人列為 BBU 受惠廠商", src: mw-bbu }
+      - { company: lite-on, name: "光寶科", region: TW, what: "BBU 系統，擴充高雄廠產能", src: setn-bbu }
+      - { company: delta-electronics, name: "台達電", region: TW, what: "800V 列間電源，可在櫃內裝電池備援模組", src: delta-800 }
+      - { company: flex, name: "偉創力（Flex）", region: US, what: "內建電容緩衝的電源供應器", src: flex-shelf }
+    trends:
+      - { text: "功率往上升，價格往下殺。法人 2026 年 12 月說，3kW 與 5.5kW 仍是出貨主力，客戶要求降價；8kW、12kW 會逐步增加。", src: mdj-bbu }
+      - { text: "輝達表示，Vera Rubin NVL72 機櫃內的緩衝電力約是上一代 Blackwell Ultra 的 6 倍。", src: nv-dev }
+      - { text: "光寶科在 2026 年 6 月展出的 800V 液冷電源櫃，把電源架和備援電池放進同一櫃。", src: liteon-computex }
+    glossary: [bbu, ups]
+
+  # ── 散熱與機構 ──
+  - id: cooling
+    name: "液冷散熱"
+    nameEn: "Liquid Cooling"
+    like: "像汽車水箱：水流過發燙的零件，把熱帶走"
+    what: "冷卻液流過貼在晶片上的水冷板，把熱帶到冷卻液分配單元（CDU），再換給機房的水系統。水帶熱的能力遠高於空氣，所以高功率晶片幾乎都改用水冷。"
+    count: { text: "Vera Rubin 的運算托盤 100% 用水冷、沒有風扇；GB300 約 85% 靠水冷、15% 靠氣冷。", src: semi-vr }
+    cost: { text: "摩根士丹利估計整櫃散熱約 7.21 萬美元，比 GB300 多 12%；加上側邊的 CDU，合計約 12.21 萬美元。", src: ms-bom }
+    hard: { text: "水道越做越細。SemiAnalysis 指出，Rubin 的水冷板把水道間距從 150 微米縮到 100 微米，才能帶走更多熱。", src: semi-vr }
+    types:
+      - { name: "水冷板", what: "貼在晶片上、裡面有細水道的金屬板，是最核心的散熱零件。", src: tf-liquid }
+      - { name: "快接頭", what: "托盤抽換時能快速接上、斷開又不漏水的接頭。", src: cnyes-liquid }
+      - { name: "分歧管", what: "機櫃裡的水管總幹線，把水分給每個托盤再收回來。", src: tf-liquid }
+      - { name: "冷卻液分配單元（CDU）", what: "控制水量與溫度的主機。SemiAnalysis 估計約 10 座機櫃共用 1 台。", src: semi-vr }
+      - { name: "均熱片", what: "蓋在晶片封裝上的金屬蓋，先把熱攤平，再傳給水冷板。", src: jentech-mcl }
+    suppliers:
+      - { company: avc, name: "奇鋐", region: TW, what: "水冷板，打入 AWS、Google、Meta、OpenAI 的 ASIC", src: tf-liquid }
+      - { company: auras, name: "雙鴻", region: TW, what: "水冷板，9 月宣布重回 Vera Rubin 供應鏈", src: auras-vr }
+      - { company: jentech, name: "健策", region: TW, what: "TrendForce 稱目前是 Rubin 均熱片唯一供應商", src: tf-liquid }
+      - { company: delta-electronics, name: "台達電", region: TW, what: "CDU；SemiAnalysis 認為目前居領先地位", src: semi-vr }
+      - { company: fositek, name: "富世達", region: TW, what: "液冷快接頭", src: fositek-h1 }
+      - { company: kaori, name: "高力", region: TW, what: "CDU 用的板式熱交換器", src: kaori-phe }
+      - { company: sunon, name: "建準", region: TW, what: "從晶片到機櫃的液冷方案，輝達 MGX 生態系夥伴", src: sunon-ocp2 }
+      - { company: lotes, name: "嘉澤", region: TW, what: "液冷快接頭，2026 年 7 月量產", src: lotes-q2 }
+      - { name: "訊凱（Cooler Master）", region: TW, what: "水冷板主要供應商之一", src: tf-liquid }
+      - { company: eaton, name: "Boyd（伊頓旗下）", region: US, what: "液冷零件；2026 年 3 月被伊頓買下", src: eaton-boyd }
+      - { company: vertiv, name: "維諦（Vertiv）", region: US, what: "CDU，可放櫃內、列間或機房外圍", src: vertiv-cdu }
+      - { company: nvent, name: "nVent", region: US, what: "CDU 與分歧管，含 Google 公開規格的機種", src: nvent-cdu }
+      - { company: schneider-electric, name: "施耐德（Motivair）", region: EU, what: "CDU，用在超微 Helios 參考設計", src: motivair-helios }
+      - { company: coolit, name: "CoolIT", region: CA, what: "晶片直接水冷設備；2026 年 7 月被藝康（Ecolab）買下", src: ecolab-coolit }
+    trends:
+      - { text: "水冷板愈來愈早裝。SemiAnalysis 說，Vera Rubin 的水冷板在 L6 電路板階段就和模組裝在一起，托盤組裝時只要插上去。", src: semi-vr }
+      - { text: "奇鋐表示，共同封裝光學交換器的散熱產品預計 2027 年開始出貨。", src: avc-h1 }
+    glossary: [liquid-cooling, cold-plate, cdu]
+
+  - id: chassis
+    name: "機櫃、機殼與滑軌"
+    nameEn: "Rack, Chassis & Rails"
+    like: "像大樓的鋼骨，加上抽屜的軌道"
+    what: "機櫃撐起整套系統，托盤機殼保護裡面的零件。滑軌讓很重的托盤能平順拉出來維修，又不能晃動或卡住。"
+    count: { text: "一座 Vera Rubin NVL72 有 18 個運算托盤與 9 個交換器托盤，像抽屜一樣插在同一座櫃子裡。", src: udn-odm }
+    hard: { text: "設計一改，出貨就延後。投顧 2026 年 11 月說，Vera Rubin 與亞馬遜 Trainium3 水冷機櫃改設計又缺零件，部分滑軌與機櫃延到 11 月才出。", src: wr-chassis }
+    types:
+      - { name: "MGX 機櫃", what: "輝達公開的機櫃規格，Vera Rubin NVL72 是第三代。", src: nv-dev }
+      - { name: "ORW 雙寬機櫃", what: "開放運算計畫（OCP）的寬機櫃規格，超微 Helios 採用。", src: wiwynn-computex }
+      - { name: "側邊櫃（Sidecar）", what: "放電源與熱交換器的副櫃。《經濟日報》2026 年 3 月引述業者說，Vera Rubin 帶動需求大增。", src: udn-sidecar }
+    suppliers:
+      - { company: king-slide, name: "川湖", region: TW, what: "伺服器滑軌大廠；美國休士頓廠原訂 2026 年第三季量產", src: kingslide-jul }
+      - { name: "南俊國際", region: TW, what: "滑軌；Vera Rubin 機種 2026 年 8 月起少量出貨", src: nanjun-uan }
+      - { company: fositek, name: "富世達", region: TW, what: "AI 伺服器滑軌，供應 GPU 與 ASIC 陣營", src: fositek-h1 }
+      - { company: chenbro, name: "勤誠", region: TW, what: "Vera Rubin NVL72 用的 1U 運算托盤機殼", src: chenbro-gtc }
+      - { name: "晟銘電", region: TW, what: "機殼與側邊櫃；投顧說 Vera Rubin 機殼預計 11 月起出貨", src: wr-chassis }
+      - { name: "經寶精密（jpp-KY）", region: TW, what: "機櫃與機構件", src: udn-sidecar }
+      - { company: aic, name: "營邦", region: TW, what: "伺服器機殼、主機板與系統", src: aic-site }
+      - { name: "可成", region: TW, what: "金屬結構件", src: newtalk-list }
+      - { name: "振發", region: TW, what: "金屬機殼", src: newtalk-list }
+      - { company: nvent, name: "nVent", region: US, what: "資料中心機櫃與電源分配單元", src: nvent-cdu }
+    trends:
+      - { text: "組裝改用機器人。經濟日報報導，鴻海旗下鴻佰用全自動產線組出首座量產機櫃；輝達說運算托盤每分鐘可組好一個。", src: udn-odm }
+      - { text: "會組的廠商變少。SemiAnalysis 指出，能自動化組裝 Vera Rubin 運算托盤的夥伴只有鴻海、廣達、緯創三家。", src: semi-vr }
+    glossary: [rack, rack-power-density]
+
+  # ── 管理 ──
+  - id: management
+    name: "管理晶片與韌體"
+    nameEn: "BMC & Firmware"
+    like: "像大樓管理員，開關燈、巡邏、通報都靠它"
+    what: "管理晶片（BMC）是主機板上一台獨立的小電腦。就算伺服器當機，維護人員仍能從遠端開關機、看溫度和更新韌體，不用走進機房。"
+    count: { text: "管理晶片不只一顆。在輝達的參考設計裡，光是每片 BlueField-4 網卡就有 1 顆信驊 AST2600；多數大型雲端業者會換成別的網卡。", src: semi-vr }
+    hard: { text: "供不應求。摩根士丹利報告提到，信驊 2026 年 12 月漲價 20%；第二家供應商的產能開出後，2027 年第二季起可望緩解。", src: aspeed-tn }
+    types:
+      - { name: "BMC 管理晶片", what: "信驊新一代 AST2700 採 12 奈米製程，正逐步取代 AST2600。", src: aspeed-2700 }
+      - { name: "信任根安全晶片", what: "開機時檢查韌體有沒有被竄改；信驊預估 2027 年出貨超過 100 萬顆。", src: aspeed-tn }
+      - { name: "管理韌體", what: "裝在 BMC 裡的軟體，多以開放原始碼的 OpenBMC 為基礎。", src: ami-megarac }
+      - { name: "叢集管理軟體", what: "輝達的 Mission Control 可偵測漏水、自動復原並管理整座 AI 工廠。", src: nv-dev }
+    suppliers:
+      - { company: aspeed, name: "信驊", region: TW, what: "BMC 晶片；2026 年出貨約 3,400 萬顆，預估 2027 年 4,000 萬至 5,000 萬顆", src: aspeed-tn }
+      - { name: "新唐", region: TW, what: "BMC 晶片", src: nuvoton-ibmc }
+      - { name: "系微", region: TW, what: "伺服器開機韌體與 OpenBMC 管理韌體", src: insyde-bmc }
+      - { name: "AMI", region: US, what: "MegaRAC 管理韌體，支援輝達、超微與英特爾平台", src: ami-megarac }
+      - { company: infineon, name: "英飛凌", region: EU, what: "存放韌體的快閃記憶體，8 月通過 AST2700 認證", src: sdog-infineon }
+      - { company: nvidia, name: "輝達", region: US, what: "Mission Control 叢集管理軟體", src: nv-dev }
+    trends:
+      - { text: "摩根士丹利估計，AST2700 的滲透率會從 2026 年第四季的 4% 至 5%，升到 2027 年的 20% 至 25%。", src: aspeed-tn }
+
+costs:
+  - { agency: "摩根士丹利", system: "輝達 Vera Rubin（VR200）NVL72", date: "2026-05-21", totalLow: 7800000, totalHigh: 7800000, currency: USD, shares: [{ label: "GPU（內含 HBM4）", part: gpu, pct: 51 }, { label: "記憶體與 SSD", part: memory, pct: 25 }, { label: "代工廠組裝與測試", pct: 1.9 }, { label: "電路板", part: pcb, pct: 1.5 }, { label: "電源", part: power, pct: 1 }, { label: "散熱（不含側邊 CDU）", part: cooling, pct: 0.9 }, { label: "ABF 載板", part: substrate, pct: 0.3 }], note: "向代工廠採購的價格，媒體轉述。GPU 與記憶體占比是報告數字，其餘由本站用報告金額除以總價；沒列出的項目報導未提供。若客戶自備 SOCAMM，總價約 670 萬美元。", src: ms-bom }
+  - { agency: "摩根士丹利", system: "輝達 GB300 NVL72", date: "2026-05-21", totalLow: 3990000, totalHigh: 3990000, currency: USD, shares: [{ label: "GPU（內含 HBM3E）", part: gpu, pct: 63 }, { label: "記憶體與 SSD", part: memory, pct: 9.3 }, { label: "代工廠組裝與測試", pct: 2.7 }, { label: "散熱（不含側邊 CDU）", part: cooling, pct: 1.6 }, { label: "電路板", part: pcb, pct: 0.9 }, { label: "ABF 載板", part: substrate, pct: 0.3 }], note: "同一份報告裡的上一代機櫃，方便對照。占比由本站用報告金額除以總價，媒體轉述；沒列出的項目報導未提供。", src: ms-bom }
+  - { agency: "美國銀行", system: "輝達 Vera Rubin（VR200）NVL72", date: "2026-07-09", totalLow: 6000000, totalHigh: 6000000, currency: USD, shares: [{ label: "HBM4", part: hbm, pct: 6.4 }], note: "這是平均售價，不是零件成本，所以和摩根士丹利的 780 萬美元不同。報導只列出 HBM 的占比。", src: bofa-wccf }
+  - { agency: "美國銀行", system: "輝達 Blackwell Ultra（B300）機櫃", date: "2026-07-09", totalLow: 4000000, totalHigh: 4000000, currency: USD, shares: [{ label: "HBM3E", part: hbm, pct: 7.9 }], note: "平均售價，媒體轉述。整櫃 HBM 約 31.7 萬美元。", src: bofa-wccf }
+  - { agency: "美國銀行", system: "輝達 Rubin Ultra（144 顆 GPU，尚未上市）", date: "2026-07-09", totalLow: 21000000, totalHigh: 21000000, currency: USD, shares: [{ label: "HBM4E", part: hbm, pct: 7.3 }], note: "對未上市產品的估計，規格與時程都可能改變。", src: bofa-wccf }
+
+steps:
+  - { level: L1–L2, name: "零件與小組件", what: "把金屬、塑膠做成單一零件，再組成小組件。這一段工序多、單價低，是機構件廠的基本功。", who: [{ name: "可成", region: TW }, { name: "振發", region: TW }], src: amax-levels }
+  - { level: L3–L5, name: "機殼與線材", what: "把金屬與塑膠件組成機殼，配上電源、線材與背板，裝好後測試輸入與輸出。", who: [{ company: chenbro, name: "勤誠", region: TW }, { name: "晟銘電", region: TW }, { name: "經寶精密（jpp-KY）", region: TW }, { company: aic, name: "營邦", region: TW }], src: amax-levels }
+  - { level: L6, name: "準系統", what: "主機板、機殼、電源和散熱先裝在一起，但 CPU、GPU、記憶體和硬碟還沒裝齊，要等客戶決定配置。", who: [{ company: foxconn, name: "鴻海", region: TW }, { company: wistron, name: "緯創", region: TW }], src: gigabyte-levels }
+  - { level: L7–L9, name: "裝上主要零件", what: "依序裝上擴充卡、硬碟，最後是 CPU 與記憶體，每一步都要測試。各家對這三級的分法不完全相同。", src: amax-levels }
+  - { level: L10, name: "一台完整的伺服器", what: "裝好所有零件，更新韌體，長時間滿載測試，液冷機種還要檢查管路。在 NVL72 裡，這相當於一個完整的運算托盤。", who: [{ company: foxconn, name: "鴻海", region: TW }, { company: quanta, name: "廣達", region: TW }, { company: wistron, name: "緯創", region: TW }, { company: gigabyte, name: "技嘉", region: TW }], src: gigabyte-levels }
+  - { level: L11, name: "整座機櫃", what: "把伺服器、交換器、電源、分歧管與 CDU 裝進機櫃，接好線與水管，再測漏水、水壓、流量和供電。", who: [{ company: foxconn, name: "鴻海", region: TW }, { company: quanta, name: "廣達", region: TW }, { company: wistron, name: "緯創", region: TW }, { company: wiwynn, name: "緯穎", region: TW }, { company: inventec, name: "英業達", region: TW }, { company: supermicro, name: "美超微", region: US }, { company: dell, name: "戴爾", region: US }], src: gigabyte-levels }
+  - { level: L12, name: "多座機櫃的叢集", what: "把很多座機櫃用高速網路接起來，裝好軟體，測試所有 GPU 能不能一起工作，通過後才交給客戶。", who: [{ company: wiwynn, name: "緯穎", region: TW }, { company: gigabyte, name: "技嘉", region: TW }, { company: supermicro, name: "美超微", region: US }], src: gigabyte-levels }
+
+risks:
+  - { text: "材料長期吃緊。TrendForce 2026 年 12 月指出，HBM、CPU、載板與高階電容仍缺貨，加上新機櫃組裝費時，延後出貨可能持續到 2027 年。", src: tvbs-tf }
+  - { text: "關鍵晶片只有兩家穩定供貨。TrendForce 說，1.6T 光模組用的訊號處理晶片（DSP）只有博通與邁威爾能穩定交貨，交期超過一年，有的要等兩年。", src: tf-16t }
+  - { text: "規格臨時改。供應鏈消息說，輝達 2026 年 5 月把 Rubin 的均熱片從兩片式改回單片式，單價從約 150 美元降到約 50 美元，供應商的營收預估也被下修。", src: tn-jentech }
+  - { text: "部分零件只有一家供應。TrendForce 2026 年 8 月指出，健策是當時 Rubin 均熱片的唯一供應商，一家出問題就會拖累整櫃。", src: tf-liquid }
+  - { text: "組裝利潤很薄。摩根士丹利估計，代工廠組一座 Vera Rubin 的附加價值比 GB300 多 35% 至 40%，但毛利率約 1.9%，低於 GB300 的 2.7%。", src: ms-bom }
+
+sources:
+  acbel-qodn: { title: "OmniOn Power Next-Generation Osprey Bus Converters Provide High, Flat Efficiency for AI Data Center Applications", publisher: "OmniOn Power", url: "https://www.omnionpower.com/about/news/press-releases/omnion-power-next-generation-osprey-bus-converters-provide-high-flat-efficiency-for-ai-data-center-applications", type: press-release, lang: en, published: "2026-10-01", accessed: "2027-01-01" }
+  accton-102t: { title: "Engineering the 102.4T Switch", publisher: "Accton Technology", url: "https://www.accton.com/engineering-the-102-4t-switch/", type: company-site, lang: en, published: "2026-03-09", accessed: "2027-01-01" }
+  aic-site: { title: "AIC Products（Storage、JBOF）", publisher: "AIC", url: "https://www.aicipc.com/products/storage/jbof/", type: company-site, lang: en, accessed: "2027-01-01" }
+  ajinomoto-h1: { title: "Forecast for FY2026 (Ending March 31, 2027) and Initiatives for Enhancing Corporate Value", publisher: "Ajinomoto", url: "https://www.ajinomoto.co.jp/company/en/ir/event/presentation/main/011111116/teaserItems1/01/linkList/00/link/FY26Q2_Presentation_E.pdf", type: ir-presentation, lang: en, published: "2026-11-09", accessed: "2027-01-01" }
+  alchip-q2: { title: "Alchip Investor Conference Meeting – 2026 Q2 Results and Future Forecast", publisher: "Alchip Technologies", url: "https://www.alchip.com/upload/2026_08_14/3_20260814141602cp238o1pY1.pdf", type: ir-presentation, lang: en, published: "2026-08-14", accessed: "2027-01-01" }
+  alltop-power: { title: "產品介紹：Server", publisher: "凡甲科技", url: "https://www.alltopconnector.com/zh-tw/product.php?act=category&cid=1", type: company-site, lang: zh-TW, accessed: "2027-01-01" }
+  amax-levels: { title: "Server Manufacturing Levels Defined", publisher: "AMAX Engineering", url: "https://www.amax.com/server-manufacturing-levels-defined", type: company-site, lang: en, published: "2024-01-08", accessed: "2027-01-01" }
+  ami-megarac: { title: "MegaRAC: Empowering Intelligent Infrastructure", publisher: "AMI", url: "https://www.ami.com/megarac/", type: company-site, lang: en, accessed: "2027-01-01" }
+  amkor-25d: { title: "2.5D/3D TSV", publisher: "Amkor Technology", url: "https://amkor.com/technology/25d-3d-tsv/", type: company-site, lang: en, accessed: "2027-01-01" }
+  arista-xe7: { title: "Arista Introduces Next-Generation 1.6Terabit Portfolio for AI Fabrics", publisher: "Arista Networks", url: "https://www.arista.com/en/company/news/press-release/24102-pr-20260609", type: press-release, lang: en, published: "2026-06-09", accessed: "2027-01-01" }
+  aspeed-2700: { title: "AST2700 Server Management Processor", publisher: "ASPEED Technology", url: "https://www.aspeedtech.com/server_ast2700/", type: company-site, lang: en, accessed: "2027-01-01" }
+  aspeed-tn: { title: "信驊 2027 年營收看增 72%，大摩給中立評價", publisher: "科技新報", url: "https://finance.technews.tw/2026/12/28/aspeed-revenue-projected-to-grow-72-by-2027/", type: news, lang: zh-TW, published: "2026-12-28", accessed: "2027-01-01", note: "轉述摩根士丹利報告；標題節錄" }
+  ats-kulim: { title: "AT&S expands Kulim site to support long-term customer demand and deepen strategic technology partnerships", publisher: "AT&S", url: "https://ats.net/en/ir-news/ats-expands-kulim-site-to-support-long-term-customer-demand-and-deepen-strategic-technology-partnerships/", type: press-release, lang: en, published: "2026-06-15", accessed: "2027-01-01" }
+  auras-vr: { title: "重回輝達水冷板供應鏈 雙鴻看明年是非常好的一年", publisher: "中央社（Yahoo 股市轉載）", url: "https://tw.stock.yahoo.com/news/%E9%87%8D%E5%9B%9E%E8%BC%9D%E9%81%94%E6%B0%B4%E5%86%B7%E6%9D%BF%E4%BE%9B%E6%87%89%E9%8F%88-%E9%9B%99%E9%B4%BB%E7%9C%8B%E6%98%8E%E5%B9%B4%E6%98%AF%E9%9D%9E%E5%B8%B8%E5%A5%BD%E7%9A%84-%E5%B9%B4-085340896.html", type: news, lang: zh-TW, published: "2026-09-01", accessed: "2027-01-01" }
+  avc-h1: { title: "奇鋐上半年獲利年增1.42倍 每股賺44.54元", publisher: "中央社（Yahoo 股市轉載）", url: "https://tw.stock.yahoo.com/news/%E5%A5%87%E9%8B%90%E4%B8%8A%E5%8D%8A%E5%B9%B4%E7%8D%B2%E5%88%A9%E5%B9%B4%E5%A2%9E1-42%E5%80%8D-%E6%AF%8F%E8%82%A1%E8%B3%BA44-54%E5%85%83-090223031.html", type: news, lang: zh-TW, published: "2026-08-12", accessed: "2027-01-01" }
+  aws-trn3: { title: "AWS Trainium3 UltraServers now available: Enabling customers to train and deploy AI models faster at lower cost", publisher: "Amazon", url: "https://www.aboutamazon.com/news/aws/trainium-3-ultraserver-faster-ai-training-lower-cost", type: press-release, lang: en, published: "2025-12-02", accessed: "2027-01-01" }
+  bizlink-dac: { title: "DAC 產品類別", publisher: "BizLink", url: "https://www.bizlinktech.com/product-categories/dac", type: company-site, lang: en, accessed: "2027-01-01" }
+  bofa-wccf: { title: "NVIDIA’s Rubin Ultra Rack Estimated To Cost $21 Million, With HBM4e Memory Alone Swelling To $1.5 Million Per Unit", publisher: "Wccftech", url: "https://wccftech.com/nvidia-rubin-ultra-rack-estimated-to-cost-21-million-hbm4e-swelling-to-1-5m-per-unit/", type: news, lang: en, published: "2026-07-09", accessed: "2027-01-01", note: "轉述美國銀行估計" }
+  browave-nv: { title: "NVIDIA Announces Spectrum-X Photonics, Co-Packaged Optics Networking Switches to Scale AI Factories to Millions of GPUs", publisher: "NVIDIA", url: "https://nvidianews.nvidia.com/news/nvidia-spectrum-x-co-packaged-optics-networking-switches-ai-factories", type: press-release, lang: en, published: "2025-03-18", accessed: "2027-01-01" }
+  chenbro-gtc: { title: "勤誠於NVIDIA GTC 2026 展示新世代AI基礎架構整合實力", publisher: "勤誠", url: "https://www.chenbro.com/zh-TW/news/release/6a2776fa7bcf4332e0a518ed", type: press-release, lang: zh-TW, published: "2026-03-17", accessed: "2027-01-01" }
+  chicony-oct: { title: "群電第3季營收旺季不旺 看好衛星電源第4季動能強", publisher: "中央社（Yahoo 股市轉載）", url: "https://tw.stock.yahoo.com/news/%E7%BE%A4%E9%9B%BB%E7%AC%AC3%E5%AD%A3%E7%87%9F%E6%94%B6%E6%97%BA%E5%AD%A3%E4%B8%8D%E6%97%BA-%E7%9C%8B%E5%A5%BD%E8%A1%9B%E6%98%9F%E9%9B%BB%E6%BA%90%E7%AC%AC4%E5%AD%A3%E5%8B%95%E8%83%BD%E5%BC%B7-071159265.html", type: news, lang: zh-TW, published: "2026-10-05", accessed: "2027-01-01" }
+  chpt-ir: { title: "中華精測 2026 年第二季營運報告（CHPT 2026-Q2 Investor Conference）", publisher: "中華精測（公開資訊觀測站）", url: "https://mopsov.twse.com.tw/nas/STR/651020260728M001.pdf", type: ir-presentation, lang: zh-TW, published: "2026-07-29", accessed: "2027-01-01" }
+  cnyes-liquid: { title: "輝達Rubin&Blackwell液冷+電源供應商全景分解", publisher: "鉅亨號（美股艾大叔）", url: "https://hao.cnyes.com/post/234379", type: news, lang: zh-TW, published: "2026-02-26", accessed: "2027-01-01" }
+  compeq-ir: { title: "華通電腦 法人說明會簡報（2026 年 8 月）", publisher: "華通（公開資訊觀測站）", url: "https://mopsov.twse.com.tw/nas/STR/231320260818M001.pdf", type: ir-presentation, lang: zh-TW, published: "2026-08-18", accessed: "2027-01-01" }
+  corning-glass: { title: "Corning Launches GlassWorks AI Solutions, a One-Stop Shop for AI Data Center Infrastructure Needs", publisher: "Corning", url: "https://investor.corning.com/news-and-events/news/news-details/2025/Corning-Launches-GlassWorks-AI-Solutions-a-One-Stop-Shop-for-AI-Data-Center-Infrastructure-Needs/default.aspx", type: press-release, lang: en, published: "2025-03-27", accessed: "2027-01-01" }
+  cotech-news: { title: "AI帶動PCB材料吃緊 專家：規格升級快過產能擴充", publisher: "中央社（Yahoo 股市轉載）", url: "https://tw.stock.yahoo.com/news/ai%E5%B8%B6%E5%8B%95pcb%E6%9D%90%E6%96%99%E5%90%83%E7%B7%8A-%E5%B0%88%E5%AE%B6-%E8%A6%8F%E6%A0%BC%E5%8D%87%E7%B4%9A%E5%BF%AB%E9%81%8E%E7%94%A2%E8%83%BD%E6%93%B4%E5%85%85-004726637.html", type: news, lang: zh-TW, published: "2026-09-05", accessed: "2027-01-01" }
+  counterpoint-hbm: { title: "Global DRAM and HBM Market Share: Quarterly", publisher: "Counterpoint Research", url: "https://counterpointresearch.com/en/insights/global-dram-and-hbm-market-share", type: analyst, lang: en, accessed: "2027-01-01", note: "頁面已更新到 2026 年第三季" }
+  credo-opt: { title: "Credo Expands ZeroFlap Portfolio with 224G-Based 1.6T Optical Transceivers, Addressing the Growing Demand for AI Network Infrastructure", publisher: "Credo Technology", url: "https://investors.credosemi.com/news-events/news/news-details/2026/Credo-Expands-ZeroFlap-Portfolio-with-224G-Based-1-6T-Optical-Transceivers-Addressing-the-Growing-Demand-for-AI-Network-Infrastructure/default.aspx", type: press-release, lang: en, published: "2026-09-15", accessed: "2027-01-01" }
+  delloro-be: { title: "AI Back-End Networks Switch Sales Surpass Front-End Networks for the First Time in 2Q 2026", publisher: "Dell'Oro Group", url: "https://www.delloro.com/news/ai-back-end-networks-switch-sales-surpass-front-end-networks-for-the-first-time-in-2q2026/", type: analyst, lang: en, published: "2026-09-03", accessed: "2027-01-01" }
+  delta-2q: { title: "Delta Electronics 2Q 2026 Results Meeting (English transcript)", publisher: "Delta Electronics", url: "https://filecenter.deltaww.com/IR/download/calendar/2Q26_Transcript.pdf", type: earnings-call, lang: en, published: "2026-07-30", accessed: "2027-01-01" }
+  delta-800: { title: "Delta Debuts Prefabricated AI Modular Data Center Solution at COMPUTEX 2026 to Reduce Deployment Time by Up to 60%", publisher: "Delta Electronics（台達電）", url: "https://www.deltaww.com/en-US/press/40339", type: press-release, lang: en, published: "2026-06-02", accessed: "2027-01-01" }
+  eaton-boyd: { title: "Eaton completes Boyd Thermal acquisition as it bolsters liquid cooling offering", publisher: "Data Centre Review", url: "https://datacentrereview.com/2026/03/eaton-completes-boyd-thermal-acquisition-as-it-bolsters-liquid-cooling-offering/", type: news, lang: en, published: "2026-03-13", accessed: "2027-01-01" }
+  ecolab-coolit: { title: "Ecolab Closes CoolIT Acquisition and Expands AI Cooling Platform", publisher: "Ecolab", url: "https://investor.ecolab.com/news/news-details/2026/Ecolab-Closes-CoolIT-Acquisition-and-Expands-AI-Cooling-Platform-as-Global-High-Tech-Business-Targets-4-Billion-by-2030/default.aspx", type: press-release, lang: en, published: "2026-07-02", accessed: "2027-01-01" }
+  emc-q2: { title: "台光電第2季賺近3股本 去年營收登全球CCL龍頭", publisher: "中央社（Yahoo 股市轉載）", url: "https://tw.stock.yahoo.com/news/%E5%8F%B0%E5%85%89%E9%9B%BB%E7%AC%AC2%E5%AD%A3%E8%B3%BA%E8%BF%913%E8%82%A1%E6%9C%AC-%E5%8E%BB%E5%B9%B4%E7%87%9F%E6%94%B6%E7%99%BB%E5%85%A8%E7%90%83ccl%E9%BE%8D%E9%A0%AD-133810977.html", type: news, lang: zh-TW, published: "2026-07-29", accessed: "2027-01-01" }
+  eoptolink-h1: { title: "成都新易盛通信技术股份有限公司 2026年半年度报告", publisher: "新易盛（巨潮資訊網）", url: "http://static.cninfo.com.cn/finalpage/2026-08-25/1225499406.PDF", type: filing, lang: zh-CN, published: "2026-08-25", accessed: "2027-01-01" }
+  evertiq-amd: { title: "AMD commits more than $10 billion to Taiwan AI supply chain", publisher: "Evertiq", url: "https://evertiq.com/design/2026-06-02-amd-commits-more-than-10-billion-to-taiwan-ai-supply-chain", type: news, lang: en, published: "2026-06-02", accessed: "2027-01-01" }
+  flex-shelf: { title: "Power shelf for NVIDIA Vera Rubin NVL72", publisher: "Flex", url: "https://flex.com/resources/power-shelf-for-nvidia-vera-rubin-nvl72", type: company-site, lang: en, accessed: "2027-01-01" }
+  foci-site: { title: "上詮光纖通信：同調通信與矽光子被動元件應用", publisher: "上詮光纖通信", url: "https://www.foci.com.tw/zh-tw/index.php?route=newsblog/tcly_article&article_id=1", type: company-site, lang: zh-TW, accessed: "2027-01-01" }
+  fositek-h1: { title: "富世達上半年每股賺25.77元 看好AI新專案投產", publisher: "中央社（Yahoo 股市轉載）", url: "https://tw.stock.yahoo.com/news/%E5%AF%8C%E4%B8%96%E9%81%94%E4%B8%8A%E5%8D%8A%E5%B9%B4%E6%AF%8F%E8%82%A1%E8%B3%BA25-77%E5%85%83-%E7%9C%8B%E5%A5%BDai%E6%96%B0%E5%B0%88%E6%A1%88%E6%8A%95%E7%94%A2-083523356.html", type: news, lang: zh-TW, published: "2026-08-04", accessed: "2027-01-01" }
+  gce-amzn: { title: "亞馬遜首度參與金像電私募 斥資近16億", publisher: "中央社（Yahoo 股市轉載）", url: "https://tw.stock.yahoo.com/news/%E4%BA%9E%E9%A6%AC%E9%81%9C%E9%A6%96%E5%BA%A6%E5%8F%83%E8%88%87%E9%87%91%E5%83%8F%E9%9B%BB%E7%A7%81%E5%8B%9F-%E6%96%A5%E8%B3%87%E8%BF%9116%E5%84%84-114400351.html", type: news, lang: zh-TW, published: "2026-09-29", accessed: "2027-01-01" }
+  gigabyte-levels: { title: "Server Manufacturing Levels", publisher: "GIGABYTE", url: "https://www.gigabyte.com/glossary/server-manufacturing-levels", type: company-site, lang: en, accessed: "2027-01-01" }
+  google-tpu8: { title: "Two chips for the agentic era", publisher: "Google", url: "https://blog.google/innovation-and-ai/infrastructure-and-cloud/google-cloud/eighth-generation-tpu-agentic-era/", type: company-site, lang: en, published: "2026-04-22", accessed: "2027-01-01" }
+  guc-ir: { title: "Global Unichip Corp. 2025 Annual Report", publisher: "Global Unichip Corp.", url: "https://www.guc-asic.com/upload/2026_04_16/8_202604161551145dnuwxrHk5.pdf", type: annual-report, lang: en, published: "2026-03-23", accessed: "2027-01-01" }
+  honprec-ir: { title: "鴻勁精密 2026Q2 法人說明會簡報", publisher: "鴻勁精密（公開資訊觀測站）", url: "https://mopsov.twse.com.tw/nas/STR/776920260730M001.pdf", type: ir-presentation, lang: zh-TW, published: "2026-07-30", accessed: "2027-01-01" }
+  huawei-hc26: { title: "Advancing the Agentic World, Building a Solid Silicon Foundation (HUAWEI CONNECT 2026)", publisher: "Huawei", url: "https://www.huawei.com/en/news/2026/9/hc-wang-keynote", type: company-site, lang: en, published: "2026-09-17", accessed: "2027-01-01" }
+  ibiden-plan: { title: "Financial Results of the 1st Half of FY2026 (IR presentation)", publisher: "IBIDEN", url: "https://www.ibiden.com/ir/items/en_kessannsetsumei2026Q2.pdf", type: ir-presentation, lang: en, published: "2026-10-30", accessed: "2027-01-01" }
+  innolight-h1: { title: "中际旭创股份有限公司 2026 年半年度报告", publisher: "中际旭创（巨潮资讯网）", url: "https://static.cninfo.com.cn/finalpage/2026-08-22/1225491753.PDF", type: filing, lang: zh-CN, published: "2026-08-22", accessed: "2027-01-01" }
+  insyde-bmc: { title: "Supervyse OpenBMC Firmware", publisher: "Insyde Software", url: "https://www.insyde.com/products/supervyse", type: company-site, lang: en, accessed: "2027-01-01" }
+  inventec-ocp: { title: "Inventec Advances Scalable AI Infrastructure at the 2026 OCP Global Summit", publisher: "Inventec", url: "https://ebg.inventec.com/en/news/Press%20Release/2026/123", type: press-release, lang: en, published: "2026-10-02", accessed: "2027-01-01" }
+  isu-news: { title: "이수페타시스, 고사양 PCB 수요 대응…6공장 후속 투자 검토", publisher: "뉴시스（Naver 新聞轉載）", url: "https://n.news.naver.com/mnews/article/003/0014132104", type: news, lang: ko, published: "2026-08-18", accessed: "2027-01-01" }
+  iteq-ir: { title: "聯茂電子 2026 年第二季投資人簡報", publisher: "聯茂（公開資訊觀測站）", url: "https://mopsov.twse.com.tw/nas/STR/621320260813M002.pdf", type: ir-presentation, lang: zh-TW, published: "2026-08-13", accessed: "2027-01-01" }
+  jentech-mcl: { title: "健策 微通道散熱蓋（MC Lid）與均熱板散熱蓋（VC Lid）產品頁", publisher: "健策", url: "https://www.jentech.com.tw/zh/vapor-chamber-lid-2", type: company-site, lang: zh-TW, accessed: "2027-01-01" }
+  kaori-phe: { title: "高力 BPHE：打造高效液冷資料中心的關鍵核心", publisher: "高力熱處理工業", url: "https://www.kaori.com.tw/tw/modules/news/article.php?storyid=203", type: company-site, lang: zh-TW, accessed: "2027-01-01" }
+  kingslide-jul: { title: "川湖：美、台擴廠火力全開 下一步瞄準歐洲設廠", publisher: "中央社（Yahoo 股市轉載）", url: "https://tw.stock.yahoo.com/news/%E5%B7%9D%E6%B9%96-%E7%BE%8E-%E5%8F%B0%E6%93%B4%E5%BB%A0%E7%81%AB%E5%8A%9B%E5%85%A8%E9%96%8B-%E4%B8%8B-%E6%AD%A5%E7%9E%84%E6%BA%96%E6%AD%90%E6%B4%B2%E8%A8%AD%E5%BB%A0-094744370.html", type: news, lang: zh-TW, published: "2026-07-07", accessed: "2027-01-01" }
+  kioxia-cm10: { title: "Kioxia Introduces First PCIe 6.0 Enterprise SSDs Utilizing Newest BiCS FLASH Generation 10 Flash Memory", publisher: "Kioxia", url: "https://www.kioxia.com/en-jp/business/news/2026/20260730-1.html", type: press-release, lang: en, published: "2026-07-30", accessed: "2027-01-01" }
+  korea-helios: { title: "Samsung supplies HBM4 as AMD’s Helios enters production", publisher: "The Korea Herald", url: "https://www.koreaherald.com/article/10819286", type: news, lang: en, published: "2026-07-24", accessed: "2027-01-01" }
+  landmark-ir: { title: "聯亞光電法人說明會簡報（Citi 2026 Semicon Tour）", publisher: "聯亞光電（公開資訊觀測站）", url: "https://mopsov.twse.com.tw/nas/STR/308120260828M002.pdf", type: ir-presentation, lang: en, published: "2026-08-28", accessed: "2027-01-01" }
+  liteon-computex: { title: "光寶科技COMPUTEX 2026 從雲端到地端，完整展示全域AI布局", publisher: "光寶科技", url: "https://www.liteon.com/zh-tw/news/press-center/content/liteon-computex-2026", type: press-release, lang: zh-TW, published: "2026-06-02", accessed: "2027-01-01" }
+  lotes-q2: { title: "〈嘉澤法說〉嘉澤估Q3毛利率持平上季 樂觀看好新平台、新產品放量效益", publisher: "鉅亨網", url: "https://news.cnyes.com/news/id/6575130", type: news, lang: zh-TW, published: "2026-08-13", accessed: "2027-01-01" }
+  lumentum-ofc: { title: "Lumentum Demonstrates Industry-Leading Technologies and Products for Scale-Out, Scale-Up and Scale-Across AI Infrastructure at OFC 2026", publisher: "Lumentum", url: "https://investor.lumentum.com/financial-news-releases/news-details/2026/Lumentum-Demonstrates-Industry-Leading-Technologies-and-Products-for-Scale-Out-Scale-Up-and-Scale-Across-AI-Infrastructure-at-OFC-2026/default.aspx", type: press-release, lang: en, published: "2026-03-17", accessed: "2027-01-01" }
+  luxnet-ir: { title: "華星光通 2026 法人說明會簡報", publisher: "華星光通（公開資訊觀測站）", url: "https://mopsov.twse.com.tw/nas/STR/497920260828M001.pdf", type: ir-presentation, lang: zh-TW, published: "2026-08-28", accessed: "2027-01-01" }
+  maia200: { title: "Maia 200: The AI accelerator built for inference", publisher: "Microsoft", url: "https://blogs.microsoft.com/blog/2026/01/26/maia-200-the-ai-accelerator-built-for-inference/", type: company-site, lang: en, published: "2026-01-26", accessed: "2027-01-01" }
+  mdj-bbu: { title: "《DJ在線》高功率BBU新品接棒，電池模組廠拚成長", publisher: "MoneyDJ理財網", url: "https://m.moneydj.com/news/headlines/d5176fb9-4a2c-4a5e-b2ca-8a7668d15444", type: news, lang: zh-TW, published: "2026-12-29", accessed: "2027-01-01" }
+  mdj-hvbbu: { title: "《DJ在線》高壓BBU好事多磨，台廠拚跨驗證關", publisher: "MoneyDJ理財網", url: "https://m.moneydj.com/news/headlines/3a567127-baef-4c82-b6ca-e13866e63479", type: news, lang: zh-TW, published: "2026-12-29", accessed: "2027-01-01" }
+  montage-ar: { title: "Montage Technology Announcement of Annual Results for the Year Ended December 31, 2025", publisher: "Montage Technology（HKEXnews）", url: "https://www1.hkexnews.hk/listedco/listconews/sehk/2026/0330/2026033004300.pdf", type: filing, lang: en, published: "2026-03-30", accessed: "2027-01-01" }
+  motivair-helios: { title: "Motivair Cooling Technology Enables the AMD Helios Reference Design", publisher: "Motivair by Schneider Electric", url: "https://www.motivaircorp.com/news/motivair-cooling-technology-enables-the-amd-helios-reference-design/", type: company-site, lang: en, published: "2026-07-24", accessed: "2027-01-01" }
+  mpi-ir: { title: "旺矽科技法人說明會簡報（2026 年 9 月）", publisher: "旺矽科技（公開資訊觀測站）", url: "https://mopsov.twse.com.tw/nas/STR/622320260918M001.pdf", type: ir-presentation, lang: zh-TW, published: "2026-09-18", accessed: "2027-01-01" }
+  mrvl-t100: { title: "Marvell Announces Availability of Industry's First 102.4 Tbps Switch Purpose-Built for AI and Cloud Data Center Infrastructure", publisher: "Marvell Technology", url: "https://investor.marvell.com/news-events/press-releases/detail/1024/marvell-announces-availability-of-industrys-first-102-4-tbps-switch-purpose-built-for-ai-and-cloud-data-center-infrastructure", type: press-release, lang: en, published: "2026-06-01", accessed: "2027-01-01" }
+  ms-bom: { title: "Morgan Stanley’s BOM Analysis of NVIDIA’s Rubin: GPU Share Declines, PCB, MLCC, and ABF Substrate Values Soar", publisher: "Tiger Brokers（Deep News）", url: "https://www.itiger.com/news/1188068712", type: news, lang: en, published: "2026-05-21", accessed: "2027-01-01", note: "轉述摩根士丹利報告" }
+  ms-toms: { title: "Nvidia’s memory costs soar 485%, latest AI systems now cost $7.8 million to build", publisher: "Tom’s Hardware", url: "https://www.tomshardware.com/tech-industry/artificial-intelligence/nvidias-memory-costs-soar-485-percent-latest-ai-systems-now-cost-usd7-8-million-to-build-memory-now-comprises-25-percent-of-the-total-cost-rubin-gpus-a-mere-usd50-000-apiece", type: news, lang: en, published: "2026-05-21", accessed: "2027-01-01", note: "轉述摩根士丹利估計；標題節錄" }
+  mu-q1fy27: { title: "Micron Fiscal Q1 2027 Earnings Call Prepared Remarks", publisher: "Micron Technology", url: "https://s25.q4cdn.com/621799436/files/doc_financials/2027/q1/Q1FY27-Prepared-Remarks.pdf", type: earnings-call, lang: en, published: "2026-12-17", accessed: "2027-01-01" }
+  mu-vr: { title: "Micron in High-Volume Production of HBM4 Designed for NVIDIA Vera Rubin, PCIe Gen6 SSD and SOCAMM2", publisher: "Micron Technology", url: "https://investors.micron.com/news/press-release/2026/Micron-in-High-Volume-Production-of-HBM4-Designed-for-NVIDIA-Vera-Rubin-PCIe-Gen6-SSD-and-SOCAMM2-03-16-2026/default.aspx", type: press-release, lang: en, published: "2026-03-16", accessed: "2027-01-01" }
+  murata-fy: { title: "Consolidated Financial Results for the Year Ended March 31, 2026 (Under IFRS)", publisher: "Murata Manufacturing", url: "https://corporate.murata.com/-/media/corporate/about/newsroom/news/irnews/irnews/2026/0430/25q4-e-fls.ashx?la=en&cvid=20260430013812000000", type: filing, lang: en, published: "2026-04-30", accessed: "2027-01-01" }
+  mw-bbu: { title: "BBU滿血復活 順達跳漲 挑戰前高492元", publisher: "理財周刊", url: "https://www.moneyweekly.com.tw/_Article?AID=236344", type: news, lang: zh-TW, published: "2026-07-09", accessed: "2027-01-01" }
+  nanjun-uan: { title: "〈焦點股〉南俊國際奪輝達VR與ASIC大單激勵 早盤一字鎖漲停", publisher: "優分析（鉅亨網提供）", url: "https://uanalyze.com.tw/articles/5726254216", type: news, lang: zh-TW, published: "2026-08-28", accessed: "2027-01-01" }
+  nanya-lpddr: { title: "南亞科技產品：LPDDR5/5X", publisher: "南亞科技", url: "https://www.nanya.com/tw/Product/List/547/6587", type: company-site, lang: zh-TW, accessed: "2027-01-01" }
+  newtalk-list: { title: "輝達Vera Rubin供應鏈曝光！45檔台股、51家公司一次看", publisher: "Newtalk新聞", url: "https://newtalk.tw/news/view/2026-12-29/1079288", type: news, lang: zh-TW, published: "2026-12-29", accessed: "2027-01-01" }
+  nittobo-h1: { title: "Consolidated Financial Results for the First Six Months of the Fiscal Year Ending March 31, 2027 <Japanese GAAP>", publisher: "Nittobo", url: "https://ssl4.eir-parts.net/doc/3110/tdnet/2905271/00.pdf", type: filing, lang: en, published: "2026-11-05", accessed: "2027-01-01" }
+  nuvoton-ibmc: { title: "iBMC", publisher: "Nuvoton", url: "https://www.nuvoton.com/products/cloud-computing/ibmc/", type: company-site, lang: en, accessed: "2027-01-01" }
+  nv-800eco: { title: "Building the 800 VDC Ecosystem for Efficient, Scalable AI Factories", publisher: "NVIDIA Technical Blog", url: "https://developer.nvidia.com/blog/building-the-800-vdc-ecosystem-for-efficient-scalable-ai-factories/", type: company-site, lang: en, published: "2025-10-13", accessed: "2027-01-01" }
+  nv-dev: { title: "Inside the NVIDIA Vera Rubin Platform: Six New Chips, One AI Supercomputer", publisher: "NVIDIA Technical Blog", url: "https://developer.nvidia.com/blog/?p=111036", type: company-site, lang: en, published: "2026-01-05", accessed: "2027-01-01" }
+  nv-full-prod: { title: "NVIDIA Vera Rubin Ramps Into Full Production to Power Agentic AI Factories Worldwide", publisher: "NVIDIA", url: "https://nvidianews.nvidia.com/news/vera-rubin-full-production-agentic-ai-factory", type: press-release, lang: en, published: "2026-05-31", accessed: "2027-01-01" }
+  nv-gb300pow: { title: "How New GB300 NVL72 Features Provide Steady Power for AI", publisher: "NVIDIA Technical Blog", url: "https://developer.nvidia.com/blog/how-new-gb300-nvl72-features-provide-steady-power-for-ai", type: company-site, lang: en, published: "2025-07-28", accessed: "2027-01-01" }
+  nv-vr: { title: "NVIDIA Vera Rubin NVL72", publisher: "NVIDIA", url: "https://www.nvidia.com/en-us/data-center/vera-rubin-nvl72/", type: company-site, lang: en, accessed: "2027-01-01" }
+  nvent-cdu: { title: "nVent Unveils New Liquid Cooling and Power Portfolio at SC25", publisher: "nVent", url: "https://investors.nvent.com/press-releases/press-release-details/2025/nVent-Unveils-New-Liquid-Cooling-and-Power-Portfolio-at-SC25/", type: press-release, lang: en, published: "2025-11-17", accessed: "2027-01-01" }
+  phison-ssd: { title: "Phison's Pascari Enterprise Storage Honored with COMPUTEX Best Choice Golden Award for Breakthrough 245.76 TB Capacity", publisher: "Phison Electronics", url: "https://www.phison.com/phisons-pascari-enterprise-storage-honored-with-computex-best-choice-golden-award-for-breakthrough-245-76-tb-capacity/", type: press-release, lang: en, published: "2026-05-21", accessed: "2027-01-01" }
+  sandisk-ultra: { title: "Sandisk Showcases UltraQLC Technology Platform with Milestone Enterprise SSD Capacity at FMS 2025", publisher: "Sandisk", url: "https://www.sandisk.com/company/newsroom/press-releases/2025/2025-08-05-sandisk-showcases-ultraqlc-technology-platform-with-milestone-enterprise-ssd-capacity-at-fms-2025", type: press-release, lang: en, published: "2025-08-05", accessed: "2027-01-01" }
+  sdog-infineon: { title: "英飛凌 SEMPer NOR Flash 通過信驊 AST2700 認證 切入全球 BMC 伺服器市場", publisher: "財報狗", url: "https://statementdog.com/news/17335", type: news, lang: zh-TW, published: "2026-08-06", accessed: "2027-01-01" }
+  semco-q2: { title: "Samsung Electro-Mechanics, Q2 2026 Business Results", publisher: "Samsung Electro-Mechanics", url: "https://www.samsungsem.com/global/newsroom/news/view.do?id=10462", type: press-release, lang: en, published: "2026-07-30", accessed: "2027-01-01" }
+  semi-model: { title: "Nvidia VR NVL72 Component BoM and Power Budget Model", publisher: "SemiAnalysis", url: "https://semianalysis.com/vr-nvl72-model", type: analyst, lang: en, accessed: "2027-01-01", note: "頁面標示為約 2026 年 2 月的模型" }
+  semi-vr: { title: "Vera Rubin – Extreme Co-Design: An Evolution from Grace Blackwell Oberon", publisher: "SemiAnalysis", url: "https://newsletter.semianalysis.com/p/vera-rubin-extreme-co-design-an-evolution", type: analyst, lang: en, published: "2026-02-25", accessed: "2027-01-01" }
+  setn-bbu: { title: "AI資料中心電力架構升級 BBU台廠四雄", publisher: "三立新聞網", url: "https://www.setn.com/news/1887271", type: news, lang: zh-TW, published: "2026-08-11", accessed: "2027-01-01" }
+  skh-socamm: { title: "SK hynix Announces 1Q26 Financial Results", publisher: "SK hynix", url: "https://news.skhynix.com/en/q1-2026-business-results/", type: press-release, lang: en, published: "2026-04-22", accessed: "2027-01-01" }
+  skh-tsmc: { title: "SK hynix Partners with TSMC to Strengthen HBM Technological Leadership", publisher: "SK hynix", url: "https://news.skhynix.com/en/sk-hynix-partners-with-tsmc-to-strengthen-hbm-technological-leadership/", type: press-release, lang: en, published: "2024-04-19", accessed: "2027-01-01" }
+  solidigm-cold: { title: "Solidigm Introduces World's First Cold-Plate-Cooled eSSD for Next-Generation Fanless Server Designs", publisher: "Solidigm Newsroom", url: "https://news.solidigm.com/en-WW/254479-solidigm-introduces-world-s-first-cold-plate-cooled-essd-for-next-generation-fanless-server-designs/", type: press-release, lang: en, published: "2025-09-23", accessed: "2027-01-01" }
+  sunon-ocp2: { title: "SUNON 建準亮相 OCP Global Summit 2026 技術布局助攻 AI 高效能運算", publisher: "建準電機", url: "https://www.sunon.com/News.aspx?id=29A637092452027D", type: company-site, lang: zh-TW, published: "2026-10-14", accessed: "2027-01-01" }
+  tf-16t: { title: "Widespread Optical Communication Component Shortages Drive Up 1.6T Optical Transceiver Costs, Setting Stage for Price Hikes on Next-Generation Products, Says TrendForce", publisher: "TrendForce", url: "https://www.trendforce.com/presscenter/news/20261231-13382.html", type: analyst, lang: en, published: "2026-12-31", accessed: "2027-01-01" }
+  tf-800v: { title: "NVIDIA’s 800V Power Rack to Debut as an Optional Configuration for Vera Rubin, with Broader Adoption Expected in the Rubin Ultra Generation, Says TrendForce", publisher: "TrendForce", url: "https://www.trendforce.com/presscenter/news/20260625-13121.html", type: analyst, lang: en, published: "2026-06-25", accessed: "2027-01-01" }
+  tf-cowosl: { title: "AI Chip Packaging Pushes Beyond Reticle Limits, with CoWoS-L Set to Remain the Mainstream Advanced Packaging Solution Through 2028, Says TrendForce", publisher: "TrendForce", url: "https://www.trendforce.com/presscenter/news/20260918-13241.html", type: analyst, lang: en, published: "2026-09-18", accessed: "2027-01-01" }
+  tf-liquid: { title: "Liquid Cooling Becomes Standard for High-End AI Infrastructure, with Penetration Expected to Reach 53% in 2026, Says TrendForce", publisher: "TrendForce", url: "https://www.trendforce.com/presscenter/news/20260817-13183.html", type: analyst, lang: en, published: "2026-08-17", accessed: "2027-01-01" }
+  tf-mlcc: { title: "MLCC Contract Pricing Diverges in 1Q27 as Falling Consumer-Grade Spot Prices Signal Downside Risks, Says TrendForce", publisher: "TrendForce", url: "https://www.trendforce.com/presscenter/news/20261230-13378.html", type: analyst, lang: en, published: "2026-12-30", accessed: "2027-01-01" }
+  tf-nvl72: { title: "NVIDIA’s AI Rack Transition Accelerates; NVL72 Output Value to Exceed US$710 Billion in 2027, Says TrendForce", publisher: "TrendForce", url: "https://www.trendforce.com/presscenter/news/20260828-13204.html", type: analyst, lang: en, published: "2026-08-28", accessed: "2027-01-01" }
+  tf-pcb: { title: "Rubin’s Cableless Architecture and ASIC High-Layer HDI Designs Push PCBs to the Center of AI Compute Power, Says TrendForce", publisher: "TrendForce", url: "https://www.trendforce.com/presscenter/news/20251120-12790.html", type: analyst, lang: en, published: "2025-11-20", accessed: "2027-01-01" }
+  tf-vera-lpdram: { title: "NVIDIA Cuts Vera CPU Memory Configuration, Highlighting Persistent LPDRAM Supply Constraints and Rising Long-Term Demand, Says TrendForce", publisher: "TrendForce", url: "https://www.trendforce.com/presscenter/news/20260610-13090.html", type: analyst, lang: en, published: "2026-06-10", accessed: "2027-01-01" }
+  tfn-cowos-price: { title: "[News] TSMC Reportedly Eyes 20% CoWoS Price Hike, Skips Equipment Price Renegotiations Amid AI Demand Surge", publisher: "TrendForce News", url: "https://www.trendforce.com/news/2026/10/27/news-tsmc-reportedly-eyes-20-cowos-price-hike-skips-equipment-price-renegotiations-amid-ai-demand-surge/", type: news, lang: en, published: "2026-10-27", accessed: "2027-01-01" }
+  tfn-cxmt: { title: "[News] CXMT Reportedly Ships HBM3E Samples, Eyes Production Within 2 Months Despite 20–30% Yields", publisher: "TrendForce News", url: "https://www.trendforce.com/news/2026/10/28/news-cxmt-reportedly-ships-hbm3e-samples-eyes-production-within-2-months-despite-20-30-yields/", type: news, lang: en, published: "2026-10-28", accessed: "2027-01-01" }
+  tfn-helios: { title: "[News] AMD’s Helios AI Rack Challenges NVIDIA with HBM4 Memory Edge; Microsoft Joins as Latest Customer", publisher: "TrendForce News", url: "https://www.trendforce.com/news/2026/07/21/news-amds-first-rack-scale-ai-system-helios-challenges-nvidia-with-hbm4-memory-edge-but-reportedly-comes-at-a-higher-price/", type: news, lang: en, published: "2026-07-21", accessed: "2027-01-01" }
+  tfn-wafer-price: { title: "[News] TSMC Reportedly Eyes 5–10% Advanced-Node Price Hikes in 1Q27; What to Watch at January Earnings Call", publisher: "TrendForce News", url: "https://www.trendforce.com/news/2026/12/29/news-tsmc-reportedly-eyes-5-10-advanced-node-price-hikes-in-1q27-what-to-watch-at-january-earnings-call/", type: news, lang: en, published: "2026-12-29", accessed: "2027-01-01" }
+  tn-jentech: { title: "Rubin 設計急轉彎拖累健策跌停，AI 硬體高估值再現市場震盪", publisher: "科技新報", url: "https://finance.technews.tw/2026/05/06/ai-server-jentech/", type: news, lang: zh-TW, published: "2026-05-06", accessed: "2027-01-01" }
+  toms-lab: { title: "Behind the scenes at Nvidia’s Engineering SuperLab — Vera Rubin NVL72 running OpenAI workloads, 800VDC demonstrated, and more", publisher: "Tom’s Hardware", url: "https://www.tomshardware.com/tech-industry/artificial-intelligence/behind-the-scenes-at-nvidias-engineering-superlab-vera-rubin-nvl72-running-openai-workloads-800vdc-demonstrated-and-more", type: news, lang: en, published: "2026-07-21", accessed: "2027-01-01" }
+  tripod-site: { title: "健鼎科技 產品介紹（以應用類別區分）", publisher: "健鼎", url: "https://www.tripod-tech.com/third/44", type: company-site, lang: zh-TW, accessed: "2027-01-01" }
+  tsmc-2q26: { title: "TSMC 2Q26 Earnings Conference Transcript", publisher: "TSMC（StreetEvents 逐字稿）", url: "https://investor.tsmc.com/english/encrypt/files/encrypt_file/reports/2026-08/3e494f0c14dd0890f897aa044415e21d93486cc4/TSMC%202Q26%20Transcript.pdf", type: earnings-call, lang: en, published: "2026-07-16", accessed: "2027-01-01" }
+  tvbs-materials: { title: "AI材料供應商迎接2027年 產品價格上漲、新廠陸續投產", publisher: "TVBS新聞網", url: "https://news.tvbs.com.tw/tech/4069575", type: news, lang: zh-TW, published: "2026-12-23", accessed: "2027-01-01" }
+  tvbs-odm: { title: "Vera Rubin與客製化晶片 帶動台灣AI伺服器大廠2027年成長", publisher: "TVBS新聞網", url: "https://news.tvbs.com.tw/tech/4071614", type: news, lang: zh-TW, published: "2026-12-28", accessed: "2027-01-01" }
+  tvbs-tf: { title: "AI伺服器急踩煞車？集邦下修2027出貨至28%、2028恐剩8%", publisher: "TVBS新聞網", url: "https://news.tvbs.com.tw/money/4069894", type: news, lang: zh-TW, published: "2026-12-24", accessed: "2027-01-01" }
+  ualink2: { title: "Ultra Accelerator Link (UALink) Consortium Publishes Four Specifications Defining In-Network Compute, Chiplets, Manageability and 200G Performance", publisher: "UALink Consortium", url: "https://ualinkconsortium.org/wp-content/uploads/2026/04/UALink-2.0-Specification-PR_FINAL.pdf", type: standard, lang: en, published: "2026-04-07", accessed: "2027-01-01" }
+  udn-odm: { title: "輝達雙引擎發動 新一代產品價格翻倍 廣達、緯穎等業績將起飛", publisher: "經濟日報", url: "https://money.udn.com/money/story/5612/9722152", type: news, lang: zh-TW, published: "2026-08-30", accessed: "2027-01-01" }
+  udn-pcb: { title: "輝達 Vera Rubin 順利量產 PCB 與 CCL 供應鏈營運將增溫", publisher: "聯合新聞網", url: "https://udn.com/news/story/7240/9662473", type: news, lang: zh-TW, published: "2026-07-31", accessed: "2027-01-01" }
+  udn-sidecar: { title: "Vera Rubin 搭載機櫃增三倍 引爆搶機櫃大戰 勤誠、jpp等訂單倍數增長", publisher: "經濟日報", url: "https://money.udn.com/money/story/5612/9396271", type: news, lang: zh-TW, published: "2026-03-22", accessed: "2027-01-01" }
+  udn-wus: { title: "受益高速運算伺服器等需求 滬電股份2025年淨利潤年增逾47%", publisher: "聯合新聞網", url: "https://udn.com/news/story/7333/9292978", type: news, lang: zh-TW, published: "2026-01-28", accessed: "2027-01-01" }
+  unimicron-ml: { title: "多層板", publisher: "欣興電子", url: "https://www.unimicron.com/product_Multilayer.html", type: company-site, lang: zh-TW, accessed: "2027-01-01" }
+  vertiv-cdu: { title: "Vertiv CoolChip CDU | 70-2300 kW", publisher: "Vertiv", url: "https://www.vertiv.com/en-us/products-catalog/thermal-management/high-density-solutions/vertiv-coolchip-cdu/", type: company-site, lang: en, accessed: "2027-01-01" }
+  vgt-about: { title: "公司簡介", publisher: "勝宏科技", url: "https://www.shpcb.com/about-9-1.html", type: company-site, lang: zh-CN, accessed: "2027-01-01" }
+  winway-ir: { title: "穎崴科技股份有限公司 法人說明會（2026.05.26）", publisher: "穎崴科技（公開資訊觀測站）", url: "https://mopsov.twse.com.tw/nas/STR/651520260526M001.pdf", type: ir-presentation, lang: zh-TW, published: "2026-05-26", accessed: "2027-01-01" }
+  wiwynn-computex: { title: "Wiwynn Advances Datacenter Design at Computex 2026 with High-Power and Optical Interconnect", publisher: "Wiwynn", url: "https://www.wiwynn.com/news/wiwynn-advances-datacenter-design-at-computex-2026-with-high-power-and-optical-interconnect", type: press-release, lang: en, published: "2026-05-26", accessed: "2027-01-01" }
+  wr-chassis: { title: "AI機櫃股營收兩樣情！川湖年增191％甩開勤誠、晟銘電 法人卻示警這檔先別碰：短期拉貨能見度有限", publisher: "旺得富理財網", url: "https://wantrich.chinatimes.com/news/20261112900009-420101", type: news, lang: zh-TW, published: "2026-11-12", accessed: "2027-01-01" }
+  wr-mtk: { title: "《半導體》聯發科AI大單旺到2031年！外資喊價6188元、看好TPU拿新單", publisher: "旺得富理財網", url: "https://wantrich.chinatimes.com/news/20261120900102-420101", type: news, lang: zh-TW, published: "2026-11-20", accessed: "2027-01-01" }
+  yageo-q2: { title: "〈國巨法說〉Q2純益季增17.7% 上半年獲利創高EPS8.48元", publisher: "鉅亨網", url: "https://news.cnyes.com/news/id/6550988", type: news, lang: zh-TW, published: "2026-07-29", accessed: "2027-01-01" }
+  zd-ir: { title: "臻鼎科技控股 投資人簡報（2026 年 10 月）", publisher: "臻鼎-KY（公開資訊觀測站）", url: "https://mopsov.twse.com.tw/nas/STR/495820261002M001.pdf", type: ir-presentation, lang: zh-TW, published: "2026-10-02", accessed: "2027-01-01" }
+
+asOf: "2027-01-01"
+editorial: { status: fact-checked, author: servers-parts, checkedBy: servers-parts-check, checkedOn: "2027-01-01" }

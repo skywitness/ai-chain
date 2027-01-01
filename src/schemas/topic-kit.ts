@@ -1,4 +1,4 @@
-// 機器人（/robots/）與自駕車（/driving/）兩個專題共用的資料格式：引用、廠商、價格，以及「未來發展」頁（future.yaml）。
+// AI 伺服器（/servers/）、機器人（/robots/）與自駕車（/driving/）專題共用的資料格式：引用、廠商、價格，以及「未來發展」頁（future.yaml）。
 import { z } from 'astro/zod';
 import { Currency, Editorial, IsoDate, PartialDate, Region, Slug, Source } from './common';
 

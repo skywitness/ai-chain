@@ -1,0 +1,253 @@
+---
+/**
+ * /calendar/ 「接下來看什麼」: every date ahead by month, filter by kind (CSS only). Data: src/lib/calendar.ts, which also collects the
+ * roadmaps of the topics and the milestones of the trends. Check with npx tsx scripts/check-calendar.ts.
+ */
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import CalItem from '../../components/calendar/CalItem.astro';
+import HidePast from '../../components/calendar/HidePast.astro';
+import HeroFacts from '../../components/reference/HeroFacts.astro';
+import TopicArt from '../../components/topic/TopicArt.astro';
+import DataAsOf from '../../components/ui/DataAsOf.astro';
+import PageHero from '../../components/ui/PageHero.astro';
+import { CAL_KINDS, calendarAsOf, getCalendar, monthlyItems, type CalItem as Item, type CalKind } from '../../lib/calendar';
+import { sectionHref } from '../../lib/paths';
+
+const items = await getCalendar();
+const monthly = monthlyItems();
+const year = Number(items[0]?.date.slice(0, 4) ?? 2027);
+/** This year and the next by month; what is further away by year, folded */
+const near = items.filter((i) => Number(i.date.slice(0, 4)) <= year && i.date.length > 4);
+const loose = items.filter((i) => i.date === String(year));
+const later = items.filter((i) => Number(i.date.slice(0, 4)) > year);
+const group = (list: readonly Item[], len: number) => [...new Set(list.map((i) => i.date.slice(0, len)))].map((key) => ({ key, list: list.filter((i) => i.date.startsWith(key)) }));
+const months = group(near, 7);
+const kinds = (Object.keys(CAL_KINDS) as CalKind[]).map((id) => ({ id, label: CAL_KINDS[id], n: items.filter((i) => i.kind === id).length })).filter((k) => k.n > 0);
+const filterCss = kinds.map(({ id }) => `.cal:has(#k-${id}:checked) .ca:not([data-kind='${id}']),.cal:has(#k-${id}:checked) [data-cal-group]:not(:has([data-kind='${id}'])){display:none}`).join('');
+const title = '行事曆：接下來看什麼';
+const description = `AI 產業接下來的 ${items.length} 個日期：財報、展覽與發表會、新產品、法規生效、上市與併購，每一項都寫明到時候看什麼，並附來源。`;
+---
+
+<BaseLayout title="行事曆：AI 產業接下來的重要日期" description={description} breadcrumbs={[{ label: '行事曆' }]} section="calendar" modifiedTime={calendarAsOf()}>
+  <style is:inline slot="head" set:html={filterCss}></style>
+  <span hidden data-pagefind-filter="類型:專題"></span>
+  <PageHero title={title} lede="把財報、發表會、新產品和法規的日期放在同一頁，並寫明到時候該看什麼。過了的日子會自動收起來。" accent="var(--hue-physical-ai)">
+    <HeroFacts items={[{ label: `${year} 年有日期的事`, value: near.length, unit: '項', href: `#m-${months[0]?.key}` }, { label: '每個月都有', value: monthly.length, unit: '項', href: '#monthly' }, { label: '更遠的時程', value: later.length, unit: '項', href: '#later' }]} />
+    <DataAsOf date={calendarAsOf()} />
+    <TopicArt slot="art" hero="calendar" hue="var(--hue-physical-ai)" />
+  </PageHero>
+
+  <div class="container cal">
+    <fieldset class="cal__f">
+      <legend>只看一種</legend>
+      <label><input type="radio" name="cal-kind" id="k-all" checked /><span>全部</span></label>
+      {kinds.map((k) => <label><input type="radio" name="cal-kind" id={`k-${k.id}`} /><span>{k.label} {k.n}</span></label>)}
+    </fieldset>
+    <nav class="cal__n" aria-label="跳到月份"><ul role="list">{months.map((m) => <li><a href={`#m-${m.key}`}>{Number(m.key.slice(5))} 月</a></li>)}{loose.length > 0 && <li><a href="#loose">月份未定</a></li>}<li><a href="#later">{year + 1} 年以後</a></li></ul></nav>
+
+    <div class="cal__m">
+      {months.map((m, n) => (
+        <details id={`m-${m.key}`} data-cal-group open={n < 2}>
+          <summary><h2>{Number(m.key.slice(5))} 月</h2><small>{m.list.length} 項</small></summary>
+          <ol role="list" data-cal>{m.list.map((i) => <CalItem item={i} />)}</ol>
+        </details>
+      ))}
+      {loose.length > 0 && (
+        <details id="loose" data-cal-group>
+          <summary><h2>月份未定</h2><small>{loose.length} 項，只公布年份或上下半年</small></summary>
+          <ol role="list" data-cal>{loose.map((i) => <CalItem item={i} />)}</ol>
+        </details>
+      )}
+    </div>
+    {monthly.length > 0 && (
+      <section id="monthly">
+        <h2>每個月都有<small>看這幾個數字，就知道需求是變強還是變弱</small></h2>
+        <ol class="cal__mo" role="list">
+          {monthly.map((m) => <li><b>每月 {m.day} 日前後</b><div><p>{m.href ? <a href={m.href}>{m.title}</a> : m.title}</p><p>{m.look}</p>{m.source && <small><a href={m.source.url} rel="noopener noreferrer">{m.source.publisher}</a></small>}</div></li>)}
+        </ol>
+      </section>
+    )}
+    <section id="later">
+      <h2>{year + 1} 年以後<small>越遠的時間越不準，完整的說明在<a href={sectionHref('serversFuture')}>AI 伺服器</a>、<a href={sectionHref('robotsFuture')}>機器人</a>、<a href={sectionHref('drivingFuture')}>自駕車</a>的未來發展與各篇<a href={sectionHref('trends')}>趨勢</a></small></h2>
+      {group(later, 4).map((g) => (
+        <details data-cal-group>
+          <summary>{g.key} 年（{g.list.length} 項）</summary>
+          <ol role="list" data-cal>{g.list.map((i) => <CalItem item={i} />)}</ol>
+        </details>
+      ))}
+    </section>
+  </div>
+  <HidePast />
+</BaseLayout>
+
+<script>
+  /** A filter opens every month, so that nothing it finds stays hidden; 「全部」 puts the months back. A link to a closed month opens it. */
+  const groups = [...document.querySelectorAll<HTMLDetailsElement>('.cal details')];
+  const before = groups.map((d) => d.open);
+  document.querySelector('.cal__f')?.addEventListener('change', (e) => {
+    const all = (e.target as HTMLInputElement).id === 'k-all';
+    groups.forEach((d, i) => (d.open = all ? before[i]! : true));
+  });
+  const openTarget = () => {
+    const el = document.getElementById(location.hash.slice(1));
+    if (el instanceof HTMLDetailsElement) el.open = true;
+  };
+  addEventListener('hashchange', openTarget);
+  openTarget();
+</script>
+
+<style>
+  .cal {
+    display: grid;
+    gap: var(--space-7);
+    padding-block: var(--space-5) var(--space-8);
+  }
+  .cal > * {
+    min-inline-size: 0;
+  }
+  .cal ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .cal :is(section, details) {
+    scroll-margin-block-start: calc(var(--header-h) + var(--space-4));
+  }
+  .cal h2 {
+    margin: 0 0 var(--space-3);
+    font-size: var(--fs-2xl);
+  }
+  .cal h2 small {
+    margin-inline-start: 0.8em;
+    font-size: var(--fs-m);
+    font-weight: var(--fw-regular);
+    color: var(--c-fg-muted);
+  }
+  .cal__f {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .cal__f legend {
+    margin-block-end: var(--space-2);
+    font-weight: var(--fw-semibold);
+  }
+  .cal__f label {
+    position: relative;
+  }
+  .cal__f input {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .cal__f span,
+  .cal__n a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--tap);
+    padding-inline: var(--space-4);
+    border-radius: var(--radius-pill);
+    background: var(--c-chip);
+    color: var(--c-fg);
+    font-variant-numeric: tabular-nums;
+    text-decoration: none;
+  }
+  .cal__f label:hover span,
+  .cal__n a:hover {
+    background: var(--c-chip-hover);
+  }
+  .cal__f input:checked + span {
+    background: var(--c-fg);
+    color: var(--c-bg);
+  }
+  .cal__f input:focus-visible + span {
+    outline: 2px solid var(--c-accent);
+    outline-offset: 2px;
+  }
+  .cal__n ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .cal__n {
+    margin-block-start: calc(-1 * var(--space-4));
+  }
+  .cal__mo li {
+    display: grid;
+    gap: var(--space-1) var(--space-5);
+    padding-block: var(--space-3);
+    border-block-start: 1px solid var(--c-border);
+    line-height: 1.65;
+  }
+  .cal__mo p {
+    margin: 0;
+  }
+  .cal__mo p:first-child {
+    font-weight: var(--fw-semibold);
+  }
+  .cal__mo :is(p:first-child, small) a {
+    color: inherit;
+  }
+  .cal__mo small {
+    font-size: var(--fs-s);
+    color: var(--c-fg-muted);
+  }
+  .cal summary {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-4);
+    min-block-size: var(--tap);
+    padding: var(--space-3) 2.5rem var(--space-3) 0;
+    border-block-start: 1px solid var(--c-border);
+    font-size: var(--fs-l);
+    font-weight: var(--fw-semibold);
+    cursor: pointer;
+    list-style: none;
+  }
+  .cal summary::-webkit-details-marker {
+    display: none;
+  }
+  .cal summary:hover {
+    background: var(--c-hover);
+  }
+  .cal summary::after {
+    content: '';
+    position: absolute;
+    inset-block-start: calc(50% - 0.45rem);
+    inset-inline-end: 0.6rem;
+    inline-size: 0.6rem;
+    block-size: 0.6rem;
+    border: solid var(--c-fg-muted);
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+  }
+  .cal [open] > summary::after {
+    transform: translateY(0.3rem) rotate(225deg);
+  }
+  .cal summary h2 {
+    margin: 0;
+  }
+  .cal summary small {
+    font-size: var(--fs-m);
+    font-weight: var(--fw-regular);
+    color: var(--c-fg-muted);
+  }
+  .cal [open] {
+    padding-block-end: var(--space-5);
+  }
+  @media (min-width: 40rem) {
+    .cal__mo li {
+      grid-template-columns: 10rem minmax(0, 1fr);
+    }
+  }
+</style>

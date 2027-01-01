@@ -1,0 +1,189 @@
+---
+/**
+ * /servers/ 「AI 伺服器供應鏈」: a rack in pictures → the other pages → the six shifts in short → market → revenue of Taiwanese
+ * suppliers → outlook → events → watch. Data: src/data/servers/; check with npx tsx scripts/check-servers.ts.
+ */
+import Scene3D from '../../components/scene/Scene3D.astro';
+import RevenueTable from '../../components/servers/RevenueTable.astro';
+import Cites from '../../components/tools/Cites.astro';
+import Sec from '../../components/tools/Sec.astro';
+import Events from '../../components/topic/Events.astro';
+import Facts from '../../components/topic/Facts.astro';
+import FutureTeaser from '../../components/topic/FutureTeaser.astro';
+import MarketRows from '../../components/topic/MarketRows.astro';
+import PageCards from '../../components/topic/PageCards.astro';
+import TopicArt from '../../components/topic/TopicArt.astro';
+import TopicLayout from '../../components/topic/TopicLayout.astro';
+import Watch from '../../components/topic/Watch.astro';
+import Who from '../../components/topic/Who.astro';
+import Button from '../../components/ui/Button.astro';
+import { formatMoney, formatSignedPercent } from '../../lib/format';
+import { sectionHref, segmentHref } from '../../lib/paths';
+import { SHIFTS, getFuture, getMarket, getParts, getRacks, getTech, revenueGroups } from '../../lib/servers';
+import { countUnit, latest, pageSourcesOf, whenKey } from '../../lib/topic-kit';
+
+const racks = getRacks(), parts = getParts(), tech = getTech(), market = getMarket(), future = getFuture();
+if (!racks || !parts || !tech || !market || !future) throw new Error('src/data/servers/ is incomplete: run npx tsx scripts/check-servers.ts');
+const next = [...future.roadmap].filter((x) => x.when >= '2027').sort((a, b) => whenKey(a).localeCompare(whenKey(b))).slice(0, 6);
+const byYear = <T extends { year: number }>(l: readonly T[]) => [...l].sort((a, b) => b.year - a.year);
+const { shown, sources } = pageSourcesOf([market, future], {
+  units: byYear(market.units), growth: byYear(market.growth), value: byYear(market.value), shares: market.shares, taiwan: market.taiwan,
+  future: { summary: future.summary, places: future.places.map(({ id, name, horizon }) => ({ id, name, horizon })), roadmap: next }, events: market.events, watch: market.watch,
+});
+const shifts = SHIFTS.map((id) => tech.shifts.find((s) => s.id === id)!);
+const groups = await revenueGroups(market.revenue);
+const rows = [
+  ...shown.units.map((u) => ({ ...u, value: countUnit(u.units, u.unit) })),
+  ...shown.growth.map((g) => ({ ...g, what: `${g.what}年增率`, value: formatSignedPercent(g.pct, 1) })),
+];
+const valueRows = shown.value.map((v) => ({ ...v, what: v.segment, value: formatMoney(v.value * (v.unit === 'billion' ? 1000 : 1), v.currency) }));
+const STATUS = { actual: '實際', estimate: '估計', forecast: '預測' } as const;
+const makers = new Set(parts.parts.flatMap((p) => p.suppliers.map((s) => s.name))).size;
+const title = 'AI 伺服器供應鏈：一座機櫃怎麼做出來';
+const description = `把 AI 伺服器機櫃拆開來看：${racks.racks.length} 種機櫃系統的比較、${parts.parts.length} 種零件與 ${makers} 家供應商、正在發生的六項技術轉換，以及台灣廠商的最新月營收。`;
+const toc = [
+  { href: '#look', label: '看圖' }, { href: '#pages', label: '深入看' }, { href: '#shifts', label: '六件事' }, { href: '#taiwan', label: '台灣' },
+  { href: '#market', label: '市場' }, { href: '#future', label: '未來發展' }, { href: '#events', label: '大事' }, { href: '#watch', label: '觀察重點' },
+];
+---
+
+<TopicLayout topic="servers" page="servers" title={title} seoTitle="AI 伺服器供應鏈：機櫃、散熱、電源與台灣廠商" description={description} lede={market.summary} toc={toc} sources={sources} asOf={latest(racks, parts, tech, market, future)} keywords={['AI 伺服器', 'GB300 NVL72', 'Vera Rubin', '液冷', 'CPO', '伺服器代工', '台灣供應鏈']}>
+  <TopicArt slot="art" hero="servers" />
+  <Fragment slot="hero">
+    <Button href={sectionHref('serversParts')} variant="primary">拆開一座機櫃</Button>
+    <Button href="#taiwan">看台灣廠商的營收</Button>
+  </Fragment>
+
+  <Sec id="look" title="從一顆晶片到一座機櫃" lede="用圖下的按鈕，一層一層放大：晶片裝上托盤，托盤插進機櫃，幾十顆晶片再連成一台機器。">
+    <Scene3D id="gpu-scale" variant="rack" />
+  </Sec>
+  <Sec id="pages" title="想深入看哪一部分">
+    <PageCards
+      topic="servers"
+      facts={{
+        serversRacks: `${racks.racks.length} 種機櫃、${racks.roadmap.length} 家的晶片藍圖`, serversParts: `${parts.parts.length} 種零件、${makers} 家供應商`,
+        serversTech: shifts.map((s) => s.name).join('、'), serversFuture: `${future.roadmap.length} 項時程、${future.forecasts.length} 份預測`,
+      }}
+    />
+    <p class="sv-more">想知道買一台或租一台要多少錢、跑得多快，請看<a href={sectionHref('openServers')}>B300 與 GB300 等伺服器的價格</a>。這一環怎麼賺錢，請看<a href={segmentHref('servers-systems')}>伺服器與系統環節</a>。</p>
+  </Sec>
+  <Sec id="shifts" title="機櫃裡正在換的六件事" lede={tech.summary}>
+    <ul class="sv-sh" role="list">
+      {shifts.map((s) => <li><h3><a href={`${sectionHref('serversTech')}#${s.id}`}>{s.name}</a></h3><p>從「{s.from}」換成「{s.to}」</p></li>)}
+    </ul>
+  </Sec>
+  <Sec id="taiwan" title="台灣的位置" lede={market.taiwan.summary}>
+    <Facts items={shown.taiwan.points} wide />
+    <h3 class="sv-h">台灣供應商最近一個月的營收</h3>
+    <p class="sv-note">依做什麼分組，點分組名稱看每一家。這是整家公司的營收，不只 AI 伺服器；數字取自各公司頁的財務資料。</p>
+    <RevenueTable groups={groups} />
+  </Sec>
+  <Sec id="market" title="市場有多大" lede="每家機構算的東西不同：有的只算裝了高階 GPU 的伺服器，有的把所有加速器都算進去，所以不能直接相比。">
+    <MarketRows rows={rows} label="AI 伺服器與機櫃的出貨量與年增率" show={8} />
+    <h3 class="sv-h">市場金額</h3>
+    <MarketRows rows={valueRows} label="伺服器市場的金額" show={6} />
+    {shown.shares.length > 0 && (
+      <>
+        <h3 class="sv-h">誰占多少</h3>
+        <div class="sv-shares">
+          {shown.shares.map((s) => (
+            <section>
+              <h4>{s.what}</h4>
+              <p class="sv-note">{s.agency}・{s.period}・{STATUS[s.status]}<Cites keys={[s.src]} /></p>
+              <ul role="list">{s.rows.map((r) => <li style={`--w:${(r.pct / Math.max(...s.rows.map((x) => x.pct))) * 100}%`}><span><Who maker={r} /></span><i aria-hidden="true" /><b>{r.pct}%</b></li>)}</ul>
+              {s.note && <p class="sv-note">{s.note}</p>}
+            </section>
+          ))}
+        </div>
+      </>
+    )}
+  </Sec>
+  <Sec id="future" title="接下來會怎麼發展"><FutureTeaser data={shown.future} href={sectionHref('serversFuture')} label="看完整的未來發展" /></Sec>
+  <Sec id="events" title="最近的大事"><Events items={shown.events} /></Sec>
+  <Sec id="watch" title="接下來看什麼"><Watch items={shown.watch} /></Sec>
+</TopicLayout>
+
+<style>
+  .sv-more {
+    margin: var(--space-5) 0 0;
+  }
+  .sv-h {
+    margin: var(--space-6) 0 var(--space-3);
+    font-size: var(--fs-l);
+  }
+  .sv-note {
+    margin: 0 0 var(--space-3);
+    font-size: var(--fs-s);
+    color: var(--c-fg-muted);
+  }
+  .sv-sh {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .sv-sh li {
+    position: relative;
+    padding: var(--space-4) var(--space-5);
+    border-radius: var(--radius-l);
+    background: var(--c-bg-elev);
+  }
+  .sv-sh li:hover {
+    background: var(--c-hover);
+  }
+  .sv-sh :is(h3, p) {
+    margin: 0;
+  }
+  .sv-sh h3 {
+    font-size: var(--fs-l);
+  }
+  .sv-sh a {
+    color: var(--c-fg);
+    text-decoration: none;
+  }
+  .sv-sh a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .sv-shares {
+    display: grid;
+    gap: var(--space-6) var(--space-7);
+  }
+  .sv-shares h4 {
+    margin: 0;
+    font-size: var(--fs-m);
+  }
+  .sv-shares ul {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0 0 var(--space-3);
+    padding: 0;
+    list-style: none;
+  }
+  .sv-shares li {
+    display: grid;
+    grid-template-columns: 8rem minmax(0, 1fr) 3.5rem;
+    align-items: center;
+    gap: var(--space-3);
+    font-variant-numeric: tabular-nums;
+  }
+  .sv-shares i {
+    inline-size: var(--w);
+    block-size: 1rem;
+    border-radius: 0 4px 4px 0;
+    background: var(--hue-servers-systems);
+  }
+  @media (min-width: 48rem) {
+    .sv-sh,
+    .sv-shares {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (min-width: 72rem) {
+    .sv-sh {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+</style>

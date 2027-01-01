@@ -1,0 +1,116 @@
+---
+/** Chips by maker, one row each from left to right; the mark says how firm a date is, in shape as well as in words. */
+import Cites from '../tools/Cites.astro';
+import Who from '../topic/Who.astro';
+import { STEP_CERTAINTY, type ServerRacks } from '../../lib/servers';
+import { whenKey, whenText } from '../../lib/topic-kit';
+
+interface Props {
+  rows: ServerRacks['roadmap'];
+}
+const { rows } = Astro.props;
+const kinds = (Object.keys(STEP_CERTAINTY) as Array<keyof typeof STEP_CERTAINTY>).filter((c) => rows.some((r) => r.steps.some((s) => s.certainty === c)));
+---
+
+<ul class="cr-key" role="list">{kinds.map((c) => <li><span class:list={['cr-m', `is-${c}`]} aria-hidden="true" />{STEP_CERTAINTY[c]}</li>)}</ul>
+<div class="cr">
+  {
+    rows.map((v) => (
+      <section>
+        <h3><Who maker={v.vendor} /></h3>
+        <ol role="list">
+          {[...v.steps].sort((a, b) => whenKey(a).localeCompare(whenKey(b))).map((s) => (
+            <li>
+              <p class="cr__d"><span class:list={['cr-m', `is-${s.certainty}`]} aria-hidden="true" /><span class="sr-only">{STEP_CERTAINTY[s.certainty]}：</span>{whenText(s)}</p>
+              <h4>{s.chip}</h4>
+              {(s.system || s.memory) && <p class="cr__s">{[s.system, s.memory].filter(Boolean).join('・')}</p>}
+              <p>{s.what}<Cites keys={[s.src]} /></p>
+            </li>
+          ))}
+        </ol>
+      </section>
+    ))
+  }
+</div>
+
+<style>
+  @layer components {
+    .cr-key {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2) var(--space-5);
+      margin: 0 0 var(--space-4);
+      padding: 0;
+      list-style: none;
+      font-size: var(--fs-s);
+    }
+    .cr-key li,
+    .cr__d {
+      display: flex;
+      align-items: center;
+      gap: 0.5em;
+    }
+    .cr-m {
+      flex: none;
+      inline-size: 0.8rem;
+      block-size: 0.8rem;
+      border: 2px solid var(--c-fg);
+      border-radius: 50%;
+    }
+    .cr-m.is-shipping {
+      background: var(--c-fg);
+    }
+    .cr-m.is-scheduled {
+      background: linear-gradient(90deg, var(--c-fg) 50%, transparent 50%);
+    }
+    .cr-m.is-rumor {
+      border-style: dashed;
+    }
+    .cr > section {
+      display: grid;
+      gap: var(--space-3) var(--space-5);
+      padding-block: var(--space-5);
+      border-block-start: 1px solid var(--c-border);
+    }
+    .cr :is(h3, h4, p, ol) {
+      margin: 0;
+    }
+    .cr h3 {
+      font-size: var(--fs-l);
+    }
+    .cr h4 {
+      font-size: var(--fs-m);
+    }
+    .cr ol {
+      display: grid;
+      gap: var(--space-4) var(--space-5);
+      padding: 0;
+      list-style: none;
+    }
+    .cr li {
+      display: grid;
+      align-content: start;
+      gap: var(--space-1);
+      line-height: 1.6;
+    }
+    .cr__d {
+      font-size: var(--fs-s);
+      font-weight: var(--fw-semibold);
+      font-variant-numeric: tabular-nums;
+    }
+    .cr__s {
+      font-size: var(--fs-s);
+      color: var(--c-fg-muted);
+    }
+    @media (min-width: 48rem) {
+      .cr ol {
+        grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+      }
+    }
+    @media (min-width: 64rem) {
+      .cr > section {
+        grid-template-columns: 8rem minmax(0, 1fr);
+      }
+    }
+  }
+</style>

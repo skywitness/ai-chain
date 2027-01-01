@@ -18,13 +18,14 @@ type PagefindModal = HTMLElement & { open?: () => void; close?: () => void; dial
  *  2. A Chinese query that finds nothing is retried with its trailing ICU words dropped
  *     (「三星電子」 → 「三星」), then with its characters split (「艾司摩爾」 → 「艾 司 摩 爾」).
  * Measured on the 401 company names written in Han characters (top 3 / zero results):
- * 332 / 31 before → 369 / 0 after.
+ * 332 / 31 before → 369 / 0 after. The same retry runs when there are fewer than FEW hits, and its
+ *     results follow the direct ones (「三星電子」 found only two robot pages, not the company).
  *  3. Split names also rank badly (「資安」 is searched as 資 + 安), so among the first HEAD results the
  *     pages whose title starts with the query move up. Measured 2026-12-25 without the retries, on 382
  *     company names: 278 → 323 list their own page first, 「資安」 goes from 10th to 1st.
  * All go through the Component UI instance; anything unexpected
  * leaves Pagefind untouched. */
-type PagefindHit = { data?: () => Promise<{ meta?: { title?: string } }> };
+type PagefindHit = { id?: string; data?: () => Promise<{ meta?: { title?: string } }> };
 type PagefindResult = { results: PagefindHit[] } | null;
 type PagefindSearch = (term: string | null, options?: unknown) => Promise<PagefindResult>;
 type PagefindApi = { search?: PagefindSearch };
@@ -35,6 +36,8 @@ const HAN = /\p{Script=Han}/u;
 const HAN_PAIR = /(\p{Script=Han})(?=\p{Script=Han})/gu;
 const MAX_RETRIES = 4;
 const HEAD = 12;
+/** A Chinese query with fewer hits than this is also retried: a few pages may contain the whole word by chance. */
+const FEW = 5;
 
 /** Fallback queries for a Chinese query without results, most specific first. */
 function fallbackTerms(term: string): string[] {
@@ -75,13 +78,14 @@ function withHanFallback(api: unknown): unknown {
   pf.search = async (term, options) => {
     const first = await run(term, options);
     if (!term || !first) return first;
-    if (first.results.length > 0) return titleFirst(term, first);
-    if (!HAN.test(term)) return first;
+    if (first.results.length >= FEW || !HAN.test(term)) return titleFirst(term, first);
     for (const alt of fallbackTerms(term)) {
       const r = await run(alt, options);
-      if (r && r.results.length > 0) return titleFirst(term, r);
+      if (!r || r.results.length <= first.results.length) continue;
+      const known = new Set(first.results.map((h) => h.id));
+      return titleFirst(term, { ...r, results: [...first.results, ...r.results.filter((h) => !h.id || !known.has(h.id))] });
     }
-    return first;
+    return titleFirst(term, first);
   };
   return api;
 }

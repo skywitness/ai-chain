@@ -1,44 +1,27 @@
 ---
 title: "AI Agent 與 MCP：讓模型使用工具"
-subtitle: "從工具呼叫、Agent 迴圈到開放協定：語言模型如何從「會說」變成「會做」"
-description: "AI Agent 讓語言模型在「規劃、行動、觀察」的迴圈中使用工具完成任務。本文拆解工具呼叫的分工、上下文管理與多 Agent 架構，介紹 MCP 與 A2A 兩大開放協定，以及 Token 成本與提示注入等安全風險。"
+subtitle: "從工具呼叫、Agent 迴圈到共同標準：語言模型如何從「會說」變成「會做」"
+description: "AI Agent 讓語言模型在「規劃、行動、觀察」的迴圈中使用工具完成任務。本文拆解工具呼叫的分工、上下文管理與 Token 成本，介紹 MCP、A2A、AGENTS.md 等共同標準，以及這些標準現在由誰管理、走到哪一步。"
 level: 2
 order: 207
 track: models
 prerequisites: [pretraining-to-chat, rag-and-vector-search]
-next: [agent-harness, prompt-injection, model-evaluation]
+next: [agent-harness, agent-skills, prompt-injection]
 relatedSegments: [apps-agents, devtools-data-mlops, foundation-models, cloud-neocloud, ai-accelerators]
-relatedCompanies: [anthropic, openai, alphabet, microsoft, amazon, cloudflare, anysphere, langchain, openrouter, servicenow, salesforce, atlassian, sap, nvidia]
+relatedCompanies: [anthropic, openai, alphabet, microsoft, amazon, cloudflare, stripe, langchain, servicenow, salesforce, atlassian, sap]
 relatedModels: [anthropic-claude, openai-gpt, google-gemini]
-relatedTrends: [agentic-ai-standards, ai-coding, inference-demand, long-context-memory, ai-monetization]
-glossary:
-  - agent
-  - llm
-  - mcp
-  - function-calling
-  - api
-  - context-window
-  - token
-  - computer-use
-  - rag
-  - reasoning-model
-  - transformer
-  - inference
-  - a2a
-  - prompt-caching
-  - prompt-injection
-  - harness
-  - agent-skill
+relatedTrends: [ai-coding, inference-demand, long-context-memory, ai-monetization]
+glossary: [agent, llm, mcp, function-calling, context-window, token, computer-use, rag, reasoning-model, inference, a2a, prompt-caching, prompt-injection, harness, agent-skill]
 scenes:
   - { id: agent-loop, variant: loop }
 keyTakeaways:
-  - "Agent 是在迴圈中使用工具的語言模型：規劃、呼叫工具、觀察結果，再決定下一步，直到完成任務。"
-  - "工具呼叫是一種分工：模型只輸出結構化的呼叫請求，由外部程式執行，因此權限可以在模型之外把關。"
-  - "Anthropic 統計 Agent 的 Token 用量約是聊天的 4 倍、多 Agent 約 15 倍；上下文管理與提示快取是控制成本的關鍵。"
-  - "MCP 把 M×N 套客製整合變成 M+N 套：工具包成伺服器一次，就能接上所有支援 MCP 的 AI 應用。"
-  - "MCP 已捐給 Linux 基金會旗下的 AAIF；2026 年 7 月新版規格改為無狀態，官方 SDK 月下載近 5 億次。"
-  - "同時能讀私密資料、接觸不可信內容又能對外傳訊的 Agent 最危險，須靠最小權限與人工確認把關。"
-estimatedMinutes: 16
+  - "Agent 是在迴圈中使用工具的語言模型：規劃、呼叫工具、觀察結果，直到完成任務。"
+  - "工具呼叫是分工：模型只提出請求，由外部程式執行，所以權限可以在模型之外把關。"
+  - "Agent 每一輪都要重讀整段紀錄，Token 用量隨輪數快速累積；上下文管理與提示快取是控制成本的關鍵。"
+  - "MCP 把 M×N 套客製整合變成 M+N 套：工具包裝一次，就能接上所有支援 MCP 的 AI 應用。"
+  - "MCP、A2A、AGENTS.md 與 Agent Skills 都由 Linux 基金會旗下的 AAIF 管理；付款標準還沒統一。"
+  - "MCP 現行版本是 2026-07-28 版，之後固定每年 3 月與 9 月各發布一次。"
+estimatedMinutes: 13
 sources:
   - key: react
     title: "ReAct: Synergizing Reasoning and Acting in Language Models"
@@ -80,8 +63,8 @@ sources:
     url: "https://platform.claude.com/docs/en/about-claude/pricing"
     type: docs
     lang: en
-    accessed: "2026-10-15"
-    note: "Claude Opus 5.5：基本輸入每百萬 Token 4 美元、5 分鐘快取寫入 5 美元、1 小時快取寫入 8 美元、快取命中 0.20 美元（基本輸入價的 0.05 倍）、輸出 20 美元。"
+    accessed: "2027-01-01"
+    note: "快取命中為基本輸入價的 0.025 至 0.1 倍（依模型），5 分鐘快取寫入為 1.25 倍"
   - key: mcp-launch
     title: "Introducing the Model Context Protocol"
     publisher: Anthropic
@@ -123,14 +106,6 @@ sources:
     lang: en
     accessed: "2026-10-15"
     note: "工具由模型控制；為了信任與安全，應該始終有人類在迴路中並能拒絕工具呼叫。tools/list 與 tools/call 的 JSON-RPC 範例（get_weather）；結果的 content 與 isError 欄位。錯誤分兩類：協定錯誤（如未知工具）模型較難自行修正；工具執行錯誤（如日期必須是未來）應回傳給模型以便自我修正。工具註記除非來自可信伺服器，否則視為不可信。用戶端應在敏感操作前請使用者確認、呼叫前向使用者顯示工具輸入、設定逾時並記錄工具使用以供稽核。伺服器應以固定順序回傳工具清單，以利快取與提示快取命中。"
-  - key: mcp-changelog
-    title: "Key Changes (Protocol Revision 2026-07-28)"
-    publisher: Model Context Protocol
-    url: "https://modelcontextprotocol.io/specification/2026-07-28/changelog"
-    type: standard
-    lang: en
-    accessed: "2026-10-15"
-    note: "相對於 2025-11-25 版：移除協定層級的工作階段（session）與 Mcp-Session-Id 標頭；移除 initialize 握手，每個請求在 _meta 自帶協定版本與用戶端能力；新增 server/discover；Tasks 移出核心改為官方擴充；Roots、Sampling 與 Logging 列為不建議使用（新的功能生命週期政策規定至少 12 個月的淘汰過渡期）；伺服器應以固定順序回傳 tools/list，以利用戶端快取並提高提示快取命中率。"
   - key: mcp-2026
     title: "The 2026-07-28 Specification"
     publisher: Model Context Protocol Blog
@@ -140,6 +115,33 @@ sources:
     published: "2026-07-28"
     accessed: "2026-10-15"
     note: "一級 SDK 合計每月下載「將近 5 億次」（close to half-a-billion），TypeScript 與 Python SDK 累計下載各超過 10 億次。無狀態核心讓任何請求都能送到一般輪詢式負載平衡器後的任一伺服器執行個體，不需共享儲存；Cloudflare 表示 MCP 伺服器可直接在 Workers 上執行。需要跨呼叫保存狀態時，改由工具發出明確的代號（handle），讓模型在後續呼叫中當參數傳回。新版正式建立擴充框架：Tasks 移出實驗性核心，與 MCP Apps、企業管理授權（EMA）等並列為擴充功能。"
+  - key: mcp-cycle
+    title: "A More Predictable Release Cycle for MCP"
+    publisher: Model Context Protocol Blog
+    url: "https://blog.modelcontextprotocol.io/posts/mcp-release-cycle/"
+    type: company-site
+    lang: en
+    published: "2026-11-11"
+    accessed: "2027-01-01"
+    note: "規格改為每年 3 月與 9 月最後一個週二發布；下一版預定 2027-03-30"
+  - key: mcp-roadmap
+    title: "The New MCP Roadmap"
+    publisher: Model Context Protocol Blog
+    url: "https://blog.modelcontextprotocol.io/posts/mcp-roadmap/"
+    type: company-site
+    lang: en
+    published: "2026-08-22"
+    accessed: "2027-01-01"
+    note: "五個優先方向：Agent 訊息、HTTP 傳輸、Agent 身分與企業資安、原語改善、SDK"
+  - key: aaif-one
+    title: "AAIF turns one: the people building the internet of agents"
+    publisher: Agentic AI Foundation
+    url: "https://aaif.io/blog/aaif-turns-one-the-people-building-the-internet-of-agents"
+    type: company-site
+    lang: en
+    published: "2026-12-09"
+    accessed: "2027-01-01"
+    note: "成員由 49 增至 310 個、專案由 3 增至 10 個；MCP SDK 累計下載逾 50 億次，其中 45 億次在過去一年"
   - key: aaif
     title: "Donating the Model Context Protocol and establishing the Agentic AI Foundation"
     publisher: Anthropic
@@ -149,14 +151,15 @@ sources:
     published: "2025-12-09"
     accessed: "2026-10-15"
     note: "公開運作的 MCP 伺服器逾 1 萬個；Python 與 TypeScript SDK 每月下載逾 9,700 萬次；ChatGPT、Cursor、Gemini、Microsoft Copilot、Visual Studio Code 等產品已採用；AWS、Cloudflare、Google Cloud 與 Microsoft Azure 提供部署支援。AAIF 為 Linux 基金會旗下的定向基金，由 Anthropic、Block 與 OpenAI 共同創立，Google、Microsoft、AWS、Cloudflare 與 Bloomberg 支持；首批專案為 MCP、Block 的 goose 與 OpenAI 的 AGENTS.md。"
-  - key: agents-md
-    title: "AGENTS.md"
-    publisher: Agentic AI Foundation
-    url: "https://agents.md/"
-    type: standard
+  - key: lf-aaif
+    title: "Linux Foundation Announces the Formation of the Agentic AI Foundation (AAIF), Anchored by New Project Contributions Including Model Context Protocol (MCP), goose and AGENTS.md"
+    publisher: The Linux Foundation
+    url: "https://www.linuxfoundation.org/press/linux-foundation-announces-the-formation-of-the-agentic-ai-foundation"
+    type: press-release
     lang: en
-    accessed: "2026-10-15"
-    note: "引導程式 Agent 的簡單開放格式；逾 6 萬個開源專案採用；由 Linux 基金會旗下的 Agentic AI Foundation 管理。"
+    published: "2025-12-09"
+    accessed: "2026-10-16"
+    note: "白金會員：AWS、Anthropic、Block、Bloomberg、Cloudflare、Google、微軟、OpenAI；AGENTS.md 於 2025 年 8 月由 OpenAI 發布，逾 6 萬個開源專案採用"
   - key: a2a-launch
     title: "Announcing the Agent2Agent Protocol (A2A)"
     publisher: Google Developers Blog
@@ -166,6 +169,14 @@ sources:
     published: "2025-04-09"
     accessed: "2026-10-15"
     note: "首發有 50 多家技術夥伴（包括 Atlassian、Box、Salesforce 等）；定位為與 Anthropic 的 MCP 互補的開放協定；Agent 以 JSON 格式的 Agent Card 公告自身能力。"
+  - key: a2a-v1
+    title: "A2A Protocol Ships v1.0: Production-Ready Standard for Agent-to-Agent Communication"
+    publisher: A2A Protocol
+    url: "https://a2a-protocol.org/latest/blog/2026/03/12/a2a-protocol-ships-v10-production-ready-standard-for-agent-to-agent-communication/"
+    type: company-site
+    lang: en
+    published: "2026-03-12"
+    accessed: "2026-10-16"
   - key: a2a-aaif
     title: "A New Chapter for A2A: Joining the Agentic AI Foundation"
     publisher: A2A Protocol
@@ -175,6 +186,57 @@ sources:
     published: "2026-08-27"
     accessed: "2026-10-15"
     note: "A2A 在推出穩定的 1.0 規格後，以成長階段專案加入 AAIF；獲逾 150 個組織支持；Google Cloud、AWS Bedrock AgentCore Runtime 與 Microsoft Azure AI Foundry 原生支援；ServiceNow、Salesforce、Atlassian、SAP 用它串接工作流程；LangGraph、CrewAI 等框架支援。MCP 是連接內部工具與資料庫的垂直層，A2A 是 Agent 對等協作的水平層。"
+  - key: skills-aaif
+    title: "Donating Agent Skills to the Agentic AI Foundation"
+    publisher: Anthropic
+    url: "https://www.anthropic.com/news/donating-agent-skills-to-the-agentic-ai-foundation"
+    type: press-release
+    lang: en
+    published: "2026-10-22"
+    accessed: "2026-12-24"
+    note: "把 Agent Skills 的名稱、GitHub 組織與網域捐給 Linux 基金會旗下的 AAIF；Anthropic 稱已有超過 70 個 Agent 平台整合"
+  - key: ap2
+    title: "Powering AI commerce with the new Agent Payments Protocol (AP2)"
+    publisher: Google Cloud Blog
+    url: "https://cloud.google.com/blog/products/ai-machine-learning/announcing-agents-to-payments-ap2-protocol"
+    type: company-site
+    lang: en
+    published: "2025-09-16"
+    accessed: "2026-10-16"
+    note: "可作為 A2A 與 MCP 的擴充；逾 60 個組織參與，包括 Adyen、American Express、Mastercard、PayPal 等"
+  - key: fido-agentic
+    title: "FIDO Alliance to Develop Standards for Trusted AI Agent Interactions"
+    publisher: FIDO Alliance
+    url: "https://fidoalliance.org/fido-alliance-to-develop-standards-for-trusted-ai-agent-interactions/"
+    type: press-release
+    lang: en
+    published: "2026-04-28"
+    accessed: "2027-01-01"
+    note: "Google 把 AP2、Mastercard 把 Verifiable Intent 交給 FIDO 聯盟；新成立 Agent 驗證技術工作組，成立時由 CVS Health、Google 與 OpenAI 的成員擔任主席"
+  - key: acp
+    title: "Agentic Commerce Protocol（README）"
+    publisher: "Agentic Commerce Protocol（GitHub）"
+    url: "https://github.com/agentic-commerce-protocol/agentic-commerce-protocol"
+    type: standard
+    lang: en
+    accessed: "2027-01-01"
+    note: "由 OpenAI 與 Stripe 維護，Apache 2.0 開源，狀態標示為 Beta，最新正式版本為 2026-04-17"
+  - key: agents-md
+    title: "AGENTS.md"
+    publisher: Agentic AI Foundation
+    url: "https://agents.md/"
+    type: standard
+    lang: en
+    accessed: "2027-01-01"
+    note: "網站標示逾 6 萬個開源專案使用"
+  - key: nist-agents
+    title: "Announcing the \"AI Agent Standards Initiative\" for Interoperable and Secure Innovation"
+    publisher: NIST
+    url: "https://www.nist.gov/news-events/news/2026/02/announcing-ai-agent-standards-initiative-interoperable-and-secure"
+    type: government
+    lang: en
+    published: "2026-02-17"
+    accessed: "2026-10-16"
   - key: multi-agent
     title: "How we built our multi-agent research system"
     publisher: Anthropic
@@ -202,64 +264,37 @@ sources:
     published: "2025-11-04"
     accessed: "2026-10-15"
     note: "多數用戶端一開始就把所有工具定義載入上下文；開發者常讓 Agent 連接數十個 MCP 伺服器上的數百或數千個工具，可能在讀到請求前就處理數十萬個 Token。2 小時銷售會議逐字稿會流經模型兩次，可能多處理 5 萬個 Token。把 MCP 伺服器呈現為程式 API、讓 Agent 瀏覽檔案樹只載入需要的工具定義後，範例中的 Token 用量從 15 萬降到 2,000，節省 98.7%；另一例中 1 萬列的試算表先在執行環境中篩選，模型只需看 5 列。"
-  - key: trifecta
-    title: "The lethal trifecta for AI agents: private data, untrusted content, and external communication"
-    publisher: "Simon Willison's Weblog"
-    url: "https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/"
-    type: other
-    lang: en
-    published: "2025-06-16"
-    accessed: "2026-10-15"
-    note: "Agent 若同時具備存取私人資料、接觸不可信內容、能對外通訊三項能力，攻擊者就能輕易誘使它竊取資料；MCP 讓使用者混搭不同來源的工具，可能在不知情下湊齊三要素；宣稱能攔下 95% 攻擊的防護，在網頁應用資安標準下是不及格。"
-  - key: openrouter
-    title: "State of AI: An Empirical 100 Trillion Token Study with OpenRouter"
-    publisher: "OpenRouter、a16z"
-    url: "https://openrouter.ai/state-of-ai"
-    type: analyst
-    lang: en
-    accessed: "2026-10-15"
-    note: "2025 年 12 月發表；分析 OpenRouter 平台逾 100 兆個 Token 的匿名請求中繼資料（模型層級分析期間 2024-11-03 至 2025-11-30）。平均提示長度從約 1,500 個 Token 增至 6,000 個以上，輸出從約 150 增至 400 個 Token；程式相關請求常超過 2 萬個輸入 Token；程式類占總 Token 量從 2025 年初約 11% 升至近期超過 50%。報告註明企業內部使用、本地部署與封閉的內部系統不在資料範圍內。"
-  - key: grok-rename
-    title: "Cursor has been officially Grok-ified"
-    publisher: Engadget
-    url: "https://www.engadget.com/2331630/cursor-has-been-officially-grok-ified/"
-    type: news
-    lang: en
-    published: "2026-11-30"
-    accessed: "2026-12-24"
-    note: "SpaceX 於 2026 年 8 月收購 Cursor，11 月 30 日宣布 Cursor 改名為 Grok Build，與原有的終端機工具同名"
-updated: "2026-10-06"
-lastVerified: "2026-10-06"
+updated: "2027-01-01"
+lastVerified: "2027-01-01"
 editorial:
   status: fact-checked
-  author: learn-09
-  checkedBy: "learn-09-check"
-  checkedOn: "2026-10-06"
-  notes: "內容以 2026-10-06 為資料基準日；各來源的 accessed 為實際讀取日 2026-10-15。MCP 規格以 2026-07-28 版為準。SDK 下載量的兩個時間點統計範圍不同（Python 與 TypeScript 合計 vs 全部一級 SDK），圖中已註明；2026 年 7 月的「將近 5 億次」以 500 百萬次標示為估計。Token 帳本與快取費用為依官方價格的試算（查核者重算：累計輸入 1,020,000 Token、約 4.08 美元；快取寫入 63,000 Token、命中 957,000 Token，合計約 0.51 美元）。2026-10-15 查核：22 個來源全數重新讀取；修正 MCP Apps 並非本版才改為擴充、98.7% 範例所指的做法、協定錯誤的修正難度措辭、Token 倍數圖標題的過度推論與 OpenRouter 資料範圍說明。 2026-12-24 小幅更新：補上 Harness、Skill、提示注入、供應鏈文章與「AI 工具」專題的連結，以及 Cursor 改名；其餘內容沒有重新查核。"
+  author: apps
+  checkedBy: "apps-check"
+  checkedOn: "2027-01-01"
 ---
 
 ## 一句話解釋
 
-<Term id="agent">AI Agent</Term> 是把<Term id="llm">大型語言模型</Term>放進一個「規劃、行動、觀察」的迴圈：模型自己決定下一步要用哪個工具、帶什麼參數，看了結果再決定下一步，直到完成任務。<Term id="mcp">MCP</Term>（Model Context Protocol，模型上下文協定）則是一套開放標準，讓搜尋、資料庫、檔案與各種企業系統只要包裝一次，就能接上所有支援 MCP 的 AI 應用。
+入門篇<LearnLink id="ai-apps-and-agents-101">AI 能做什麼？</LearnLink>說過，<Term id="agent">AI Agent</Term> 是交代目標就會自己做事的 AI。這篇往裡面看一層：<Term id="llm">大型語言模型</Term>怎麼使用工具，以及 <Term id="mcp">MCP</Term>（Model Context Protocol，模型上下文協定）這類共同標準，如何讓同一個工具接上各家 AI。
 
 ## 生活化比喻
 
 <Callout type="analogy" title="一位只能坐在座位上的天才實習生">
 
-想像公司來了一位博學的實習生，但規定他只能坐在座位上，不能自己起身拿東西。他能做的，是在便條紙上寫「請幫我查客戶 A 上個月的訂單」，交給助理去辦；助理把結果拿回來，他讀完再寫下一張便條。
+公司來了一位博學的實習生，但規定他不能離開座位。他只能在便條紙上寫「請幫我查客戶 A 上個月的訂單」，交給助理去辦；助理把結果拿回來，他讀完再寫下一張。
 
 - **便條紙的固定格式**就是工具呼叫：寫清楚要用哪個工具、每一欄填什麼。
 - **一張接一張地寫、讀、再寫**，直到把報告完成，就是 Agent 迴圈。
-- **各部門的系統**原本插頭不同、操作手冊也不同，每接一套就要重新教一次。MCP 像是把全公司的設備換成同一種插座、同一種格式的說明書：新系統只要做成這種插座，每位實習生立刻都會用。
-- **助理有權拒絕**：便條上寫「把公司帳戶的錢轉出去」，助理會先打電話問主管。這就是 Agent 的權限控管。
+- **各部門的設備**原本插頭都不同。MCP 像是換成同一種插座：新設備只要做成這種插座，每位實習生立刻都會用。
+- **助理有權拒絕**：便條上寫「把公司帳戶的錢轉出去」，助理會先打電話問主管。這就是權限控管。
 
 </Callout>
 
 ## 原理
 
-### 第一步：模型怎麼「使用」工具？
+### 工具呼叫：模型提出，程式執行
 
-語言模型本身只會輸出文字，不會真的上網或查資料庫。所謂「使用工具」，其實是一場分工，稱為 <Term id="function-calling">Function Calling</Term>（工具呼叫）：開發者先把可用的工具寫成說明書，包括名稱、用途，以及用 JSON Schema 定義的參數格式；模型判斷需要時，輸出一段格式固定的呼叫請求；真正執行的是外圍的應用程式。OpenAI 的開發文件把這個流程拆成五步<Cite k="openai-fc" />：
+語言模型只會輸出文字，不會真的上網或查資料庫。所謂「使用工具」是一場分工，稱為<Term id="function-calling">工具呼叫</Term>（Function Calling）。OpenAI 的開發文件把它拆成五步<Cite k="openai-fc" />：
 
 <FlowSteps
   title="一次工具呼叫的來回"
@@ -271,38 +306,40 @@ editorial:
     { title: "作答或再呼叫", detail: "資訊夠了就回答，不夠就呼叫下一個工具" }]}
 />
 
-這個分工有兩個重要含意。第一，**模型只負責「決定」，程式負責「執行」**，所以權限可以在模型之外把關：程式可以拒絕某個呼叫，或先請人確認。這層外圍程式稱為 <Term id="harness">harness</Term>，同一個模型在不同產品裡表現不同，常常就差在這裡，見<LearnLink id="agent-harness">Harness：讓模型能做事的外層軟體</LearnLink>。Anthropic 的 <Term id="api">API</Term> 也是如此：模型回傳 tool_use 區塊，開發者的程式執行後，再以 tool_result 區塊送回<Cite k="claude-tools" />。第二，**工具說明書本身也要花錢**。工具定義會被放進系統訊息，占用<Term id="context-window">上下文視窗</Term>，並以輸入 <Term id="token">Token</Term> 計費<Cite k="openai-fc" />；以 Claude Opus 5.5 為例，只要提供工具（且採預設的自動選擇模式），API 就會先加入 286 個 Token 的工具系統提示，還不含各工具自己的說明<Cite k="claude-tools" />。
+這個分工有兩個重要含意：
 
-工具的種類很廣：搜尋、執行程式、查資料庫，連沒有 API 的舊系統，也能透過 <Term id="computer-use">Computer Use</Term> 看螢幕截圖、操作滑鼠鍵盤來使用。<LearnLink id="rag-and-vector-search">RAG</LearnLink> 的檢索步驟同樣可以做成工具，由模型自己決定要不要查、查什麼，這就是 <Term id="rag">RAG</Term> 的 Agent 化。
+- **權限可以在模型之外把關。** 模型只負責決定，程式負責執行，所以程式可以拒絕某個呼叫，或先請人確認。這層外圍程式叫 <Term id="harness">harness</Term>，同一個模型在不同產品裡表現不同，常常就差在這裡，見<LearnLink id="agent-harness">Harness：讓模型能做事的外層軟體</LearnLink>。
+- **工具說明書也要花錢。** 工具的定義會跟著問題一起送進模型，占用<Term id="context-window">上下文視窗</Term>，並以輸入 <Term id="token">Token</Term> 計費<Cite k="claude-tools" />。
 
-### 第二步：把工具呼叫放進迴圈，就成了 Agent
+工具的種類很廣：搜尋、執行程式、查資料庫都算。<Term id="rag">RAG</Term> 的檢索步驟也可以做成工具，由模型決定要不要查、查什麼。連沒有 API 的舊系統，也能透過 <Term id="computer-use">Computer Use</Term> 看螢幕截圖、操作滑鼠鍵盤來使用。
 
-只呼叫一次工具，還只是「會查資料的聊天機器人」。把「想一想、做一步、看結果」反覆執行，才是 Agent。2022 年的 ReAct 論文讓模型交錯寫出推理與行動，每次行動後讀取環境回饋，再推理下一步；只給 1 到 2 個示範例子，ReAct 在文字版家務遊戲 ALFWorld 與模擬購物網站 WebShop 的任務成功率，就比模仿學習與強化學習方法分別高出 34 與 10 個百分點<Cite k="react" />。
+### 放進迴圈，就成了 Agent
+
+只呼叫一次工具，還只是「會查資料的聊天機器人」。把「想一想、做一步、看結果」反覆執行，才是 Agent。這個想法來自 2022 年的 ReAct 論文：讓模型交錯寫出推理與行動，每次行動後先讀回饋，再決定下一步<Cite k="react" />。
 
 <Scene3D id="agent-loop" variant="loop" caption="Agent 運作迴圈：坐在桌前的語言模型讀取上下文視窗、規劃下一步，透過 MCP 用戶端呼叫工具伺服器，再觀察結果並更新記憶；呼叫與結果都要通過中間的權限與防護欄。可切換導覽步驟逐一觀察，任務、工具名稱與順序皆為示意。" />
 
-Anthropic 在 2024 年 12 月的工程文章中，把這類系統分成兩種<Cite k="anthropic-agents" />：
+不是每件事都需要 Agent。Anthropic 把這類系統分成兩種，並建議先用最簡單可行的做法<Cite k="anthropic-agents" />：
 
 <Compare
   title="工作流程與 Agent"
-  left={{ title: "工作流程（Workflow）", items: ["由工程師預先寫好路徑，模型在固定步驟中被呼叫", "常見模式：串接、分流、平行處理、主管分派、生成後評審", "可預測、好除錯，成本容易估算", "適合步驟明確、重複性高的任務"] }}
-  right={{ title: "Agent", items: ["由模型自己決定流程與要用的工具", "每一步依環境回饋調整，例如工具結果、測試是否通過", "彈性高，但延遲與成本也較高", "需要停止條件（如步數上限）與人工檢查點"] }}
-  caption="Anthropic 的建議：先找最簡單可行的做法，只有在能明確提升成效時才增加複雜度。"
+  left={{ title: "工作流程（Workflow）", items: ["由工程師預先寫好路徑，模型在固定步驟中被呼叫", "可預測、好除錯，成本容易估算", "適合步驟明確、重複性高的任務"] }}
+  right={{ title: "Agent", items: ["由模型自己決定流程與要用的工具", "彈性高，但時間與成本也較高", "需要停止條件（如步數上限）與人工檢查點"] }}
 />
 
-Anthropic 對 Agent 的描述很樸素：在迴圈中、根據環境回饋使用工具的語言模型<Cite k="anthropic-agents" />。這也說明 Agent 為何在寫程式上特別成功：程式能不能編譯、測試有沒有通過，都是明確的回饋。文章也提醒，工具要像給人用的介面一樣用心設計；例如在 SWE-bench 程式任務中，模型離開根目錄後常把相對路徑弄錯，把工具改成只接受絕對路徑，問題就消失了<Cite k="anthropic-agents" />。模型「想清楚再行動」的能力，則與<Term id="reasoning-model">推理模型</Term>的進步密切相關，見<LearnLink id="reasoning-models">推理模型</LearnLink>。
+Agent 要做得好，關鍵是回饋明確。程式能不能編譯、測試有沒有通過，一試就知道，所以寫程式成了最早成熟的用途。模型「想清楚再行動」的能力，則來自<Term id="reasoning-model">推理模型</Term>，見<LearnLink id="reasoning-models">推理模型：讓 AI 先想再答</LearnLink>。
 
 ### 上下文是 Agent 的工作記憶
 
-Agent 每做一步，工具呼叫與結果都會附加到對話紀錄，下一輪再整份送進模型。上下文視窗因此很快被填滿，而且越長越難用：Anthropic 引述「大海撈針」類評測的研究指出，Token 數越多，模型從上下文中找回資訊的準確度越低，稱為「上下文腐化」（context rot）；原因之一是 <Term id="transformer">Transformer</Term> 中每個 Token 都要和其他 Token 建立關聯，n 個 Token 就有 n² 組關係<Cite k="context-eng" />。
+Agent 每做一步，呼叫與結果都會加進紀錄，下一輪再整份送進模型。紀錄越長，花費越高，模型也越容易漏看重點，這個現象稱為「上下文腐化」，見<TrendLink id="long-context-memory">長上下文與模型記憶</TrendLink>。
 
-所以「上下文工程」成了 Agent 設計的核心，常見三招<Cite k="context-eng" />：
+所以 Agent 設計有一大部分是在管理上下文，常見三招<Cite k="context-eng" />：
 
-- **壓縮**：快滿時把對話摘要成重點，用摘要重新開始；清掉舊的工具結果是最輕量的做法。
-- **外部筆記**：讓 Agent 把進度寫到上下文以外的檔案，需要時再讀回來，等於長期記憶。
-- **子 Agent**：把子任務交給另一個上下文乾淨的 Agent；它可能用掉數萬個 Token 探索，最後只回傳 1,000 到 2,000 個 Token 的摘要。
+- **壓縮**：快滿時把紀錄摘要成重點，再用摘要重新開始。
+- **外部筆記**：把進度寫到檔案裡，需要時再讀回來。
+- **子 Agent**：把子任務交給另一個上下文乾淨的 Agent，只收回摘要。
 
-第三招就是「多 Agent」系統。Anthropic 的研究功能由一個主 Agent 規劃，再平行派出多個子 Agent 各查一個面向。內部評測中，這套系統比單一 Agent 的 Claude Opus 4 表現高出 90.2%，複雜查詢的研究時間最多縮短 90%；代價是 Token 用量大增<Cite k="multi-agent" />：
+第三招就是「多 Agent」系統，效果好但很花 Token。Anthropic 的研究功能用一個主 Agent 派出多個子 Agent，內部評測比單一 Agent 高出 90.2%，Token 用量也大增<Cite k="multi-agent" />：
 
 <BarChart
   title="Agent 比一般聊天多用多少 Token？"
@@ -312,103 +349,98 @@ Agent 每做一步，工具呼叫與結果都會附加到對話紀錄，下一�
     { label: "單一 Agent", value: 4 },
     { label: "多 Agent 系統", value: 15 }]}
   source="multi-agent"
-  note="Anthropic 2025 年 6 月依自家使用資料公布的約略倍數。在 BrowseComp 網路搜尋評測中，光是 Token 用量就能解釋 80% 的表現差異。"
+  note="Anthropic 2025 年 6 月依自家使用資料公布的約略倍數；任務與產品不同，倍數會差很多。"
   keepOrder
 />
 
-換句話說，Agent 的能力有很大一部分是「用 Token 換來的」<Cite k="multi-agent" />，這正是 Agent 普及會推升<Term id="inference">推論</Term>算力需求的原因。
+換句話說，Agent 的能力有一大部分是用 Token 換來的。這也是它會推升<Term id="inference">推論</Term>算力需求的原因，見<TrendLink id="inference-demand">推論需求</TrendLink>。
 
 ### MCP：替所有工具做一個通用插座
 
-工具呼叫解決了「模型怎麼用工具」，卻沒有解決「工具怎麼接上模型」。2024 年 11 月 25 日，Anthropic 開源 MCP 時點出問題：每接一個新的資料來源，都要寫一套客製整合，系統很難擴大<Cite k="mcp-launch" />。假設有 M 個 AI 應用、N 個工具，彼此兩兩對接：
+工具呼叫解決了「模型怎麼用工具」，沒有解決「工具怎麼接上模型」。Anthropic 在 2024 年 11 月開源 MCP 時指出：每接一個新的資料來源，都要寫一套客製整合，系統很難擴大<Cite k="mcp-launch" />。假設有 M 個 AI 應用、N 個工具，彼此兩兩對接：
 
 <MathTeX tex={"\\underbrace{M\\times N}_{\\text{各自對接}}\\;\\longrightarrow\\;\\underbrace{M+N}_{\\text{共用標準}}"} display label="沒有共同標準時要做 M 乘以 N 套整合，有了共同標準只需 M 加 N 套" />
 
-例如 10 個 AI 應用、100 個工具，兩兩對接要 1,000 套整合；有了共同標準，每個應用實作一次用戶端、每個工具實作一次伺服器，只要 110 套。MCP 的設計也參考了讓各種程式編輯器共用語言支援的 Language Server Protocol<Cite k="mcp-spec" />。
+例如 10 個應用、100 個工具，兩兩對接要 1,000 套整合；每個應用和每個工具各做一次標準插座，只要 110 套。
 
 MCP 的架構有三個角色<Cite k="mcp-arch" />：
 
-- **Host（主程式）**：使用者面對的 AI 應用，例如聊天 App 或程式編輯器，負責管理連線、權限與使用者同意。
-- **Client（用戶端）**：Host 內部的連接器，每個用戶端只對應一個伺服器。
-- **Server（伺服器）**：把某種能力包成標準介面，可以是本機程式，也可以是遠端服務。
+- **Host（主程式）**：你面對的 AI 應用，例如聊天 App 或程式編輯器，負責管理連線、權限與你的同意。
+- **Client（用戶端）**：Host 裡面的連接器，一個用戶端只對應一個伺服器。
+- **Server（伺服器）**：把某種能力包成標準介面，可以是你電腦上的程式，也可以是遠端服務。
 
-雙方以 JSON-RPC 2.0 格式交換訊息<Cite k="mcp-spec" />。伺服器能提供三種「原語」，差別在於由誰控制<Cite k="mcp-server" />：
+伺服器能提供三種東西，差別在於由誰決定使用<Cite k="mcp-server" />：
 
-| 原語 | 由誰控制 | 用途 | 例子 |
+| 種類 | 由誰決定 | 用途 | 例子 |
 |---|---|---|---|
-| Tools（工具） | 模型 | 讓模型執行動作或查詢 | 送出 API 請求、寫入檔案 |
-| Resources（資源） | 應用程式 | 提供給模型參考的資料 | 檔案內容、Git 紀錄 |
-| Prompts（提示範本） | 使用者 | 預先寫好的指令範本 | 斜線指令、選單項目 |
+| Tools（工具） | 模型 | 執行動作或查詢 | 送出請求、寫入檔案 |
+| Resources（資源） | 應用程式 | 給模型參考的資料 | 檔案內容、修改紀錄 |
+| Prompts（提示範本） | 使用者 | 預先寫好的指令 | 斜線指令、選單項目 |
 
-其中有一條設計原則特別重要：伺服器不能讀取整段對話，也不能「看進」其他伺服器，完整的對話紀錄只留在 Host 手上<Cite k="mcp-arch" />。第三方工具因此只拿得到完成任務所需的資訊。
+有一條設計原則特別重要：伺服器讀不到整段對話，也看不到其他伺服器，完整紀錄只留在 Host 手上<Cite k="mcp-arch" />。第三方工具因此只拿得到完成任務所需的資訊。
 
-**從 2024 到 2026：MCP 怎麼長大？** 推出約一年後，公開運作的 MCP 伺服器已超過 1 萬個，ChatGPT、Cursor、Gemini、Microsoft Copilot、Visual Studio Code 等產品都已支援，AWS、Cloudflare、Google Cloud 與 Microsoft Azure 也提供部署服務。2025 年 12 月，Anthropic 把 MCP 捐給 Linux 基金會旗下新成立的 Agentic AI Foundation（AAIF），由 Anthropic、Block 與 OpenAI 共同創立；首批專案還有 Block 的 goose 與 OpenAI 的 AGENTS.md<Cite k="aaif" />。AGENTS.md 是寫給程式 Agent 看的專案說明檔格式，已有超過 6 萬個開源專案採用<Cite k="agents-md" />。
+### 不只 MCP：每一層各有標準
 
-<BarChart
-  title="MCP 官方 SDK 每月下載量"
-  unit="百萬次"
-  data={[
-    { label: "2025 年 12 月", value: 97 },
-    { label: "2026 年 7 月", value: 500, estimate: true }]}
-  source={["aaif", "mcp-2026"]}
-  note="2025 年 12 月為 Python 與 TypeScript SDK 合計「逾 9,700 萬次」；2026 年 7 月為所有一級 SDK 合計「將近 5 億次」，以 500 標示。兩者統計範圍不同，只適合看量級。"
-  keepOrder
-/>
+MCP 只管「Agent 接工具」。Agent 之間怎麼分工、怎麼讀懂專案、怎麼付款，各有另外的標準：
 
-**2026-07-28 版規格：改成「無狀態」。** MCP 仍在快速演進。2026 年 7 月 28 日定案的新版拿掉了協定層級的工作階段（session）與初始握手，每個請求都自帶協定版本與用戶端能力<Cite k="mcp-changelog" />。好處是任何一台伺服器都能處理任何一個請求，放在最簡單的負載平衡器後面就能擴充，不需要共享儲存，也更容易部署在無伺服器（serverless）平台上；需要跨呼叫保存狀態的工具，改由伺服器發一個「代號」，讓模型在後續呼叫中當成參數帶回來<Cite k="mcp-2026" />。新版也正式建立擴充框架：負責長時間任務的 Tasks 移出核心，和能在對話中顯示互動介面的 MCP Apps 等一樣，成為選用的擴充功能<Cite k="mcp-2026" />。
+| 標準 | 管什麼 | 發起者 | 走到哪一步 |
+|---|---|---|---|
+| MCP | Agent 接工具與資料 | Anthropic | 現行 2026-07-28 版<Cite k="mcp-2026" /> |
+| <Term id="a2a">A2A</Term> | 不同公司的 Agent 互相分工 | Google | 2026 年 3 月發布 1.0 版<Cite k="a2a-v1" />，8 月時逾 150 個組織支持<Cite k="a2a-aaif" /> |
+| AGENTS.md | 寫給程式 Agent 看的專案說明 | OpenAI | 逾 6 萬個開源專案採用<Cite k="agents-md" /> |
+| <Term id="agent-skill">Agent Skills</Term> | 可重複使用的做事方法 | Anthropic | 2026 年 10 月交給基金會<Cite k="skills-aaif" /> |
+| AP2 | Agent 替你付款 | Google<Cite k="ap2" /> | 2026 年 4 月交給 FIDO 聯盟，正在制定正式規格<Cite k="fido-agentic" /> |
+| ACP | Agent 替你結帳 | Stripe 與 OpenAI | 仍標示為測試版<Cite k="acp" /> |
 
-### A2A：Agent 與 Agent 之間的協定
+付款這一層還沒有統一，AP2 與 ACP 由不同陣營推動。MCP 與 A2A 則最容易混淆。MCP 的一端是 Agent、另一端是工具；A2A 的兩端都是 Agent，例如採購 Agent 把詢價工作交給供應商的 Agent。A2A 的做法是讓每個 Agent 公開一張「名片」（Agent Card），寫明自己會做什麼<Cite k="a2a-launch" />。Skill 則不連接任何東西，只教方法，見<LearnLink id="agent-skills">Agent Skill：教 AI 一套做事方法</LearnLink>。
 
-MCP 處理的是「一個 Agent 接上工具」；當不同公司開發的 Agent 需要互相分工，就需要另一套語言。Google 在 2025 年 4 月 9 日發表 <Term id="a2a">A2A</Term>（Agent2Agent）協定，首發有 50 多家技術夥伴，定位為與 MCP 互補：每個 Agent 用一份 JSON 格式的「Agent Card」公開自己的能力，其他 Agent 讀了就知道該把哪項工作交給誰<Cite k="a2a-launch" />。A2A 在推出穩定的 1.0 版規格之後，於 2026 年 8 月以「成長階段」專案加入 AAIF，官方表示已有超過 150 個組織支持<Cite k="a2a-aaif" />。
+### 誰在管這些標準，下一步是什麼
 
-<Compare
-  title="MCP 與 A2A 的分工"
-  left={{ title: "MCP（垂直整合）", items: ["連接 Agent 與工具、資料", "一端是 AI 應用，一端是工具伺服器", "例：讓 Agent 查資料庫、讀檔案、操作瀏覽器"] }}
-  right={{ title: "A2A（水平協作）", items: ["連接 Agent 與 Agent", "雙方都是能自主工作的 Agent", "例：採購 Agent 把詢價工作交給供應商的 Agent"] }}
-  caption="A2A 官方把 MCP 形容為連接內部工具的垂直層，A2A 為 Agent 之間對等協作的水平層；兩者現在都是 AAIF 的專案。"
-/>
+**由中立基金會管理。** 2025 年 12 月，Anthropic 把 MCP 捐給 Linux 基金會旗下新成立的 Agentic AI Foundation（AAIF），由 Anthropic、Block 與 OpenAI 共同創立<Cite k="aaif" />；Google、微軟與 AWS 也是最高等級的會員<Cite k="lf-aaif" />。互相競爭的公司願意共用一套標準，工具商才敢投入。
 
-### 工具越多越好嗎？Token 的帳要算清楚
+**一年內長大很多。** 到 2026 年 12 月，AAIF 的成員從 49 個增加到 310 個，管理的專案從 3 個增加到 10 個，上表前四個標準都在裡面；MCP 開發套件累計下載超過 50 億次，其中 45 億次發生在過去一年<Cite k="aaif-one" />。下載次數包含自動化系統，不等於使用人數。
 
-接上的伺服器一多，問題就來了。Anthropic 在 2025 年 11 月指出，多數用戶端會在一開始就把所有工具定義載入上下文；開發者常讓 Agent 同時連接數十個 MCP 伺服器、數百甚至上千個工具，模型還沒讀到問題，就可能先處理數十萬個 Token。中間結果也一樣：要把一份 2 小時的會議逐字稿從雲端硬碟搬到客戶管理系統，逐字稿會流經模型兩次，可能多處理 5 萬個 Token<Cite k="code-exec" />。
+**規格仍在變。** 2026 年 7 月的新版拿掉了「連線階段」，每個請求都自帶所需資訊，任何一台伺服器都能處理，因此更容易大規模部署；代價是依賴連線狀態的舊程式要改寫，被列為不建議使用的舊功能則至少再保留 12 個月<Cite k="mcp-2026" />。之後改為每年 3 月與 9 月各發布一次，下一版預定 2027 年 3 月 30 日<Cite k="mcp-cycle" />。
 
-解法之一是讓 Agent 寫程式來呼叫工具：把各個 MCP 伺服器包裝成程式庫，Agent 需要時才去讀取對應工具的說明，大量資料則留在程式執行環境裡處理，模型只看結果。在 Anthropic 的範例中，光是改成只載入需要的工具定義，Token 用量就從 15 萬降到 2,000，省下 98.7%；讀取一份 1 萬列的試算表時，也可以先在程式裡篩選，模型只需看 5 列<Cite k="code-exec" />。新版 MCP 規格也建議伺服器以固定順序列出工具，讓用戶端能快取工具清單，並提高<Term id="prompt-caching">提示快取</Term>的命中率<Cite k="mcp-changelog" />。做事的方法也能照這個思路整理：<Term id="agent-skill">Skill</Term> 平常只讓模型看到名稱與簡介，用到時才載入完整說明，見<LearnLink id="agent-skills">Agent Skill：教 AI 一套做事方法</LearnLink>。
+**還沒解決的是身分。** 現在的授權流程，假設有人在瀏覽器上按「同意」。但越來越多 Agent 在雲端自己跑，背後的人不在場。MCP 已把「Agent 身分」列為優先工作<Cite k="mcp-roadmap" />。美國國家標準暨技術研究院（NIST）在 2026 年 2 月啟動 Agent 標準計畫<Cite k="nist-agents" />；推動免密碼登入的 FIDO 聯盟也在 4 月成立工作組，制定「使用者如何安全地授權 Agent 代辦」的標準<Cite k="fido-agentic" />。
+
+### 工具越多越好嗎？
+
+不是。多數用戶端一開始就把所有工具說明載入上下文。接上數千個工具時，模型還沒讀到你的問題，可能就先處理了數十萬個 Token<Cite k="code-exec" />。
+
+解法是「用到才載入」：先給模型一份簡短目錄，需要時再讀某個工具的完整說明；大量資料留在程式裡處理，模型只看結果。Anthropic 的範例中，這樣做讓 Token 用量從 15 萬降到 2,000<Cite k="code-exec" />。
 
 ### 安全：會動手的 AI，風險也不同
 
-聊天機器人出錯，頂多是答錯；Agent 出錯，可能是寄錯信、刪錯檔、洩漏資料。MCP 規格明白寫著：工具等於可以執行任意程式碼，必須謹慎對待，Host 在呼叫任何工具前都必須取得使用者明確同意<Cite k="mcp-spec" />；而且應該始終有人類在迴路中，能夠拒絕工具呼叫。伺服器附在工具上、描述其行為的註記（annotations），除非來自可信任的伺服器，否則一律視為不可信<Cite k="mcp-tools" />。
+聊天機器人出錯，頂多是答錯；Agent 出錯，可能是寄錯信、刪錯檔、洩漏資料。MCP 規格因此要求，呼叫工具前必須取得使用者同意，工具自己附上的說明也不能盡信<Cite k="mcp-spec" />。
 
-最大的威脅是<Term id="prompt-injection">提示注入</Term>：Agent 讀到的網頁、郵件或文件藏有惡意指令，模型誤以為是使用者的命令。軟體工程師 Simon Willison 在 2025 年 6 月提出「致命三要素」：一個 Agent 只要同時能存取私人資料、會接觸不可信的內容、又能對外傳送資訊，攻擊者就很容易誘騙它把私人資料送出去<Cite k="trifecta" />。MCP 讓使用者能自由混搭各家工具，反而可能在不知不覺中湊齊這三項；他也提醒，宣稱能攔下 95% 攻擊的防護產品，以資安標準來看仍是不及格<Cite k="trifecta" />。真實案例與各家廠商的防線，見<LearnLink id="prompt-injection">提示注入：藏在網頁與郵件裡的指令</LearnLink>。
+最大的威脅是<Term id="prompt-injection">提示注入</Term>：網頁或郵件裡藏著惡意指令，模型誤以為是你的命令。原理與案例見<LearnLink id="prompt-injection">提示注入：藏在網頁與郵件裡的指令</LearnLink>；安裝別人做的 MCP 伺服器前要檢查什麼，見<LearnLink id="agent-supply-chain">Skill、外掛與 MCP 的供應鏈風險</LearnLink>。
 
-因此實務上的防線是多層的：只開放任務需要的工具（最小權限）、把工具回傳的內容當成不可信的資料、付款或刪除等高風險動作一律先請人確認。MCP 規格也建議用戶端在呼叫前把工具的輸入顯示給使用者、設定逾時，並記錄每次工具使用以供稽核<Cite k="mcp-tools" />。MCP 伺服器本身也可能有問題，安裝前要檢查什麼，見<LearnLink id="agent-supply-chain">Skill、外掛與 MCP 的供應鏈風險</LearnLink>。
+<DeepDive title="深入一點：一次 MCP 呼叫長什麼樣？Token 帳本怎麼算？">
 
-<DeepDive title="深入一點：一次 MCP 呼叫長什麼樣？Agent 的 Token 帳本怎麼算？">
-
-**MCP 的兩則訊息。** 用戶端先用 tools/list 詢問伺服器有哪些工具，伺服器回傳每個工具的名稱、說明與參數格式；模型決定使用後，用戶端再送出 tools/call。以下是規格中的天氣查詢範例，省略了每個請求都必須附帶的版本與能力欄位<Cite k="mcp-tools" />：
+**MCP 的訊息。** 用戶端先詢問伺服器有哪些工具，伺服器回傳名稱、說明與參數格式；模型決定使用後，用戶端再送出呼叫。以下是規格中的天氣查詢範例，省略了每個請求都要附帶的版本欄位<Cite k="mcp-tools" />：
 
 ```json
 { "jsonrpc": "2.0", "id": 2, "method": "tools/call",
   "params": { "name": "get_weather", "arguments": { "location": "New York" } } }
 ```
 
-伺服器的回應中，content 欄位放著給模型讀的結果，isError 標示是否出錯。規格區分兩種錯誤：「工具名稱不存在」這類協定錯誤，模型比較難自行修正；「日期必須是未來」這類執行錯誤，則應回傳給模型，讓它調整參數再試一次<Cite k="mcp-tools" />。這正是 Agent 能自我修正的基礎。
+規格把錯誤分成兩種。「工具不存在」這類協定錯誤，模型通常救不回來；「日期必須是未來」這類執行錯誤，則應該回傳給模型，讓它調整參數再試一次<Cite k="mcp-tools" />。這就是 Agent 能自我修正的基礎。
 
-**為什麼 Agent 這麼吃 Token？** 模型本身不記得上一輪，每一輪都要把整段紀錄重新送進去。假設系統提示加上工具說明共 s 個 Token，每一輪新增的呼叫與結果共 c 個 Token，跑 n 輪下來，累計送進模型的輸入 Token 數是：
+**為什麼 Agent 這麼吃 Token？** 模型不記得上一輪，每一輪都要把整段紀錄重新送進去。假設系統提示加工具說明共 s 個 Token，每輪新增 c 個 Token，跑 n 輪下來，累計的輸入 Token 數是：
 
 <MathTeX tex={"T_{\\text{輸入}}=n\\,s+c\\,\\frac{n(n-1)}{2}"} display label="累計輸入 Token 數等於輪數乘以固定開銷，加上每輪新增量乘以 n 乘 n 減 1 再除以 2" />
 
-第二項隨輪數的平方成長。試算：s = 5,000、c = 2,000、n = 30，累計輸入約 102 萬個 Token（固定開銷 15 萬，加上累積紀錄 87 萬）。以 Claude Opus 5.5 每百萬輸入 Token 4 美元計算，約 4.1 美元<Cite k="claude-pricing" />。
+第二項隨輪數的平方成長。試算：s = 5,000、c = 2,000、n = 30，累計輸入約 102 萬個 Token，但真正新增的內容只有約 6.3 萬個，其餘都是重讀。
 
-不過每一輪的開頭幾乎都和上一輪相同，正適合提示快取：Opus 5.5 的快取命中只收基本輸入價的 0.05 倍，也就是每百萬 Token 0.20 美元；寫入 5 分鐘快取則是每百萬 5 美元<Cite k="claude-pricing" />。若每輪只有新增的部分要寫入快取、其餘都命中，同一個任務的輸入費用約可降到 0.5 美元（試算，未含輸出 Token）。這也是規格建議工具清單維持固定順序的原因：順序一變，快取就失效。
-
-**真實世界的提示越來越長。** OpenRouter 與 a16z 分析該平台逾 100 兆個 Token 的使用紀錄發現，平均提示長度從約 1,500 個 Token 增加到 6,000 個以上，程式相關請求常超過 2 萬個輸入 Token；程式類用量占比則從 2025 年初的約 11% 升到超過 50%<Cite k="openrouter" />。這與 Agent 反覆累積上下文的特性一致；不過這是單一平台的資料，企業內部與本地部署的用量不在統計範圍內<Cite k="openrouter" />。
+重讀的部分可以打折。每一輪的開頭都和上一輪相同，正適合<Term id="prompt-caching">提示快取</Term>：以 Anthropic 為例，快取命中只收基本輸入價的 0.025 到 0.1 倍，寫入 5 分鐘快取則收 1.25 倍<Cite k="claude-pricing" />。若以 0.1 倍計算，上面這個任務的輸入費用約降到原本的兩成以下（試算）。這也說明為什麼工具清單要維持固定順序：開頭一變，快取就失效。
 
 </DeepDive>
 
 ## 與產業鏈的連結
 
-- **模型實驗室把「會用工具」當成核心競爭力** → <SegmentChip id="foundation-models" />：<CompanyChip id="anthropic" /> 發起 MCP，<CompanyChip id="openai" /> 貢獻 AGENTS.md 並共同創立 AAIF<Cite k="aaif" />，<CompanyChip id="alphabet" /> 旗下的 Google 發起 A2A<Cite k="a2a-launch" />。模型在長任務與工具呼叫上越可靠，就越有機會爭取 Agent 帶來的 API 用量。
-- **開發工具與框架** → <SegmentChip id="devtools-data-mlops" />：<CompanyChip id="anysphere" /> 的 Cursor（2026 年 11 月底改名 [Grok Build](../../tools/cursor/)<Cite k="grok-rename" />）等程式開發工具已支援 MCP<Cite k="aaif" />，<CompanyChip id="langchain" /> 的 LangGraph 等 Agent 框架支援 A2A<Cite k="a2a-aaif" />；<CompanyChip id="openrouter" /> 這類模型路由平台的資料則顯示，到 2025 年底程式類用量已超過該平台 Token 量的一半<Cite k="openrouter" />。
-- **企業軟體把 Agent 串起來** → <SegmentChip id="apps-agents" />：<CompanyChip id="servicenow" />、<CompanyChip id="salesforce" />、<CompanyChip id="atlassian" /> 與 <CompanyChip id="sap" /> 都用 A2A 串接工作流程<Cite k="a2a-aaif" />。一般人用得到的 Agent 產品，費用、碰得到什麼與哪些動作會先問你，整理在[「AI 工具」專題](../../tools/)。
-- **雲端提供 Agent 的「水電」** → <SegmentChip id="cloud-neocloud" />：<CompanyChip id="amazon" /> 的 AWS、<CompanyChip id="cloudflare" />、Google Cloud 與 <CompanyChip id="microsoft" /> 的 Azure 都提供 MCP 伺服器的部署服務<Cite k="aaif" />；AWS Bedrock AgentCore 與 Azure AI Foundry 也原生支援 A2A<Cite k="a2a-aaif" />。無狀態的新版 MCP，更適合在 Cloudflare Workers 這類無伺服器平台上執行<Cite k="mcp-2026" />。
-- **最終變成推論算力需求** → <SegmentChip id="ai-accelerators" />：單一 Agent 的 Token 用量約是聊天的 4 倍、多 Agent 系統約 15 倍<Cite k="multi-agent" />，這些 Token 都要在資料中心的加速器上算出來，例如 <CompanyChip id="nvidia" /> 的 GPU。延伸閱讀：<TrendLink id="agentic-ai-standards">Agent 生態與標準化</TrendLink>、<TrendLink id="ai-coding">AI 寫程式</TrendLink>、<TrendLink id="inference-demand">推論需求超越訓練</TrendLink>、<TrendLink id="long-context-memory">長上下文與模型記憶</TrendLink>與<TrendLink id="ai-monetization">AI 營收化</TrendLink>。
+- **模型實驗室** → <SegmentChip id="foundation-models" />：<CompanyChip id="anthropic" />、<CompanyChip id="openai" /> 與 <CompanyChip id="alphabet" /> 各發起了一部分標準。工具共用同一套標準之後，客戶換模型的成本降低，比的是誰在長任務裡更可靠。
+- **開發工具** → <SegmentChip id="devtools-data-mlops" />：<CompanyChip id="langchain" /> 等框架把這些標準包裝成現成零件；程式 Agent 是企業花最多錢的 AI 應用，見<TrendLink id="ai-coding">AI 寫程式</TrendLink>。
+- **企業軟體** → <SegmentChip id="apps-agents" />：<CompanyChip id="servicenow" />、<CompanyChip id="salesforce" />、<CompanyChip id="atlassian" /> 與 <CompanyChip id="sap" /> 用 A2A 串接彼此的工作流程<Cite k="a2a-aaif" />。一般人用得到的 Agent，整理在<TopicLink to="/tools/">「AI 工具」專題</TopicLink>。
+- **雲端** → <SegmentChip id="cloud-neocloud" />：<CompanyChip id="amazon" />、<CompanyChip id="cloudflare" />、Google Cloud 與 <CompanyChip id="microsoft" /> 都提供 MCP 伺服器的部署服務<Cite k="aaif" />，賣的是 Agent 的「水電」。
+- **算力** → <SegmentChip id="ai-accelerators" />：Agent 多用的每一個 Token，最後都要在資料中心的加速器上算出來。

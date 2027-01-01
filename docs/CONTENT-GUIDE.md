@@ -1,6 +1,6 @@
 # 內容撰寫指南（Content agents 必讀）
 
-資料基準日：**2026-10-06**。全站繁體中文（台灣用語），遵守 `docs/STYLE-zh-TW.md`。
+資料基準日：**2026-10-06**（2027-01-01 起的局部更新用實際讀取日）。全站繁體中文（台灣用語），遵守 `docs/STYLE-zh-TW.md`。
 Schema 定義：`src/schemas/index.ts`（frontmatter 必須完全符合，`strictObject` 不允許多餘欄位）。
 環節定義：`docs/SEGMENTS.md`。公司 id 名冊：`src/data/roster/*.yaml`（只能引用名冊中存在的 id）。
 
@@ -47,7 +47,8 @@ sources:
 | `<ModelChip id="anthropic-claude" />` | 模型系列連結 | |
 | `<SegmentChip id="foundry-packaging" />` | 環節連結 | |
 | `<LearnLink id="what-is-llm">文字</LearnLink>` | 學習文章連結 | |
-| `<TrendLink id="co-packaged-optics">文字</TrendLink>` | 趨勢文章連結 | |
+| `<TrendLink id="custom-asic-rise">文字</TrendLink>` | 趨勢文章連結 | |
+| `<TopicLink to="/servers/tech/#cooling">文字</TopicLink>` | 專題頁連結（記憶體、機器人、自駕車、AI 伺服器、開源模型、資安、財報模型） | |
 | `<Callout type="info" title="標題">…</Callout>` | 提示框；type: info / tip / warn / analogy（生活化比喻）/ data | |
 | `<DeepDive title="深入一點：…">…</DeepDive>` | 可展開的進階內容 | |
 | `<LevelSection level={1} title="這一環在做什麼">…</LevelSection>` | 分級段落（環節頁使用；1 入門／2 進階／3 深入） | |
@@ -100,12 +101,12 @@ Markdown 表格、清單、粗體都可以用。不要使用圖片檔、HTML `<d
 長度：入門 2,000–3,000 字；進階 3,000–5,000 字；深入 4,000–7,000 字。frontmatter 的 `scenes` 與內文 `<Scene3D>` 的 id 需一致。
 
 ### 4.4 環節 `src/content/segments/<id>.mdx`
-內文用三個 `<LevelSection>`：
-- `level={1} title="這一環在做什麼"`：入門說明與比喻
-- `level={2} title="關鍵技術與商業模式"`：技術、成本結構、市場規模、競爭格局
-- `level={3} title="深入議題"`：瓶頸、供需、地緣政治、未來 2–3 年看點
-
-另外加 `## 台灣的角色`。總長 2,500–4,500 字。`featuredCompanies` 為 3–12 個名冊 id。
+頁面另外會列出關鍵數字（`keyMetrics`）、市場規模（`marketSize`）、關鍵公司、台灣廠商與上下游，**內文不要重複這些清單與數字**，只解釋它們代表什麼。
+- `level={1} title="這一環在做什麼"`：白話說明與比喻
+- `level={2} title="關鍵技術與商業模式"`：怎麼賺錢、成本在哪裡、誰有議價力
+- `level={3} title="深入議題"`：現在卡在哪裡、接下來兩三年看什麼
+- `## 台灣的角色`：一段話加三到四個重點，公司清單由頁面產生
+- 總長 1,400–2,800 字。有專題的環節（記憶體、伺服器、網通、資料中心、封裝、實體 AI）更短，細節連到專題。`featuredCompanies` 為 3–12 個名冊 id。
 
 ### 4.5 模型 `src/content/models/<id>.mdx`
 - `versions`：列出近 18 個月的重要版本（含已退役者，標 `status`）。
@@ -136,9 +137,12 @@ Markdown 表格、清單、粗體都可以用。不要使用圖片檔、HTML `<d
 - 內文 H2：`## 系列概覽`、`## 特性分析`、`## 適合與不適合的用途`、`## 版本演進`、`## 評測解讀`（提醒評測日期與方法差異；說明 AA 指數在 2026-10-27 改版為 v5、v4 與 v5 的分數不能互比，v5.1 的分數又比 v5.0.x 平均低約 3 分；引用 v4 或 v5.0.x 分數時標明版本與日期）。1,200–2,500 字。
 
 ### 4.6 趨勢 `src/content/trends/<slug>.mdx`
-- `milestones`：2024–2031 的重要節點（done／expected／speculative），供 `/trends/` 的路線圖使用。
-- `signals`：可觀察的指標（附日期與來源）；`counterpoints`：反方觀點。
-- 內文 H2：`## 趨勢摘要`、`## 為什麼重要`、`## 關鍵驅動力`、`## 時間表與里程碑`、`## 受影響的環節與公司`、`## 反方觀點與風險`、`## 觀察指標`。1,500–3,000 字。
+頁面會把 frontmatter 印成「里程碑、觀察指標、反方觀點、影響的環節與公司」，**所以這四件事只寫在 frontmatter，內文不要再寫一次**。
+- `milestones`（5–12 筆，2024–2031）：`done`／`expected`／`speculative`，重要的日期加 `src`（`sources` 的 key）。未來的里程碑會自動出現在 `/calendar/`。
+- `signals`（3–6 筆）：可以追蹤的數字，附日期與來源；寫「看什麼」加上最新一次的數字。
+- `counterpoints`（2–4 筆）：`{ text, src }`，每筆一到兩句。
+- 內文只有三個 H2：`## 趨勢摘要`（先講結論與類比）、`## 為什麼重要`、`## 關鍵驅動力`。800–1,800 字。
+- 同一個數字在一篇裡只出現一次；別頁已經有完整說明的，用一句話加連結帶過（§7）。
 
 ### 4.7 名詞 `src/content/glossary/<id>.yaml`
 `term`、`zh`、`en`、`category`、`level`、`short`（≤90 字的浮動卡片說明）、`definition`（40–700 字）、`example`（選填）、`related`（其他名詞 id）、`learnMore`（學習文章 slug）、`segments`。
@@ -153,3 +157,25 @@ npx tsx scripts/check-zh.ts <你的檔案路徑...>
 npx tsx scripts/check-content-rules.ts <你的檔案路徑...>
 ```
 三者都要零錯誤。**不要**執行 `astro build`、`npm install` 或任何 git 指令。只寫入指派給你的檔案。
+
+## 7. 每個主題只有一個主頁（2027-01-01 起）
+
+同一件事只在主頁寫完整，其他頁面用一兩句話說結論，再用連結帶過去。**不要把主頁的數字、表格或清單抄到別頁**，這樣更新時只要改一個地方。
+
+| 主題 | 主頁 | 其他頁面只寫 |
+|---|---|---|
+| 記憶體：供需、價格、市占、擴產、HBM 產品世代 | `/memory/`（資料檔 `src/data/memory/`） | 環節頁：這一環怎麼運作；學習文章：原理 |
+| AI 伺服器：機櫃世代、晶片藍圖、零件與供應商、液冷、800V、CPO、互連標準、CoWoS 產能 | `/servers/`（`src/data/servers/`） | 環節頁與學習文章：原理與角色，不列規格表 |
+| 買或租機器來跑模型：價格、租金、速度 | `/models/open/hardware/`、`/models/open/servers/` | 連結 |
+| 開源模型有哪些、版本、授權 | `/models/open/` | 學習文章 `open-vs-closed-models`：差別與競賽現況 |
+| 機器人、自駕車：產品、地點、時程、市場 | `/robots/`、`/driving/` | 環節頁與 `physical-ai-deep`：原理 |
+| 資安事件與防護 | `/security/` 與資安線文章 | 趨勢 `frontier-cyber-capabilities`：模型的攻擊能力 |
+| AI 資本支出、融資、折舊爭論的數字 | 趨勢 `hyperscaler-capex` | 學習文章 `ai-capex-economics`：怎麼看懂這些數字 |
+| 推論用量、推理模型帶動的算力 | 趨勢 `inference-demand` | 學習文章 `reasoning-models`：原理 |
+| AI 公司的營收與定價 | 趨勢 `ai-monetization`；個別公司看公司頁與財報模型 | 連結 |
+| 電力供應：燃氣、核能、併網 | 趨勢 `power-bottleneck-onsite-generation` | 環節頁 `energy-power`：這一環怎麼運作 |
+| 各國 AI 法規 | 學習文章 `ai-safety-and-regulation` | 連結 |
+| 出口管制、中國自製 | 趨勢 `export-controls-us-china`、`china-self-sufficiency` | 連結 |
+| 接下來的日期 | `/calendar/`（自動收集各專題時程與趨勢里程碑） | 不另外列時間表 |
+
+已經併入其他頁面的文章 id 列在 `src/data/merged.json`（舊網址會自動轉址），不要再用這些 id。

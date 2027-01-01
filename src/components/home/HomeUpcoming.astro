@@ -1,0 +1,36 @@
+---
+/** 「接下來看什麼」 on the home page: the next six dates, the rest on /calendar/. */
+import SectionHead from '../chain/SectionHead.astro';
+import CalItem from '../calendar/CalItem.astro';
+import HidePast from '../calendar/HidePast.astro';
+import { getUpcoming } from '../../lib/calendar';
+import { sectionHref } from '../../lib/paths';
+
+// a few more than are shown, so that the list stays full as days go by
+const items = await getUpcoming(18);
+---
+
+{
+  items.length > 0 && (
+    <section class="container hu" aria-labelledby="home-next" data-pagefind-ignore>
+      <SectionHead id="home-next" title="接下來看什麼" lede="最近的財報、發表會與法規日期，以及到時候看什麼。" href={sectionHref('calendar')} linkLabel="完整行事曆" />
+      <ol role="list" data-cal data-show="6">{items.map((i, n) => <CalItem item={i} hidden={n > 5} />)}</ol>
+      <HidePast />
+    </section>
+  )
+}
+
+<style>
+  .hu ol {
+    display: grid;
+    column-gap: var(--space-7);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  @media (min-width: 64rem) {
+    .hu ol {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+</style>

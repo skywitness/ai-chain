@@ -6,20 +6,23 @@ interface Row { what: string; year: number; value: string; agency: string; statu
 interface Props {
   rows: readonly Row[];
   label: string;
+  /** rows shown before the 「全部」 box is ticked */
+  show?: number | undefined;
 }
-const { rows, label } = Astro.props;
+const { rows, label, show = Infinity } = Astro.props;
 const WORD = { actual: '實際', estimate: '估計', forecast: '預測' } as const;
 ---
 
-<div class="mr scroll-x" role="region" aria-label={`${label}（可左右捲動）`} tabindex="0">
+<div class="mr">
+<div class="scroll-x" role="region" aria-label={`${label}（可左右捲動）`} tabindex="0">
   <table>
     <caption class="sr-only">{label}</caption>
     <thead>
       <tr><th scope="col">項目</th><th scope="col">年度</th><th scope="col" class="num">數字</th><th scope="col">誰說的</th><th scope="col">怎麼算</th></tr>
     </thead>
     <tbody>
-      {rows.map((r) => (
-        <tr>
+      {rows.map((r, i) => (
+        <tr class:list={[i >= show && 'mr__x']}>
           <th scope="row">{r.what}</th>
           <td>{r.year}</td>
           <td class="num"><b>{r.value}</b><Cites keys={[r.src]} /></td>
@@ -29,6 +32,8 @@ const WORD = { actual: '實際', estimate: '估計', forecast: '預測' } as con
       ))}
     </tbody>
   </table>
+</div>
+{rows.length > show && <label class="mr__all"><input type="checkbox" /> 顯示全部 {rows.length} 筆</label>}
 </div>
 
 <style>
@@ -58,6 +63,20 @@ const WORD = { actual: '實際', estimate: '估計', forecast: '預測' } as con
     }
     .mr .num {
       white-space: nowrap;
+    }
+    .mr:not(:has(.mr__all > :checked)) .mr__x {
+      display: none;
+    }
+    .mr__all {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5em;
+      min-block-size: var(--tap);
+      cursor: pointer;
+    }
+    .mr__all input {
+      inline-size: 1.2rem;
+      block-size: 1.2rem;
     }
     .mr__s {
       min-inline-size: 9rem;

@@ -31,7 +31,7 @@ const CHAIN: Record<string, { label: string; href: string }> = {
 /** The curriculum lessons this scene illustrates (learn 107 / 211 / 306). */
 const HOW_MADE = { label: '學習：晶片是怎麼做出來的？', href: '/learn/how-chips-are-made/' };
 const NODES = { label: '學習：製程節點代表什麼', href: '/learn/semiconductor-process-nodes/' };
-const EVOLUTION = { label: '學習：電晶體演進與背面供電', href: '/learn/transistor-evolution/' };
+const EVOLUTION = { label: '學習：電晶體演進與背面供電', href: '/learn/semiconductor-process-nodes/' };
 const LEARN: Record<string, { label: string; href: string }[]> = {
   wafer: [HOW_MADE],
   die: [HOW_MADE],

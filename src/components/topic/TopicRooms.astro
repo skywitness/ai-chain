@@ -1,16 +1,30 @@
 ---
-/** Links to the 機器人 and 自駕車 topics as two rooms side by side (home page, /chain/physical-ai/): <TopicRooms /> */
+/**
+ * Links to the AI 伺服器, 機器人 and 自駕車 topics as rooms side by side.
+ *   <TopicRooms />  (home page)   <TopicRooms only={['servers']} />  (segment pages)
+ */
 import Button from '../ui/Button.astro';
 import { getCars, getServices } from '../../lib/driving';
 import { sectionHref } from '../../lib/paths';
 import { getCatalogs, getWork } from '../../lib/robots';
+import { getParts, getRacks } from '../../lib/servers';
 import TopicArt from './TopicArt.astro';
+import { TOPICS, type TopicId } from './topics';
 
+interface Props {
+  only?: readonly TopicId[] | undefined;
+}
+const { only = ['servers', 'robots', 'driving'] } = Astro.props;
 const robots = getCatalogs().flatMap((c) => c.robots);
-const work = getWork(), services = getServices(), cars = getCars();
+const work = getWork(), services = getServices(), cars = getCars(), racks = getRacks(), parts = getParts();
 const taxi = new Set((services?.operators ?? []).filter((o) => o.kind === 'robotaxi').map((o) => o.id));
 const cities = new Set((services?.cities ?? []).filter((c) => c.stage === 'driverless' && taxi.has(c.operator)).map((c) => c.city)).size;
-const rooms = [
+const rooms = ([
+  {
+    key: 'servers', hue: 'servers-systems', title: 'AI 伺服器：一座機櫃怎麼做出來',
+    text: `${racks?.racks.length ?? 0} 種機櫃放在一起比較，拆開看 ${parts?.parts.length ?? 0} 種零件由誰供應，液冷、800V 與光學做到哪裡，以及台灣廠商的最新營收。`,
+    more: 'serversFuture', moreLabel: 'AI 伺服器的未來',
+  },
   {
     key: 'robots', hue: 'physical-ai', title: '機器人：誰真的開始上班了',
     text: `${robots.length} 台機器人的規格與價格、${work?.sites.length ?? 0} 個實際使用的地點、拆開看零件與台灣供應商，以及買一台來玩要多少錢。`,
@@ -21,26 +35,22 @@ const rooms = [
     text: `${cities} 個城市有車上沒人的計程車，${cars?.systems.length ?? 0} 套輔助駕駛比較與台灣能不能用，還有感測器、晶片、安全與法規。`,
     more: 'drivingFuture', moreLabel: '自駕車的未來',
   },
-] as const;
+] as const).filter((r) => only.includes(r.key));
 ---
 
-{
-  work && services && cars && robots.length > 0 && (
-    <section class="tr" aria-label="機器人與自駕車專題" data-pagefind-ignore>
-      {rooms.map((r) => (
-        <div style={`--k: var(--hue-${r.hue})`}>
-          <h2>{r.title}</h2>
-          <p>{r.text}</p>
-          <div class="tr__cta">
-            <Button href={sectionHref(r.key)} variant="primary" icon="arrow-right" iconPosition="end">前往{r.key === 'robots' ? '機器人' : '自駕車'}專題</Button>
-            <Button href={sectionHref(r.more)}>{r.moreLabel}</Button>
-          </div>
-          <TopicArt hero={r.key} />
-        </div>
-      ))}
-    </section>
-  )
-}
+<section class="tr" aria-label={`${rooms.map((r) => TOPICS[r.key].name).join('、')}專題`} data-pagefind-ignore style={`--n:${rooms.length}`}>
+  {rooms.map((r) => (
+    <div style={`--k: var(--hue-${r.hue})`}>
+      <h2>{r.title}</h2>
+      <p>{r.text}</p>
+      <div class="tr__cta">
+        <Button href={sectionHref(r.key)} variant="primary" icon="arrow-right" iconPosition="end">前往{/^[A-Z]/.test(TOPICS[r.key].name) ? ' ' : ''}{TOPICS[r.key].name}專題</Button>
+        <Button href={sectionHref(r.more)}>{r.moreLabel}</Button>
+      </div>
+      <TopicArt hero={r.key} />
+    </div>
+  ))}
+</section>
 
 <style>
   @layer components {
@@ -83,14 +93,16 @@ const rooms = [
     }
     @media (min-width: 1000px) {
       .tr {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-columns: repeat(var(--n), minmax(0, 1fr));
       }
       .tr > div {
         padding-inline: var(--space-6);
       }
-      .tr > div:first-child {
-        border-start-end-radius: 0;
+      .tr > div:not(:last-child) {
         border-inline-end: 0.45rem solid var(--wall);
+      }
+      .tr > div:first-child:not(:only-child) {
+        border-start-end-radius: 0;
       }
       .tr > div:last-child {
         border-start-end-radius: var(--radius-l);

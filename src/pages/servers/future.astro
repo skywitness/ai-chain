@@ -1,0 +1,29 @@
+---
+/** /servers/future/ 「AI 伺服器的未來發展」. Data: src/data/servers/future.yaml; the sections are shared with /robots/future/ and /driving/future/. */
+import FutureBody from '../../components/topic/FutureBody.astro';
+import TopicArt from '../../components/topic/TopicArt.astro';
+import TopicLayout from '../../components/topic/TopicLayout.astro';
+import { getFuture } from '../../lib/servers';
+import { futureOrder, pageSourcesOf } from '../../lib/topic-kit';
+
+const data = getFuture();
+if (!data) throw new Error('src/data/servers/future.yaml is missing or invalid: run npx tsx scripts/check-servers.ts');
+const { shown, sources } = pageSourcesOf([data], futureOrder(data));
+const title = 'AI 伺服器的未來：機櫃會長成什麼樣子';
+const description = `${data.roadmap.length} 項公布的時程、${data.forecasts.length} 份預測、${data.hurdles.length} 道技術關卡、哪些客戶先換新機櫃，以及過去的承諾後來有沒有做到。`;
+const toc = [
+  { href: '#summary', label: '結論' }, { href: '#places', label: '誰先換' }, { href: '#hurdles', label: '技術關卡' }, { href: '#roadmap', label: '時程' },
+  { href: '#forecasts', label: '預測' }, { href: '#missed', label: '過去的預測' }, { href: '#scenarios', label: '三種走法' }, { href: '#society', label: '影響' }, { href: '#taiwan', label: '台灣' },
+];
+const SEGMENT = { racks: '整櫃系統', servers: 'AI 伺服器', liquid: '液冷', power: '電源', optics: '光通訊', packaging: '先進封裝' };
+const METRIC = { units: '一年出多少', stock: '累計有多少', value: '市場金額', price: '一座或一台多少錢' };
+---
+
+<TopicLayout topic="servers" page="serversFuture" title={title} seoTitle="AI 伺服器的未來發展：時程、預測與關卡" description={description} lede="晶片公司每年推新一代，機櫃、供電和散熱都要跟著換。這一頁把時程、預測和還沒解決的問題放在一起看。" toc={toc} sources={sources} asOf={data.asOf} keywords={['AI 伺服器預測', 'Rubin Ultra', 'Kyber', '800V', 'CPO 時程', '2030']}>
+  <TopicArt slot="art" hero="serversFuture" />
+  <FutureBody
+    data={shown}
+    forecastGroups={Object.fromEntries(Object.entries(SEGMENT).flatMap(([s, name]) => Object.entries(METRIC).map(([m, what]) => [`${s}-${m}`, `${name}：${what}`])))}
+    labels={{ places: '哪些客戶會先用到新一代機櫃', placesLede: '新機櫃要重新拉電、接水管，所以錢多、機房新的客戶先換，一般企業最慢。', society: '對電力、用水與工作的影響' }}
+  />
+</TopicLayout>

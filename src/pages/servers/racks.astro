@@ -1,0 +1,98 @@
+---
+/** /servers/racks/ 「每一代機櫃」: table → one entry per system → chip roadmap by maker → cautions. Data: src/data/servers/racks.yaml. */
+import ChipRoadmap from '../../components/servers/ChipRoadmap.astro';
+import RackTable from '../../components/servers/RackTable.astro';
+import Sec from '../../components/tools/Sec.astro';
+import Facts from '../../components/topic/Facts.astro';
+import Fold from '../../components/topic/Fold.astro';
+import PriceText from '../../components/topic/PriceText.astro';
+import Tips from '../../components/topic/Tips.astro';
+import TopicArt from '../../components/topic/TopicArt.astro';
+import TopicLayout from '../../components/topic/TopicLayout.astro';
+import Who from '../../components/topic/Who.astro';
+import Cites from '../../components/tools/Cites.astro';
+import Button from '../../components/ui/Button.astro';
+import { formatDate, monthLabel } from '../../lib/format';
+import { RACK_STATUS_LABEL, getRacks, powerText } from '../../lib/servers';
+import { pageSourcesOf } from '../../lib/topic-kit';
+
+const data = getRacks();
+if (!data) throw new Error('src/data/servers/racks.yaml is missing or invalid: run npx tsx scripts/check-servers.ts');
+const { shown, sources } = pageSourcesOf([data], { racks: [...data.racks].sort((a, b) => b.released.localeCompare(a.released)), roadmap: data.roadmap, cautions: data.cautions });
+const title = '每一代機櫃：從 GB200 到下一代';
+const description = `比較 ${data.racks.length} 種 AI 機櫃系統：幾顆晶片連成一台、記憶體、互連頻寬、用電與散熱，並整理 ${data.roadmap.length} 家公司到 2028 年的晶片藍圖。`;
+const toc = [{ href: '#compare', label: '比較表' }, { href: '#systems', label: '每一種系統' }, { href: '#roadmap', label: '晶片藍圖' }, { href: '#cautions', label: '讀規格要小心' }];
+---
+
+<TopicLayout topic="servers" page="serversRacks" title={title} seoTitle="AI 機櫃比較：GB300 NVL72、Vera Rubin、Helios、TPU 與 SuperPoD" description={description} lede={data.summary} toc={toc} sources={sources} asOf={data.asOf} keywords={['GB300 NVL72', 'Vera Rubin NVL72', 'Kyber', 'Helios', 'TPU', 'Trainium', 'CloudMatrix', 'GPU 藍圖']}>
+  <TopicArt slot="art" hero="serversRacks" />
+  <Fragment slot="hero">
+    <Button href="#compare" variant="primary">比較 {data.racks.length} 種機櫃</Button>
+    <Button href="#roadmap">看晶片藍圖</Button>
+  </Fragment>
+
+  <Sec id="compare" title="放在一起比較" lede="「幾顆連成一台」是指用最快的內部線路連起來、能當成一台機器使用的晶片數量，不同公司每顆晶片的能力差很多。"><RackTable racks={shown.racks} /></Sec>
+  <Sec id="systems" title="每一種系統" lede="點開看細節、限制、價格與由誰組裝。">
+    {shown.racks.map((r) => (
+      <Fold id={r.id} name={r.name} by={`${r.maker.name}・${RACK_STATUS_LABEL[r.status]}`} what={r.what}>
+        <div class="ra">
+          <div>
+            <h4>重點</h4>
+            <Facts items={r.facts} />
+          </div>
+          <div>
+            <h4>限制</h4>
+            <Facts items={r.limits} />
+          </div>
+          <dl>
+            <div><dt>晶片</dt><dd>{r.chip}，{r.chips} 顆{r.cpu && `；處理器 ${r.cpu}`}<Cites keys={[r.src]} /></dd></div>
+            <div><dt>出貨</dt><dd>{r.releasedNote ?? (r.released.length > 7 ? formatDate(r.released) : r.released.length > 4 ? monthLabel(r.released) : `${r.released} 年`)}</dd></div>
+            {r.powerKW && <div><dt>用電</dt><dd>{powerText(r)}<Cites keys={[r.powerKW.src]} /></dd></div>}
+            {r.prices.length > 0 && <div><dt>價格</dt><dd><PriceText prices={r.prices} /></dd></div>}
+            {r.assemblers.length > 0 && <div><dt>誰組裝</dt><dd>{r.assemblers.map((a, i) => <>{i > 0 && '、'}<Who maker={a} /></>)}</dd></div>}
+            {r.url && <div><dt>官方頁面</dt><dd><a href={r.url} rel="noopener noreferrer">{new URL(r.url).hostname.replace(/^www\./, '')}</a></dd></div>}
+          </dl>
+        </div>
+      </Fold>
+    ))}
+  </Sec>
+  <Sec id="roadmap" title="晶片藍圖：接下來幾年推出什麼" lede="這些是公司自己公布的時間，過去常常延後或改名。"><ChipRoadmap rows={shown.roadmap} /></Sec>
+  <Sec id="cautions" title="讀規格時要小心的地方"><Tips items={shown.cautions} /></Sec>
+</TopicLayout>
+
+<style>
+  .ra {
+    display: grid;
+    gap: var(--space-5) var(--space-7);
+  }
+  .ra :is(h4, dl, dd) {
+    margin: 0;
+  }
+  .ra h4 {
+    margin-block-end: var(--space-2);
+    font-size: var(--fs-m);
+  }
+  .ra dl {
+    display: grid;
+    align-content: start;
+    gap: var(--space-3);
+  }
+  .ra dl > div {
+    display: grid;
+    grid-template-columns: 5em minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+  .ra dt {
+    font-weight: var(--fw-semibold);
+  }
+  @media (min-width: 64rem) {
+    .ra {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .ra dl {
+      grid-column: 1 / -1;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: var(--space-7);
+    }
+  }
+</style>
