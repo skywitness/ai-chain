@@ -1,0 +1,139 @@
+---
+/** /driving/cars/ 「買得到的車」: in Taiwan → whole table → by what the driver may do → before you buy. Data: cars.yaml. */
+import SystemBlock from '../../components/driving/SystemBlock.astro';
+import Sec from '../../components/tools/Sec.astro';
+import PriceText from '../../components/topic/PriceText.astro';
+import Tips from '../../components/topic/Tips.astro';
+import TopicArt from '../../components/topic/TopicArt.astro';
+import TopicLayout from '../../components/topic/TopicLayout.astro';
+import Button from '../../components/ui/Button.astro';
+import { HAND, HAND_ORDER, IN_TAIWAN, ROADS, getCars } from '../../lib/driving';
+import { pageSourcesOf } from '../../lib/topic-kit';
+
+const data = getCars();
+if (!data) throw new Error('src/data/driving/cars.yaml is missing or invalid: run npx tsx scripts/check-driving.ts');
+const tw = ['yes', 'limited', 'unconfirmed', 'no'];
+const sorted = HAND_ORDER.flatMap((h) => data.systems.filter((s) => s.hands === h).sort((a, b) => tw.indexOf(a.taiwan) - tw.indexOf(b.taiwan) || b.released.localeCompare(a.released)));
+const { shown, sources } = pageSourcesOf([data], { systems: sorted, buying: data.buying });
+const usable = [...shown.systems.filter((s) => s.taiwan === 'yes'), ...shown.systems.filter((s) => s.taiwan === 'limited')];
+const title = '買得到的車：輔助駕駛比較';
+const description = `比較 ${data.systems.length} 套輔助駕駛，包括特斯拉 FSD、賓士、BMW、華為、小鵬等，列出手能不能放開、能用的道路、價格，以及台灣買的車能不能用。`;
+const toc = [{ href: '#taiwan', label: '台灣能用的' }, { href: '#all', label: '全部比較' }, ...HAND_ORDER.filter((h) => shown.systems.some((s) => s.hands === h)).map((h) => ({ href: `#hands-${h}`, label: { eyes: '可以不看路', off: '可以放手', on: '手要握著' }[h] })), { href: '#buying', label: '買車前' }];
+---
+
+<TopicLayout topic="driving" page="drivingCars" title={title} seoTitle="輔助駕駛比較：FSD、L3 與台灣能用的車" description={description} lede={data.summary} toc={toc} sources={sources} asOf={data.asOf} keywords={['FSD', '特斯拉', 'L2', 'L3', 'Drive Pilot', '輔助駕駛', '台灣']}>
+  <TopicArt slot="art" hero="drivingCars" />
+  <Fragment slot="hero">
+    <Button href="#taiwan" variant="primary">看台灣能用的</Button>
+    <Button href="#all">全部比較</Button>
+  </Fragment>
+
+  <Sec id="taiwan" title="在台灣能用的" lede={`收錄的 ${shown.systems.length} 套裡，有 ${usable.length} 套在台灣可以用，或能用部分功能。同一輛車在國外能用的功能，在台灣不一定會開放。`}>
+    <ul class="cr-tw" role="list">
+      {usable.map((s) => <li class={`is-${s.taiwan}`}><b>{IN_TAIWAN[s.taiwan]}</b><h3><a href={`#${s.id}`}>{s.name}</a></h3><small>{s.maker.name}・{HAND[s.hands].name}</small><p>{s.taiwanNote ?? s.what}</p></li>)}
+    </ul>
+  </Sec>
+  <Sec id="all" title="全部放在一起比">
+    <div class="scroll-x" role="region" aria-label="輔助駕駛比較表（可左右捲動）" tabindex="0">
+      <table class="cr-t">
+        <caption class="sr-only">各家輔助駕駛的等級、駕駛要做什麼、能用的道路、價格與台灣能不能用</caption>
+        <thead><tr><th scope="col">系統</th><th scope="col">等級</th><th scope="col">能用的路</th><th scope="col">哪些國家</th><th scope="col">台灣</th><th scope="col">價格</th></tr></thead>
+        {HAND_ORDER.map((h) => {
+          const list = shown.systems.filter((s) => s.hands === h);
+          return list.length > 0 && (
+            <tbody>
+              <tr class="cr-t__g"><th scope="rowgroup" colspan="6">{HAND[h].name}</th></tr>
+              {list.map((s) => (
+                <tr>
+                  <th scope="row"><a href={`#${s.id}`}>{s.name}</a><small>{s.maker.name}</small></th>
+                  <td>{s.level}</td>
+                  <td>{ROADS[s.roads]}</td>
+                  <td>{s.regions}</td>
+                  <td>{IN_TAIWAN[s.taiwan].replace(/^台灣/, '')}</td>
+                  <td class="cr-t__p"><PriceText prices={s.prices} short /></td>
+                </tr>
+              ))}
+            </tbody>
+          );
+        })}
+      </table>
+    </div>
+  </Sec>
+  {HAND_ORDER.map((h) => {
+    const list = shown.systems.filter((s) => s.hands === h);
+    return list.length > 0 && <Sec id={`hands-${h}`} title={HAND[h].name} lede={`${HAND[h].what}${h === 'on' ? '中國各家多半只寫「要隨時接手」，沒有寫明手能不能離開方向盤，本站先歸在這一類。' : ''}`}>{list.map((s) => <SystemBlock system={s} />)}</Sec>;
+  })}
+  <Sec id="buying" title="在台灣買車時怎麼看"><Tips items={shown.buying} /></Sec>
+</TopicLayout>
+
+<style>
+  .cr-tw {
+    display: grid;
+    gap: var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .cr-tw li {
+    display: grid;
+    align-content: start;
+    justify-items: start;
+    gap: var(--space-1);
+    padding: var(--space-5);
+    border-radius: var(--radius-l);
+    background: var(--c-bg-elev);
+    line-height: 1.7;
+  }
+  .cr-tw .is-yes {
+    background: var(--c-accent-soft);
+  }
+  .cr-tw :is(h3, p) {
+    margin: 0;
+  }
+  .cr-tw h3 {
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+  .cr-tw small {
+    color: var(--c-fg-muted);
+  }
+  .cr-t {
+    inline-size: 100%;
+    min-inline-size: 58rem;
+    border-collapse: collapse;
+  }
+  .cr-t :is(th, td) {
+    padding: var(--space-2) var(--space-3);
+    border-block-end: 1px solid var(--c-border);
+    text-align: start;
+    vertical-align: top;
+    line-height: 1.6;
+  }
+  .cr-t th:first-child {
+    padding-inline-start: 0;
+    min-inline-size: 11rem;
+  }
+  .cr-t small {
+    display: block;
+    font-size: var(--fs-s);
+    font-weight: var(--fw-regular);
+    color: var(--c-fg-muted);
+  }
+  .cr-t .cr-t__g th {
+    padding-block-start: var(--space-5);
+    font-size: var(--fs-l);
+  }
+  .cr-t__p {
+    min-inline-size: 13rem;
+  }
+  @media (min-width: 48rem) {
+    .cr-tw {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (min-width: 72rem) {
+    .cr-tw {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+</style>

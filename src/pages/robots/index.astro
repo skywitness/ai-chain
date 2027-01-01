@@ -1,0 +1,253 @@
+---
+/**
+ * /robots/ 「機器人」: kinds → who works already → outlook in short → the other pages → market → events → Taiwan → safety → watch.
+ * Data: src/data/robots/; check with npx tsx scripts/check-robots.ts.
+ */
+import YearBars from '../../components/robots/YearBars.astro';
+import WorkList from '../../components/robots/WorkList.astro';
+import Cites from '../../components/tools/Cites.astro';
+import Sec from '../../components/tools/Sec.astro';
+import Events from '../../components/topic/Events.astro';
+import Facts from '../../components/topic/Facts.astro';
+import Funding from '../../components/topic/Funding.astro';
+import FutureTeaser from '../../components/topic/FutureTeaser.astro';
+import MarketRows from '../../components/topic/MarketRows.astro';
+import PageCards from '../../components/topic/PageCards.astro';
+import Tips from '../../components/topic/Tips.astro';
+import TopicArt from '../../components/topic/TopicArt.astro';
+import TopicLayout from '../../components/topic/TopicLayout.astro';
+import Watch from '../../components/topic/Watch.astro';
+import Who from '../../components/topic/Who.astro';
+import Button from '../../components/ui/Button.astro';
+import { formatMoney } from '../../lib/format';
+import { learnHref, sectionHref, segmentHref } from '../../lib/paths';
+import { KIND, KINDS, getBrains, getCatalogs, getFuture, getMarket, getParts, getStart, getWork, planTotal, twd } from '../../lib/robots';
+import { countUnit, latest, pageSourcesOf, whenKey } from '../../lib/topic-kit';
+
+const cats = getCatalogs();
+const robots = cats.flatMap((c) => c.robots);
+const work = getWork(), market = getMarket(), future = getFuture(), parts = getParts(), brains = getBrains(), start = getStart();
+if (!work || !market || !future || !parts || !brains || !start || robots.length === 0) throw new Error('src/data/robots/ is incomplete: run npx tsx scripts/check-robots.ts');
+
+const next = [...future.roadmap].filter((x) => x.when >= '2027').sort((a, b) => whenKey(a).localeCompare(whenKey(b))).slice(0, 6);
+const { shown, sources } = pageSourcesOf([work, future, market], {
+  sites: [...work.sites].sort((a, b) => b.since.localeCompare(a.since)), orders: [...work.orders].sort((a, b) => b.date.localeCompare(a.date)), cautions: work.cautions,
+  future: { summary: future.summary, places: future.places.map(({ id, name, horizon }) => ({ id, name, horizon })), roadmap: next },
+  units: market.units, value: market.value, density: [...market.density].sort((a, b) => b.value - a.value), funding: market.funding, events: market.events, taiwan: market.taiwan, safety: market.safety, watch: market.watch,
+});
+const daily = work.sites.filter((s) => s.stage === 'daily').length;
+const UNIT = { industrial: '工業機器人', cobot: '協作手臂', professional: '專業服務機器人', humanoid: '人形機器人', vacuum: '掃地機器人', medical: '醫療機器人', logistics: '倉儲物流機器人', quadruped: '四足機器人' } as const;
+const PLACE = { global: '全球', china: '中國', taiwan: '台灣', us: '美國', japan: '日本', korea: '韓國', europe: '歐洲' } as const;
+const ORDER = { order: '訂單', capacity: '產能', delivered: '已交貨', target: '目標' } as const;
+const ifr = (region: string) => shown.units.filter((u) => u.kind === 'industrial' && u.region === region && u.agency === 'IFR');
+const china = new Map(ifr('china').map((u) => [u.year, u.units]));
+const years = ifr('global').sort((a, b) => a.year - b.year).map((u) => ({ year: u.year, units: u.units, part: china.get(u.year), forecast: u.status === 'forecast' }));
+const yearKeys = [...new Set([...ifr('global'), ...ifr('china')].map((u) => u.src))];
+/** everything else: the newest year of each kind, and every agency's count of humanoids because they disagree */
+const rest = shown.units.filter((u) => u.kind === 'humanoid' || (!(u.kind === 'industrial' && (u.region === 'global' || u.region === 'china')) && !shown.units.some((x) => x.kind === u.kind && x.region === u.region && x.year > u.year)));
+const unitRows = rest.map((u) => ({ ...u, what: `${PLACE[u.region]}${UNIT[u.kind]}`, value: countUnit(u.units, '台') }));
+const valueRows = shown.value.map((v) => ({ ...v, what: v.segment, value: formatMoney(v.value * (v.unit === 'billion' ? 1000 : 1), v.currency) }));
+const totals = start.plans.map(planTotal).sort((a, b) => a - b);
+const top = Math.max(...shown.density.map((d) => d.value));
+const title = '機器人：AI 長出手腳之後';
+const description = `從人形機器人、機器狗到掃地機器人，介紹 ${robots.length} 台機器人、${work.sites.length} 個實際使用的地點、十種關鍵零件、機器人的大腦、台灣供應鏈與未來十年的發展。`;
+const toc = [
+  { href: '#kinds', label: '有哪幾種' }, { href: '#work', label: '誰已經在上班' }, { href: '#future', label: '未來發展' }, { href: '#pages', label: '深入看' },
+  { href: '#market', label: '市場' }, { href: '#events', label: '大事' }, { href: '#taiwan', label: '台灣' }, { href: '#safety', label: '安全' }, { href: '#watch', label: '觀察重點' },
+];
+---
+
+<TopicLayout topic="robots" page="robots" title={title} seoTitle="機器人專題：人形機器人、機器狗與台灣供應鏈" description={description} lede={work.summary} toc={toc} sources={sources} asOf={latest(...cats, work, market, future, parts, brains, start)} keywords={['人形機器人', '具身智慧', '實體 AI', 'Optimus', '宇樹', '台灣機器人概念']}>
+  <TopicArt slot="art" hero="robots" />
+  <Fragment slot="hero">
+    <Button href={sectionHref('robotsCompare')} variant="primary">比較 {robots.length} 台機器人</Button>
+    <Button href={sectionHref('robotsFuture')}>看未來發展</Button>
+  </Fragment>
+
+  <Sec id="kinds" title="機器人有哪幾種" lede="外形不同，能做的事就不同。點進去可以看每一種的規格、價格與現況。">
+    <ul class="rk" role="list">
+      {KINDS.map((k) => {
+        const n = robots.filter((r) => r.kind === k).length;
+        return n > 0 && (
+          <li>
+            <TopicArt robot={k} hue={`var(--hue-${KIND[k].hue})`} />
+            <h3><a href={`${sectionHref('robotsCompare')}#${k}`}>{KIND[k].name}</a></h3>
+            <p>{KIND[k].what}</p>
+            <small>收錄 {n} 台</small>
+          </li>
+        );
+      })}
+    </ul>
+  </Sec>
+  <Sec id="work" title="誰已經在上班" lede={`收錄 ${work.sites.length} 個公開的使用地點，其中 ${daily} 個是每天固定在做的。展示影片和簽約新聞都不算上班，所以分開列。`}>
+    <WorkList sites={shown.sites} />
+    {shown.orders.length > 0 && (
+      <details class="rw-orders">
+        <summary>各家公布的訂單與產能（{shown.orders.length}）</summary>
+        <ul role="list">{shown.orders.map((o) => <li><small>{o.date}・{ORDER[o.kind]}</small><b><Who maker={o.maker} /></b>{o.text}<Cites keys={[o.src]} /></li>)}</ul>
+      </details>
+    )}
+    <h3 class="rw-h">看新聞時要小心的地方</h3>
+    <Tips items={shown.cautions} />
+  </Sec>
+  <Sec id="future" title="接下來會怎麼發展"><FutureTeaser data={shown.future} href={sectionHref('robotsFuture')} label="看完整的未來發展" /></Sec>
+  <Sec id="pages" title="想深入看哪一部分">
+    <PageCards
+      topic="robots"
+      facts={{
+        robotsCompare: `${robots.length} 台機器人`, robotsParts: `${parts.parts.length} 種零件、${new Set(parts.taiwan.map((t) => t.name)).size} 家台灣廠商`, robotsBrains: `${brains.models.length} 個模型、${brains.computers.length} 種運算板`,
+        robotsStart: `${start.items.length} 種產品，組合從 ${twd(totals[0]!)}起`, robotsFuture: `${future.roadmap.length} 項時程、${future.forecasts.length} 份預測`,
+      }}
+    />
+    <p class="rw-more">想先懂原理，可以讀<a href={learnHref('physical-ai-deep')}>實體 AI 的學習文章</a>；相關公司整理在<a href={segmentHref('physical-ai')}>實體 AI 環節</a>。</p>
+  </Sec>
+  <Sec id="market" title="市場有多大" lede={market.summary}>
+    <h3 class="rw-h">工廠每年新裝幾台工業機器人</h3>
+    <YearBars rows={years} part="中國" rest="其他國家" keys={yearKeys} />
+    <h3 class="rw-h">其他種類賣出多少台</h3>
+    <MarketRows rows={unitRows} label="各種機器人的年度出貨或安裝台數" />
+    <h3 class="rw-h">市場金額</h3>
+    <MarketRows rows={valueRows} label="機器人市場的金額" />
+    {shown.density.length > 0 && (
+      <>
+        <h3 class="rw-h">每一萬名製造業員工，用幾台工業機器人（{shown.density[0]!.year} 年）<Cites keys={[...new Set(shown.density.map((d) => d.src))]} /></h3>
+        <ul class="rw-den" role="list">
+          {shown.density.map((d) => <li class:list={{ 'is-tw': d.place === '台灣' }} style={`--w:${(d.value / top) * 100}%`}><span>{d.place}</span><i aria-hidden="true" /><b>{countUnit(d.value, '台')}</b></li>)}
+        </ul>
+      </>
+    )}
+    <h3 class="rw-h">募資、上市與併購</h3>
+    <Funding rows={shown.funding} />
+  </Sec>
+  <Sec id="events" title="最近的大事"><Events items={shown.events} /></Sec>
+  <Sec id="taiwan" title="台灣的位置" lede={market.taiwan.summary}>
+    <Facts items={shown.taiwan.points} wide />
+    <p class="rw-more"><a href={`${sectionHref('robotsParts')}#taiwan`}>看台灣廠商各自做到哪裡</a></p>
+  </Sec>
+  <Sec id="safety" title="安全、法規與隱私"><Tips items={shown.safety} /></Sec>
+  <Sec id="watch" title="接下來看什麼"><Watch items={shown.watch} /></Sec>
+</TopicLayout>
+
+<style>
+  .rk {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .rk li {
+    position: relative;
+    display: grid;
+    align-content: start;
+    gap: var(--space-1);
+    padding: var(--space-4);
+    border-radius: var(--radius-l);
+    background: var(--c-bg-elev);
+  }
+  .rk li:hover {
+    background: var(--c-hover);
+  }
+  .rk :global(svg) {
+    block-size: 7rem;
+    inline-size: 100%;
+    margin-block-end: var(--space-2);
+    padding-block-start: var(--space-2);
+    border-radius: var(--radius-m);
+    background: color-mix(in oklab, var(--k) var(--room-tint), var(--room-base));
+  }
+  .rk :is(h3, p) {
+    margin: 0;
+  }
+  .rk h3 {
+    font-size: var(--fs-l);
+  }
+  .rk h3 a {
+    color: var(--c-fg);
+    text-decoration: none;
+  }
+  .rk h3 a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .rk p {
+    line-height: 1.6;
+  }
+  .rk small {
+    color: var(--c-fg-muted);
+  }
+  .rw-h {
+    margin: var(--space-6) 0 var(--space-3);
+    font-size: var(--fs-l);
+  }
+  .rw-more {
+    margin: var(--space-5) 0 0;
+  }
+  .rw-orders summary {
+    min-block-size: var(--tap);
+    padding-block: var(--space-3);
+    border-block: 1px solid var(--c-border);
+    cursor: pointer;
+    font-size: var(--fs-l);
+    font-weight: var(--fw-semibold);
+  }
+  .rw-orders ul {
+    display: grid;
+    gap: var(--space-3) var(--space-6);
+    margin: var(--space-4) 0;
+    padding: 0;
+    list-style: none;
+    line-height: 1.65;
+  }
+  .rw-orders small {
+    display: block;
+    color: var(--c-fg-muted);
+  }
+  .rw-orders b {
+    margin-inline-end: 0.6em;
+  }
+  .rw-den {
+    display: grid;
+    gap: var(--space-2);
+    max-width: 48rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .rw-den li {
+    display: grid;
+    grid-template-columns: 6em minmax(0, 1fr) 5em;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  .rw-den .is-tw span {
+    font-weight: var(--fw-semibold);
+  }
+  .rw-den li:not(.is-tw) i {
+    opacity: 0.45;
+  }
+  .rw-den i {
+    inline-size: var(--w);
+    block-size: 1rem;
+    border-radius: 0 4px 4px 0;
+    background: var(--hue-physical-ai);
+  }
+  .rw-den b {
+    font-variant-numeric: tabular-nums;
+  }
+  @media (min-width: 48rem) {
+    .rk {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .rw-orders ul {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (min-width: 72rem) {
+    .rk {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+  }
+</style>

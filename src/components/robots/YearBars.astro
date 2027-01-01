@@ -1,0 +1,119 @@
+---
+/** Industrial robots installed per year: the world, and China's part of it where both are published. Forecasts are outlined. */
+import Cites from '../tools/Cites.astro';
+
+interface Row { year: number; units: number; part?: number | undefined; forecast: boolean }
+interface Props {
+  rows: readonly Row[];
+  /** names of the part and of the rest */
+  part: string;
+  rest: string;
+  keys: readonly string[];
+}
+const { rows, part, rest, keys } = Astro.props;
+const top = Math.max(...rows.map((r) => r.units));
+const wan = (v: number) => (v / 1e4).toFixed(1);
+---
+
+<div class="yb">
+  <ul class="yb__key" role="list">
+    <li class="is-part">{part}</li><li class="is-rest">{rest}</li><li class="is-next">預測（全球）</li>
+  </ul>
+  <table>
+    <caption class="sr-only">全球每年新安裝的工業機器人，單位是萬台</caption>
+    <thead class="sr-only"><tr><th scope="col">年度</th><th scope="col">圖</th><th scope="col">全球（萬台）</th><th scope="col">{part}（萬台）</th></tr></thead>
+    <tbody>
+      {rows.map((r) => (
+        <tr>
+          <th scope="row">{r.year}</th>
+          <td class="yb__bar" aria-hidden="true"><span class:list={{ 'is-next': r.forecast }} style={`--w:${(r.units / top) * 100}%`}>{r.part && <i style={`--p:${(r.part / r.units) * 100}%`} />}</span></td>
+          <td class="yb__v"><b>{wan(r.units)} 萬</b></td>
+          <td class="yb__v yb__p">{r.part ? `${part} ${wan(r.part)} 萬` : ''}</td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+  <p>國際機器人聯合會（IFR）統計，只算裝進工廠的機械手臂等工業機器人。<Cites keys={[...keys]} /></p>
+</div>
+
+<style>
+  @layer components {
+    .yb__key {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2) var(--space-5);
+      margin: 0 0 var(--space-3);
+      padding: 0;
+      list-style: none;
+      font-size: var(--fs-s);
+    }
+    .yb__key li::before {
+      content: '';
+      display: inline-block;
+      inline-size: 0.9em;
+      block-size: 0.9em;
+      margin-inline-end: 0.5em;
+      border-radius: 3px;
+      vertical-align: -0.08em;
+    }
+    .yb__key .is-part::before,
+    .yb__bar i {
+      background: var(--c-accent);
+    }
+    .yb__key .is-rest::before,
+    .yb__bar span {
+      background: color-mix(in oklab, var(--c-accent) 42%, var(--c-bg));
+    }
+    .yb__key .is-next::before,
+    .yb__bar .is-next {
+      box-sizing: border-box;
+      border: 2px dashed var(--c-accent);
+      background: none;
+    }
+    .yb table {
+      inline-size: 100%;
+      border-collapse: collapse;
+      font-variant-numeric: tabular-nums;
+    }
+    .yb th {
+      inline-size: 3.5rem;
+      text-align: start;
+      font-weight: var(--fw-regular);
+    }
+    .yb :is(tbody th, tbody td) {
+      padding-block: 0.28rem;
+    }
+    .yb__bar span {
+      display: block;
+      inline-size: var(--w);
+      block-size: 1.35rem;
+      overflow: hidden;
+      border-radius: 0 4px 4px 0;
+    }
+    .yb__bar i {
+      display: block;
+      inline-size: var(--p);
+      block-size: 100%;
+      border-inline-end: 2px solid var(--c-bg);
+    }
+    .yb__v {
+      inline-size: 1%;
+      padding-inline-start: var(--space-3);
+      white-space: nowrap;
+    }
+    .yb__p {
+      color: var(--c-fg-muted);
+      font-size: var(--fs-s);
+    }
+    .yb p {
+      margin: var(--space-3) 0 var(--space-6);
+      font-size: var(--fs-s);
+      color: var(--c-fg-muted);
+    }
+    @media (max-width: 40rem) {
+      .yb__p {
+        display: none;
+      }
+    }
+  }
+</style>

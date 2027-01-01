@@ -1,0 +1,75 @@
+---
+/** One operator: what it runs, its size in numbers, what stands out and what it cannot do. */
+import type { DrivingOperator } from '../../lib/driving';
+import { countUnit, regionOf } from '../../lib/topic-kit';
+import Cites from '../tools/Cites.astro';
+import Facts from '../topic/Facts.astro';
+import Fold from '../topic/Fold.astro';
+import Who from '../topic/Who.astro';
+
+interface Props {
+  operator: DrivingOperator;
+}
+const { operator: o } = Astro.props;
+const counts = ([['車輛', o.fleet, '輛'], ['每週趟數', o.ridesPerWeek, '趟'], ['車上沒人的里程', o.driverlessKm, '公里']] as const).filter(([, c]) => c);
+---
+
+<Fold id={o.id} name={o.name} by={[regionOf(o.maker), o.fleet && countUnit(o.fleet.value, '輛')].filter(Boolean).join('・')} what={o.what}>
+  <div class="op">
+  <div class="op__main">
+    <p><Who maker={o.maker} />（{regionOf(o.maker)}）{o.sensing && `・${o.sensing === 'vision' ? '只用相機' : '相機、雷達與光達'}`}<Cites keys={[o.src]} /></p>
+    <Facts items={o.traits} limits={o.limits} />
+    <p><a href={o.url} rel="noopener noreferrer">官方網站</a></p>
+  </div>
+  {(counts.length > 0 || o.vehicle || o.sensors) && <dl class="op__side">
+    {counts.map(([k, c, unit]) => <div><dt>{k}</dt><dd><b>{countUnit(c!.value, unit)}</b><small>{c!.asOf}{c!.note && `，${c!.note}`}<Cites keys={[c!.src]} /></small></dd></div>)}
+    {o.vehicle && <div><dt>用什麼車</dt><dd>{o.vehicle}</dd></div>}
+    {o.sensors && <div><dt>感測器</dt><dd>{o.sensors.text}<Cites keys={[o.sensors.src]} /></dd></div>}
+  </dl>}
+  </div>
+</Fold>
+
+<style>
+  @layer components {
+    .op {
+      display: grid;
+      gap: var(--space-4) var(--space-6);
+      line-height: 1.7;
+    }
+    .op :is(p, dl, dd) {
+      margin: 0;
+    }
+    .op small,
+    .op dt {
+      font-size: var(--fs-s);
+      color: var(--c-fg-muted);
+    }
+    .op__main {
+      display: grid;
+      align-content: start;
+      gap: var(--space-3);
+    }
+    .op__side {
+      display: grid;
+      align-content: start;
+      align-self: start;
+      gap: var(--space-3);
+      padding: var(--space-4);
+      border-radius: var(--radius-m);
+      background: var(--c-bg-elev);
+    }
+    .op__side b {
+      display: block;
+      font-size: var(--fs-l);
+    }
+    .op__side small {
+      display: block;
+      line-height: 1.5;
+    }
+    @media (min-width: 60rem) {
+      .op {
+        grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+      }
+    }
+  }
+</style>

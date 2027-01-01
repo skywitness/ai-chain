@@ -8,6 +8,7 @@
 - 財報模型專題 `/forecast/`「財報模型」（2026-11-17 加入，導覽列「財報模型」）：專題首頁 `src/pages/forecast/index.astro` 列出所有模型頁（含群聯、美光），公司頁 `/forecast/<公司>/`（`src/pages/forecast/[company].astro`：台積電、聯發科、輝達、SpaceX、特斯拉、Anthropic；有模型檔才產生頁面）。資料在 `src/data/forecast/<公司>-inputs.yaml`、`<公司>-drivers.yaml`（驅動因子）與 `<公司>-model.json`（由 `scripts/models/<公司>.ts` 產生、不要手改）；每家公司的標題、期間與口徑設定在 `src/lib/forecast-config.ts`（`FC_META`），讀取在 `src/lib/forecast-data.ts`，公司專屬段落放在 `src/components/forecast/<公司>/`（`Basics`、`Drivers`、`Volume`…，見 `src/components/forecast/registry.ts`）。更新與新增公司見 `docs/UPDATING.md` §2.9。
 - 「AI 工具」`/tools/`（每個工具一頁 `/tools/<id>/`）與「資安」`/security/` 專題（2026-12-24 起製作）：資料在 `src/data/tools/*.yaml`、`src/data/security/*.yaml`（格式見 `src/schemas/tools.ts`、`src/schemas/security.ts`），讀取在 `src/lib/tools-data.ts`、`src/lib/security-data.ts`，用 `npx tsx scripts/check-topics.ts` 驗證；harness、Skill 與資安文章在學習路徑。更新方式見 `docs/UPDATING.md` §2.11。
 - 「開源模型」專題 `/models/open/`（2026-12-31 加入，放在「大模型」底下）：每個系列一頁 `/models/open/<id>/`、全部版本比較表 `/models/open/compare/`、買什麼機器 `/models/open/hardware/`、B300 與 GB300 等伺服器 `/models/open/servers/`、影片模型 `/models/open/video/`。資料在 `src/data/open-models/`（系列檔、`media.yaml`、`video.yaml`、`machines.yaml`、`servers.yaml`，以及腳本產生的 `hf.json`），格式見 `src/schemas/open-models.ts`，讀取與記憶體計算在 `src/lib/open-models.ts`。更新方式見 `docs/UPDATING.md` §2.12。
+- 「機器人」`/robots/` 與「自駕車」`/driving/` 專題（2027-01-01 加入，各 6 頁，都有「未來發展」頁）：資料在 `src/data/robots/`、`src/data/driving/`，格式見 `src/schemas/robots.ts`、`src/schemas/driving.ts`（共用 `topic-kit.ts`），共用元件在 `src/components/topic/`。更新方式見 `docs/UPDATING.md` §2.13。導覽列的專題（機器人、自駕車、資安、記憶體、財報模型）收在「專題」選單，設定在 `src/lib/paths.ts` 的 `NAV`。
 - 「最近更新」`/updates/` 與 RSS `/rss.xml`（2026-12-23 加入）：本站更新寫在 `src/data/updates.yaml`（**每次上線都要加一筆**），近期產業大事自動取自公司頁的 `timeline`；公司分享圖 `/og/companies/<id>.jpg` 在建置時產生。說明見 `docs/UPDATING.md` §2.10。
 - 完成狀態與歷程見 `PROGRESS.md`；驗證結果、已知限制與部署方式見 `docs/QA-REPORT.md`。
 
@@ -59,6 +60,8 @@ npx tsx scripts/models/<公司>.ts           # 重跑 /forecast/ 的財報模型
 npx tsx scripts/check-forecast.ts          # 財報模型資料檢查（schema、來源、季度連續，並確認模型 JSON 可重現）
 npx tsx scripts/check-topics.ts            # AI 工具與資安專題資料檢查（src/data/tools、src/data/security）
 npx tsx scripts/check-open-models.ts       # 開源模型專題資料檢查（src/data/open-models）
+npx tsx scripts/check-robots.ts            # 機器人專題資料檢查（src/data/robots）
+npx tsx scripts/check-driving.ts           # 自駕車專題資料檢查（src/data/driving）
 npx tsx scripts/harvest/open-models.ts --as-of <日期>  # 重抓檔案大小與下載次數 → src/data/open-models/hf.json（加 --missing 只補新的）
 npx tsx scripts/check-links.ts             # 站內連結檢查（需要先建置）
 node scripts/plan/make-update-args.mjs ... # 產生更新 workflow 的參數（見 docs/UPDATING.md）

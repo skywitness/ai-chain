@@ -1,0 +1,796 @@
+# 機器人專題：一台人形機器人拆開來看（十個部分、成本拆解、台灣廠商現況、供應風險）
+summary: 一台人形機器人可以拆成十個部分。最貴的是讓關節動起來的零件，也就是馬達、減速機和螺桿，幾家機構都估計占材料成本一半左右。手最難做得耐用，電池決定一次能工作多久，電腦和軟體決定它聽不聽得懂指令。台灣廠商多半做關節零件、控制晶片、線束和控制器，真正已經量產出貨的還不多，多數仍在送樣或等客戶驗證。
+
+parts:
+  # ── 電腦 ──
+  - id: compute
+    name: 電腦
+    nameEn: Onboard computer
+    like: 像大腦，負責看懂環境、決定動作
+    what: 裝在身體裡的電腦。它接收鏡頭和感測器的訊號，執行 AI 模型，再把動作命令送到全身。各個關節另外有小型控制晶片（MCU），專門管馬達。
+    count:
+      text: 主電腦的數量看設計而定。產業研究機構 Humanoid.guide 估計，每台另外需要 30–40 顆小型控制晶片。
+      src: hg-suppliers
+    hard:
+      text: 算力要夠，又不能太耗電。輝達 Jetson Thor T5000 模組的功耗是 40–130 瓦，這些電都由機器人自己的電池供應。
+      src: nv-thor
+    types:
+      - name: 輝達 Jetson Thor
+        what: 高階機器人電腦模組。T5000 有 128 GB 記憶體，可以在機器人身上直接跑大型 AI 模型。
+        src: nv-thor
+      - name: 高通 Dragonwing IQ10
+        what: 把處理器、AI 運算和鏡頭介面做在同一顆晶片。原廠稱 AI 算力最高 700 TOPS（每秒兆次運算）。
+        src: qcom-iq10
+      - name: 地瓜機器人 RDK S100
+        what: 較入門的機器人開發板，原廠標示算力超過 80 TOPS，可用在輪式人形機器人。
+        src: d-robotics
+      - name: 關節控制晶片（MCU）
+        what: 每個關節旁邊的小晶片，負責控制馬達電流和讀取角度，不執行 AI 模型。
+        src: hg-chain
+    suppliers:
+      - { company: nvidia, name: 輝達, region: US, what: Jetson Thor 電腦模組與開發套件，採用者包括 Agility、Figure、波士頓動力, src: nv-thor-news }
+      - { company: qualcomm, name: 高通, region: US, what: Dragonwing IQ10 機器人晶片與參考設計，合作夥伴包括 NEURA 與研華, src: qcom-iq10 }
+      - { name: 地瓜機器人, region: CN, what: RDK 系列機器人開發板與運算平台, src: d-robotics }
+      - { company: infineon, name: 英飛凌, region: EU, what: 關節馬達用的控制晶片, src: hg-chain }
+      - { name: 意法半導體, region: EU, what: 關節馬達用的控制晶片, src: hg-chain }
+      - { name: 瑞薩電子, region: JP, what: 機器人用的控制晶片、馬達驅動與電源管理晶片, src: renesas }
+      - { company: mediatek, name: 聯發科, region: TW, what: Genio Pro 平台，算力 50 TOPS，可同時處理 16 顆鏡頭的畫面, src: technews-chain }
+      - { company: advantech, name: 研華, region: TW, what: 機器人用的工業電腦，也是高通 IQ10 的合作夥伴, src: qcom-iq10 }
+      - { name: 凌華, region: TW, what: 四足、人形與輪型機器人的邊緣運算系統, src: bnext }
+    trends:
+      - text: 高通表示，IQ10 機器人參考設計從 2026 年 9 月起供貨，輝達之外多了一個高階選擇。
+        src: qcom-iq10
+      - text: 輝達 2026 年 7 月調漲 Jetson 全系列，Thor 開發套件從 3,499 美元漲到 5,499 美元。
+        src: jetson-rise
+      - text: 輝達說 Jetson Thor 的 AI 算力是上一代 Orin 的 7.5 倍。
+        src: nv-thor-news
+    glossary: [edge-ai, npu]
+
+  # ── 眼睛 ──
+  - id: vision
+    name: 眼睛
+    nameEn: Cameras and depth sensors
+    like: 像眼睛，看清楚東西，也判斷遠近
+    what: 一般鏡頭負責辨認物品，深度相機和光達負責量距離。機器人要兩種資訊都有，才知道杯子在哪裡、手該伸多遠。
+    count:
+      text: 數量看設計而定。高通的機器人參考設計最多可以接 12 顆鏡頭。
+      src: qcom-iq10
+    hard:
+      text: 所羅門指出，人形機器人的視覺目前只能近距離辨識，大約 1.5–2 公尺，再遠就不容易認出物品。
+      src: solomon-ir
+    types:
+      - name: 雙目結構光深度相機
+        what: 用兩顆鏡頭加上投射出去的光點算出距離，常裝在頭部或胸前。
+        src: orbbec-ar
+      - name: 飛時測距（iToF）相機
+        what: 發出光線，再量光線反射回來的時間差，算出每一點的距離。
+        src: orbbec-ar
+      - name: 光達
+        what: 用雷射掃描四周，畫出立體地圖，多半用來走路和避開障礙物。
+        src: hesai
+      - name: 手掌鏡頭
+        what: 裝在手心，手伸進櫃子或擋住頭部視線時，仍然看得到要抓的東西。Figure 03 每隻手各有一顆。
+        src: figure03
+    suppliers:
+      - { company: orbbec, name: 奧比中光, region: CN, what: 深度相機，已適配智元、天工、優必選等品牌的人形機器人, src: orbbec-ar }
+      - { company: robosense, name: 速騰聚創, region: CN, what: 光達，以及裝在頭部和手腕的深度相機, src: robosense-h1 }
+      - { company: hesai, name: 禾賽科技, region: CN, what: 機器人用的 JT 系列小型環景光達, src: hesai }
+      - { name: RealSense, region: US, what: 雙目深度相機，逐際動力的人形機器人有採用, src: realsense }
+      - { company: solomon, name: 所羅門, region: TW, what: AI 視覺系統，讓機器人辨識並抓取物品, src: solomon-ir }
+      - { name: 鈺立微（鈺創旗下）, region: TW, what: 可同步處理 7 路影像的視覺晶片 eSP936, src: eys3d }
+      - { name: 亞光, region: TW, what: 人形機器人鏡頭，目前主攻難度較高的臉部鏡頭, src: udn-asia-optical }
+    trends:
+      - text: 速騰聚創 2026 年上半年賣出約 28 萬台機器人等用途的光達，比前一年同期增加約 5 倍，但不限人形機器人。
+        src: robosense-h1
+      - text: Figure 表示，Figure 03 的鏡頭視野比前一代寬 60%，延遲降到四分之一。
+        src: figure03
+    glossary: [lidar]
+
+  # ── 馬達與驅動器 ──
+  - id: motor
+    name: 馬達與驅動器
+    nameEn: Motors and drives
+    like: 像肌肉，通電之後出力
+    what: 馬達把電變成轉動的力量，驅動器控制出力大小，編碼器回報轉到哪個角度。把它們和減速機、感測器裝成一包，就叫關節模組，也叫致動器。
+    count:
+      text: 日本精工（NSK）估計，一台人形機器人的身體約有 30 個致動器，雙手可能再加約 50 個小型的。
+      src: nsk-blog
+    hard:
+      text: 馬達要小又要有力，運轉時很燙。耐熱磁鐵通常要加鏑、鋱這類重稀土，而磁鐵用的稀土約 91% 在中國精煉。
+      src: hg-magnets
+    types:
+      - name: 無框力矩馬達
+        what: 沒有外殼，直接嵌進關節裡，又薄又有力。Tech Buzz China 估計約占零件價值 16%。
+        src: techbuzz
+      - name: 空心杯馬達
+        what: 轉子沒有鐵芯，體積小、反應快，多半用來帶動手指。
+        src: techbuzz
+      - name: 旋轉致動器
+        what: 馬達加上減速機，輸出轉動，常用在肩膀、手肘和腰。
+        src: schaeffler
+      - name: 線性致動器
+        what: 馬達加上螺桿，輸出推拉的力量，常用在大腿和小腿。
+        src: schaeffler
+    suppliers:
+      - { name: Kollmorgen, region: US, what: 可直接嵌入關節的無框馬達, src: kollmorgen }
+      - { name: maxon, region: EU, what: 瑞士廠商，供應無框馬達與空心杯馬達，Reachy 2 有採用, src: hg-landscape }
+      - { company: schaeffler, name: 舍弗勒, region: EU, what: 旋轉與線性致動器，合作對象包括 Neura 與 Agility, src: schaeffler }
+      - { name: 現代摩比斯, region: KR, what: 為波士頓動力量產版 Atlas 供應致動器, src: hg-landscape }
+      - { name: 日本精工（NSK）, region: JP, what: 與台達電共同開發旋轉與線性致動器，目前提供樣品評估, src: nsk-delta }
+      - { company: sanhua, name: 三花智控, region: CN, what: 機器人致動器，公司表示正在推進批量交付，產線產能爬升中, src: sanhua-h1 }
+      - { company: tuopu, name: 拓普集團, region: CN, what: 旋轉與線性致動器、靈巧手馬達，2025 年報稱已多輪送樣, src: tuopu-ar }
+      - { name: 鳴志電器, region: CN, what: 手指用的空心杯馬達, src: techbuzz }
+      - { company: delta-electronics, name: 台達電, region: TW, what: 無框馬達、編碼器、控制器與關節模組, src: nsk-delta }
+      - { name: 大銀微系統, region: TW, what: 無框力矩馬達、編碼器與驅動器，多供應上銀集團, src: ctee-bottleneck }
+    trends:
+      - text: 日本精工與台達電共同開發的致動器，會先提供樣品給客戶評估，目標 2028 年上市。
+        src: nsk-delta
+      - text: 舍弗勒表示，新的旋轉致動器平台軸向空間少了 20%，最多可以輕 500 公克。
+        src: schaeffler
+    glossary: [actuator]
+
+  # ── 減速機 ──
+  - id: reducer
+    name: 減速機
+    nameEn: Precision reducers
+    like: 像關節裡的槓桿，把速度換成力氣
+    what: 馬達轉得快，但力氣小。減速機用齒輪降低轉速、放大力量，手臂和腿才舉得動東西，也才能停在準確的位置。
+    count:
+      text: 以特斯拉 Optimus 這類設計估算，一台約用 14 顆諧波減速機；傳統工業機器人約 3 顆。各家設計不同，不能直接套用。
+      src: uanalyze-megaring
+    hard:
+      text: 齒輪之間不能有空隙。手臂只要晃動一公釐，就鎖不進螺絲；膝蓋的減速機如果打滑，機器人會直接跌倒。
+      src: xpin
+    types:
+      - name: 諧波減速機
+        what: 靠一圈會微微變形的薄齒輪傳動，輕巧又精準，多用在手臂、手腕等旋轉關節。
+        src: xpin
+      - name: 行星減速機
+        what: 幾顆小齒輪繞著中間的齒輪轉。Tech Buzz China 估計價格約是諧波減速機的五分之一。
+        src: techbuzz
+      - name: RV 減速機
+        what: 更重也更能承受衝擊，目前主要用在大型工業機器手臂。
+        src: xpin
+      - name: 工程塑膠齒輪
+        what: 和大與邦泰合作，用高強度塑膠 PEEK 複合材料做齒輪，目的是減輕重量。
+        src: cna-digitimes
+    suppliers:
+      - { company: harmonic-drive, name: Harmonic Drive Systems, region: JP, what: 諧波減速機的主要廠商，把 AI 機器人列為重點領域, src: hds-plan }
+      - { company: nabtesco, name: 納博特斯克, region: JP, what: RV 減速機的主要廠商，2026 年下半年開始交付小型 RV, src: nabtesco-q2 }
+      - { name: 日本電產新寶, region: JP, what: 諧波與行星減速機, src: techbuzz }
+      - { company: leaderdrive, name: 綠的諧波, region: CN, what: 諧波減速機，2025 年賣出約 42.5 萬台，已批量交付機器人客戶, src: leaderdrive-ar }
+      - { name: 來福諧波, region: CN, what: 諧波減速機, src: techbuzz }
+      - { name: Neugart, region: EU, what: 德國廠商，供應行星減速機, src: techbuzz }
+      - { name: 盟英（盟立旗下）, region: TW, what: 諧波減速機與關節模組，公司表示已對北美客戶量產供貨, src: moneydj-mirle }
+      - { name: 和大, region: TW, what: 行星減速機，已小量出貨給美系客戶，仍在驗證, src: bnext }
+      - { name: 宇隆, region: TW, what: 人形機器人用減速機，已取得 2027 年上半年量產訂單, src: cna-yulong }
+      - { name: 台灣精銳, region: TW, what: 行星減速機，下肢用的輕量化關節正在送樣測試, src: ctee-bottleneck }
+    trends:
+      - text: Harmonic Drive Systems 在 2026 年 5 月的中期計畫中說，AI 機器人市場還在起步，實際落地比預期慢。
+        src: hds-plan
+      - text: 宇隆評估，人形機器人真正大量生產，可能要等到 2028–2029 年之後。
+        src: cna-yulong
+    glossary: [harmonic-reducer]
+
+  # ── 滾柱螺桿 ──
+  - id: screw
+    name: 滾柱螺桿與線性致動器
+    nameEn: Roller screws and linear actuators
+    like: 像大腿和小腿的肌肉，負責推和拉
+    what: 螺桿把馬達的轉動變成直線的推力。滾柱螺桿在螺桿和螺帽之間放了一圈帶螺紋的滾柱，接觸的地方更多，能承受走路和蹲下時的重量。
+    count:
+      text: 中國媒體 36 氪報導，特斯拉 Optimus 的髖部、膝蓋和腳踝合計約用 14 支。特斯拉沒有公布這個數字。
+      src: hg-screw
+    hard:
+      text: 螺紋要磨到微米等級的精度。螺帽內側的螺紋又長又硬，研磨特別慢，能做的機台和廠商都不多。
+      src: hg-screw
+    types:
+      - name: 反向式行星滾柱螺桿
+        what: 馬達直接帶動螺帽，螺桿伸縮當推桿，是人形機器人腿部最常見的做法。
+        src: hg-screw
+      - name: 高負載滾珠螺桿
+        what: 用滾珠代替滾柱，比較容易製造。日本精工與台達電的線性致動器採用這種做法。
+        src: nsk-delta
+      - name: 微型滾珠螺桿
+        what: 尺寸較小的滾珠螺桿，台灣的全球傳動正和美系客戶洽談試單。
+        src: bnext
+    suppliers:
+      - { name: Rollvis／GSA, region: EU, what: 瑞士的行星滾柱螺桿老廠, src: hg-screw }
+      - { company: schaeffler, name: 舍弗勒（Ewellix）, region: EU, what: 行星滾柱螺桿與整組線性致動器, src: schaeffler }
+      - { name: SKF, region: EU, what: 瑞典廠商，供應滾柱螺桿與軸承, src: hg-screw }
+      - { name: 日本精工（NSK）, region: JP, what: 高負載滾珠螺桿與線性致動器，目前為樣品階段, src: nsk-delta }
+      - { name: 雙林股份, region: CN, what: 人形機器人用滾柱螺桿，2026 年 1 月宣布量產, src: hg-screw }
+      - { name: 五洲新春, region: CN, what: 反向式行星滾柱螺桿, src: hg-screw }
+      - { name: 新劍傳動, region: CN, what: 正在建置年產百萬支的滾柱螺桿產線, src: hg-screw }
+      - { company: leaderdrive, name: 綠的諧波, region: CN, what: 除了減速機，也已量產行星滾柱螺桿, src: leaderdrive-ar }
+      - { company: hiwin, name: 上銀, region: TW, what: 行星滾柱螺桿、滾珠螺桿與線性滑軌, src: uanalyze-hiwin }
+      - { name: 全球傳動, region: TW, what: 微型滾珠螺桿與線性致動器, src: bnext }
+    trends:
+      - text: 中國雙林股份把人形機器人用滾柱螺桿報價到 499 元人民幣。業界人士說，國外同類產品超過 5,000 元。
+        src: hg-screw
+      - text: X.PIN 的產業分析指出，中國廠商做這種螺桿的良率約 60%，瑞士等歐洲大廠超過 85%。
+        src: xpin
+    glossary: [actuator]
+
+  # ── 靈巧手 ──
+  - id: hand
+    name: 靈巧手
+    nameEn: Dexterous hands
+    like: 像人的手掌和手指
+    what: 有多根手指、每根都能彎曲的機器手。它要能拿螺絲、轉門把、疊衣服。簡單的搬運工作其實用夾爪或吸盤就夠了，不一定要裝。
+    count:
+      text: 一般裝兩隻。美蓓亞三美展出的開發中機器手，每隻用了 11 個致動器和 85 顆小型軸承。
+      src: minebea
+    hard:
+      text: 零件又小又多，很容易磨損。顧問公司羅蘭貝格評估，先進的機器手在大量使用下撐不到一年。
+      src: hg-hands
+    types:
+      - name: 腱繩式
+        what: 馬達放在前臂，用細繩拉動手指，像人的肌腱。特斯拉 Optimus 採用這種做法。
+        src: techbuzz-hands
+      - name: 連桿式
+        what: 用硬的連桿推動手指，做法接近傳統的工業機構。
+        src: techbuzz-hands
+      - name: 直驅式
+        what: 每個指節各放一顆馬達，不用繩子或連桿。難在馬達要做得很小又很有力。
+        src: techbuzz-hands
+    suppliers:
+      - { name: 靈心巧手, region: CN, what: 從入門到高階的多款靈巧手，公司表示 2025 年出貨約一萬隻, src: nmp-hands }
+      - { name: 因時機器人, region: CN, what: 靈巧手與微型電動缸, src: inspire }
+      - { name: 帕西尼, region: CN, what: 帶觸覺感測器的靈巧手, src: paxini }
+      - { name: 美蓓亞三美, region: JP, what: 展出開發中的機器手，使用自家軸承與致動器, src: minebea }
+      - { name: Tesollo, region: KR, what: 多指夾爪與五指機器手, src: nmp-hands }
+      - { name: Psyonic, region: US, what: 由義肢跨足的機器手，也賣給機器人研究單位, src: nmp-hands }
+      - { name: Shadow Robot, region: UK, what: 研究用的高階靈巧手, src: nmp-hands }
+      - { name: 氣立, region: TW, what: 整合關節模組的仿生手，2025 年 8 月表示已送樣國內客戶, src: technews-chelic }
+    trends:
+      - text: 高工機器人（GGII）估計，中國 2026 年會賣出約 7 萬隻靈巧手，2025 年約 1.9 萬隻。
+        src: hg-hands
+      - text: Smart Analytics Global 統計，2026 年上半年全球出貨的多自由度靈巧手有 96% 來自中國公司。
+        src: techtarget-hands
+      - text: 達明表示，客戶要求靈巧手至少耐用三年，因為產線不能停。現在的產品還做不到。
+        src: udn-aug
+    glossary: [actuator]
+
+  # ── 觸覺 ──
+  - id: touch
+    name: 力覺與觸覺
+    nameEn: Force and tactile sensors
+    like: 像皮膚和肌腱，感覺碰到什麼、用了多少力
+    what: 力感測器量出手腕和腳踝受到多大的力，觸覺感測器貼在指尖或手掌，感覺有沒有碰到、會不會滑掉。沒有它們，機器人容易把東西捏壞。
+    count:
+      text: 常見做法是裝四顆六軸力感測器，兩邊手腕和兩邊腳踝各一顆。指尖的觸覺感測器另外計算。
+      src: hg-force
+    hard:
+      text: 它要量得出很小的力，又要撐住腳落地的衝擊。韓國 KAIST 的團隊指出，感測器裡的應變片常因此損壞。
+      src: hg-force
+    types:
+      - name: 六軸力感測器
+        what: 同時量出三個方向的推力和三個方向的扭力，多半裝在手腕和腳踝。
+        src: hg-force
+      - name: 關節力矩感測器
+        what: 裝在關節裡面，量出這個關節用了多少扭力，碰到人的時候可以馬上停下來。
+        src: bota
+      - name: 指尖觸覺感測器
+        what: 貼在指尖。Figure 表示，Figure 03 的指尖可以感覺到 3 公克的力。
+        src: figure03
+    suppliers:
+      - { name: ATI, region: US, what: 六軸力感測器老牌大廠，有專門為人形機器人腳踝設計的型號, src: hg-force }
+      - { name: Kistler, region: EU, what: 瑞士廠商，供應高精度力感測器, src: xpin }
+      - { name: Bota Systems, region: EU, what: 瑞士廠商，供應六軸力感測器與關節力矩感測器, src: bota }
+      - { company: schaeffler, name: 舍弗勒, region: EU, what: 計畫把力矩感測器直接整合進關節, src: schaeffler }
+      - { name: 美蓓亞三美, region: JP, what: 超小型六軸力感測器, src: minebea }
+      - { name: 藍點觸控, region: CN, what: 中國人形機器人六軸力感測器的最大供應商，2025 年市占逾八成, src: hg-force }
+      - { name: 坤維科技, region: CN, what: 六軸力感測器, src: hg-force }
+      - { name: 帕西尼, region: CN, what: 指尖與手掌用的觸覺感測器, src: paxini }
+      - { company: robosense, name: 速騰聚創, region: CN, what: 從光達跨足觸覺感測器, src: robosense-h1 }
+      - { name: 原見精機, region: TW, what: 包在機器手臂外面的觸覺皮膚 T-Skin，碰到人就停，目前以工業手臂為主, src: touche }
+    trends:
+      - text: 業內人士告訴第一財經，傅利葉的光學式力感測器成本不到 5,000 元人民幣，約是同級產品的一半。
+        src: hg-force
+      - text: 第一財經報導，六軸力感測器還沒有統一規格，要替每家機器人廠客製，成本因此不容易再降。
+        src: yicai-force
+
+  # ── 電池 ──
+  - id: battery
+    name: 電池
+    nameEn: Battery pack
+    like: 像心臟和胃，提供全身的能量
+    what: 通常裝在軀幹裡，供應全身馬達和電腦的電。電池越大撐得越久，機器人也會越重，走路反而更耗電。
+    count:
+      text: 通常一台裝一組。集邦科技整理，多數產品的容量不到 2 度電，一次只能用二到四小時。
+      src: udn-battery
+    hard:
+      text: 軀幹放得下的空間有限。工廠一班是 8–12 小時，現在的機器人多半只能撐 2–4 小時，中間一定要充電或換電池。
+      src: lges
+    types:
+      - name: 圓柱型鋰電池
+        what: 規格固定、外殼堅固，是目前的主流做法。LG 新能源供應 2170 規格的電芯。
+        src: lges
+      - name: 高鎳鋰電池
+        what: 提高鎳的比例來裝進更多電。億緯鋰能的 G26Q 電芯，每公斤可存 310 瓦時。
+        src: cnyes-battery
+      - name: 全固態電池
+        what: 用固體取代會燃燒的電解液，更安全也更輕。小鵬的新一代 IRON 有展示，還沒有普及。
+        src: udn-battery
+    suppliers:
+      - { name: LG 新能源, region: KR, what: 公司表示供應電芯給六家主要機器人公司, src: lges }
+      - { name: 松下能源, region: JP, what: 已開始布局人形機器人電池, src: cnyes-battery }
+      - { name: 寧德時代, region: CN, what: 投資銀河通用，也布局人形機器人電池, src: cnyes-battery }
+      - { name: 億緯鋰能, region: CN, what: 針對人形機器人推出高功率與高能量兩種電芯, src: cnyes-battery }
+      - { name: 孚能科技, region: CN, what: 人形機器人電池與全固態電池, src: cnyes-battery }
+      - { company: figure-ai, name: Figure AI, region: US, what: 自行設計並組裝 Figure 03 的電池包, src: figure-battery }
+      - { name: 加百裕, region: TW, what: 機器人電池，2026 年第四季開始出貨, src: ctee-celxpert }
+    trends:
+      - text: Figure 表示，Figure 03 的電池有 2.3 度電，全力運作可以用 5 小時。這是原廠數字。
+        src: figure-battery
+      - text: 集邦科技預估，2035 年人形機器人用的固態電池會超過 74 GWh，是 2026 年的一千倍以上。
+        src: udn-battery
+
+  # ── 骨架與外殼 ──
+  - id: frame
+    name: 骨架與外殼
+    nameEn: Frame, bearings and wiring
+    like: 像骨骼、軟骨、神經和皮膚
+    what: 骨架撐起重量，軸承讓關節轉得順，線束把電和訊號送到全身。外殼保護零件，也避免夾到人的手。
+    count:
+      text: 信邦表示，一台人形機器人大約需要 50–150 條線束，看設計整合到什麼程度。
+      src: ctee-sinbon
+    hard:
+      text: 每個零件都要輕，又要耐操。Humanoid.guide 指出，線材要撐過一千萬次以上的彎折，汽車用的線材沒有這種規格。
+      src: hg-suppliers
+    types:
+      - name: 鋁合金與 PEEK 塑膠
+        what: 鋁合金做骨架，高強度塑膠 PEEK 做部分零件。Humanoid.guide 估計兩者合計占重量 56%。
+        src: hg-suppliers
+      - name: 薄型軸承
+        what: 軸承做薄，關節就能更小更輕。日本精工的 67 系列，比自家 68 系列輕 24–65%。
+        src: nsk-67
+      - name: 軟質外層
+        what: 用泡棉和布料包住身體，減少夾傷，也方便拆下來清洗。Figure 03 採用這種設計。
+        src: figure03
+    suppliers:
+      - { name: 日本精工（NSK）, region: JP, what: 關節用的薄型軸承 67 系列, src: nsk-67 }
+      - { name: 美蓓亞三美, region: JP, what: 手指與關節用的微型軸承, src: minebea }
+      - { company: thk, name: THK, region: JP, what: 關節用的交叉滾子軸承等傳動零件, src: hg-landscape }
+      - { company: schaeffler, name: 舍弗勒, region: EU, what: 關節用的各式軸承, src: schaeffler }
+      - { name: SKF, region: EU, what: 瑞典廠商，供應關節軸承, src: hg-landscape }
+      - { name: Timken, region: US, what: 關節軸承, src: hg-landscape }
+      - { name: 旭升集團, region: CN, what: 關節外殼與鋁合金結構件, src: hg-landscape }
+      - { company: tuopu, name: 拓普集團, region: CN, what: 從汽車底盤延伸到機器人結構件, src: tuopu-ar }
+      - { name: 信邦, region: TW, what: 關節線束與連接器，公司表示已打入全球八至九家人形機器人廠, src: ctee-sinbon }
+      - { company: bizlink, name: 貿聯, region: TW, what: 機器人內部的連接線與互連方案, src: technews-bizlink }
+    trends:
+      - text: 日本精工表示，67 系列薄型軸承已備齊尺寸，目標在 2036 年度做到一年 100 億日圓營收。
+        src: nsk-67
+
+  # ── 軟體 ──
+  - id: software
+    name: 控制軟體與作業系統
+    nameEn: Control software and operating system
+    like: 像小腦和神經反射，讓身體保持平衡
+    what: 最底層的軟體準時控制每顆馬達，中間層讓各個程式互相傳訊息，最上層是 AI 模型，負責看畫面、聽指令、決定下一個動作。
+    hard:
+      text: 命令晚到一點點，機器人就可能站不穩。新漢與創博的控制系統每 250 微秒通訊一次，故障時 10 毫秒內要做出安全反應。
+      src: technews-chain
+    types:
+      - name: ROS 2
+        what: 開放原始碼的機器人軟體工具組，讓鏡頭、馬達和 AI 程式互相溝通，研究和開發都常用。
+        src: ros2
+      - name: 即時作業系統
+        what: 保證工作在時限內完成的作業系統，用在不能延遲的平衡與安全控制。例如 QNX。
+        src: qnx
+      - name: 機器人 AI 模型
+        what: 看畫面、聽指令，直接輸出動作。輝達的 GR00T 是開放模型，可以自己下載再訓練。
+        src: gr00t
+      - name: 運動控制器
+        what: 把 AI 決定的動作換成每顆馬達的命令，並負責安全停機。台灣的創博有做。
+        src: nexcobot
+    suppliers:
+      - { company: nvidia, name: 輝達, region: US, what: GR00T 模型、Isaac Sim 模擬器與 Isaac Lab 訓練工具, src: gr00t }
+      - { name: Open Robotics, region: US, what: 維護開放原始碼的 ROS 2, src: ros2 }
+      - { name: QNX, region: CA, what: BlackBerry 旗下的即時作業系統，通過工業安全認證, src: qnx }
+      - { name: AimRT, region: CN, what: 開放原始碼的機器人通訊框架，可與 ROS 2 相容, src: aimrt }
+      - { name: 創博（新漢旗下）, region: TW, what: 機器人控制器、安全模組與 EtherCAT 通訊軟體, src: nexcobot }
+      - { company: solomon, name: 所羅門, region: TW, what: 結合視覺與 AI 模型的雙手操作軟體, src: solomon-ir }
+    trends:
+      - text: 美國銀行的研究指出，AI 還不夠通用，機器人也不夠耐用，目前還撐不住 24 小時連續工作。
+        src: bofa
+    glossary: [vla, sim-to-real, imitation-learning]
+
+# ───────────── 成本拆解：各家估法不同，不可以合併 ─────────────
+costs:
+  - agency: 美國銀行（BofA）
+    robot: 中國製人形機器人，2030 年預估的成本結構
+    date: "2026-03-12"
+    totalHigh: 17000
+    currency: USD
+    shares:
+      - { label: 線性致動器, part: screw, pct: 27 }
+      - { label: 旋轉致動器（馬達加減速機）, part: motor, pct: 24 }
+      - { label: 靈巧手, part: hand, pct: 19 }
+      - { label: 控制系統, part: compute, pct: 10 }
+      - { label: 視覺與其他感測器, part: vision, pct: 4 }
+      - { label: 電池與電源, part: battery, pct: 4 }
+      - { label: 其他, pct: 12 }
+    note: 金額是材料成本，預估 2030 年低於 1.7 萬美元。同一份報告估計 2025 年約 3.5 萬美元，試作階段一台要 9–10 萬美元。
+    src: bofa
+  - agency: 舍弗勒（公司估計）
+    robot: 一般人形機器人，沒有指定機型
+    date: "2026-09-22"
+    shares:
+      - { label: 線性致動器（約）, part: screw, pct: 30 }
+      - { label: 旋轉致動器（約）, part: motor, pct: 25 }
+      - { label: 靈巧手（約）, part: hand, pct: 20 }
+      - { label: AI 晶片與電腦（超過）, part: compute, pct: 10 }
+      - { label: 電池（低於）, part: battery, pct: 5 }
+      - { label: 視覺（低於）, part: vision, pct: 5 }
+      - { label: 散熱（低於）, pct: 5 }
+    note: 舍弗勒自己賣致動器，這是它給投資人的簡報數字。原文用「約」「超過」「低於」，所以只能看大概的比例，也沒有公布總金額。
+    src: schaeffler
+  - agency: 摩根士丹利（二手轉述）
+    robot: 特斯拉 Optimus，按身體部位拆分
+    date: "2026-11-04"
+    totalLow: 55000
+    totalHigh: 55000
+    currency: USD
+    shares:
+      - { label: 雙手, part: hand, pct: 17.2 }
+      - { label: 腰與骨盆, pct: 14.2 }
+      - { label: 大腿, pct: 13.2 }
+      - { label: 小腿, pct: 13.2 }
+      - { label: 腳, pct: 12.2 }
+      - { label: 手肘, pct: 4.7 }
+      - { label: 前臂, pct: 3.9 }
+      - { label: 頭, pct: 3.8 }
+      - { label: 肩膀, pct: 3.8 }
+      - { label: 上臂, pct: 2 }
+      - { label: 電池, part: battery, pct: 0.5 }
+      - { label: 其他, pct: 0.9 }
+    note: 沒有看到原始報告，數字來自 Grabarobot 網站的整理，日期是該頁的更新日。同一頁說，換成按零件計算，致動器約占 56%。
+    src: grabarobot
+  - agency: China Securities Investment Consulting
+    robot: 中國人形機器人的平均值
+    date: "2026"
+    shares:
+      - { label: 精密減速機, part: reducer, pct: 21 }
+      - { label: 馬達, part: motor, pct: 19 }
+      - { label: 螺桿, part: screw, pct: 19 }
+      - { label: 感測器, part: touch, pct: 14 }
+      - { label: 控制器, part: compute, pct: 12 }
+      - { label: 結構件, part: frame, pct: 10 }
+    note: 由 X.PIN 轉述。靈巧手沒有單獨列出，它的零件已經分散在馬達、減速機等項目裡。文中的 35 萬元人民幣是平均售價，不是成本。
+    src: xpin
+  - agency: DIGITIMES
+    robot: 一般人形機器人，只估關節
+    date: "2026-12-24"
+    shares:
+      - { label: 關節驅動模組, part: motor, pct: 48 }
+    note: 這裡的關節驅動模組包含馬達、減速機和驅動器。新聞稿只公布這一項，沒有其他部分的比例。
+    src: cna-digitimes
+
+# ───────────── 台灣廠商現況 ─────────────
+taiwan:
+  # 關節零件
+  - company: hiwin
+    name: 上銀
+    ticker: "2049"
+    part: screw
+    what: 取得美系人形機器人大廠上萬支小型線性滑軌訂單，預計 2027 年初分批出貨。腿部用的行星滾柱螺桿預計 2026 年底量產。
+    stage: sampling
+    date: "2026-11-10"
+    src: uanalyze-hiwin
+  - name: 全球傳動
+    ticker: "4540"
+    part: screw
+    what: 與三家美系廠商簽了合作意向書，另有客戶洽談約 2 萬支微型滾珠螺桿的試單。還沒有正式量產。
+    stage: sampling
+    date: "2026-12-28"
+    src: bnext
+  - name: 盟立（盟英）
+    ticker: "2464"
+    part: reducer
+    what: 旗下盟英的諧波減速機，已進入北美人形機器人客戶的量產供貨階段。2027 年產能目標為 30–50 萬顆。
+    stage: shipping
+    date: "2026-12-21"
+    src: moneydj-mirle
+  - name: 和大
+    ticker: "1536"
+    part: reducer
+    what: 行星減速機已小量出貨給美系客戶，產品仍在驗證。因客戶變更設計，供貨量還低於需求，力拚 2027 年下半年放量。
+    stage: sampling
+    date: "2026-12-21"
+    src: statementdog-hota
+  - name: 宇隆
+    ticker: "2233"
+    part: reducer
+    what: 2026 年第四季取得人形機器人客戶的減速機訂單，預計 2027 年上半年量產。在這之前以打樣為主。
+    stage: sampling
+    date: "2026-12-29"
+    src: cna-yulong
+  - name: 台灣精銳
+    ticker: "4583"
+    part: reducer
+    what: 腿部用的輕量化關節正在送樣測試。公司主力仍是工業用的行星減速機。
+    stage: sampling
+    date: "2026-12-19"
+    src: ctee-bottleneck
+  - name: 鈞興-KY
+    ticker: "4571"
+    part: reducer
+    what: 開發人形機器人用的諧波與行星減速機，目標 2027 年量產。目前營收主要來自工業手臂齒輪。
+    stage: dev
+    date: "2026-12-19"
+    src: ctee-bottleneck
+  - name: 大銀微系統
+    ticker: "4576"
+    part: motor
+    what: 供應無框力矩馬達、編碼器和驅動器給上銀集團，一起組成關節模組。報導沒有說明人形機器人占多少。
+    stage: shipping
+    date: "2026-12-19"
+    src: ctee-bottleneck
+  - name: 東元
+    ticker: "1504"
+    part: motor
+    what: 機器狗的關節模組已經出貨。人形機器人的全身關節模組還在開發，下一步是靈巧手的小型關節。
+    stage: dev
+    date: "2026-12-24"
+    src: cna-digitimes
+  - name: 富田
+    ticker: "4590"
+    part: motor
+    what: 2.0 版關節模組在 2026 年第四季小批量產。人形機器人的手臂關節仍在客戶驗證，預期 2027 年下半年取得訂單。
+    stage: sampling
+    date: "2026-12-24"
+    src: cna-digitimes
+  - company: delta-electronics
+    name: 台達電
+    ticker: "2308"
+    part: motor
+    what: 宣布不做整機，只做關節模組與控制器。2026 年 8 月發表內建力量感測器的關節，要賣給其他機器人廠。
+    stage: dev
+    date: "2026-08-20"
+    src: udn-aug
+  - name: 直得
+    ticker: "1597"
+    part: motor
+    what: 機器狗與人形機器人的關節模組已送樣，正配合科技大廠測試。目前接單仍以半導體用的線性滑軌為主。
+    stage: sampling
+    date: "2026-12-28"
+    src: bnext
+  - name: 雅特力-KY
+    ticker: "6907"
+    part: motor
+    what: 公司表示，人形機器人關節馬達用的控制晶片，從 2026 年第三季起批量出貨。
+    stage: shipping
+    date: "2026-12-28"
+    src: bnext
+  - name: 氣立
+    part: hand
+    what: 在台北自動化展首次展出機器人仿生手，並表示已送樣給國內客戶。之後沒有查到量產消息。
+    stage: sampling
+    date: "2025-08-20"
+    src: technews-chelic
+  # 電腦、控制、視覺
+  - company: advantech
+    name: 研華
+    ticker: "2395"
+    part: compute
+    what: 法說會表示，2026 年機器人業務營收成長約 200–300%，但占整體比重仍小。產品是機器人用的工業電腦，不限人形。
+    stage: shipping
+    date: "2026-11-04"
+    src: advantech-3q
+  - name: 凌華
+    ticker: "6166"
+    part: compute
+    what: 供應四足、人形與輪型機器人的邊緣電腦，機器人約占營收 7%。公司預計 2027 年開始試量產。
+    stage: sampling
+    date: "2026-12-28"
+    src: bnext
+  - company: mediatek
+    name: 聯發科
+    ticker: "2454"
+    part: compute
+    what: 推出 Genio Pro 平台，可用在機器人的手眼協調。還沒有查到人形機器人採用並出貨的消息。
+    stage: announced
+    date: "2026-09-25"
+    src: technews-chain
+  - company: realtek
+    name: 瑞昱
+    ticker: "2379"
+    part: frame
+    what: 把車用的單對線乙太網路晶片延伸到機器人，可以減少關節裡的線材。報導沒有提到出貨。
+    stage: announced
+    date: "2026-09-25"
+    src: technews-chain
+  - name: 新漢（創博）
+    ticker: "8234"
+    part: software
+    what: 機器人控制器 2026 年上半年接單成長 80%。董事長說多數客戶還在打樣，明顯量產最快要到 2027 年上半年。
+    stage: sampling
+    date: "2026-12-28"
+    src: bnext
+  - company: solomon
+    name: 所羅門
+    ticker: "2359"
+    part: vision
+    what: AI 視覺與機器人業務接近營收一成，主要是讓機器人辨識與抓取物品。這個比例包含各種機器人，不限人形。
+    stage: shipping
+    date: "2026-12-28"
+    src: bnext
+  - name: 鈺創（鈺立微）
+    ticker: "5351"
+    part: vision
+    what: 推出可同步 7 路影像的拍攝方案，用來錄製訓練人形機器人的第一人稱影片。還沒有公布客戶。
+    stage: announced
+    date: "2026-12-22"
+    src: eys3d
+  - name: 亞光
+    ticker: "3019"
+    part: vision
+    what: 2026 年開始推廣人形機器人鏡頭，目前主攻難度較高的臉部鏡頭。沒有公布出貨量。
+    stage: dev
+    date: "2026-05-28"
+    src: udn-asia-optical
+  # 線束、電池
+  - name: 信邦
+    ticker: "3023"
+    part: frame
+    what: 公司表示，全球十餘家主要人形機器人廠中，已打入八至九家的線束供應。新的台中廠至少投資 5 億元。
+    stage: shipping
+    date: "2026-08-24"
+    src: ctee-sinbon
+  - company: bizlink
+    name: 貿聯
+    ticker: "3665"
+    part: frame
+    what: 在 COMPUTEX 2026 展出人形裝置與機器人用的互連方案。還沒有公布人形機器人客戶。
+    stage: announced
+    date: "2026-06-03"
+    src: technews-bizlink
+  - name: 加百裕
+    ticker: "3323"
+    part: battery
+    what: 機器人電池在 2026 年第四季投產出貨，預期 2027 年帶來成長。公司沒有說明用在哪一種機器人。
+    stage: shipping
+    date: "2026-12-30"
+    src: ctee-celxpert
+  # 整機與代工
+  - company: techman-robot
+    name: 達明
+    ticker: "4585"
+    part: whole
+    what: 協作手臂是已在出貨的本業。輪式人形機器人 TM Xplore I 還在客戶場地做概念驗證，不算量產。
+    stage: dev
+    date: "2026-08-20"
+    src: udn-aug
+  - company: foxconn
+    name: 鴻海
+    ticker: "2317"
+    part: whole
+    what: 自製機器人開始用在美國與台灣的 AI 伺服器產線。公司沒有公布台數，也還沒有對外銷售的數字。
+    stage: sampling
+    date: "2026-11-12"
+    src: honhai-3q
+  - name: 廣宇
+    ticker: "2328"
+    part: whole
+    what: 與鴻海、川崎重工簽了合作備忘錄，要在台灣成立合資公司，先做上半身像人的「半人形」機器人。
+    stage: announced
+    date: "2026-12-22"
+    src: yam-kawasaki
+  - company: pegatron
+    name: 和碩
+    ticker: "4938"
+    part: maker
+    what: 年初表示，機器狗與人形機器人要到 2026 年底至 2027 年初，才會有比較明顯的貢獻。之後沒有查到出貨公告。
+    stage: dev
+    date: "2026-01-24"
+    src: udn-pegatron
+
+# ───────────── 供應風險 ─────────────
+risks:
+  - text: 中國從 2025 年 4 月起，七種中重稀土與相關磁鐵出口都要逐案申請許可，包括耐熱馬達要用的鏑和鋱。這項管制仍然有效。
+    src: yahoo-rare-earth
+  - text: 中國 2025 年 10 月宣布的另一批稀土管制目前暫停，期限只到 2027 年 1 月 10 日。之後會不會恢復還不確定。
+    src: smm-rare-earth
+  - text: 中國自 2026 年 12 月 29 日起，部分足式機器人、高扭力關節，以及靈巧手等技術出口要先取得許可。這是許可制，不是全面禁止。
+    src: gt-63
+  - text: 美國聯邦通訊委員會（FCC）2026 年 7 月把外國製的人形與四足機器人列入管制清單，新機型原則上拿不到上市所需的認證。
+    src: gt-63
+  - text: 滾柱螺桿要靠精密研磨，產能增加得慢。工商時報整理的評估，把它列為 2027–2029 年供應瓶頸的第一名。
+    src: ctee-bottleneck
+  - text: 供應鏈高度集中在中國。Humanoid.guide 整理，Optimus 若完全不用中國零件，材料成本會從 4.6 萬美元升到 13.1 萬美元。
+    src: hg-suppliers
+
+sources:
+  jetson-rise: { title: "NVIDIA increases the price of Jetson modules and devkits by up to 101%", publisher: CNX Software, url: "https://www.cnx-software.com/2026/07/22/nvidia-increases-the-price-of-jetson-modules-and-devkits-by-up-to-101/", type: news, lang: en, published: "2026-07-22", accessed: "2027-01-01" }
+  # 成本與產業研究
+  bofa: { title: "Physical AI, part 2: Humanoid robots", publisher: Bank of America Institute, url: "https://institute.bankofamerica.com/content/dam/transformation/physical-ai-part-2.pdf", type: analyst, lang: en, published: "2026-03-12", accessed: "2027-01-01" }
+  schaeffler: { title: "From Components to Coworkers – How Schaeffler is Driving the Future of Humanoid Robotics", publisher: Schaeffler, url: "https://www.schaeffler.com/remotemedien/media/_shared_media_rwd/08_investor_relations/presentations/20260922_schaeffler_humanoid_robotics.pdf", type: ir-presentation, lang: en, published: "2026-09-22", accessed: "2027-01-01" }
+  xpin: { title: "Inside China's Humanoid Robot Supply Chain", publisher: X.PIN, url: "https://www.thexpin.com/p/china-humanoid-robot-supply-chain", type: news, lang: en, published: "2026-07-17", accessed: "2027-01-01" }
+  grabarobot: { title: "Humanoid Robot Bill of Materials: Where the ~$55K Actually Sits", publisher: Grabarobot, url: "https://www.grabarobot.com/blog/humanoid-robot-bill-of-materials-cost-2026/", type: news, lang: en, published: "2026-07-24", accessed: "2027-01-01", note: 轉述摩根士丹利的估計，頁面於 2026-11-04 更新 }
+  cna-digitimes: { title: 研調：電動車成長趨緩　東元、富田與和大跨足機器人關節, publisher: 中央社, url: "https://www.cna.com.tw/news/afe/202612240090.aspx", type: news, lang: zh-TW, published: "2026-12-24", accessed: "2027-01-01" }
+  hg-suppliers: { title: "The Humanoid Robot Supply Chain 2026–2027（免費預覽）", publisher: Humanoid.guide, url: "https://humanoid.guide/wp-content/uploads/2026/05/free-preview-suppliers.pdf", type: analyst, lang: en, accessed: "2027-01-01" }
+  hg-chain: { title: Humanoid Robot Supply Chain Report 2026–2027, publisher: Humanoid.guide, url: "https://humanoid.guide/the-humanoid-robot-supply-chain/", type: analyst, lang: en, accessed: "2027-01-01" }
+  hg-landscape: { title: "Who Builds the Joints? The Humanoid Actuator Supplier Landscape in 2026", publisher: Humanoid.guide, url: "https://humanoid.guide/humanoid-actuator-supplier-landscape/", type: analyst, lang: en, accessed: "2027-01-01" }
+  hg-screw: { title: "Planetary Roller Screws in Humanoid Robots: How Lead, Rollers and Thread Grinding Set Force, Life and Price", publisher: Humanoid.guide, url: "https://humanoid.guide/planetary-roller-screws-humanoid-robots/", type: analyst, lang: en, accessed: "2027-01-01" }
+  hg-hands: { title: Humanoid Robot Hands – State of the Art, publisher: Humanoid.guide, url: "https://humanoid.guide/humanoid-robot-hands-report/", type: analyst, lang: en, accessed: "2027-01-01" }
+  hg-force: { title: "Six-Axis Force/Torque Sensors in Humanoid Robots: The Load Cells in the Wrists and Ankles", publisher: Humanoid.guide, url: "https://humanoid.guide/six-axis-force-torque-sensors-humanoid-robots/", type: analyst, lang: en, accessed: "2027-01-01" }
+  hg-magnets: { title: "Rare-Earth Magnets in Humanoid Joints: The Neodymium Inside Every Actuator – and Who Controls It", publisher: Humanoid.guide, url: "https://humanoid.guide/rare-earth-magnets-humanoid-robot-joints", type: analyst, lang: en, accessed: "2027-01-01" }
+  techbuzz: { title: "Actuators & Motors: The Muscles of China's Robots", publisher: Tech Buzz China, url: "https://robotics.techbuzzchina.com/reports/actuators-motors.html", type: analyst, lang: en, published: "2026-03-14", accessed: "2027-01-01" }
+  techbuzz-hands: { title: "Hands, Not Bodies", publisher: Tech Buzz China, url: "https://techbuzzchina.substack.com/p/hands-not-bodies", type: analyst, lang: en, published: "2026-05-22", accessed: "2027-01-01" }
+  nmp-hands: { title: "Humanoid robotics: who is ahead in robot hands", publisher: New Market Pitch, url: "https://newmarketpitch.com/blogs/news/humanoid-robotics-who-is-ahead-robot-hands", type: analyst, lang: en, accessed: "2027-01-01", note: 頁面標示 2026-12-31 更新；各家出貨量多為公司自行公布 }
+  techtarget-hands: { title: China leads dexterous hand supply for humanoids, publisher: TechTarget, url: "https://www.techtarget.com/ai/news/366651232/China-leads-dexterous-hand-supply-for-humanoids", type: news, lang: en, published: "2026-09-24", accessed: "2027-01-01" }
+
+  # 電腦與軟體
+  nv-thor: { title: Jetson Thor, publisher: NVIDIA, url: "https://www.nvidia.com/en-us/autonomous-machines/embedded-systems/jetson-thor/", type: company-site, lang: en, accessed: "2027-01-01" }
+  nv-thor-news: { title: "NVIDIA Blackwell-Powered Jetson Thor Now Available, Accelerating the Age of General Robotics", publisher: NVIDIA, url: "https://nvidianews.nvidia.com/news/nvidia-blackwell-powered-jetson-thor-now-available-accelerating-the-age-of-general-robotics", type: press-release, lang: en, published: "2025-08-25", accessed: "2027-01-01" }
+  qcom-iq10: { title: Qualcomm Dragonwing IQ10 Robotics Reference Design, publisher: Qualcomm, url: "https://www.qualcomm.com/news/onq/2026/06/dragonwing-iq10-robotics-reference-design", type: company-site, lang: en, published: "2026-06-01", accessed: "2027-01-01" }
+  d-robotics: { title: D-Robotics, publisher: 地瓜機器人, url: "https://en.d-robotics.cc/", type: company-site, lang: en, accessed: "2027-01-01" }
+  renesas: { title: Robotics applications, publisher: Renesas, url: "https://www.renesas.com/en/applications/industrial/robotics", type: company-site, lang: en, accessed: "2027-01-01" }
+  gr00t: { title: NVIDIA Isaac GR00T, publisher: NVIDIA, url: "https://www.nvidia.com/en-us/industries/robotics/isaac-groot/", type: company-site, lang: en, accessed: "2027-01-01" }
+  ros2: { title: ros2/ros2, publisher: Open Robotics, url: "https://github.com/ros2/ros2", type: docs, lang: en, accessed: "2027-01-01" }
+  qnx: { title: QNX for robotics, publisher: QNX, url: "https://qnx.software/en/industries/robotics", type: company-site, lang: en, accessed: "2027-01-01" }
+  aimrt: { title: AimRT/AimRT, publisher: AimRT, url: "https://github.com/AimRT/AimRT", type: docs, lang: en, accessed: "2027-01-01" }
+  nexcobot: { title: NexCOBOT, publisher: 創博, url: "https://www.nexcobot.com/", type: company-site, lang: en, accessed: "2027-01-01" }
+
+  # 視覺與觸覺
+  orbbec-ar: { title: 奧比中光 2025 年年度報告, publisher: 奧比中光, url: "https://static.cninfo.com.cn/finalpage/2026-04-20/1225123796.PDF", type: annual-report, lang: zh-CN, published: "2026-04-20", accessed: "2027-01-01" }
+  robosense-h1: { title: RoboSense 2026 interim results announcement, publisher: 速騰聚創, url: "https://www1.hkexnews.hk/listedco/listconews/sehk/2026/0826/2026082601087.pdf", type: filing, lang: en, published: "2026-08-26", accessed: "2027-01-01" }
+  realsense: { title: RealSense, publisher: RealSense, url: "https://realsenseai.com/", type: company-site, lang: en, accessed: "2027-01-01" }
+  hesai: { title: Hesai Technology, publisher: 禾賽科技, url: "https://www.hesaitech.com/", type: company-site, lang: en, accessed: "2027-01-01" }
+  figure03: { title: Introducing Figure 03, publisher: Figure AI, url: "https://www.figure.ai/news/introducing-figure-03", type: company-site, lang: en, published: "2025-10-09", accessed: "2027-01-01" }
+  solomon-ir: { title: 所羅門 2026 年法人說明會簡報, publisher: 所羅門, url: "https://www.solomon.com.tw/wp-content/uploads/2026/04/20260408%E6%89%80%E7%BE%85%E9%96%80%E6%B3%95%E4%BA%BA%E8%AA%AA%E6%98%8E%E6%9C%83%E7%B0%A1%E5%A0%B1.pdf", type: ir-presentation, lang: zh-TW, published: "2026-04-08", accessed: "2027-01-01" }
+  yicai-force: { title: Mass Production Nears for Six-Axis Force Sensors Vital to Humanoid Robots, publisher: Yicai Global, url: "https://www.yicaiglobal.com/news/six-axis-force-sensors-for-humanoid-robots-are-close-to-achieving-mass-production", type: news, lang: en, published: "2025-07-17", accessed: "2027-01-01" }
+  bota: { title: Bota Systems, publisher: Bota Systems, url: "https://www.botasys.com/", type: company-site, lang: en, accessed: "2027-01-01" }
+  paxini: { title: PaXini, publisher: 帕西尼, url: "https://www.paxini.com/", type: company-site, lang: en, accessed: "2027-01-01" }
+  touche: { title: 原見精機 Touché Solutions, publisher: 原見精機, url: "https://www.touche.solutions/", type: company-site, lang: zh-TW, accessed: "2027-01-01" }
+  inspire: { title: INSPIRE ROBOTS, publisher: 因時機器人, url: "https://en.inspire-robots.com/", type: company-site, lang: en, accessed: "2027-01-01" }
+
+  # 馬達、減速機、螺桿、軸承
+  kollmorgen: { title: Humanoid Robots, publisher: Kollmorgen, url: "https://www.kollmorgen.com/en-us/solutions/robotics/humanoid-robots", type: company-site, lang: en, accessed: "2027-01-01" }
+  nsk-blog: { title: Teaching a Machine to Walk, publisher: NSK, url: "https://www.nsk.com/am-en/tools-resources/knowledge-center/blog/advanced-bearing-applications/teaching-a-machine-to-walk/", type: company-site, lang: en, accessed: "2027-01-01" }
+  nsk-delta: { title: No.2617 Actuators for Robotics Applications, publisher: NSK, url: "https://www.nsk.com/tools-resources/research-and-development/technical-review/2026/actuators-for-robots/", type: company-site, lang: en, accessed: "2027-01-01" }
+  nsk-67: { title: 日本精工、ヒューマノイド向け薄肉深溝玉軸受「67シリーズ」追加　省電力化に貢献, publisher: MONOist, url: "https://monoist.itmedia.co.jp/mn/articles/2612/01/news052.html", type: news, lang: ja, published: "2026-12-01", accessed: "2027-01-01" }
+  minebea: { title: Precision Technology Powering the Evolution of Humanoid Robots, publisher: MinebeaMitsumi, url: "https://product.minebeamitsumi.com/en/pickup/humanoidrobot/index.html", type: company-site, lang: en, accessed: "2027-01-01" }
+  sanhua-h1: { title: 三花智控 2026 年半年度報告, publisher: 三花智控, url: "http://static.cninfo.com.cn/finalpage/2026-08-27/1225514004.PDF", type: filing, lang: zh-CN, published: "2026-08-27", accessed: "2027-01-01" }
+  tuopu-ar: { title: 拓普集團 2025 年年度報告, publisher: 拓普集團, url: "http://static.cninfo.com.cn/finalpage/2026-03-24/1225026446.PDF", type: annual-report, lang: zh-CN, published: "2026-03-24", accessed: "2027-01-01" }
+  leaderdrive-ar: { title: 綠的諧波 2025 年年度報告（更正後）, publisher: 綠的諧波, url: "http://static.cninfo.com.cn/finalpage/2026-07-10/1225418036.PDF", type: annual-report, lang: zh-CN, published: "2026-07-10", accessed: "2027-01-01" }
+  hds-plan: { title: ハーモニック・ドライブ・システムズ 中期経営計画, publisher: Harmonic Drive Systems, url: "https://f.irbank.net/pdf/20260513/140120260513528993.pdf", type: ir-presentation, lang: ja, published: "2026-05-13", accessed: "2027-01-01" }
+  nabtesco-q2: { title: Results Briefing Material for FY2026 Q2, publisher: Nabtesco, url: "https://www.nabtesco.com/cms/wp-content/uploads/Results_Briefing_Material_for_FY2026_Q2e.pdf", type: ir-presentation, lang: en, published: "2026-07-31", accessed: "2027-01-01" }
+
+  # 電池
+  figure-battery: { title: F.03 Battery Development, publisher: Figure AI, url: "https://www.figure.ai/news/f-03-battery-development", type: company-site, lang: en, accessed: "2027-01-01" }
+  udn-battery: { title: 陸人形機器人商業化應用 固態電池是關鍵, publisher: 經濟日報, url: "https://udn.com/news/story/7333/9317443", type: news, lang: zh-TW, published: "2026-02-09", accessed: "2027-01-01" }
+  lges: { title: "Humanoid Robots Are Changing Everyday Life: Why Do Batteries Matter?", publisher: LG Energy Solution, url: "https://inside.lgensol.com/en/2026/06/humanoid-robots-are-changing-everyday-life-why-do-batteries-matter/", type: company-site, lang: en, published: "2026-06-05", accessed: "2027-01-01" }
+  cnyes-battery: { title: 開年爆發！人形機器人或率先推動固態電池產業化, publisher: 鉅亨號, url: "https://hao.cnyes.com/post/234286", type: news, lang: zh-TW, published: "2026-02-26", accessed: "2027-01-01" }
+
+  # 台灣
+  bnext: { title: 機器人概念股有哪些？龍頭是誰？上銀、和大、達明等13檔台股一表看, publisher: 數位時代, url: "https://www.bnext.com.tw/article/93669/robot-concept-stocks-taiwan-2026", type: news, lang: zh-TW, published: "2026-12-28", accessed: "2027-01-01" }
+  uanalyze-megaring: { title: "盟立(2464-TW)旗下盟英諧波減速機產能衝1,000萬顆　人形機器人高單機用量成為關鍵", publisher: 優分析, url: "https://uanalyze.com.tw/articles/3805056353", type: news, lang: zh-TW, published: "2026-10-02", accessed: "2027-01-01" }
+  uanalyze-hiwin: { title: 〈上銀法說〉美系人形機器人接單報捷 AI物流機器人最快年底出貨, publisher: 優分析, url: "https://uanalyze.com.tw/articles/6801158871", type: news, lang: zh-TW, published: "2026-11-10", accessed: "2027-01-01" }
+  moneydj-mirle: { title: 盟立機器人布局中、美分流，迎非紅供應鏈商機, publisher: MoneyDJ 理財網（LINE TODAY 轉載）, url: "https://today.line.me/tw/v3/article/nXzN23M", type: news, lang: zh-TW, published: "2026-12-21", accessed: "2027-01-01" }
+  statementdog-hota: { title: 和大拚明年上半年機器人零件通過驗證　下半年可望放量, publisher: 財報狗, url: "https://statementdog.com/news/18411", type: news, lang: zh-TW, published: "2026-12-21", accessed: "2027-01-01" }
+  cna-yulong: { title: 宇隆獲人形機器人減速機量產訂單　快接頭成長可期, publisher: 中央社, url: "https://www.cna.com.tw/news/afe/202612290309.aspx", type: news, lang: zh-TW, published: "2026-12-29", accessed: "2027-01-01" }
+  ctee-bottleneck: { title: 人形機器人明年迎「GPT時刻」？10大零組件供應瓶頸曝光 上銀、盟立等6台廠搶商機, publisher: 工商時報, url: "https://www.ctee.com.tw/news/20261219700019-430501", type: news, lang: zh-TW, published: "2026-12-19", accessed: "2027-01-01" }
+  udn-aug: { title: 人形機器人策略轉向！台達、新漢賣關鍵零件 達明雙臂協作明年第1季出貨, publisher: 經濟日報, url: "https://money.udn.com/money/story/5612/9702487", type: news, lang: zh-TW, published: "2026-08-20", accessed: "2027-01-01" }
+  technews-chelic: { title: 搶攻高階製造應用機器人靈巧手掌！氣立開發「機器人仿生手」送樣中, publisher: 科技新報, url: "https://finance.technews.tw/2025/08/20/robotic-bionic-hand/", type: news, lang: zh-TW, published: "2025-08-20", accessed: "2027-01-01" }
+  advantech-3q: { title: Advantech 3Q26 Earnings Call Transcript, publisher: 研華, url: "https://advcloudfiles.advantech.com/investor/Events/Advantech_3Q26_Earnings_Call_Transcript_English.pdf", type: earnings-call, lang: en, published: "2026-11-04", accessed: "2027-01-01" }
+  technews-chain: { title: 全球供應鏈重新分工，串起機器人神經，台灣找到新位置, publisher: 科技新報, url: "https://technews.tw/2026/09/25/global-supply-chains-restructure-integrating-robotics-taiwan-new-position/", type: news, lang: zh-TW, published: "2026-09-25", accessed: "2027-01-01" }
+  eys3d: { title: 鈺創再拓AI版圖 鈺立微電子以3D視覺切入機器人市場, publisher: 工商時報, url: "https://www.ctee.com.tw/news/20261222701351-430201", type: news, lang: zh-TW, published: "2026-12-22", accessed: "2027-01-01" }
+  udn-asia-optical: { title: 亞光：2026年下半年營運不錯, publisher: 聯合新聞網, url: "https://udn.com/news/story/7253/9529711", type: news, lang: zh-TW, published: "2026-05-28", accessed: "2027-01-01" }
+  ctee-sinbon: { title: 信邦打造人形機器人第二成長曲線 董座王紹新揭成果 布局中、美不放手, publisher: 工商時報, url: "https://www.ctee.com.tw/news/20260824700074-439901", type: news, lang: zh-TW, published: "2026-08-24", accessed: "2027-01-01" }
+  technews-bizlink: { title: 貿聯光通產品需求強勁！COMPUTEX 大秀 CPC、CPO 解決方案, publisher: 科技新報, url: "https://technews.tw/2026/06/03/bizlink-computex-2026/", type: news, lang: zh-TW, published: "2026-06-03", accessed: "2027-01-01" }
+  ctee-celxpert: { title: 加百裕2027年營收看增15%, publisher: 工商時報, url: "https://www.ctee.com.tw/news/20261230700223-439901", type: news, lang: zh-TW, published: "2026-12-30", accessed: "2027-01-01" }
+  honhai-3q: { title: 鴻海 2026 年第三季法人說明會逐字稿, publisher: 鴻海, url: "https://image.honhai.com/upload/202611/law_talk/Hon_Hai_3Q26_Results_Transcript_Chinese_20261112_0176.pdf", type: earnings-call, lang: zh-TW, published: "2026-11-12", accessed: "2027-01-01" }
+  yam-kawasaki: { title: 川崎重工示警人形機器人過度炒作！仍攜手鴻海、廣宇搶攻實體AI, publisher: 理財周刊（蕃新聞轉載）, url: "https://n.yam.com/Article/20261229823916", type: news, lang: zh-TW, published: "2026-12-29", accessed: "2027-01-01" }
+  udn-pegatron: { title: 和碩進擊電動車、機器人業務, publisher: 聯合新聞網, url: "https://udn.com/news/story/7240/9285415", type: news, lang: zh-TW, published: "2026-01-24", accessed: "2027-01-01" }
+
+  # 風險
+  gt-63: { title: "China to impose export controls on certain legged robots, related software, technologies from December 29", publisher: Global Times, url: "https://www.globaltimes.cn/page/202611/1375352.shtml", type: news, lang: en, published: "2026-11-30", accessed: "2027-01-01" }
+  smm-rare-earth: { title: China Extends Suspension of Rare Earth Export Controls Until January 2027, publisher: SMM, url: "https://news.metal.com/newscontent/CNTOCBN4QTSC2L3BEOVBYILPAZVOOIHVV6INVPY-china-extends-suspension-of-additional-rare-earth-export-controls-until-january-2027", type: news, lang: en, published: "2026-11-09", accessed: "2027-01-01" }
+  yahoo-rare-earth: { title: China rare earth export pause nears expiry amid persistent supply concentration, publisher: Mining Technology（Yahoo Finance 轉載）, url: "https://finance.yahoo.com/markets/commodities/articles/china-rare-earth-export-pause-123614106.html", type: news, lang: en, published: "2026-04-27", accessed: "2027-01-01" }
+
+asOf: "2027-01-01"
+editorial: { status: researched, author: parts-agent }

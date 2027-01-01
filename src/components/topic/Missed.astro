@@ -1,0 +1,76 @@
+---
+/** Earlier promises and what became of them. */
+import Cites from '../tools/Cites.astro';
+import { MISSED, type FutureT } from '../../lib/topic-kit';
+import Who from './Who.astro';
+
+interface Props {
+  items: FutureT['missed'];
+}
+const { items } = Astro.props;
+const sorted = [...items].sort((a, b) => b.due.localeCompare(a.due));
+---
+
+<div class="ms scroll-x" role="region" aria-label="過去的預測後來怎麼了（可左右捲動）" tabindex="0">
+  <table>
+    <caption class="sr-only">過去公布的時程、預定完成的時間與實際結果</caption>
+    <thead>
+      <tr><th scope="col">誰說的</th><th scope="col">當時怎麼說</th><th scope="col">預定時間</th><th scope="col">結果</th><th scope="col">後來</th></tr>
+    </thead>
+    <tbody>
+      {sorted.map((m) => (
+        <tr>
+          <th scope="row"><Who maker={m.who} /><small>{m.saidOn}</small></th>
+          <td>{m.claim}<Cites keys={[m.src]} /></td>
+          <td class="ms__d">{m.due}</td>
+          <td><span class:list={['ms__r', `is-${m.result}`]}>{MISSED[m.result]}</span></td>
+          <td>{m.outcome}<Cites keys={[m.srcOutcome]} /></td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</div>
+
+<style>
+  @layer components {
+    .ms table {
+      inline-size: 100%;
+      min-inline-size: 54rem;
+      border-collapse: collapse;
+    }
+    .ms :is(th, td) {
+      padding: var(--space-3);
+      border-block-end: 1px solid var(--c-border);
+      text-align: start;
+      vertical-align: top;
+      line-height: 1.65;
+    }
+    .ms th:first-child {
+      padding-inline-start: 0;
+      min-inline-size: 8rem;
+    }
+    .ms small {
+      display: block;
+      font-weight: var(--fw-regular);
+      color: var(--c-fg-muted);
+    }
+    .ms__d,
+    .ms__r {
+      white-space: nowrap;
+    }
+    .ms__r {
+      display: inline-block;
+      padding: 0.1em 0.7em;
+      border: 1px solid var(--c-border-strong);
+      border-radius: 99px;
+      font-size: var(--fs-s);
+    }
+    .ms__r.is-met {
+      background: var(--c-fg);
+      color: var(--c-bg);
+    }
+    .ms__r.is-dropped {
+      border-style: dashed;
+    }
+  }
+</style>

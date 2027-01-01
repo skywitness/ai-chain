@@ -1,0 +1,116 @@
+---
+/** /driving/robotaxi/ 「無人計程車與卡車」: who is how big → cities → how to ride → operators → trucks, delivery, buses, sites. Data: services.yaml. */
+import CityList from '../../components/driving/CityList.astro';
+import OperatorBlock from '../../components/driving/OperatorBlock.astro';
+import Cites from '../../components/tools/Cites.astro';
+import Sec from '../../components/tools/Sec.astro';
+import Tips from '../../components/topic/Tips.astro';
+import TopicArt from '../../components/topic/TopicArt.astro';
+import TopicLayout from '../../components/topic/TopicLayout.astro';
+import Button from '../../components/ui/Button.astro';
+import { SERVICE, SERVICE_ORDER, STAGE, getServices } from '../../lib/driving';
+import { countUnit, pageSourcesOf } from '../../lib/topic-kit';
+
+const data = getServices();
+if (!data) throw new Error('src/data/driving/services.yaml is missing or invalid: run npx tsx scripts/check-driving.ts');
+const size = (o: (typeof data.operators)[number]) => o.ridesPerWeek?.value ?? (o.fleet?.value ?? 0) / 100;
+const { shown, sources } = pageSourcesOf([data], { ops: [...data.operators].sort((a, b) => size(b) - size(a)), cities: data.cities, ride: data.ride });
+const kinds = SERVICE_ORDER.map((k) => ({ k, ops: shown.ops.filter((o) => o.kind === k) })).filter((g) => g.ops.length > 0);
+const citiesOf = (k: string) => shown.cities.filter((c) => shown.ops.find((o) => o.id === c.operator)?.kind === k);
+const taxi = citiesOf('robotaxi');
+const cities = (stage: string) => new Set(taxi.filter((c) => c.stage === stage).map((c) => c.city)).size;
+const title = '無人計程車與卡車：哪裡真的坐得到';
+const description = `全球 ${cities('driverless')} 個城市已經有車上沒人的計程車。列出 ${data.operators.length} 家營運者的車隊、每週趟數與里程，以及 ${data.cities.length} 個城市與路線目前的階段、叫車方式和收費。`;
+const toc = [{ href: '#size', label: '誰最大' }, { href: '#cities', label: '哪些城市' }, { href: '#ride', label: '怎麼坐' }, ...kinds.map(({ k }) => ({ href: `#${k}`, label: k === 'robotaxi' ? '各家介紹' : SERVICE[k].name }))];
+---
+
+<TopicLayout topic="driving" page="drivingRobotaxi" title={title} seoTitle="無人計程車在哪裡坐得到：各城市與車隊比較" description={description} lede={data.summary} toc={toc} sources={sources} asOf={data.asOf} keywords={['Robotaxi', 'Waymo', '蘿蔔快跑', 'Apollo Go', 'Tesla Robotaxi', 'Zoox', '無人卡車']}>
+  <TopicArt slot="art" hero="drivingRobotaxi" />
+  <Fragment slot="hero">
+    <ul class="rx-facts" role="list" aria-label="無人計程車的城市數">
+      {(['driverless', 'attended', 'planned'] as const).map((s) => <li><strong>{cities(s)}</strong> 個城市{STAGE[s].name}</li>)}
+    </ul>
+    <Button href="#cities" variant="primary">看有哪些城市</Button>
+  </Fragment>
+
+  <Sec id="size" title="誰的規模最大" lede="各家公布的日期不同，也不是每家都公布每一項，所以空格代表沒有公布，不代表沒有。">
+    <div class="scroll-x" role="region" aria-label="營運規模比較（可左右捲動）" tabindex="0">
+      <table class="rx-t">
+        <caption class="sr-only">各家營運者的車輛數、每週趟數、車上沒人的累計里程與已經沒有安全員的城市數</caption>
+        <thead><tr><th scope="col">營運者</th><th scope="col">類型</th><th scope="col">車上沒人的城市</th><th scope="col" class="num">車輛</th><th scope="col" class="num">每週趟數</th><th scope="col" class="num">車上沒人的里程</th><th scope="col">怎麼看路</th></tr></thead>
+        <tbody>
+          {shown.ops.map((o) => {
+            const n = shown.cities.filter((c) => c.operator === o.id && c.stage === 'driverless').length;
+            return (
+              <tr>
+                <th scope="row"><a href={`#${o.id}`}>{o.name}</a></th>
+                <td>{SERVICE[o.kind].name.replace(/（.*/, '')}</td>
+                <td>{n > 0 ? `${n} 個` : '沒有'}</td>
+                {([[o.fleet, '輛'], [o.ridesPerWeek, '趟'], [o.driverlessKm, '公里']] as const).map(([c, u]) => <td class="num">{c ? <>{countUnit(c.value, u)}<small>{c.asOf}<Cites keys={[c.src]} /></small></> : '—'}</td>)}
+                <td>{o.sensing ? (o.sensing === 'vision' ? '只用相機' : '相機加雷達或光達') : '—'}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  </Sec>
+  <Sec id="cities" title="哪些城市坐得到" lede="最重要的差別是車上有沒有人。「車上沒人」才是真正的無人計程車；有安全員的，還在驗證階段。"><CityList cities={taxi} operators={shown.ops} /></Sec>
+  <Sec id="ride" title="怎麼叫車、坐起來怎麼樣"><Tips items={shown.ride} /></Sec>
+  {kinds.map(({ k, ops }) => (
+    <Sec id={k} title={SERVICE[k].name} lede={SERVICE[k].what}>
+      {k !== 'robotaxi' && <TopicArt vehicle={k === 'truck' || k === 'site' ? 'truck' : k === 'bus' ? 'bus' : 'car'} class="rx-art" />}
+      {ops.map((o) => <OperatorBlock operator={o} />)}
+      {k !== 'robotaxi' && citiesOf(k).length > 0 && <div class="rx-where"><h3>目前在哪裡跑</h3><CityList cities={citiesOf(k)} operators={shown.ops} place="地點" /></div>}
+    </Sec>
+  ))}
+</TopicLayout>
+
+<style>
+  .rx-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-5);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .rx-facts strong {
+    font-size: var(--fs-xl);
+  }
+  .rx-t {
+    inline-size: 100%;
+    min-inline-size: 56rem;
+    border-collapse: collapse;
+  }
+  .rx-t :is(th, td) {
+    padding: var(--space-2) var(--space-3);
+    border-block-end: 1px solid var(--c-border);
+    text-align: start;
+    vertical-align: top;
+  }
+  .rx-t th:first-child {
+    padding-inline-start: 0;
+  }
+  .rx-t .num {
+    text-align: end;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .rx-t small {
+    display: block;
+    font-size: var(--fs-s);
+    color: var(--c-fg-muted);
+  }
+  :global(.rx-art) {
+    inline-size: 15rem;
+    max-inline-size: 100%;
+    margin-block-end: var(--space-4);
+  }
+  .rx-where {
+    margin-block-start: var(--space-5);
+  }
+  .rx-where h3 {
+    margin: 0 0 var(--space-3);
+  }
+</style>

@@ -1,0 +1,143 @@
+---
+/** /driving/safety/ 「安全與法規」: how to read safety numbers → statistics → incidents → rules by place → Taiwan. Data: safety.yaml. */
+import Cites from '../../components/tools/Cites.astro';
+import Sec from '../../components/tools/Sec.astro';
+import Tips from '../../components/topic/Tips.astro';
+import TopicArt from '../../components/topic/TopicArt.astro';
+import TopicLayout from '../../components/topic/TopicLayout.astro';
+import Who from '../../components/topic/Who.astro';
+import Button from '../../components/ui/Button.astro';
+import { REGION_LABELS } from '../../lib/collections';
+import { BY, RULE_STATUS, getSafety } from '../../lib/driving';
+import { pageSourcesOf } from '../../lib/topic-kit';
+
+const data = getSafety();
+if (!data) throw new Error('src/data/driving/safety.yaml is missing or invalid: run npx tsx scripts/check-driving.ts');
+const { shown, sources } = pageSourcesOf([data], { cautions: data.cautions, stats: data.stats, incidents: [...data.incidents].sort((a, b) => b.date.localeCompare(a.date)), rules: data.rules, taiwan: data.taiwan });
+const title = '自駕車安全嗎？統計、事故與法規';
+const description = `${data.stats.length} 項安全統計，寫明是誰算的、跟誰比；${data.incidents.length} 件重大事故與處理結果；${data.rules.length} 條各國法規允許什麼、出事誰負責，以及台灣目前的規定。`;
+const toc = [{ href: '#cautions', label: '怎麼看數字' }, { href: '#stats', label: '安全統計' }, { href: '#incidents', label: '重大事件' }, { href: '#rules', label: '各國法規' }, { href: '#taiwan', label: '台灣' }];
+---
+
+<TopicLayout topic="driving" page="drivingSafety" title={title} seoTitle="自駕車安全統計、事故與各國法規" description={description} lede={data.summary} toc={toc} sources={sources} asOf={data.asOf} keywords={['自駕車事故', 'NHTSA', 'Waymo 安全', '無人載具科技創新實驗條例', '自駕車法規']}>
+  <TopicArt slot="art" hero="drivingSafety" />
+  <Fragment slot="hero">
+    <Button href="#stats" variant="primary">看安全統計</Button>
+    <Button href="#taiwan">台灣的規定</Button>
+  </Fragment>
+
+  <Sec id="cautions" title="先學會怎麼看安全數字"><Tips items={shown.cautions} /></Sec>
+  <Sec id="stats" title="各家的安全統計" lede="每一項都是跟不同的對象比，不能拿來排名。">
+    <div class="scroll-x" role="region" aria-label="安全統計（可左右捲動）" tabindex="0">
+      <table class="sa-t">
+        <caption class="sr-only">各家自駕車的安全統計、比較對象、期間與計算者</caption>
+        <thead><tr><th scope="col">誰的車</th><th scope="col">算什麼</th><th scope="col">結果</th><th scope="col">跟誰比、怎麼算</th><th scope="col">期間</th><th scope="col">誰算的</th></tr></thead>
+        <tbody>{shown.stats.map((s) => <tr><th scope="row">{s.who}</th><td>{s.measure}</td><td><b>{s.value}</b><Cites keys={[s.src]} /></td><td>{s.compared}</td><td>{s.period}</td><td class="sa-d">{BY[s.by]}</td></tr>)}</tbody>
+      </table>
+    </div>
+  </Sec>
+  <Sec id="incidents" title="重大事件與後來的處理" lede="由新到舊。「無人駕駛中」表示當時車上沒有人負責開車；其餘是輔助駕駛，駕駛仍要負責。">
+    {shown.incidents.map((i) => (
+      <article class="sa-i" id={i.id}>
+        <div><time datetime={i.date}>{i.date}</time><h3><Who maker={i.who} /></h3><p>{i.place}</p><b class:list={{ 'is-auto': i.driverless }}>{i.driverless ? '無人駕駛中' : '駕駛要負責'}</b></div>
+        <dl>
+          <div><dt>發生什麼事</dt><dd>{i.what}<Cites keys={[i.src]} /></dd></div>
+          <div><dt>結果</dt><dd>{i.result}</dd></div>
+          <div><dt>學到什麼</dt><dd>{i.lesson}</dd></div>
+        </dl>
+      </article>
+    ))}
+  </Sec>
+  <Sec id="rules" title="各國允許到什麼程度">
+    <div class="scroll-x" role="region" aria-label="各國法規（可左右捲動）" tabindex="0">
+      <table class="sa-t">
+        <caption class="sr-only">各國與各州的自駕車法規、狀態、內容與責任</caption>
+        <thead><tr><th scope="col">地方</th><th scope="col">法規</th><th scope="col">狀態</th><th scope="col">允許什麼</th><th scope="col">出事誰負責</th></tr></thead>
+        <tbody>{shown.rules.map((r) => <tr><th scope="row">{r.place}<small>{REGION_LABELS[r.region] !== r.place && REGION_LABELS[r.region]}</small></th><td class="sa-w">{r.name}</td><td class="sa-d">{RULE_STATUS[r.status]}<small>{r.date}</small></td><td>{r.text}<Cites keys={[r.src]} /></td><td>{r.liability ?? '—'}</td></tr>)}</tbody>
+      </table>
+    </div>
+  </Sec>
+  <Sec id="taiwan" title="台灣的規定與實驗"><Tips items={shown.taiwan} /></Sec>
+</TopicLayout>
+
+<style>
+  .sa-t {
+    inline-size: 100%;
+    min-inline-size: 60rem;
+    border-collapse: collapse;
+  }
+  .sa-t :is(th, td) {
+    padding: var(--space-3);
+    border-block-end: 1px solid var(--c-border);
+    text-align: start;
+    vertical-align: top;
+    line-height: 1.65;
+  }
+  .sa-t th:first-child {
+    padding-inline-start: 0;
+    min-inline-size: 7rem;
+  }
+  .sa-t small {
+    display: block;
+    font-size: var(--fs-s);
+    font-weight: var(--fw-regular);
+    color: var(--c-fg-muted);
+  }
+  .sa-d {
+    white-space: nowrap;
+  }
+  .sa-w {
+    min-inline-size: 11rem;
+  }
+  .sa-i {
+    display: grid;
+    gap: var(--space-4) var(--space-6);
+    padding-block: var(--space-5);
+    border-block-start: 1px solid var(--c-border);
+    line-height: 1.7;
+    scroll-margin-block-start: calc(var(--header-h) + 4rem);
+  }
+  .sa-i :is(h3, p, dl, dd) {
+    margin: 0;
+  }
+  .sa-i h3 {
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+  .sa-i time,
+  .sa-i p {
+    color: var(--c-fg-muted);
+  }
+  .sa-i > div > b {
+    display: inline-block;
+    margin-block-start: var(--space-2);
+    padding: 0.1em 0.7em;
+    border: 1px solid var(--c-border-strong);
+    border-radius: 99px;
+    font-size: var(--fs-s);
+  }
+  .sa-i .is-auto {
+    border-color: var(--c-fg);
+    background: var(--c-fg);
+    color: var(--c-bg);
+  }
+  .sa-i dl {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .sa-i dl > div {
+    display: grid;
+    gap: 0 var(--space-4);
+  }
+  .sa-i dt {
+    font-weight: var(--fw-semibold);
+  }
+  @media (min-width: 48rem) {
+    .sa-i {
+      grid-template-columns: 11rem minmax(0, 1fr);
+    }
+    .sa-i dl > div {
+      grid-template-columns: 6em minmax(0, 1fr);
+    }
+  }
+</style>

@@ -78,6 +78,20 @@ export const ROUTES = {
   tools: '/tools/',
   /** 資安專題 (src/pages/security/index.astro) */
   security: '/security/',
+  /** 機器人專題 (src/pages/robots/): hub, all robots side by side, parts and suppliers, models and computers, what to buy, outlook */
+  robots: '/robots/',
+  robotsCompare: '/robots/compare/',
+  robotsParts: '/robots/parts/',
+  robotsBrains: '/robots/brains/',
+  robotsStart: '/robots/start/',
+  robotsFuture: '/robots/future/',
+  /** 自駕車專題 (src/pages/driving/): hub, robotaxi and trucks by city, driver assistance on sale, technology, safety and rules, outlook */
+  driving: '/driving/',
+  drivingRobotaxi: '/driving/robotaxi/',
+  drivingCars: '/driving/cars/',
+  drivingTech: '/driving/tech/',
+  drivingSafety: '/driving/safety/',
+  drivingFuture: '/driving/future/',
   glossary: '/glossary/',
   sources: '/sources/',
   about: '/about/',
@@ -111,6 +125,8 @@ export interface NavItem {
   key: RouteKey;
   label: string;
   path: string;
+  /** listed under the 「專題」 menu of the desktop header; phones and the footer list every section */
+  topic?: boolean;
 }
 export const NAV_ITEMS: readonly NavItem[] = [
   { key: 'learn', label: '學習', path: ROUTES.learn },
@@ -118,11 +134,13 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { key: 'companies', label: '公司', path: ROUTES.companies },
   { key: 'models', label: '大模型', path: ROUTES.models },
   { key: 'tools', label: 'AI 工具', path: ROUTES.tools },
-  { key: 'security', label: '資安', path: ROUTES.security },
   { key: 'trends', label: '趨勢', path: ROUTES.trends },
   { key: 'taiwan', label: '台灣', path: ROUTES.taiwan },
-  { key: 'memory', label: '記憶體', path: ROUTES.memory },
-  { key: 'forecast', label: '財報模型', path: ROUTES.forecast },
+  { key: 'robots', label: '機器人', path: ROUTES.robots, topic: true },
+  { key: 'driving', label: '自駕車', path: ROUTES.driving, topic: true },
+  { key: 'security', label: '資安', path: ROUTES.security, topic: true },
+  { key: 'memory', label: '記憶體', path: ROUTES.memory, topic: true },
+  { key: 'forecast', label: '財報模型', path: ROUTES.forecast, topic: true },
   { key: 'glossary', label: '名詞', path: ROUTES.glossary },
 ];
 

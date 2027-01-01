@@ -1,0 +1,90 @@
+---
+/** The other pages of a topic, on its first page. */
+import { sectionHref } from '../../lib/paths';
+import TopicArt from './TopicArt.astro';
+import type { HeroId } from './topic-art';
+import { TOPICS, type TopicId } from './topics';
+
+interface Props {
+  topic: TopicId;
+  /** a line of numbers per page key */
+  facts: Partial<Record<string, string>>;
+}
+const { topic, facts } = Astro.props;
+const pages = TOPICS[topic].pages.slice(1);
+---
+
+<ul class="pg" role="list">
+  {pages.map((p) => (
+    <li>
+      <TopicArt hero={p.key as HeroId} />
+      <h3><a href={sectionHref(p.key)}>{p.label}</a></h3>
+      <p>{p.what}</p>
+      {facts[p.key] && <p class="pg__n">{facts[p.key]}</p>}
+    </li>
+  ))}
+</ul>
+
+<style>
+  @layer components {
+    .pg {
+      display: grid;
+      gap: var(--space-5);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .pg li {
+      position: relative;
+      display: grid;
+      align-content: start;
+      gap: var(--space-1);
+      padding-block-end: var(--space-4);
+      overflow: hidden;
+      border-radius: var(--radius-l);
+      background: var(--c-bg-elev);
+    }
+    .pg li:hover {
+      background: var(--c-hover);
+    }
+    .pg :global(svg) {
+      inline-size: 100%;
+      margin-block-end: var(--space-3);
+      background: color-mix(in oklab, var(--k) var(--room-tint), var(--room-base));
+      border-block-end: 0.3rem solid color-mix(in oklab, var(--art-ink) 86%, var(--art-paper));
+    }
+    .pg :is(h3, p) {
+      margin: 0;
+      padding-inline: var(--space-5);
+    }
+    .pg h3 a {
+      color: var(--c-fg);
+      text-decoration: none;
+    }
+    .pg h3 a::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+    }
+    .pg__n {
+      font-size: var(--fs-s);
+      color: var(--c-fg-muted);
+    }
+    @media (min-width: 48rem) {
+      .pg {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+    @media (min-width: 72rem) {
+      .pg {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+      }
+      .pg li {
+        grid-column: span 2;
+      }
+      .pg li:nth-child(-n + 2) {
+        grid-column: span 3;
+      }
+    }
+  }
+</style>

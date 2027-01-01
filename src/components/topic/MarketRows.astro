@@ -1,0 +1,75 @@
+---
+/** Market figures, one row each with its agency: definitions differ, so the figures are never joined into one line. */
+import Cites from '../tools/Cites.astro';
+
+interface Row { what: string; year: number; value: string; agency: string; status: 'actual' | 'estimate' | 'forecast'; definition: string; src: string }
+interface Props {
+  rows: readonly Row[];
+  label: string;
+}
+const { rows, label } = Astro.props;
+const WORD = { actual: '實際', estimate: '估計', forecast: '預測' } as const;
+---
+
+<div class="mr scroll-x" role="region" aria-label={`${label}（可左右捲動）`} tabindex="0">
+  <table>
+    <caption class="sr-only">{label}</caption>
+    <thead>
+      <tr><th scope="col">項目</th><th scope="col">年度</th><th scope="col" class="num">數字</th><th scope="col">誰說的</th><th scope="col">怎麼算</th></tr>
+    </thead>
+    <tbody>
+      {rows.map((r) => (
+        <tr>
+          <th scope="row">{r.what}</th>
+          <td>{r.year}</td>
+          <td class="num"><b>{r.value}</b><Cites keys={[r.src]} /></td>
+          <td class="mr__s">{r.agency}<small>{WORD[r.status]}</small></td>
+          <td>{r.definition}</td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</div>
+
+<style>
+  @layer components {
+    .mr table {
+      inline-size: 100%;
+      min-inline-size: 50rem;
+      border-collapse: collapse;
+    }
+    .mr :is(th, td) {
+      padding: var(--space-2) var(--space-3);
+      border-block-end: 1px solid var(--c-border);
+      text-align: start;
+      vertical-align: top;
+      line-height: 1.6;
+    }
+    .mr :is(th, td):first-child {
+      min-inline-size: 11rem;
+      padding-inline-start: 0;
+    }
+    .mr tbody th {
+      font-weight: var(--fw-regular);
+    }
+    .mr .num {
+      text-align: end;
+      font-variant-numeric: tabular-nums;
+    }
+    .mr .num {
+      white-space: nowrap;
+    }
+    .mr__s {
+      min-inline-size: 9rem;
+    }
+    .mr small {
+      display: block;
+      font-size: var(--fs-s);
+      color: var(--c-fg-muted);
+    }
+    .mr td:last-child {
+      font-size: var(--fs-s);
+      color: var(--c-fg-muted);
+    }
+  }
+</style>

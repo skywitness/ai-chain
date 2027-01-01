@@ -45,6 +45,7 @@ import { findEntry } from '../../components/company/lookup';
 import { joinZh, zhConcat } from '../../lib/format';
 import { companyHref, sectionHref, segmentHref, toolHref } from '../../lib/paths';
 import { getSecurity } from '../../lib/security-data';
+import { topicMentions } from '../../lib/topic-mentions';
 import { KIND_META, STATUS_LABEL, getTools } from '../../lib/tools-data';
 import { DATA_DATE, clampDescription, companyOgImage, datasetJsonLd, organizationJsonLd, type JsonLd } from '../../lib/seo';
 import type { FinancialsInput } from '../../lib/financial-metrics';
@@ -141,6 +142,7 @@ const tools = getTools().flatMap((t) => {
 const toolsDate = tools.map((t) => t.asOf).sort().at(-1);
 const security = getSecurity().categories;
 const guards = security?.companies.find((c) => c.company === slug)?.categories.flatMap((id) => security.categories.find((c) => c.id === id)?.name ?? []) ?? [];
+const mentions = topicMentions(slug);
 
 let Content: Awaited<ReturnType<typeof render>>['Content'] | null = null;
 if (entry && entry.body && entry.body.trim().length > 0) {
@@ -326,6 +328,20 @@ const revenueLede = !fin
               在資安產業的分工：{guards.join('、')}。<a href={sectionHref('security')}>看資安專題</a>
             </p>
           )
+        }
+        {
+          mentions.map((m) => (
+            <p>
+              在{m.topic}專題：
+              {m.items.map((x, i) => (
+                <>
+                  {i > 0 && '；'}
+                  <a href={x.href}>{x.text}</a>
+                </>
+              ))}
+              。
+            </p>
+          ))
         }
         {
           !chainRole && segEntry && (

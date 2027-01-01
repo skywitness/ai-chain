@@ -1,0 +1,72 @@
+---
+/** What happened, newest first. Older ones fold away. */
+import Cites from '../tools/Cites.astro';
+
+interface Event { date: string; title: string; text: string; src: string }
+interface Props {
+  items: readonly Event[];
+  /** how many stay open */
+  open?: number | undefined;
+}
+const { open = 8 } = Astro.props;
+const sorted = [...Astro.props.items].sort((a, b) => b.date.localeCompare(a.date));
+const parts = [sorted.slice(0, open), sorted.slice(open)];
+---
+
+{
+  parts.map((list, i) => {
+    if (list.length === 0) return null;
+    const ol = (
+      <ol class="ev" role="list">
+        {list.map((e) => (
+          <li>
+            <time datetime={e.date}>{e.date}</time>
+            <div><h3>{e.title}</h3><p>{e.text}<Cites keys={[e.src]} /></p></div>
+          </li>
+        ))}
+      </ol>
+    );
+    return i === 0 ? ol : <details class="ev-more"><summary>更早的 {list.length} 件</summary>{ol}</details>;
+  })
+}
+
+<style>
+  @layer components {
+    .ev {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .ev li {
+      display: grid;
+      gap: var(--space-1) var(--space-5);
+      padding-block: var(--space-4);
+      border-block-start: 1px solid var(--c-border);
+    }
+    .ev time {
+      color: var(--c-fg-muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .ev :is(h3, p) {
+      margin: 0;
+    }
+    .ev h3 {
+      font-size: var(--fs-l);
+    }
+    .ev p {
+      line-height: 1.7;
+    }
+    .ev-more summary {
+      min-block-size: var(--tap);
+      padding-block: var(--space-3);
+      border-block-start: 1px solid var(--c-border);
+      cursor: pointer;
+      font-weight: var(--fw-semibold);
+    }
+    @media (min-width: 48rem) {
+      .ev li {
+        grid-template-columns: 7.5rem minmax(0, 1fr);
+      }
+    }
+  }
+</style>

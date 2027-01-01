@@ -1,0 +1,91 @@
+---
+/** The outlook in short, on the first page of a topic: conclusion, where it arrives first, the next dates, a link. */
+import Cites from '../tools/Cites.astro';
+import Button from '../ui/Button.astro';
+import { HORIZON, whenText, type FutureT } from '../../lib/topic-kit';
+import Who from './Who.astro';
+
+interface Props {
+  data: Pick<FutureT, 'summary' | 'roadmap'> & { places: ReadonlyArray<{ id: string; name: string; horizon: string }> };
+  href: string;
+  /** what the full page holds, for the link */
+  label: string;
+}
+const { data, href, label } = Astro.props;
+---
+
+<div class="ft">
+  <div>
+    <p class="ft__sum">{data.summary}</p>
+    <dl>
+      {(['now', 'soon', 'mid', 'late'] as const).map((h) => {
+        const list = data.places.filter((p) => p.horizon === h);
+        return list.length > 0 && <div><dt>{HORIZON[h]}</dt><dd>{list.map((p) => p.name).join('、')}</dd></div>;
+      })}
+    </dl>
+    <Button href={href} variant="primary">{label}</Button>
+  </div>
+  <div class="ft__next">
+    <h3>接下來的時程</h3>
+    <ol role="list">
+      {data.roadmap.map((x) => <li><b>{whenText(x)}</b><span><Who maker={x.who} />：{x.what}<Cites keys={[x.src]} /></span></li>)}
+    </ol>
+  </div>
+</div>
+
+<style>
+  @layer components {
+    .ft {
+      display: grid;
+      gap: var(--space-5) var(--space-7);
+    }
+    .ft > div {
+      display: grid;
+      align-content: start;
+      justify-items: start;
+      gap: var(--space-4);
+    }
+    .ft :is(p, dl, dd, h3, ol) {
+      margin: 0;
+    }
+    .ft__sum {
+      font-size: var(--fs-l);
+      line-height: 1.8;
+    }
+    .ft dl {
+      display: grid;
+      gap: var(--space-2);
+    }
+    .ft dl > div {
+      display: grid;
+      grid-template-columns: 6em minmax(0, 1fr);
+      gap: var(--space-3);
+    }
+    .ft dt {
+      font-weight: var(--fw-semibold);
+    }
+    .ft__next {
+      padding: var(--space-5);
+      border-radius: var(--radius-l);
+      background: var(--c-bg-elev);
+    }
+    .ft__next h3 {
+      font-size: var(--fs-l);
+    }
+    .ft ol {
+      display: grid;
+      gap: var(--space-3);
+      padding: 0;
+      list-style: none;
+    }
+    .ft li {
+      display: grid;
+      line-height: 1.65;
+    }
+    @media (min-width: 60rem) {
+      .ft {
+        grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+      }
+    }
+  }
+</style>

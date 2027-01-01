@@ -288,6 +288,35 @@ TrendForce 新聞稿的**附表是圖片**，內文不一定寫出全部季度�
 - 不收錄「uncensored」「abliterated」這類移除安全限制的版本。
 - 驗證：`npx tsx scripts/check-open-models.ts`（`--dir` 改查暫存區，`--only` 只查指定檔案）。它會比對參數、授權與日期是否和 Hugging Face 一致。
 
+### 2.13 「機器人」與「自駕車」專題（`/robots/`、`/driving/`）
+
+兩個專題用同一套架構：資料在 YAML，格式分別是 `src/schemas/robots.ts`、`src/schemas/driving.ts`（共用的部分在 `src/schemas/topic-kit.ts`），讀取在 `src/lib/robots.ts`、`src/lib/driving.ts`、`src/lib/topic-kit.ts`，共用元件在 `src/components/topic/`。
+
+| 檔案 | 內容 | 頁面 |
+|---|---|---|
+| `src/data/robots/catalog/*.yaml` | 每台機器人的規格、現況、價格（外國人形、中國人形、其他種類各一檔） | `/robots/compare/` |
+| `src/data/robots/parts.yaml` | 十種零件、成本估計、台灣廠商進度 | `/robots/parts/` |
+| `src/data/robots/brains.yaml` | 機器人模型、運算板、模擬器與資料集 | `/robots/brains/` |
+| `src/data/robots/work.yaml`、`market.yaml` | 實際使用的地點；市場、募資、大事、安全 | `/robots/` |
+| `src/data/robots/start.yaml` | 買得到的機器人與套件、建議組合 | `/robots/start/` |
+| `src/data/robots/future.yaml` | 時程、預測、關卡、過去的預測、三種走法 | `/robots/future/` |
+| `src/data/driving/services.yaml` | 營運者與城市（無人計程車、卡車、送貨、巴士、礦區） | `/driving/robotaxi/` |
+| `src/data/driving/cars.yaml` | L0–L5、各家輔助駕駛、台灣能不能用 | `/driving/cars/` |
+| `src/data/driving/tech.yaml` | 感測器、晶片、模型、成本、台灣廠商 | `/driving/tech/` |
+| `src/data/driving/safety.yaml`、`market.yaml` | 統計、事故、法規；市場、募資、大事 | `/driving/safety/`、`/driving/` |
+| `src/data/driving/future.yaml` | 同機器人 | `/driving/future/` |
+
+- **建議每月檢查一次**：`services.yaml` 的城市階段與每週趟數、`work.yaml` 的使用地點、`cars.yaml` 的台灣開放情形；每季檢查價格、市場與 `future.yaml`。
+- 「現況」與「階段」從嚴認定：展示影片、簽約與宣布都不算在工作或在營運；城市只有在車上沒有安全員、一般人叫得到時才填 `driverless`。
+- 規格只填原廠公布的數字，沒公布就不填。公司的目標價填 `target`、外界估計填 `estimate`，不要填成定價。
+- `future.yaml` 的時程到期後：做到了就從 `roadmap` 移除；沒做到、且是有名的承諾，移到 `missed` 並寫結果。各機構的預測算法不同，每份一筆，不要合併或平均。
+- 來源代號只在同一個檔案裡有效；頁面會自動合併、去掉重複網址並重新編號。
+- 外幣價格用 `src/data/fx/usd-rates.json` 最新一個月的匯率換算，不用手寫台幣。
+- 公司頁會自動出現「在機器人專題」「在自駕車專題」的連結（`src/lib/topic-mentions.ts`），前提是 `company` 填名冊裡的 id。
+- 插畫在 `src/components/topic/topic-art.ts`，用程式畫，不用圖檔。
+- 不收錄武裝或軍用的機器人。
+- 驗證：`npx tsx scripts/check-robots.ts`、`npx tsx scripts/check-driving.ts`（`--dir research/staging/robots` 改查暫存區，`--only parts,brains` 只查指定檔案）。
+
 ## 3. 給新 session 的指令範本（直接貼上）
 
 > 請讀 `CLAUDE.md` 與 `docs/UPDATING.md`，把網站的資料基準日更新為 2027-01-31，執行 §2.1 的每季財報更新（一線上市公司），完成後跑 `docs/QA.md` §5.0 的精簡驗證並回報。

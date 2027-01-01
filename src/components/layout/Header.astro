@@ -16,6 +16,10 @@ interface Props {
 }
 const current = Astro.props.section ?? sectionOf(Astro.url.pathname);
 const isHome = current === 'home';
+const topics = NAV_ITEMS.filter((i) => i.topic);
+const inTopic = topics.some((i) => i.key === current);
+const before = NAV_ITEMS.slice(0, NAV_ITEMS.indexOf(topics[0]!));
+const after = NAV_ITEMS.slice(NAV_ITEMS.indexOf(topics.at(-1)!) + 1);
 ---
 
 <header class="site-header" data-pagefind-ignore>
@@ -27,15 +31,16 @@ const isHome = current === 'home';
 
     <nav class="primary-nav" aria-label="主要導覽">
       <ul role="list">
-        {
-          NAV_ITEMS.map((item) => (
-            <li>
-              <a href={withBase(item.path)} aria-current={current === item.key ? 'page' : undefined}>
-                {item.label}
-              </a>
-            </li>
-          ))
-        }
+        {before.map((item) => <li><a href={withBase(item.path)} aria-current={current === item.key ? 'page' : undefined}>{item.label}</a></li>)}
+        <li>
+          <details class="topics" data-topic-menu>
+            <summary class:list={{ 'is-current': inTopic }}>專題<Icon name="chevron-down" size="16px" /></summary>
+            <ul role="list">
+              {topics.map((item) => <li><a href={withBase(item.path)} aria-current={current === item.key ? 'page' : undefined}>{item.label}</a></li>)}
+            </ul>
+          </details>
+        </li>
+        {after.map((item) => <li><a href={withBase(item.path)} aria-current={current === item.key ? 'page' : undefined}>{item.label}</a></li>)}
       </ul>
     </nav>
 
@@ -93,6 +98,21 @@ const isHome = current === 'home';
     // Close when switching to the desktop layout
     matchMedia('(min-width: 1024px)').addEventListener('change', (e) => {
       if (e.matches) menu.open = false;
+    });
+  }
+  // 「專題」 menu of the desktop navigation: Esc, a click elsewhere or leaving it with Tab closes it.
+  const topics = document.querySelector<HTMLDetailsElement>('[data-topic-menu]');
+  if (topics) {
+    topics.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || !topics.open) return;
+      topics.open = false;
+      topics.querySelector('summary')?.focus();
+    });
+    topics.addEventListener('focusout', (e) => {
+      if (e.relatedTarget instanceof Node && !topics.contains(e.relatedTarget)) topics.open = false;
+    });
+    document.addEventListener('click', (e) => {
+      if (topics.open && e.target instanceof Node && !topics.contains(e.target)) topics.open = false;
     });
   }
 </script>
@@ -162,7 +182,7 @@ const isHome = current === 'home';
       gap: 0.15rem;
       margin: 0;
     }
-    .primary-nav a {
+    .primary-nav :is(a, summary) {
       position: relative;
       display: inline-flex;
       align-items: center;
@@ -175,18 +195,49 @@ const isHome = current === 'home';
       white-space: nowrap;
     }
     /* the pill is 36px high; the click target keeps 44px */
-    .primary-nav a::before {
+    .primary-nav :is(a, summary)::before {
       content: '';
       position: absolute;
       inset: -4px 0;
     }
-    .primary-nav a:hover {
+    .primary-nav :is(a, summary):hover {
       color: var(--c-fg);
       background: var(--c-bg-sunken);
     }
-    .primary-nav a[aria-current='page'] {
+    .primary-nav :is(a[aria-current='page'], summary.is-current) {
       background: var(--c-accent-soft);
       font-weight: var(--fw-semibold);
+    }
+
+    .topics {
+      position: relative;
+    }
+    .topics summary {
+      gap: 0.25em;
+      cursor: pointer;
+      list-style: none;
+    }
+    .topics summary::-webkit-details-marker {
+      display: none;
+    }
+    .topics[open] summary :global(svg) {
+      transform: rotate(180deg);
+    }
+    .primary-nav .topics ul {
+      position: absolute;
+      inset-block-start: calc(100% + 0.5rem);
+      inset-inline-start: 0;
+      display: grid;
+      gap: 0.15rem;
+      min-inline-size: 9.5rem;
+      padding: var(--space-2);
+      border-radius: var(--radius-m);
+      background: var(--c-bg);
+      box-shadow: var(--shadow-2);
+    }
+    .topics ul a {
+      display: flex;
+      min-height: var(--tap);
     }
 
     .site-header__actions {
@@ -257,7 +308,7 @@ const isHome = current === 'home';
       background: var(--c-bg);
       box-shadow: var(--shadow-2);
     }
-    /* eleven sections: two columns keep the whole menu on a phone screen, three on tablets */
+    /* thirteen sections: two columns keep the whole menu on a phone screen, three on tablets */
     .mobile-nav__panel ul {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -305,8 +356,7 @@ const isHome = current === 'home';
         display: none;
       }
     }
-    /* Eleven sections (AI 工具 and 資安 added 2026-12-24; measured: 83 px free at 1024 px, 40 px at 1200 px with the full
-       spacing): tighten the links and drop the Ctrl K hint until there is room for both. */
+    /* Eight links and the 「專題」 menu (2027-01-01): below 1200 px the links move closer and the Ctrl K hint goes. */
     @media (min-width: 1024px) and (max-width: 1199px) {
       .site-header__inner {
         gap: var(--space-3);
@@ -317,7 +367,7 @@ const isHome = current === 'home';
       .primary-nav ul {
         gap: 0;
       }
-      .primary-nav a {
+      .primary-nav :is(a, summary) {
         padding: 0 0.48rem;
         font-size: 0.92rem;
       }

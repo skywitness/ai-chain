@@ -1,0 +1,148 @@
+---
+/** The parts of a robot or a car: what it is like in a person, why it is hard, the kinds, who makes it, what is changing. */
+import Term from '../content/Term.astro';
+import Cites from '../tools/Cites.astro';
+import { regionOf, type FactT, type MakerT } from '../../lib/topic-kit';
+import Facts from './Facts.astro';
+import Who from './Who.astro';
+
+interface Part {
+  id: string;
+  name: string;
+  nameEn: string;
+  like: string;
+  what: string;
+  count?: FactT | undefined;
+  cost?: FactT | undefined;
+  hard?: FactT | undefined;
+  good?: string | undefined;
+  bad?: string | undefined;
+  types?: ReadonlyArray<{ name: string; what: string; src: string }> | undefined;
+  suppliers: ReadonlyArray<MakerT & { what: string; src: string }>;
+  trends: readonly FactT[];
+  glossary: readonly string[];
+}
+interface Props {
+  parts: readonly Part[];
+}
+const { parts } = Astro.props;
+const first = (r: string) => (r === 'TW' ? 0 : 1);
+---
+
+{
+  parts.map((p) => (
+    <article class="pt" id={p.id}>
+      <header>
+        <h3>{p.name}</h3>
+        <p class="pt__en">{p.nameEn}</p>
+        <p class="pt__like">{p.like}</p>
+      </header>
+      <div class="pt__body">
+        <p>{p.what}</p>
+        <dl>
+          {p.count && <div><dt>用幾個</dt><dd>{p.count.text}<Cites keys={[p.count.src]} /></dd></div>}
+          {p.cost && <div><dt>多少錢</dt><dd>{p.cost.text}<Cites keys={[p.cost.src]} /></dd></div>}
+          {p.hard && <div><dt>難在哪裡</dt><dd>{p.hard.text}<Cites keys={[p.hard.src]} /></dd></div>}
+          {p.good && <div><dt>優點</dt><dd>{p.good}</dd></div>}
+          {p.bad && <div><dt>缺點</dt><dd>{p.bad}</dd></div>}
+        </dl>
+        {(p.types?.length ?? 0) > 0 && (
+          <div>
+            <h4>有哪幾種</h4>
+            <dl class="pt__types">{p.types!.map((t) => <div><dt>{t.name}</dt><dd>{t.what}<Cites keys={[t.src]} /></dd></div>)}</dl>
+          </div>
+        )}
+        {p.trends.length > 0 && <div><h4>最近的變化</h4><Facts items={p.trends} /></div>}
+        {p.glossary.length > 0 && <p class="pt__terms">名詞：{p.glossary.map((g, i) => <>{i > 0 && '、'}<Term id={g} /></>)}</p>}
+      </div>
+      <div class="pt__who">
+        <h4>誰在做</h4>
+        <ul role="list">
+          {[...p.suppliers].sort((a, b) => first(a.region) - first(b.region)).map((s) => (
+            <li><b><Who maker={s} /></b><small>{regionOf(s)}</small><span>{s.what}<Cites keys={[s.src]} /></span></li>
+          ))}
+        </ul>
+      </div>
+    </article>
+  ))
+}
+
+<style>
+  @layer components {
+    .pt {
+      display: grid;
+      gap: var(--space-4) var(--space-6);
+      padding-block: var(--space-6);
+      border-block-start: 1px solid var(--c-border);
+      scroll-margin-block-start: calc(var(--header-h) + 4rem);
+    }
+    .pt :is(h3, h4, p, dl, dd, ul) {
+      margin: 0;
+    }
+    .pt h3 {
+      font-size: var(--fs-xl);
+    }
+    .pt h4 {
+      margin-block-end: var(--space-2);
+      font-size: var(--fs-m);
+    }
+    .pt__en,
+    .pt small {
+      font-size: var(--fs-s);
+      color: var(--c-fg-muted);
+    }
+    .pt__like {
+      margin-block-start: var(--space-2) !important;
+      font-size: var(--fs-l);
+    }
+    .pt__body {
+      display: grid;
+      align-content: start;
+      gap: var(--space-4);
+      line-height: 1.75;
+    }
+    .pt dl {
+      display: grid;
+      gap: var(--space-2);
+    }
+    .pt dl > div {
+      display: grid;
+      grid-template-columns: 5.5em minmax(0, 1fr);
+      gap: var(--space-3);
+    }
+    .pt dt {
+      font-weight: var(--fw-semibold);
+    }
+    .pt .pt__types > div {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0;
+    }
+    .pt__who {
+      align-self: start;
+      padding: var(--space-4);
+      border-radius: var(--radius-m);
+      background: var(--c-bg-elev);
+    }
+    .pt__who ul {
+      display: grid;
+      gap: var(--space-3);
+      padding: 0;
+      list-style: none;
+    }
+    .pt__who small {
+      margin-inline-start: 0.5em;
+    }
+    .pt__who span {
+      display: block;
+      line-height: 1.6;
+    }
+    .pt__terms {
+      font-size: var(--fs-s);
+    }
+    @media (min-width: 60rem) {
+      .pt {
+        grid-template-columns: 11rem minmax(0, 1.35fr) minmax(0, 1fr);
+      }
+    }
+  }
+</style>

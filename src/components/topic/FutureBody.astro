@@ -1,0 +1,40 @@
+---
+/** The sections of both outlook pages (/robots/future/, /driving/future/). `labels` holds what differs. */
+import Sec from '../tools/Sec.astro';
+import type { FutureT } from '../../lib/topic-kit';
+import Forecasts from './Forecasts.astro';
+import Hurdles from './Hurdles.astro';
+import Missed from './Missed.astro';
+import Places from './Places.astro';
+import Roadmap from './Roadmap.astro';
+import Scenarios from './Scenarios.astro';
+import Tips from './Tips.astro';
+
+interface Props {
+  data: FutureT;
+  forecastGroups: Record<string, string>;
+  labels: { places: string; placesLede: string; society: string };
+}
+const { data, forecastGroups, labels } = Astro.props;
+const done = data.missed.filter((m) => m.result === 'met').length;
+const late = data.missed.filter((m) => m.result === 'late' || m.result === 'dropped').length;
+---
+
+<Sec id="summary" title="先看結論"><p class="fb-sum">{data.summary}</p></Sec>
+<Sec id="places" title={labels.places} lede={labels.placesLede}><Places items={data.places} /></Sec>
+<Sec id="hurdles" title="技術上要跨過的關卡" lede="每一關都分成現在做到哪裡、正在往哪裡走，以及看到什麼消息就代表真的跨過去了。"><Hurdles items={data.hurdles} /></Sec>
+<Sec id="roadmap" title="各家公布的時程" lede="由近到遠。這些是公司、政府和標準組織自己說的時間，過去常常延後，看的時候請對照下面「過去的預測後來怎麼了」。"><Roadmap items={data.roadmap} /></Sec>
+<Sec id="forecasts" title="各機構怎麼預測"><Forecasts items={data.forecasts} groups={forecastGroups} /></Sec>
+<Sec id="missed" title="過去的預測，後來怎麼了" lede={`挑了 ${data.missed.length} 個有名的例子：${done} 個做到了，${late} 個延後或取消，其餘只做到一部分。`}><Missed items={data.missed} /></Sec>
+<Sec id="scenarios" title="到 2030 年的三種走法"><Scenarios items={data.scenarios} /></Sec>
+<Sec id="society" title={labels.society}><Tips items={data.society} /></Sec>
+<Sec id="taiwan" title="台灣的機會與缺口"><Tips items={data.taiwan} /></Sec>
+
+<style>
+  .fb-sum {
+    max-width: 46em;
+    margin: 0;
+    font-size: var(--fs-l);
+    line-height: 1.85;
+  }
+</style>

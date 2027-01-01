@@ -1,0 +1,158 @@
+---
+/** /driving/tech/ 「感測器、晶片與模型」: routes → parts → chips → models → costs → Taiwan. Data: tech.yaml. */
+import Scene3D from '../../components/scene/Scene3D.astro';
+import Cites from '../../components/tools/Cites.astro';
+import Sec from '../../components/tools/Sec.astro';
+import Facts from '../../components/topic/Facts.astro';
+import PartList from '../../components/topic/PartList.astro';
+import TaiwanTable from '../../components/topic/TaiwanTable.astro';
+import TopicArt from '../../components/topic/TopicArt.astro';
+import TopicLayout from '../../components/topic/TopicLayout.astro';
+import Who from '../../components/topic/Who.astro';
+import Button from '../../components/ui/Button.astro';
+import { DRIVE_PART_IDS, getTech } from '../../lib/driving';
+import { ACCESS_LABEL, money, pageSourcesOf, twdText } from '../../lib/topic-kit';
+
+const data = getTech();
+if (!data) throw new Error('src/data/driving/tech.yaml is missing or invalid: run npx tsx scripts/check-driving.ts');
+const newest = <T extends { released: string }>(l: readonly T[]) => [...l].sort((a, b) => b.released.localeCompare(a.released));
+const { shown, sources } = pageSourcesOf([data], { routes: data.routes, parts: DRIVE_PART_IDS.map((id) => data.parts.find((p) => p.id === id)!), chips: newest(data.chips), models: newest(data.models), costs: [...data.costs].sort((a, b) => b.date.localeCompare(a.date)), taiwan: data.taiwan });
+const names = { ...Object.fromEntries(shown.parts.map((p) => [p.id, p.name])), vehicle: '整車與代工', service: '營運與系統整合' };
+const watts = data.chips.some((c) => c.watts);
+const COST = { actual: '實際', target: '公司的目標', estimate: '估計' } as const;
+const title = '自駕車的感測器、晶片與模型';
+const description = `自駕車怎麼看路、怎麼做決定：${data.parts.length} 種關鍵零件、只用相機和多種感測器兩條路線的差別、${data.chips.length} 款車用晶片、${data.models.length} 個模型，以及 ${new Set(data.taiwan.map((t) => t.name)).size} 家台灣廠商的進度。`;
+const toc = [{ href: '#look', label: '看圖' }, { href: '#routes', label: '技術路線' }, { href: '#parts', label: '零件' }, { href: '#chips', label: '晶片' }, { href: '#models', label: '模型' }, { href: '#costs', label: '成本' }, { href: '#taiwan', label: '台灣廠商' }];
+---
+
+<TopicLayout topic="driving" page="drivingTech" title={title} seoTitle="自駕車技術：光達、晶片、端到端模型與台灣廠商" description={description} lede={data.summary} toc={toc} sources={sources} asOf={data.asOf} keywords={['光達', 'DRIVE Thor', 'AI5', '端到端', 'Alpamayo', '純視覺', '車用電子']}>
+  <TopicArt slot="art" hero="drivingTech" />
+  <Fragment slot="hero">
+    <Button href="#routes" variant="primary">看技術路線的差別</Button>
+    <Button href="#taiwan">台灣廠商的進度</Button>
+  </Fragment>
+
+  <Sec id="look" title="先看車子怎麼看路" lede="用圖下的按鈕，依序看它怎麼感覺、怎麼決定、怎麼動。"><Scene3D id="physical-ai" variant="autonomy" /></Sec>
+  <Sec id="routes" title="技術路線的差別">
+    <div class="te-routes">
+      {shown.routes.map((r) => <article><h3>{r.name}</h3><p>{r.what}<Cites keys={[r.src]} /></p><dl><div><dt>誰在用</dt><dd>{r.who}</dd></div><div><dt>優點</dt><dd>{r.good}</dd></div><div><dt>缺點</dt><dd>{r.bad}</dd></div></dl></article>)}
+    </div>
+  </Sec>
+  <Sec id="parts" title="車上有什麼，誰在做"><PartList parts={shown.parts} /></Sec>
+  <Sec id="chips" title="車用 AI 晶片" lede="算力要看精度：FP4、INT8 和各家自訂的「等效算力」不能直接比。">
+    <div class="scroll-x" role="region" aria-label="車用晶片比較（可左右捲動）" tabindex="0">
+      <table class="te-t">
+        <caption class="sr-only">車用 AI 晶片的算力、製程與使用的車</caption>
+        <thead><tr><th scope="col">晶片</th><th scope="col">推出</th><th scope="col">算力</th><th scope="col">製程</th>{watts && <th scope="col">功耗</th>}<th scope="col">用在</th></tr></thead>
+        <tbody>
+          {shown.chips.map((c) => <tr id={c.id}><th scope="row">{c.name}<small><Who maker={c.maker} /></small></th><td class="te-d">{c.released.slice(0, 7)}</td><td>{c.power}<Cites keys={[c.src]} /></td><td>{c.process ?? '—'}</td>{watts && <td>{c.watts ?? '—'}</td>}<td>{c.usedIn.join('、') || '—'}{c.note && <small>{c.note}</small>}</td></tr>)}
+        </tbody>
+      </table>
+    </div>
+  </Sec>
+  <Sec id="models" title="開車的模型" lede="從一條條規則，走向一個模型從看到畫面直接決定怎麼開。">
+    <div class="te-models">
+      {shown.models.map((m) => (
+        <article id={m.id}>
+          <h3>{m.name}</h3>
+          <p class="te-by"><Who maker={m.maker} />・{m.released}・<b>{ACCESS_LABEL[m.access]}</b>{m.license && `（${m.license}）`}</p>
+          <p>{m.what}<Cites keys={[m.src]} /></p>
+          <Facts items={m.facts} />
+          {m.repo && m.access === 'weights' && <p><a href={`https://huggingface.co/${m.repo}`} rel="noopener noreferrer">下載頁</a></p>}
+        </article>
+      ))}
+    </div>
+  </Sec>
+  <Sec id="costs" title="一套要多少錢" lede="有的是整輛車，有的只算感測器或自駕設備，請先看「算的是什麼」。">
+    <div class="scroll-x" role="region" aria-label="自駕車成本（可左右捲動）" tabindex="0">
+      <table class="te-t">
+        <caption class="sr-only">自駕車與自駕設備的成本</caption>
+        <thead><tr><th scope="col">誰</th><th scope="col">算的是什麼</th><th scope="col">日期</th><th scope="col">金額</th><th scope="col">性質</th></tr></thead>
+        <tbody>
+          {shown.costs.map((c) => <tr><th scope="row"><Who maker={c.who} /></th><td>{c.what}{c.note && <small>{c.note}</small>}</td><td class="te-d">{c.date}</td><td class="te-d">{money(c.value, c.currency)}<Cites keys={[c.src]} /><small>{twdText({ amount: c.value, currency: c.currency })}</small></td><td class="te-d">{COST[c.kind]}</td></tr>)}
+        </tbody>
+      </table>
+    </div>
+  </Sec>
+  <Sec id="taiwan" title="台灣廠商做到哪裡" lede="只收公司公告、法說會、年報或主流媒體寫明的進度，分清楚已經出貨、送樣、開發中和只有宣布。"><TaiwanTable rows={shown.taiwan} parts={names} /></Sec>
+</TopicLayout>
+
+<style>
+  .te-routes,
+  .te-models {
+    display: grid;
+    gap: var(--space-4) var(--space-6);
+  }
+  .te-routes article {
+    display: grid;
+    align-content: start;
+    gap: var(--space-3);
+    padding: var(--space-5);
+    border-radius: var(--radius-l);
+    background: var(--c-bg-elev);
+    line-height: 1.7;
+  }
+  .te-routes :is(h3, p, dl, dd),
+  .te-models :is(h3, p) {
+    margin: 0;
+  }
+  .te-routes dl {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .te-routes dl > div {
+    display: grid;
+    grid-template-columns: 4em minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+  .te-routes dt {
+    font-weight: var(--fw-semibold);
+  }
+  .te-models article {
+    display: grid;
+    align-content: start;
+    gap: var(--space-2);
+    padding-block: var(--space-4);
+    border-block-start: 1px solid var(--c-border);
+    line-height: 1.7;
+    scroll-margin-block-start: calc(var(--header-h) + 4rem);
+  }
+  .te-by {
+    font-size: var(--fs-s);
+    color: var(--c-fg-muted);
+  }
+  .te-by b {
+    color: var(--c-fg);
+  }
+  .te-t {
+    inline-size: 100%;
+    min-inline-size: 54rem;
+    border-collapse: collapse;
+  }
+  .te-t :is(th, td) {
+    padding: var(--space-2) var(--space-3);
+    border-block-end: 1px solid var(--c-border);
+    text-align: start;
+    vertical-align: top;
+    line-height: 1.6;
+  }
+  .te-t th:first-child {
+    padding-inline-start: 0;
+    min-inline-size: 10rem;
+  }
+  .te-t small {
+    display: block;
+    font-size: var(--fs-s);
+    font-weight: var(--fw-regular);
+    color: var(--c-fg-muted);
+  }
+  .te-d {
+    white-space: nowrap;
+  }
+  @media (min-width: 48rem) {
+    .te-routes,
+    .te-models {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+</style>

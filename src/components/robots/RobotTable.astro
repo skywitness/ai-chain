@@ -1,0 +1,126 @@
+---
+/** Every robot of the catalogue side by side, one group of rows per kind. Two checkboxes narrow it without a script. */
+import { KIND, KINDS, STATUS, byNewest, type Robot } from '../../lib/robots';
+import { num } from '../../lib/topic-kit';
+import PriceText from '../topic/PriceText.astro';
+
+interface Props {
+  robots: readonly Robot[];
+}
+const { robots } = Astro.props;
+const groups = KINDS.map((k) => ({ k, list: robots.filter((r) => r.kind === k).sort(byNewest) })).filter((g) => g.list.length > 0);
+const cell = (v: number | undefined, unit: string, digits = 1) => (v ? `${num(v, digits)} ${unit}` : '—');
+const bare = (r: Robot) => !(r.heightCm || r.weightKg || r.payloadKg || r.dof || r.speedMps || r.runtimeH);
+const buy = (r: Robot) => r.status === 'sale' || r.status === 'preorder';
+---
+
+<div class="rt">
+  <p class="rt__f">
+    <label><input type="checkbox" class="rt__buy" /> 只看買得到或能預訂的（{robots.filter(buy).length} 台）</label>
+    <label><input type="checkbox" class="rt__price" /> 只看有公布價格的（{robots.filter((r) => r.prices.length > 0).length} 台）</label>
+  </p>
+  <div class="scroll-x" role="region" aria-label="機器人比較表（可左右捲動）" tabindex="0">
+    <table>
+      <caption class="sr-only">機器人的現況、身高、體重、載重、關節數、速度、續航與價格</caption>
+      <thead>
+        <tr>
+          <th scope="col">機器人</th><th scope="col">現況</th><th scope="col">推出</th>
+          <th scope="col" class="num">身高</th><th scope="col" class="num">體重</th><th scope="col" class="num">可拿多重</th>
+          <th scope="col" class="num">關節數</th><th scope="col" class="num">最快</th><th scope="col" class="num">用多久</th><th scope="col">價格</th>
+        </tr>
+      </thead>
+      {groups.map(({ k, list }) => (
+        <tbody>
+          <tr class="rt__g"><th scope="rowgroup" colspan="10">{KIND[k].name}</th></tr>
+          {list.map((r) => (
+            <tr data-buy={buy(r) ? '' : undefined} data-price={r.prices.length ? '' : undefined}>
+              <th scope="row"><a href={`#${r.id}`}>{r.name}</a><small>{r.maker.name}</small></th>
+              <td>{STATUS[r.status]}{r.previous && <small>上一代</small>}</td>
+              <td>{r.released.slice(0, 7)}</td>
+              {bare(r) ? <td colspan="6" class="rt__w">{r.what}</td> : (
+                <>
+                  <td class="num">{cell(r.heightCm, '公分', 0)}</td>
+                  <td class="num">{cell(r.weightKg, '公斤')}</td>
+                  <td class="num">{cell(r.payloadKg, '公斤')}</td>
+                  <td class="num">{r.dof ?? '—'}</td>
+                  <td class="num">{r.speedMps ? `${num(r.speedMps)} m/s` : '—'}</td>
+                  <td class="num">{cell(r.runtimeH, '小時')}</td>
+                </>
+              )}
+              <td class="rt__p"><PriceText prices={r.prices} short /></td>
+            </tr>
+          ))}
+        </tbody>
+      ))}
+    </table>
+  </div>
+</div>
+
+<style>
+  @layer components {
+    .rt__f {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2) var(--space-6);
+      margin: 0 0 var(--space-3);
+    }
+    .rt__w {
+      font-size: var(--fs-s);
+      color: var(--c-fg-muted);
+    }
+    .rt__f label {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5em;
+      min-block-size: var(--tap);
+      cursor: pointer;
+    }
+    .rt__f input {
+      inline-size: 1.15rem;
+      block-size: 1.15rem;
+      accent-color: var(--c-accent);
+    }
+    .rt:has(.rt__buy:checked) tbody tr:not(.rt__g, [data-buy]),
+    .rt:has(.rt__price:checked) tbody tr:not(.rt__g, [data-price]) {
+      display: none;
+    }
+    .rt table {
+      inline-size: 100%;
+      min-inline-size: 68rem;
+      border-collapse: collapse;
+    }
+    .rt :is(th, td) {
+      padding: var(--space-2) var(--space-3);
+      border-block-end: 1px solid var(--c-border);
+      text-align: start;
+      vertical-align: top;
+    }
+    .rt th:first-child {
+      padding-inline-start: 0;
+    }
+    .rt thead th {
+      font-size: var(--fs-s);
+      white-space: nowrap;
+    }
+    .rt small {
+      display: block;
+      font-size: var(--fs-s);
+      font-weight: var(--fw-regular);
+      color: var(--c-fg-muted);
+    }
+    .rt .rt__g th {
+      padding-block-start: var(--space-5);
+      font-size: var(--fs-l);
+    }
+    .rt .num {
+      text-align: end;
+      font-variant-numeric: tabular-nums;
+    }
+    .rt td:not(.rt__p, .rt__w) {
+      white-space: nowrap;
+    }
+    .rt__p {
+      min-inline-size: 13rem;
+    }
+  }
+</style>

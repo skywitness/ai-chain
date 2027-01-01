@@ -1,0 +1,93 @@
+---
+/** Taiwanese suppliers by part, with how far along each of them is. */
+import Cites from '../tools/Cites.astro';
+import { STAGE_LABEL } from '../../lib/topic-kit';
+import Who from './Who.astro';
+
+interface Row { company?: string | undefined; name: string; ticker?: string | undefined; part: string; what: string; stage: keyof typeof STAGE_LABEL; date: string; src: string }
+interface Props {
+  rows: readonly Row[];
+  /** name of each part, in the order of the table */
+  parts: Record<string, string>;
+}
+const { rows, parts } = Astro.props;
+const order = Object.keys(STAGE_LABEL);
+const groups = Object.entries(parts).map(([id, name]) => ({ name, list: rows.filter((r) => r.part === id).sort((a, b) => order.indexOf(a.stage) - order.indexOf(b.stage)) })).filter((g) => g.list.length > 0);
+const counts = order.map((s) => ({ s, n: rows.filter((r) => r.stage === s).length })).filter((x) => x.n > 0);
+---
+
+<p class="tw-count">{counts.map(({ s, n }, i) => <>{i > 0 && '、'}{STAGE_LABEL[s]} <b>{n}</b> 項</>)}。</p>
+<div class="tw scroll-x" role="region" aria-label="台灣廠商一覽（可左右捲動）" tabindex="0">
+  <table>
+    <caption class="sr-only">台灣廠商供應的零件與目前進度</caption>
+    <thead>
+      <tr><th scope="col">廠商</th><th scope="col">做什麼</th><th scope="col">進度</th><th scope="col">消息日期</th></tr>
+    </thead>
+    {groups.map((g) => (
+      <tbody>
+        <tr class="tw__g"><th scope="rowgroup" colspan="4">{g.name}</th></tr>
+        {g.list.map((r) => (
+          <tr>
+            <th scope="row"><Who maker={r} />{r.ticker && <small>{r.ticker}</small>}</th>
+            <td>{r.what}<Cites keys={[r.src]} /></td>
+            <td class="tw__s"><span class:list={['tw__m', `is-${r.stage}`]} aria-hidden="true" />{STAGE_LABEL[r.stage]}</td>
+            <td class="tw__s">{r.date}</td>
+          </tr>
+        ))}
+      </tbody>
+    ))}
+  </table>
+</div>
+
+<style>
+  @layer components {
+    .tw-count {
+      margin: 0 0 var(--space-3);
+    }
+    .tw table {
+      inline-size: 100%;
+      min-inline-size: 44rem;
+      border-collapse: collapse;
+    }
+    .tw :is(th, td) {
+      padding: var(--space-2) var(--space-3);
+      border-block-end: 1px solid var(--c-border);
+      text-align: start;
+      vertical-align: top;
+      line-height: 1.65;
+    }
+    .tw th {
+      padding-inline-start: 0;
+      min-inline-size: 9rem;
+    }
+    .tw .tw__g th {
+      padding-block-start: var(--space-5);
+      font-size: var(--fs-l);
+    }
+    .tw small {
+      margin-inline-start: 0.5em;
+      font-weight: var(--fw-regular);
+      color: var(--c-fg-muted);
+    }
+    .tw__s {
+      white-space: nowrap;
+    }
+    .tw__m {
+      display: inline-block;
+      inline-size: 0.75em;
+      block-size: 0.75em;
+      margin-inline-end: 0.5em;
+      border: 2px solid var(--c-fg);
+      border-radius: 50%;
+    }
+    .tw__m.is-shipping {
+      background: var(--c-fg);
+    }
+    .tw__m.is-sampling {
+      background: linear-gradient(90deg, var(--c-fg) 50%, transparent 50%);
+    }
+    .tw__m.is-announced {
+      border-style: dashed;
+    }
+  }
+</style>

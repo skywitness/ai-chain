@@ -1,0 +1,109 @@
+---
+/** Cost estimates of a humanoid, one bar per agency; shares are never averaged across agencies. */
+import { money } from '../../lib/topic-kit';
+import type { RobotParts } from '../../schemas/robots';
+import Cites from '../tools/Cites.astro';
+
+interface Props {
+  costs: RobotParts['costs'];
+}
+const { costs } = Astro.props;
+const HUES = ['physical-ai', 'servers-systems', 'energy-power', 'cloud-neocloud', 'ai-accelerators', 'foundation-models', 'memory-storage', 'networking-optics', 'semi-equipment-materials', 'datacenter-infra'];
+const total = (c: RobotParts['costs'][number]) => {
+  const ends = [...new Set([c.totalLow, c.totalHigh].filter((v): v is number => v !== undefined))];
+  const text = c.currency ? ends.map((v) => money(v, c.currency as string)).join(' 到 ') : '';
+  return text && c.totalLow === undefined ? `低於 ${text}` : text;
+};
+---
+
+<div class="cb">
+  {
+    costs.map((c) => {
+      const shares = [...c.shares].sort((a, b) => b.pct - a.pct);
+      const sum = shares.reduce((s, x) => s + x.pct, 0);
+      return (
+        <article>
+          <h3>{c.agency}</h3>
+          <p class="cb__by">{c.robot}・{c.date}<Cites keys={[c.src]} /></p>
+          {total(c) && <p class="cb__total"><b>{total(c)}</b> 一台的成本</p>}
+          {shares.length > 0 && (
+            <ul role="list">
+              {shares.map((s, i) => (
+                <li style={`--k:var(--hue-${HUES[i % HUES.length]});--w:${(s.pct / Math.max(...shares.map((x) => x.pct))) * 100}%`}>
+                  {s.part ? <a href={`#${s.part}`}>{s.label}</a> : <span>{s.label}</span>}
+                  <i aria-hidden="true" />
+                  <b>{s.pct}%</b>
+                </li>
+              ))}
+            </ul>
+          )}
+          {shares.length > 0 && sum < 97 && <p class="cb__by">其餘 {Math.round(100 - sum)}% 沒有列出細項。</p>}
+          {c.note && <p class="cb__by">{c.note}</p>}
+        </article>
+      );
+    })
+  }
+</div>
+
+<style>
+  @layer components {
+    .cb {
+      display: grid;
+      gap: var(--space-4);
+    }
+    .cb article {
+      padding: var(--space-5);
+      border-radius: var(--radius-l);
+      background: var(--c-bg-elev);
+    }
+    .cb :is(h3, p) {
+      margin: 0;
+    }
+    .cb h3 {
+      font-size: var(--fs-l);
+    }
+    .cb__by {
+      font-size: var(--fs-s);
+      line-height: 1.6;
+      color: var(--c-fg-muted);
+    }
+    .cb__total {
+      margin-block-start: var(--space-3) !important;
+    }
+    .cb__total b {
+      font-size: var(--fs-xl);
+    }
+    .cb ul {
+      display: grid;
+      gap: var(--space-2);
+      margin: var(--space-4) 0 var(--space-3);
+      padding: 0;
+      list-style: none;
+    }
+    .cb li {
+      display: grid;
+      grid-template-columns: 7.5em minmax(0, 1fr) 3em;
+      align-items: center;
+      gap: var(--space-3);
+      font-size: var(--fs-s);
+    }
+    .cb li a {
+      color: var(--c-fg);
+    }
+    .cb i {
+      inline-size: var(--w);
+      block-size: 0.9rem;
+      border-radius: 0 4px 4px 0;
+      background: var(--k);
+    }
+    .cb li b {
+      text-align: end;
+      font-variant-numeric: tabular-nums;
+    }
+    @media (min-width: 60rem) {
+      .cb {
+        grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+      }
+    }
+  }
+</style>

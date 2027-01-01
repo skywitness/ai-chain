@@ -1,0 +1,65 @@
+---
+/** Rounds, listings and acquisitions, newest first. */
+import { formatMoney } from '../../lib/format';
+import Cites from '../tools/Cites.astro';
+import Who from './Who.astro';
+
+interface Row { date: string; maker: { company?: string | undefined; name: string }; kind: 'round' | 'ipo' | 'acquisition' | 'exit'; usdMillion?: number | undefined; valuationUsdBillion?: number | undefined; text: string; src: string }
+interface Props {
+  rows: readonly Row[];
+}
+const KIND = { round: '募資', ipo: '上市', acquisition: '併購', exit: '退出' } as const;
+const rows = [...Astro.props.rows].sort((a, b) => b.date.localeCompare(a.date));
+---
+
+<div class="fu scroll-x" role="region" aria-label="募資、上市與併購（可左右捲動）" tabindex="0">
+  <table>
+    <caption class="sr-only">募資、上市、併購與退出的日期、金額與估值</caption>
+    <thead>
+      <tr><th scope="col">日期</th><th scope="col">公司</th><th scope="col">類型</th><th scope="col" class="num">金額</th><th scope="col" class="num">估值</th><th scope="col">內容</th></tr>
+    </thead>
+    <tbody>
+      {rows.map((r) => (
+        <tr>
+          <td class="fu__d">{r.date}</td>
+          <th scope="row"><Who maker={r.maker} /></th>
+          <td class="fu__d">{KIND[r.kind]}</td>
+          <td class="num">{r.usdMillion ? formatMoney(r.usdMillion, 'USD') : '—'}</td>
+          <td class="num">{r.valuationUsdBillion ? formatMoney(r.valuationUsdBillion * 1000, 'USD') : '—'}</td>
+          <td>{r.text}<Cites keys={[r.src]} /></td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</div>
+
+<style>
+  @layer components {
+    .fu table {
+      inline-size: 100%;
+      min-inline-size: 56rem;
+      border-collapse: collapse;
+    }
+    .fu :is(th, td) {
+      padding: var(--space-2) var(--space-3);
+      border-block-end: 1px solid var(--c-border);
+      text-align: start;
+      vertical-align: top;
+      line-height: 1.65;
+    }
+    .fu :is(th, td):first-child {
+      padding-inline-start: 0;
+    }
+    .fu .num {
+      text-align: end;
+    }
+    .fu .num,
+    .fu__d {
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    .fu tbody th {
+      min-inline-size: 7rem;
+    }
+  }
+</style>

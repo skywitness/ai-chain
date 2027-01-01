@@ -1,0 +1,81 @@
+---
+/** L0 to L5: who drives, in one row of six. The filled share of the bar is what the car does. */
+import type { DrivingCars } from '../../schemas/driving';
+import Cites from '../tools/Cites.astro';
+
+interface Props {
+  levels: DrivingCars['levels'];
+}
+const levels = [...Astro.props.levels].sort((a, b) => a.level - b.level);
+---
+
+<ol class="lv" role="list">
+  {levels.map((l) => (
+    <li class:list={{ 'is-car': l.level >= 3 }}>
+      <p class="lv__n">L{l.level}</p>
+      <div class="lv__bar" aria-hidden="true"><i style={`--w:${l.level * 20}%`} /></div>
+      <h3>{l.name}</h3>
+      <p><b>{l.who}</b></p>
+      <p>{l.text}<Cites keys={[l.src]} /></p>
+      <p class="lv__ex">例如：{l.example}</p>
+    </li>
+  ))}
+</ol>
+
+<style>
+  @layer components {
+    .lv {
+      display: grid;
+      gap: var(--space-4);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .lv li {
+      display: grid;
+      align-content: start;
+      gap: var(--space-2);
+      padding: var(--space-5);
+      border-radius: var(--radius-l);
+      background: var(--c-bg-elev);
+      line-height: 1.7;
+    }
+    .lv .is-car {
+      background: color-mix(in oklab, var(--hue-datacenter-infra) 18%, var(--c-bg-elev));
+    }
+    .lv :is(h3, p) {
+      margin: 0;
+    }
+    .lv__n {
+      font-size: var(--fs-2xl);
+      font-weight: var(--fw-bold);
+      line-height: 1;
+    }
+    .lv__bar {
+      block-size: 0.7rem;
+      border: 2px solid var(--c-fg);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .lv__bar i {
+      display: block;
+      inline-size: var(--w);
+      block-size: 100%;
+      background: var(--c-fg);
+    }
+    .lv__ex {
+      font-size: var(--fs-s);
+      color: var(--c-fg-muted);
+    }
+    @media (min-width: 48rem) {
+      .lv {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+    @media (min-width: 72rem) {
+      .lv {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+  }
+</style>

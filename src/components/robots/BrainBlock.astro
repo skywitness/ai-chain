@@ -1,0 +1,94 @@
+---
+/** One robot model: what it does, whether you can get it, what it needs, which robots use it. */
+import { modelHref } from '../../lib/paths';
+import type { RobotBrain } from '../../lib/robots';
+import { ACCESS_LABEL, num } from '../../lib/topic-kit';
+import Cites from '../tools/Cites.astro';
+import Facts from '../topic/Facts.astro';
+import Who from '../topic/Who.astro';
+
+interface Props {
+  model: RobotBrain;
+}
+const { model: m } = Astro.props;
+const USE = { yes: '可商用', conditional: '商用有條件', no: '不可商用', unconfirmed: '能否商用未證實' } as const;
+---
+
+<article class="bb" id={m.id}>
+  <header>
+    <h3>{m.name}{m.previous && <span>較早的版本</span>}</h3>
+    <p><Who maker={m.maker} />・{m.released}{m.paramsB && `・${m.paramsB < 1 ? `${num(m.paramsB * 10, 1)} 億` : `${num(m.paramsB * 10, 0)} 億`}參數`}</p>
+    <p class="bb__a"><b>{ACCESS_LABEL[m.access]}</b>{m.license && <span>{m.license}{m.commercial && !m.license.includes('商用') && `，${USE[m.commercial]}`}</span>}</p>
+  </header>
+  <div>
+    <p>{m.what}<Cites keys={[m.src]} /></p>
+    <Facts items={m.traits} limits={m.limits} />
+  </div>
+  <div class="bb__side">
+    {m.needs && <p><b>需要的電腦</b>{m.needs.text}<Cites keys={[m.needs.src]} /></p>}
+    {m.usedOn.length > 0 && <p><b>用在</b>{m.usedOn.join('、')}</p>}
+    {(m.repo || m.model) && (
+      <p class="bb__l">
+        {m.repo && <a href={`https://huggingface.co/${m.repo}`} rel="noopener noreferrer">下載頁</a>}
+        {m.model && <a href={modelHref(m.model)}>系列介紹</a>}
+      </p>
+    )}
+  </div>
+</article>
+
+<style>
+  @layer components {
+    .bb {
+      display: grid;
+      gap: var(--space-3) var(--space-6);
+      padding-block: var(--space-5);
+      border-block-start: 1px solid var(--c-border);
+      line-height: 1.7;
+      scroll-margin-block-start: calc(var(--header-h) + 4rem);
+    }
+    .bb:target {
+      outline: 2px solid var(--c-accent);
+      outline-offset: var(--space-3);
+      border-radius: var(--radius-s);
+    }
+    .bb :is(h3, p) {
+      margin: 0;
+    }
+    .bb h3 {
+      font-size: var(--fs-l);
+    }
+    .bb h3 span {
+      margin-inline-start: 0.5em;
+      font-size: var(--fs-s);
+      font-weight: var(--fw-regular);
+      color: var(--c-fg-muted);
+    }
+    .bb header p {
+      font-size: var(--fs-s);
+      color: var(--c-fg-muted);
+    }
+    .bb__a b {
+      display: inline-block;
+      margin-inline-end: 0.6em;
+      color: var(--c-fg);
+    }
+    .bb > div {
+      display: grid;
+      align-content: start;
+      gap: var(--space-2);
+      min-inline-size: 0;
+    }
+    .bb__side b {
+      display: block;
+    }
+    .bb__l {
+      display: flex;
+      gap: var(--space-4);
+    }
+    @media (min-width: 60rem) {
+      .bb {
+        grid-template-columns: 13rem minmax(0, 1.7fr) minmax(0, 1fr);
+      }
+    }
+  }
+</style>

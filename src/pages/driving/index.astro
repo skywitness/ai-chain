@@ -1,0 +1,157 @@
+---
+/**
+ * /driving/ 「自駕車」: L0–L5 → where you can ride → two routes → outlook in short → the other pages → market → events → Taiwan → watch.
+ * Data: src/data/driving/; check with npx tsx scripts/check-driving.ts.
+ */
+import Levels from '../../components/driving/Levels.astro';
+import Cites from '../../components/tools/Cites.astro';
+import Sec from '../../components/tools/Sec.astro';
+import Events from '../../components/topic/Events.astro';
+import Facts from '../../components/topic/Facts.astro';
+import Funding from '../../components/topic/Funding.astro';
+import FutureTeaser from '../../components/topic/FutureTeaser.astro';
+import MarketRows from '../../components/topic/MarketRows.astro';
+import PageCards from '../../components/topic/PageCards.astro';
+import TopicArt from '../../components/topic/TopicArt.astro';
+import TopicLayout from '../../components/topic/TopicLayout.astro';
+import Watch from '../../components/topic/Watch.astro';
+import Button from '../../components/ui/Button.astro';
+import { getCars, getFuture, getMarket, getSafety, getServices, getTech } from '../../lib/driving';
+import { formatMoney } from '../../lib/format';
+import { sectionHref } from '../../lib/paths';
+import { countText, countUnit, latest, num, pageSourcesOf, whenKey } from '../../lib/topic-kit';
+
+const services = getServices(), cars = getCars(), tech = getTech(), safety = getSafety(), market = getMarket(), future = getFuture();
+if (!services || !cars || !tech || !safety || !market || !future) throw new Error('src/data/driving/ is incomplete: run npx tsx scripts/check-driving.ts');
+
+const next = [...future.roadmap].filter((x) => x.when >= '2027').sort((a, b) => whenKey(a).localeCompare(whenKey(b))).slice(0, 6);
+const top = services.operators.filter((o) => o.kind === 'robotaxi').sort((a, b) => (b.ridesPerWeek?.value ?? 0) - (a.ridesPerWeek?.value ?? 0)).slice(0, 4);
+const { shown, sources } = pageSourcesOf([cars, services, tech, future, market], {
+  levels: cars.levels, top, routes: tech.routes,
+  future: { summary: future.summary, places: future.places.map(({ id, name, horizon }) => ({ id, name, horizon })), roadmap: next },
+  numbers: market.numbers, value: market.value, economics: market.economics, funding: market.funding, events: market.events, taiwan: market.taiwan, watch: market.watch,
+});
+const noDriver = services.cities.filter((c) => c.stage === 'driverless' && services.operators.find((o) => o.id === c.operator)?.kind === 'robotaxi');
+const citiesOf = (id: string) => [...new Set(noDriver.filter((c) => c.operator === id).map((c) => c.city))];
+const cities = new Set(noDriver.map((c) => c.city)).size;
+const PLACE = { global: '全球', china: '中國', taiwan: '台灣', us: '美國', japan: '日本', europe: '歐洲' } as const;
+const numberRows = shown.numbers.map((n) => ({ ...n, what: n.label.startsWith(PLACE[n.region]) ? n.label : `${PLACE[n.region]}：${n.label}`, value: n.unit === '%' ? `${num(n.value)}%` : countUnit(n.value, n.unit) }));
+const valueRows = shown.value.map((v) => ({ ...v, what: v.segment, value: formatMoney(v.value * (v.unit === 'billion' ? 1000 : 1), v.currency) }));
+const usable = cars.systems.filter((s) => s.taiwan === 'yes' || s.taiwan === 'limited').length;
+const title = '自駕車：方向盤交給 AI';
+const description = `自駕車從 L0 到 L5 怎麼分、${cities} 個城市已經坐得到車上沒人的計程車、${cars.systems.length} 套輔助駕駛比較與台灣能不能用、感測器與晶片、安全與法規，以及未來十年的發展。`;
+const toc = [
+  { href: '#levels', label: 'L0 到 L5' }, { href: '#ride', label: '坐得到了嗎' }, { href: '#routes', label: '技術路線' }, { href: '#future', label: '未來發展' }, { href: '#pages', label: '深入看' },
+  { href: '#market', label: '市場' }, { href: '#events', label: '大事' }, { href: '#taiwan', label: '台灣' }, { href: '#watch', label: '觀察重點' },
+];
+---
+
+<TopicLayout topic="driving" page="driving" title={title} seoTitle="自駕車專題：Robotaxi、FSD、技術與台灣" description={description} lede={market.summary} toc={toc} sources={sources} asOf={latest(services, cars, tech, safety, market, future)} keywords={['自駕車', '自動駕駛', 'Robotaxi', 'FSD', 'Waymo', 'L4', '台灣自駕']}>
+  <TopicArt slot="art" hero="driving" />
+  <Fragment slot="hero">
+    <Button href={sectionHref('drivingRobotaxi')} variant="primary">哪裡坐得到無人計程車</Button>
+    <Button href={sectionHref('drivingFuture')}>看未來發展</Button>
+  </Fragment>
+
+  <Sec id="levels" title="從 L0 到 L5：到底是誰在開車" lede="最重要的分界在 L2 和 L3 之間：L2 以下出事都算駕駛的責任，L3 以上才由車子負責一部分或全部。"><Levels levels={shown.levels} /></Sec>
+  <Sec id="ride" title="現在坐得到了嗎" lede={`已經有 ${cities} 個城市可以叫到車上沒有人的計程車。`}>
+    <ul class="dr-top" role="list">
+      {shown.top.map((o) => (
+        <li>
+          <h3><a href={`${sectionHref('drivingRobotaxi')}#${o.id}`}>{o.name}</a></h3>
+          {o.ridesPerWeek && <p class="dr-big">{countText(o.ridesPerWeek.value)}<small>每週趟數（{o.ridesPerWeek.asOf}）<Cites keys={[o.ridesPerWeek.src]} /></small></p>}
+          {o.fleet && <p>{countUnit(o.fleet.value, '輛車')}<Cites keys={[o.fleet.src]} /></p>}
+          <p>{citiesOf(o.id).length > 0 ? `車上沒人的城市：${citiesOf(o.id).slice(0, 6).join('、')}${citiesOf(o.id).length > 6 ? `等 ${citiesOf(o.id).length} 個` : ''}` : '目前車上都還有安全員。'}</p>
+        </li>
+      ))}
+    </ul>
+    <p class="dr-more"><a href={sectionHref('drivingRobotaxi')}>看全部 {services.operators.length} 家營運者與 {services.cities.length} 個地點</a></p>
+  </Sec>
+  <Sec id="routes" title="各家走的技術路線不一樣">
+    <div class="dr-routes">{shown.routes.map((r) => <article><h3>{r.name}</h3><p>{r.what}<Cites keys={[r.src]} /></p><p><b>誰在用</b>{r.who}</p></article>)}</div>
+    <p class="dr-more"><a href={sectionHref('drivingTech')}>看感測器、晶片與模型</a></p>
+  </Sec>
+  <Sec id="future" title="接下來會怎麼發展"><FutureTeaser data={shown.future} href={sectionHref('drivingFuture')} label="看完整的未來發展" /></Sec>
+  <Sec id="pages" title="想深入看哪一部分">
+    <PageCards
+      topic="driving"
+      facts={{
+        drivingRobotaxi: `${services.operators.length} 家營運者、${services.cities.length} 個地點`, drivingCars: `${cars.systems.length} 套系統，${usable} 套在台灣能用全部或部分功能`, drivingTech: `${tech.chips.length} 款晶片、${tech.models.length} 個模型、${new Set(tech.taiwan.map((t) => t.name)).size} 家台灣廠商`,
+        drivingSafety: `${safety.incidents.length} 件重大事件、${safety.rules.length} 條法規`, drivingFuture: `${future.roadmap.length} 項時程、${future.forecasts.length} 份預測`,
+      }}
+    />
+  </Sec>
+  <Sec id="market" title="市場與普及程度">
+    <h3 class="dr-h">數量與普及率</h3>
+    <MarketRows rows={numberRows} label="自駕車的數量與普及率" />
+    <h3 class="dr-h">市場金額</h3>
+    <MarketRows rows={valueRows} label="自駕車市場的金額" />
+    <h3 class="dr-h">一趟車賺不賺錢</h3>
+    <Facts items={shown.economics} wide />
+    <h3 class="dr-h">募資、上市、併購與退出</h3>
+    <Funding rows={shown.funding} />
+  </Sec>
+  <Sec id="events" title="最近的大事"><Events items={shown.events} /></Sec>
+  <Sec id="taiwan" title="台灣的位置" lede={market.taiwan.summary}>
+    <Facts items={shown.taiwan.points} wide />
+    <p class="dr-more"><a href={`${sectionHref('drivingTech')}#taiwan`}>看台灣廠商的進度</a>，或<a href={`${sectionHref('drivingSafety')}#taiwan`}>台灣的法規與實驗</a>。</p>
+  </Sec>
+  <Sec id="watch" title="接下來看什麼"><Watch items={shown.watch} /></Sec>
+</TopicLayout>
+
+<style>
+  .dr-top,
+  .dr-routes {
+    display: grid;
+    gap: var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .dr-top li,
+  .dr-routes article {
+    display: grid;
+    align-content: start;
+    gap: var(--space-2);
+    padding: var(--space-5);
+    border-radius: var(--radius-l);
+    background: var(--c-bg-elev);
+    line-height: 1.7;
+  }
+  .dr-top :is(h3, p),
+  .dr-routes :is(h3, p) {
+    margin: 0;
+  }
+  .dr-big {
+    font-size: var(--fs-2xl);
+    font-weight: var(--fw-bold);
+    line-height: 1.2;
+  }
+  .dr-big small {
+    display: block;
+    font-size: var(--fs-s);
+    font-weight: var(--fw-regular);
+    color: var(--c-fg-muted);
+  }
+  .dr-routes b {
+    margin-inline-end: 0.6em;
+  }
+  .dr-more {
+    margin: var(--space-5) 0 0;
+  }
+  .dr-h {
+    margin: var(--space-6) 0 var(--space-3);
+    font-size: var(--fs-l);
+  }
+  @media (min-width: 48rem) {
+    .dr-top,
+    .dr-routes {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (min-width: 72rem) {
+    .dr-top {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+</style>

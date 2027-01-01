@@ -1,0 +1,114 @@
+---
+/** Where it arrives first: the places sorted into four horizons, then what holds each of them back. */
+import { HORIZON, type FutureT } from '../../lib/topic-kit';
+import Cites from '../tools/Cites.astro';
+
+interface Props {
+  items: FutureT['places'];
+}
+const { items } = Astro.props;
+const order = ['now', 'soon', 'mid', 'late'] as const;
+const sorted = [...items].sort((a, b) => order.indexOf(a.horizon) - order.indexOf(b.horizon));
+---
+
+<ol class="pl-lane" role="list" aria-label="哪種場所會先用到">
+  {
+    order.map((h) => (
+      <li class={`is-${h}`}>
+        <b>{HORIZON[h]}</b>
+        {items.filter((p) => p.horizon === h).map((p) => <a href={`#place-${p.id}`}>{p.name}</a>)}
+        {!items.some((p) => p.horizon === h) && <span>目前沒有</span>}
+      </li>
+    ))
+  }
+</ol>
+<div class="pl scroll-x" role="region" aria-label="各種場所的現況與卡關的地方（可左右捲動）" tabindex="0">
+  <table>
+    <caption class="sr-only">各種場所現在的使用情形、接下來的發展與卡關的地方</caption>
+    <thead>
+      <tr><th scope="col">場所</th><th scope="col">現在</th><th scope="col">接下來</th><th scope="col">卡在哪裡</th></tr>
+    </thead>
+    <tbody>
+      {sorted.map((p) => (
+        <tr id={`place-${p.id}`}>
+          <th scope="row">{p.name}<small>{HORIZON[p.horizon]}</small></th>
+          {[p.now, p.next, p.blocker].map((f) => <td>{f.text}<Cites keys={[f.src]} /></td>)}
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</div>
+<p class="pl-note">「多久」是本站依右邊引用的資料所做的判斷，不是哪一家機構的預測。</p>
+
+<style>
+  @layer components {
+    .pl-lane {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-2);
+      margin: 0 0 var(--space-5);
+      padding: 0;
+      list-style: none;
+    }
+    .pl-lane li {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-1);
+      padding: var(--space-4);
+      border-radius: var(--radius-m);
+      background: color-mix(in oklab, var(--hue-foundation-models) var(--share), var(--c-bg-elev));
+    }
+    .pl-lane .is-now { --share: 42%; }
+    .pl-lane .is-soon { --share: 26%; }
+    .pl-lane .is-mid { --share: 13%; }
+    .pl-lane .is-late { --share: 0%; }
+    .pl-lane b {
+      margin-block-end: var(--space-1);
+      font-size: var(--fs-l);
+    }
+    .pl-lane a {
+      color: var(--c-fg);
+    }
+    .pl-lane span {
+      color: var(--c-fg-muted);
+    }
+    .pl table {
+      inline-size: 100%;
+      min-inline-size: 52rem;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+    .pl :is(th, td) {
+      padding: var(--space-3);
+      border-block-end: 1px solid var(--c-border);
+      text-align: start;
+      vertical-align: top;
+      line-height: 1.65;
+    }
+    .pl th:first-child {
+      inline-size: 9rem;
+      padding-inline-start: 0;
+    }
+    .pl tr:target {
+      background: var(--c-accent-soft);
+    }
+    .pl tr[id] {
+      scroll-margin-block-start: calc(var(--header-h) + 4rem);
+    }
+    .pl small {
+      display: block;
+      font-weight: var(--fw-regular);
+      color: var(--c-fg-muted);
+    }
+    .pl-note {
+      margin: var(--space-3) 0 0;
+      font-size: var(--fs-s);
+      color: var(--c-fg-muted);
+    }
+    @media (min-width: 60rem) {
+      .pl-lane {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+  }
+</style>

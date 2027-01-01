@@ -1,0 +1,93 @@
+---
+/** One driver-assistance system: what it does, where, what it costs, whether a car in Taiwan can use it. */
+import { HAND, IN_TAIWAN, ROADS, type DrivingSystem } from '../../lib/driving';
+import Cites from '../tools/Cites.astro';
+import Facts from '../topic/Facts.astro';
+import Fold from '../topic/Fold.astro';
+import PriceText from '../topic/PriceText.astro';
+import Who from '../topic/Who.astro';
+
+interface Props {
+  system: DrivingSystem;
+}
+const { system: s } = Astro.props;
+const rows: Array<[string, string | undefined]> = [
+  ['能用的路', `${ROADS[s.roads]}${s.roadsNote ? `，${s.roadsNote}` : ''}`], ['哪些國家', s.regions], ['用在哪些車', s.cars], ['感測器', s.sensors], ['晶片', s.chip], ['首次開放', s.released], ['目前版本', s.version],
+];
+---
+
+<Fold id={s.id} name={s.name} by={`${s.maker.name}・${s.level}・${IN_TAIWAN[s.taiwan]}`} what={s.what}>
+  <div class="sy">
+  <div class="sy__main">
+    <p><Who maker={s.maker} />・{s.level}・{HAND[s.hands].name}<Cites keys={[s.src]} /></p>
+    <p class:list={['sy__tw', `is-${s.taiwan}`]}><b>{IN_TAIWAN[s.taiwan]}</b>{s.taiwanNote}</p>
+    <Facts items={s.traits} limits={s.limits} />
+    <p><a href={s.url} rel="noopener noreferrer">官方說明</a></p>
+  </div>
+  <div class="sy__side">
+    <PriceText prices={s.prices} none="沒有單獨的價格，或隨車附贈" />
+    <dl>{rows.filter(([, v]) => v).map(([k, v]) => <div><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+  </div>
+  </div>
+</Fold>
+
+<style>
+  @layer components {
+    .sy {
+      display: grid;
+      gap: var(--space-4) var(--space-6);
+      line-height: 1.7;
+    }
+    .sy :is(p, dl, dd) {
+      margin: 0;
+    }
+    .sy dt {
+      font-size: var(--fs-s);
+      color: var(--c-fg-muted);
+    }
+    .sy__main {
+      display: grid;
+      align-content: start;
+      gap: var(--space-3);
+    }
+    .sy__tw b {
+      margin-inline-end: 0.75em;
+      padding: 0.15em 0.7em;
+      border: 1px solid var(--c-border-strong);
+      border-radius: 99px;
+      font-size: var(--fs-s);
+      white-space: nowrap;
+    }
+    .sy__tw.is-yes b {
+      border-color: var(--c-fg);
+      background: var(--c-fg);
+      color: var(--c-bg);
+    }
+    .sy__tw:is(.is-no, .is-unconfirmed) b {
+      border-style: dashed;
+    }
+    .sy__side {
+      display: grid;
+      align-content: start;
+      align-self: start;
+      gap: var(--space-4);
+      padding: var(--space-4);
+      border-radius: var(--radius-m);
+      background: var(--c-bg-elev);
+    }
+    .sy dl {
+      display: grid;
+      gap: var(--space-2);
+    }
+    .sy dl > div {
+      display: grid;
+      grid-template-columns: 5.5em minmax(0, 1fr);
+      gap: var(--space-3);
+    }
+    @media (min-width: 60rem) {
+      .sy {
+        grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+      }
+    }
+  }
+</style>

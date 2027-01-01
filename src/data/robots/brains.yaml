@@ -1,0 +1,897 @@
+# 機器人的大腦（/robots/ 專題）：模型、電腦、工具、訓練方法與限制
+summary: >-
+  機器人的大腦分成四種：看畫面聽指令直接出動作的模型（VLA）、管平衡與走路的全身控制、負責拆解步驟的規劃模型，以及能預演下一秒畫面的世界模型。2026 年下半年可以下載的模型變多，不少用一張 24 GB 的顯示卡就能執行。但成績仍有落差：在 RoboDojo 的真機測試裡，最好的模型成功率也只有約三分之一。下載前先看三件事：授權能不能商用、顯示記憶體夠不夠、有沒有支援你手上的機器人。
+
+models:
+  # ───── 可以下載 ─────
+  - id: pi05
+    name: π0.5
+    kind: vla
+    maker: { company: physical-intelligence, name: Physical Intelligence, region: US }
+    model: physical-intelligence-pi
+    released: "2025-04-22"
+    access: weights
+    repo: lerobot/pi05_base
+    license: 程式 Apache-2.0；權重 Gemma 條款
+    commercial: conditional
+    paramsB: 3.6
+    what: Physical Intelligence 目前能下載的最新一代；更新的 π0.7 與 π1 都沒有公開權重。很多新模型拿它當比較對象。
+    traits:
+      - { text: "官方程式庫 openpi 附基礎權重與微調範例，可以用自己錄的示範再訓練。", src: openpi }
+      - { text: "原廠稱預訓練用了超過 1 萬小時的機器人資料。", src: openpi }
+    limits:
+      - { text: "在 RoboDojo 的真機測試，π0.5 的任務成功率是 12.8%（2026-12-29 的榜單）。", src: robodojo }
+    needs: { text: "執行要 8 GB 以上的顯示記憶體；LoRA 微調（只訓練一小部分參數）要 22.5 GB 以上，完整微調要 70 GB 以上。", src: openpi }
+    usedOn: [Franka（DROID 組態）, ALOHA 雙臂]
+    src: hf-pi05
+
+  - id: gr00t-n1-7
+    name: Isaac GR00T N1.7
+    kind: vla
+    maker: { company: nvidia, name: 輝達（NVIDIA）, region: US }
+    model: nvidia-gr00t
+    released: "2026-03-16"
+    access: weights
+    repo: nvidia/GR00T-N1.7-3B
+    license: NVIDIA Open Model License
+    commercial: yes
+    paramsB: 3.1
+    what: 輝達給人形與雙臂機器人的開放模型，也是目前能下載的最新一代 GR00T；官方寫明可以商用。
+    traits:
+      - { text: "能在機器人內建的 Jetson AGX Thor 上執行，原廠測得每秒約 28 次。", src: isaac-groot }
+      - { text: "可以和同廠的全身控制器 SONIC 搭配：GR00T 決定手要做什麼，SONIC 負責站穩與走路。", src: gr00t-wbc }
+    limits:
+      - { text: "在 RoboDojo 的真機測試，N1.7 的任務成功率只有 1.7%（2026-12-29 的榜單）。", src: robodojo }
+    needs: { text: "執行要 16 GB 以上的顯示記憶體，例如 RTX 4090；微調建議 40 GB 以上。", src: isaac-groot }
+    usedOn: [宇樹 G1, 智元機器人, Fourier GR-1, LG CLOiD, YAM 雙臂, Franka（DROID 組態）]
+    src: isaac-groot
+
+  - id: smolvla
+    name: SmolVLA
+    kind: vla
+    maker: { company: hugging-face, name: Hugging Face, region: US }
+    released: "2025-06-01"
+    access: weights
+    repo: lerobot/smolvla_base
+    license: Apache-2.0
+    commercial: yes
+    paramsB: 0.45
+    what: 給平價手臂用的小模型，只有 4.5 億個參數，一般顯示卡就能訓練；適合第一次動手的人。
+    traits:
+      - { text: "官方建議先錄約 50 段示範再微調。", src: lerobot-smolvla }
+      - { text: "微調 2 萬步在 A100 上約要 4 小時。", src: lerobot-smolvla }
+    limits:
+      - { text: "它是基礎模型，要先用自己的示範微調，不能下載後直接做家事。", src: hf-smolvla }
+    needs: { text: "訓練要 10–16 GB 的顯示記憶體（一次餵 8 筆資料時）。", src: lerobot-hw }
+    usedOn: [SO-100, SO-101]
+    src: hf-smolvla
+
+  - id: dm1-flash
+    name: DM1-Flash
+    kind: vla
+    maker: { name: Dexmal, region: CN }
+    released: "2026-12-25"
+    access: weights
+    repo: Dexmal/DM1-Flash
+    license: Apache-2.0
+    commercial: yes
+    paramsB: 5.4
+    what: 2026 年 12 月底推出的小型模型，可以選擇先想再動，或直接出動作；一張 RTX 4090 就能執行。
+    traits:
+      - { text: "官方內建多款雙臂與單臂的設定檔，包含 Franka、YAM、PiperX 與 SO-101。", src: hf-dm1 }
+      - { text: "原廠稱能讀懂現場的文字，做錯時會看畫面修正。", src: hf-dm1 }
+    limits:
+      - { text: "官方執行環境只支援指定的顯示卡，RTX 4090 D、H100 PCIe 與 H200 都不支援。", src: hf-dm1 }
+    needs: { text: "官方在一張 24 GB 的 RTX 4090 測過；另外要約 21 GiB 主記憶體與 20.2 GiB 硬碟空間。", src: hf-dm1 }
+    usedOn: [Franka, YAM 雙臂, ALOHA 雙臂, PiperX, ARX 5, SO-101]
+    src: hf-dm1
+
+  - id: ora
+    name: Ora
+    kind: vla
+    maker: { company: amazon, name: 亞馬遜（Amazon FAR）, region: US }
+    released: "2026-12-15"
+    access: weights
+    repo: Amazon-FAR/Ora-BF16
+    license: Apache-2.0
+    commercial: yes
+    paramsB: 9.4
+    what: 亞馬遜機器人研究團隊的模型，邊想邊動，能記住前 5 到 10 分鐘發生的事。
+    traits:
+      - { text: "脈絡長度 100 萬 Token，相當於連續互動 5 到 10 分鐘的內容。", src: ora-gh }
+      - { text: "原廠稱能以每秒 30 次的頻率控制雙臂。", src: ora-gh }
+      - { text: "提供 4-bit 與 8-bit 的壓縮版，消費級顯示卡比較放得下。", src: ora-gh }
+    limits:
+      - { text: "在機器人內建的 Jetson AGX Thor 上速度不夠，趕不上官方要求的每步 167 毫秒。", src: ora-flashrt }
+    needs: { text: "在 RTX 5090 上用 4-bit 版，預設設定要 19.5 GiB 顯示記憶體；16 GB 以下的顯示卡不夠用。", src: ora-flashrt }
+    usedOn: [YAM 雙臂]
+    src: hf-ora
+
+  - id: molmoact-2
+    name: MolmoAct 2
+    kind: vla
+    maker: { company: ai2, name: Ai2（艾倫人工智慧研究所）, region: US }
+    released: "2026-05-05"
+    access: weights
+    repo: allenai/MolmoAct2-SO100_101
+    license: Apache-2.0（註明供研究與教育用途）
+    commercial: conditional
+    paramsB: 5.4
+    what: 非營利研究所做的模型，權重、訓練資料與程式全部公開，而且有平價手臂 SO-101 專用的版本。
+    traits:
+      - { text: "原廠在 Franka 手臂測五項沒教過的任務，平均成功率 87.1%，同場的 π0.5 是 45.2%。", src: molmoact2-blog }
+      - { text: "同時公開超過 720 小時的雙臂示範資料。", src: molmoact2-blog }
+    limits:
+      - { text: "一次規劃 10 到 30 個動作再照著做，中途遇到障礙不會馬上修正。", src: molmoact2-blog }
+      - { text: "只有訓練時大量看過的幾種手臂能直接用，人形機器人要另外訓練。", src: molmoact2-blog }
+    needs: { text: "完整精度要約 24–26 GB 顯示記憶體；改用 16-bit 可以壓到 16 GB 以下。", src: lerobot-molmoact2 }
+    usedOn: [SO-100, SO-101, YAM 雙臂, Franka（DROID 組態）]
+    src: lerobot-molmoact2
+
+  - id: rho
+    name: Rho
+    kind: vla
+    maker: { company: microsoft, name: 微軟（Microsoft Research）, region: US }
+    released: "2026-06-11"
+    access: weights
+    repo: microsoft/rho-base
+    license: MIT
+    commercial: yes
+    paramsB: 5.2
+    what: 微軟研究院的雙臂模型，也是帶觸覺的研究版 Rho-alpha 的基礎；重點是用少量資料教會新任務。
+    traits:
+      - { text: "在 UR5e 雙臂上每項任務給約 150 段示範，微軟測得成功率 53.4%，π0.5 是 30%。", src: rho-page }
+      - { text: "可以邊做邊由人糾正：插插頭的成功率從 66.7% 升到 93.3%（微軟自測，規模小）。", src: rho-page }
+    limits:
+      - { text: "微軟自己寫明，三種手臂與幾項測試不足以證明到哪裡都能用。", src: rho-page }
+    usedOn: [UR5e 雙臂, Franka FR3 Duo, YAM 雙臂]
+    src: hf-rho
+
+  - id: xiaomi-robotics-1
+    name: Xiaomi-Robotics-1
+    kind: vla
+    maker: { company: xiaomi, name: 小米, region: CN }
+    released: "2026-07-16"
+    access: weights
+    repo: XiaomiRobotics/Xiaomi-Robotics-1-5B
+    license: Apache-2.0
+    commercial: yes
+    paramsB: 5
+    what: 小米用手持夾爪收集大量真人操作資料訓練的模型，主打移動與抓取一起做。
+    traits:
+      - { text: "原廠稱預訓練用了超過 10 萬小時的手持夾爪示範，錄的時候不需要機器人。", src: xiaomi-gh }
+      - { text: "之後再用超過 1 萬小時、來自多種機器人的資料對齊到真機。", src: xiaomi-gh }
+    limits:
+      - { text: "在較難的 RoboDojo 模擬測試，成功率是 13.9%（2026-12-29 的榜單）。", src: robodojo }
+    src: xiaomi-gh
+
+  - id: lingbot-vla-2
+    name: LingBot-VLA 2.0
+    kind: vla
+    maker: { company: ant-group, name: 螞蟻集團（Robbyant）, region: CN }
+    released: "2026-07-07"
+    access: weights
+    repo: robbyant/lingbot-vla-v2-6b
+    license: Apache-2.0
+    commercial: yes
+    paramsB: 6.4
+    what: 螞蟻集團的機器人模型，同一套動作格式能對應手臂、靈巧手、腰、頭與移動底盤。
+    traits:
+      - { text: "原廠稱訓練資料有 6 萬小時，其中 5 萬小時來自 20 多種機器人組態。", src: hf-lingbot }
+      - { text: "已經整合進 LeRobot，可以用同一套工具微調。", src: lerobot-lingbot }
+    needs: { text: "LeRobot 文件用 RTX PRO 6000 測速，算一段 50 步的動作要 120–756 毫秒，視設定而定。", src: lerobot-lingbot }
+    src: hf-lingbot
+
+  - id: unifolm-wla-1
+    name: UnifoLM-WLA-1.0
+    kind: vla
+    maker: { company: unitree, name: 宇樹科技, region: CN }
+    released: "2026-09-28"
+    access: weights
+    repo: unitreerobotics/UnifoLM-WLA-1.0-Base
+    license: Apache-2.0
+    commercial: yes
+    paramsB: 6
+    what: 宇樹給自家人形機器人的新一代模型，手部操作與全身動作由同一個模型負責；接替年初的 UnifoLM-VLA-0。
+    traits:
+      - { text: "原廠稱用約 2,500 小時的真機資料訓練，一個模型涵蓋 64 項任務。", src: unifolm-page }
+      - { text: "支援兩指夾爪與多款五指靈巧手。", src: unifolm-page }
+      - { text: "同時開放負責看懂場景的 UnifoLM-ER-1。原廠稱它在 16 項測試中有 7 項領先其他開源模型。", src: unifolm-page }
+    usedOn: [宇樹人形機器人]
+    src: hf-unifolm
+
+  - id: egocraft-4b
+    name: EgoCraft-4B
+    kind: vla
+    maker: { company: agibot, name: 智元機器人, region: CN }
+    released: "2026-12-15"
+    access: weights
+    repo: agibot-world/EgoCraft-4B-Base
+    license: 程式 Apache-2.0；權重頁沒有寫明
+    commercial: unconfirmed
+    paramsB: 5.6
+    what: 智元用大量第一人稱真人影片訓練的基礎模型，要用自己的機器人資料微調後才能上場。
+    traits:
+      - { text: "預訓練用了超過 10 萬小時的第一人稱真人影片。", src: egocraft-page }
+      - { text: "原廠稱影片從 3 萬小時加到 10 萬小時後，沒教過也會做的任務變多。", src: egocraft-page }
+    src: hf-egocraft
+
+  - id: g0-5
+    name: G0.5
+    kind: vla
+    maker: { name: 星海圖（Galaxea AI）, region: CN }
+    released: "2026-06-16"
+    access: weights
+    repo: OpenGalaxea/G05
+    license: G0.5 Community License（禁止商用）
+    commercial: no
+    what: 星海圖的雙臂機器人模型，先寫出想法再出動作；有 SO-101 手臂的版本，但授權不能商用。
+    traits:
+      - { text: "以 Qwen3.5-2B 為基礎，推理文字與動作在同一次計算產生。", src: lerobot-g05 }
+      - { text: "LeRobot 提供轉換好的權重，包含 R1 Lite 與 SO-101 的版本。", src: lerobot-g05 }
+    limits:
+      - { text: "授權限非商業用途，LeRobot 裡轉換過的版本也一樣。", src: lerobot-g05 }
+    usedOn: [星海圖 R1 Lite, 星海圖 R1 Pro, SO-101]
+    src: lerobot-g05
+
+  - id: x-vla
+    name: X-VLA
+    kind: vla
+    maker: { name: 清華大學 AIR 等, region: CN }
+    released: "2025-11-04"
+    access: weights
+    repo: 2toINF/X-VLA-Pt
+    license: Apache-2.0
+    commercial: yes
+    paramsB: 0.88
+    what: 不到 10 億參數的小模型，替每一種機器人各學一小組提示參數，換機器人時只要重學那一小組。
+    traits:
+      - { text: "預訓練用了 29 萬段示範，來自七種平台。", src: lerobot-xvla }
+      - { text: "有摺衣服與智元機器人的現成版本可以試。", src: lerobot-xvla }
+    limits:
+      - { text: "在 RoboDojo 的真機測試，任務成功率是 3.3%（2026-12-29 的榜單）。", src: robodojo }
+    needs: { text: "訓練要 24–40 GB 的顯示記憶體（一次餵 8 筆資料時）。", src: lerobot-hw }
+    usedOn: [SO-101, 智元機器人]
+    src: hf-xvla
+
+  - id: rdt2
+    name: RDT2
+    kind: vla
+    maker: { name: 清華大學（TSAIL）, region: CN }
+    released: "2025-09-22"
+    access: weights
+    repo: robotics-diffusion-transformer/RDT2-VQ
+    license: Apache-2.0
+    commercial: yes
+    paramsB: 8.3
+    what: 用手持夾爪資料訓練的雙臂模型，目標是換一款沒看過的手臂也能直接做拿、放、搖、擦等簡單動作。
+    traits:
+      - { text: "訓練資料超過 1 萬小時，在 100 多個室內場景錄製。", src: hf-rdt2 }
+      - { text: "官方在 UR5e 與 Franka Research 3 雙臂上展示過。", src: hf-rdt2 }
+    needs: { text: "執行要 16 GB 以上的顯示記憶體；LoRA 微調要 32 GB 以上，完整微調要 80 GB 以上。", src: hf-rdt2 }
+    usedOn: [UR5e 雙臂, Franka Research 3 雙臂]
+    src: hf-rdt2
+
+  # ───── 還不能下載 ─────
+  - id: pi1
+    name: π1
+    kind: vla
+    maker: { company: physical-intelligence, name: Physical Intelligence, region: US }
+    model: physical-intelligence-pi
+    released: "2026-12-16"
+    access: partner
+    what: Physical Intelligence 的最新模型，重點是把一件長工作連續做下去；目前要申請 API 測試資格。
+    traits:
+      - { text: "原廠自測：能穩定做完一半步驟的任務長度接近 7 分鐘，前一代 π0.7 是 39 秒。", src: pi1-blog }
+      - { text: "換到沒訓練過的 FANUC CRX-30iA 手臂，原廠稱仍完成 96% 的步驟。", src: pi1-blog }
+    limits:
+      - { text: "沒有開放權重，成績也還沒有外部單位驗證。", src: humanoids-daily }
+    usedOn: [Dexmate Vega-1P, FANUC CRX-30iA]
+    src: pi1-blog
+
+  - id: gr00t-2
+    name: GR00T 2
+    kind: vla
+    maker: { company: nvidia, name: 輝達（NVIDIA）, region: US }
+    model: nvidia-gr00t
+    released: "2026-11-09"
+    access: partner
+    what: 輝達下一代機器人模型，先看大量第一人稱真人影片再學機器人動作；已發表論文，還沒開放下載。
+    traits:
+      - { text: "預訓練用了約 40 萬小時的第一人稱真人影片。", src: gr00t2-paper }
+      - { text: "50 項沒教過的任務，原廠測得直接做的成功率是 40%，給 5 次示範後升到 95%。", src: gr00t2 }
+      - { text: "需要連續多步的長任務，原廠測得成功率 71.7%，同場的 π0.5 是 12.5%。", src: gr00t2 }
+    limits:
+      - { text: "輝達在 2026-12-01 說搶先體驗「即將開放」，還沒給日期。", src: nv-open-dec }
+    needs: { text: "輝達測得算一段動作在 RTX 5090 要 153 毫秒；加速版在 Jetson AGX Thor 要 124 毫秒。", src: gr00t2-paper }
+    usedOn: [YAM 雙臂]
+    src: gr00t2
+
+  - id: gemini-robotics-2-5
+    name: Gemini Robotics 2.5
+    kind: vla
+    maker: { company: alphabet, name: Google DeepMind, region: US }
+    model: gemini-robotics
+    released: "2026-11-10"
+    access: partner
+    what: Google 的機器人動作模型，只給合作夥伴使用；同系列還有能離線在機器人上執行的 On-Device 2。
+    traits:
+      - { text: "原廠稱能做 200 多種任務，動作比 Gemini Robotics 2 快 20–30%。", src: gr25-blog }
+      - { text: "在賓士產線的概念驗證裡，Apollo 2 取料的成功率是 96%（原廠數字）。", src: gr25-blog }
+      - { text: "On-Device 2 用不到 200 段示範與幾小時訓練，就能適應新的雙臂機器人（原廠說法）。", src: gr-ondevice }
+    limits:
+      - { text: "On-Device 2 的說明文件承認，遇到訓練時沒看過的情況，表現有限。", src: gr-ondevice }
+    usedOn: [Apptronik Apollo 2, Franka Duo]
+    src: gr25-blog
+
+  - id: helix-2-5
+    name: Helix 2.5
+    kind: vla
+    maker: { company: figure-ai, name: Figure AI, region: US }
+    released: "2026-09-17"
+    access: closed
+    what: Figure 人形機器人專用的模型，重點是搬進沒去過的房子也能做家事。
+    traits:
+      - { text: "在 30 間沒去過的住家測試，不另外教就做完整件家事的比例是 56%（原廠自測）。", src: helix25 }
+      - { text: "測的是收拾客廳、摺毛巾與鋪床。", src: helix25 }
+      - { text: "Figure 讓 400 台機器人持續練習洗碗，每 5 分鐘上傳一次經驗，更新後再傳回所有機器人。", src: figure-loop }
+    limits:
+      - { text: "400 台洗碗的計畫沒有公布成功率。", src: figure-loop }
+    usedOn: [Figure 人形機器人]
+    src: helix25
+
+  - id: skild-s1
+    name: Skild S1
+    kind: vla
+    maker: { company: skild-ai, name: Skild AI, region: US }
+    released: "2026-08-18"
+    access: partner
+    what: Skild AI 的通用機器人模型，看一段人做的示範影片就照著做，不用重新訓練；要申請搶先體驗。
+    traits:
+      - { text: "沒做過的長任務，看一次示範影片的成功率是 66%，只給文字指令是 9%（原廠自測）。", src: skild-s1 }
+      - { text: "對照組要用 2,000 段遙控示範訓練，成功率才超過它，達到 86%。", src: skild-s1 }
+    src: skild-s1
+
+  - id: gen-1-6
+    name: GEN-1.6
+    kind: vla
+    maker: { company: generalist-ai, name: Generalist AI, region: US }
+    released: "2026-12-08"
+    access: partner
+    what: Generalist 的機器人模型，重點是大幅縮短訓練時間；目前給合作夥伴，API 要排隊。
+    traits:
+      - { text: "原廠稱只用前一代 1.4% 的計算量就超越它，訓練從 8 個月縮短到 1 天。", src: gen16 }
+      - { text: "看一次示範就能照著做新任務，不必重新訓練（原廠說法）。", src: gen16 }
+    src: gen16
+
+  - id: act-2
+    name: ACT-2
+    kind: vla
+    maker: { company: sunday-robotics, name: Sunday Robotics, region: US }
+    released: "2026-07-17"
+    access: closed
+    what: 家用機器人 Memo 的模型，先把摺衣服這件事做到穩定；目前只裝在自家機器人上。
+    traits:
+      - { text: "摺 785 件沒看過的衣物，成功 778 件，約 99.1%（原廠自測）。", src: sunday-act2 }
+      - { text: "在 20 戶試用期間，99.8% 的時間不需要遠端人員接手（原廠數字）。", src: sunday-beta }
+    limits:
+      - { text: "摺衣測試只涵蓋 9 種衣物，襪子與內衣不算在內。", src: sunday-act2 }
+    usedOn: [Sunday Memo]
+    src: sunday-act2
+
+  - id: dyna-2-1
+    name: Dyna-2.1
+    kind: vla
+    maker: { company: dyna-robotics, name: Dyna Robotics, region: US }
+    released: "2026-09-29"
+    access: closed
+    what: 商用機器人 Taku 的模型，把洗衣這類一整段工作從頭到尾串起來做，中間盡量不用人接手。
+    traits:
+      - { text: "前一版 Dyna-2 用 100 萬小時的真人影片預訓練。", src: dyna2 }
+      - { text: "客戶驗收項目中，Dyna-2 不用另外教就通過 87%，上一代是 46%（原廠自測）。", src: dyna2 }
+    usedOn: [Dyna Taku]
+    src: dyna21
+
+  # ───── 全身控制 ─────
+  - id: sonic
+    name: GEAR-SONIC
+    kind: body
+    maker: { company: nvidia, name: 輝達（NVIDIA）, region: US }
+    released: "2026-02-19"
+    access: weights
+    repo: nvidia/GEAR-SONIC
+    license: NVIDIA Open Model License；程式 Apache-2.0
+    commercial: yes
+    what: 人形機器人的全身控制器，像小腦一樣負責站穩、走路與爬行，讓上層模型專心決定要做什麼。
+    traits:
+      - { text: "每秒控制 50 次，2026-07-23 更新到 1.1 版。", src: gr00t-wbc }
+      - { text: "可以戴頭盔遙控全身，也能接在 GR00T N1.7 底下執行。", src: gr00t-wbc }
+      - { text: "訓練程式在 2026-04-10 公開，可以自己重練。", src: gr00t-wbc }
+    limits:
+      - { text: "官方放出的權重只給宇樹 G1，換別款人形要重新訓練。", src: gr00t-wbc }
+    usedOn: [宇樹 G1]
+    src: gr00t-wbc
+
+  # ───── 規劃步驟 ─────
+  - id: gemini-robotics-er-2
+    name: Gemini Robotics ER 2
+    kind: planner
+    maker: { company: alphabet, name: Google DeepMind, region: US }
+    model: gemini-robotics
+    released: "2026-07-30"
+    access: api
+    what: 幫機器人看懂現場、拆解步驟的模型；它不直接控制馬達，而是呼叫其他動作模型或工具。開發者可以直接用 API。
+    traits:
+      - { text: "2027-01-01 起，每百萬 Token 輸入 2 美元、輸出 10 美元，都是原本的兩倍。", src: gemini-pricing }
+      - { text: "Google 示範過用它指揮波士頓動力的機器狗 Spot，聽指令去拿零食。", src: er2-blog }
+    limits:
+      - { text: "官方說明文件寫明，不能用在攸關安全的場合。", src: er2-card }
+      - { text: "要連到 Google 的伺服器才能用，網路斷了就不能規劃。", src: er2-blog }
+    usedOn: [波士頓動力 Spot]
+    src: er2-card
+
+  - id: rynnbrain-1-1
+    name: RynnBrain 1.1
+    kind: planner
+    maker: { company: alibaba, name: 阿里巴巴達摩院, region: CN }
+    released: "2026-07-16"
+    access: weights
+    repo: Alibaba-DAMO-Academy/RynnBrain1.1-2B
+    license: Apache-2.0
+    commercial: yes
+    paramsB: 2.2
+    what: 可以下載的「看懂現場、規劃步驟」模型，能指出該碰物品的哪一點；有 2B、9B 與 122B 三種大小。
+    traits:
+      - { text: "能從畫面推算物品在空間中的位置，以及手該接觸哪裡。", src: hf-rynnbrain }
+      - { text: "另有接上動作的 RynnBrain-VLA，在宇樹 G1、Astribot 與 Tianji-Wuji 上測過。", src: hf-rynnbrain }
+    usedOn: [宇樹 G1, Astribot]
+    src: hf-rynnbrain
+
+  # ───── 世界模型 ─────
+  - id: cosmos-3
+    name: Cosmos 3
+    kind: world
+    maker: { company: nvidia, name: 輝達（NVIDIA）, region: US }
+    model: nvidia-cosmos
+    released: "2026-05-31"
+    access: weights
+    repo: nvidia/Cosmos3-Edge
+    license: OpenMDW-1.1
+    commercial: yes
+    paramsB: 4
+    what: 能預測下一段畫面的世界模型，可以產生訓練影片，也能微調成直接控制手臂；分 Super、Nano、Edge 三種大小。
+    traits:
+      - { text: "最小的 Edge 約 40 億參數，2026-07-20 推出，官方寫明可以商用。", src: hf-cosmos3 }
+      - { text: "官方列出支援的機器人包含 Franka、UR、智元與 WidowX 250。", src: hf-cosmos3 }
+    limits:
+      - { text: "輸入動作時只認得官方列出的機器人，別款要自己微調。", src: hf-cosmos3 }
+    needs: { text: "當成控制模型執行時，Edge 約要 15 GB 顯示記憶體，Nano 約要 39 GB；Edge 的 LoRA 微調要 21 GB。", src: lerobot-cosmos3 }
+    usedOn: [Franka, UR 手臂, 智元機器人, WidowX 250]
+    src: hf-cosmos3
+
+  - id: flux-3-action
+    name: FLUX 3 Action
+    kind: world
+    maker: { company: black-forest-labs, name: Black Forest Labs, region: EU }
+    released: "2026-09-22"
+    access: weights
+    repo: black-forest-labs/flux-3-action-so101
+    license: FLUX Kommunity License（下載前要同意條款）
+    commercial: unconfirmed
+    paramsB: 7
+    what: 做圖片模型 FLUX 的公司推出的機器人模型，同時預測接下來的影片與動作；有 SO-101 手臂的版本。
+    traits:
+      - { text: "外部公司 Positronic 在 Franka 上測 10 項任務，30 次成功 28 次，同場的 π0.5 成功 13 次。", src: flux3-blog }
+      - { text: "看畫面的同時預想未來影片，一次規劃約 2 秒的動作。", src: flux3-blog }
+    limits:
+      - { text: "官方說它是拿來再訓練的底子，不是完整的控制程式。", src: hf-flux3 }
+      - { text: "授權全文要登入才看得到，商用前請先確認條款。", src: hf-flux3 }
+    needs: { text: "文字編碼器約 8.3 GiB，可以移到主記憶體，省下顯示記憶體。", src: lerobot-flux3 }
+    usedOn: [SO-101, Franka（DROID 組態）]
+    src: hf-flux3
+
+  - id: kairos-3-2
+    name: Kairos 3.2
+    kind: world
+    maker: { name: 大曉機器人（ACE Robotics）, region: CN }
+    released: "2026-12-01"
+    access: weights
+    repo: ACERobotics/Kairos3.2-WAM-14B-Generalist
+    license: Apache-2.0
+    commercial: yes
+    what: 同時預測畫面與動作的世界模型，先看 20 萬小時第一人稱影片，再用少量真機示範學新任務。
+    traits:
+      - { text: "預訓練影片從 5 萬小時加到 20 萬小時後，真機成功率從 46.4% 升到 75.0%（原廠自測）。", src: kairos-paper }
+    limits:
+      - { text: "要連續做完好幾個子任務時，成功率是 63.3%（原廠自測）。", src: kairos-paper }
+    needs: { text: "主檔案 21.6 GB，還要另外下載 Qwen3.5-9B 文字編碼器與影片編碼器。", src: hf-kairos }
+    src: hf-kairos
+
+  - id: genie-4
+    name: Genie 4
+    kind: world
+    maker: { company: alphabet, name: Google DeepMind, region: US }
+    model: google-genie
+    released: "2026-10-27"
+    access: api
+    what: 依文字或圖片即時生成可以走動操作的環境。它不是機器人專用，也不會輸出馬達動作，只能拿來產生練習場景。
+    traits:
+      - { text: "API 會即時串流 720p、每秒 24 格的畫面。", src: genie-docs }
+    limits:
+      - { text: "API 單次最長 120 秒，適合短場景，不適合演練長時間的工作。", src: genie-docs }
+    src: genie4-blog
+
+  - id: 1x-world-model
+    name: 1X World Model
+    kind: world
+    maker: { company: 1x, name: 1X, region: US }
+    released: "2026-01-12"
+    access: closed
+    what: 家用人形機器人 NEO 的大腦：先在腦中生成一段「接下來會怎樣」的影片，再換算成動作。
+    traits:
+      - { text: "以 140 億參數的影片模型為底，只用 70 小時的 NEO 資料微調。", src: 1x-wm }
+      - { text: "1X 在 2026-12-29 表示，模型已改在 NEO 頭部的輝達 Thor 電腦上執行，不再靠雲端。", src: 1x-update }
+    limits:
+      - { text: "1X 承認成功率仍會隨任務難度與環境變動，也沒有公布數字。", src: 1x-update }
+    usedOn: [1X NEO]
+    src: 1x-wm
+
+computers:
+  - id: jetson-agx-thor
+    name: Jetson AGX Thor／T5000
+    maker: { company: nvidia, name: 輝達（NVIDIA）, region: US }
+    released: "2025-08-25"
+    power: 2,070 TFLOPS（FP4 稀疏）
+    memoryGB: 128
+    watts: 40–130 W
+    prices:
+      - { amount: 5499, currency: USD, kind: list, note: "開發套件；2026 年 7 月前是 3,499 美元", src: jetson-faq }
+      - { amount: 4999, currency: USD, kind: list, note: "T5000 模組，一次買 1,000 片以上的單價；原本 2,999 美元", src: jetson-rise }
+    usedIn: [1X NEO, 波士頓動力, FANUC, 日立, 達明機器人]
+    note: 目前最高階的 Jetson。「稀疏」是跳過零值的最佳情況，實際速度會比較低。
+    src: jetson-thor
+
+  - id: jetson-t4000
+    name: Jetson T4000
+    maker: { company: nvidia, name: 輝達（NVIDIA）, region: US }
+    released: "2026-01-05"
+    power: 1,200 TFLOPS（FP4 稀疏）
+    memoryGB: 64
+    watts: 40–70 W
+    prices:
+      - { amount: 2999, currency: USD, kind: list, note: "模組，一次買 1,000 片以上的單價；原本 1,999 美元", src: jetson-rise }
+    note: Thor 系列的中階款，記憶體是 T5000 的一半。官方價目只列模組，沒有列開發套件。
+    src: jetson-thor
+
+  - id: jetson-t3000
+    name: Jetson T3000／T2000
+    maker: { company: nvidia, name: 輝達（NVIDIA）, region: US }
+    released: "2026-07-15"
+    power: T3000 865 TFLOPS、T2000 400 TFLOPS（FP4）
+    memoryGB: 32
+    note: 已宣布、還沒出貨，預計 2027 年第一季供應，價格未公布。32 GB 是 T3000，T2000 是 16 GB。
+    src: jetson-t3000
+
+  - id: jetson-agx-orin
+    name: Jetson AGX Orin
+    maker: { company: nvidia, name: 輝達（NVIDIA）, region: US }
+    released: "2022-03-22"
+    power: 275 TOPS（INT8 稀疏）
+    memoryGB: 64
+    watts: 15–60 W
+    prices:
+      - { amount: 3499, currency: USD, kind: list, note: "開發套件；2026 年 7 月前是 1,999 美元", src: jetson-rise }
+      - { amount: 2999, currency: USD, kind: list, note: "64 GB 模組，一次買 1,000 片以上的單價", src: jetson-faq }
+    note: 上一代主力，很多機器人還在用。INT8 的 275 TOPS 不能和 Thor 的 FP4 數字直接相比。
+    src: jetson-orin
+
+  - id: jetson-orin-nano-super
+    name: Jetson Orin Nano Super 開發套件
+    maker: { company: nvidia, name: 輝達（NVIDIA）, region: US }
+    released: "2024-12-17"
+    power: 67 TOPS（INT8 稀疏）
+    memoryGB: 8
+    watts: 7–25 W
+    prices:
+      - { amount: 399, currency: USD, kind: list, note: "2026 年 7 月前是 249 美元", src: jetson-rise }
+    note: 入門款。8 GB 低於 π0.5 與 GR00T N1.7 的最低需求，適合 SmolVLA 這類小模型。
+    src: jetson-orin
+
+  - id: dragonwing-iq-10800
+    name: Qualcomm Dragonwing IQ-10800
+    maker: { company: qualcomm, name: 高通（Qualcomm）, region: US }
+    released: "2026-06-01"
+    power: 最高 700 TOPS（INT8 稀疏）
+    memoryGB: 64
+    usedIn: [NEURA Robotics, Booster, VinMotion]
+    note: 高通挑戰 Jetson Thor 的機器人電腦，2026 年 9 月起供貨。也有 32 GB 版；功耗與價格未公布。
+    src: qualcomm-iq10
+
+  - id: rdk-s100p
+    name: 地瓜機器人 RDK S100P
+    maker: { name: 地瓜機器人（D-Robotics）, region: CN }
+    released: "2026-08-31"
+    power: 128 TOPS（INT8）
+    memoryGB: 24
+    prices:
+      - { amount: 899, currency: USD, kind: street, note: "DFRobot 售價；Waveshare 賣 999.99 美元", src: rdk-s100p }
+    note: 定位對應 Jetson Orin NX。內建即時控制核心，可以處理馬達與感測器訊號。各家 TOPS 計算方式不同，不能直接相比。
+    src: rdk-s100p
+
+  - id: kria-ai-x100
+    name: AMD Kria AI（Ryzen AI X100）
+    maker: { company: amd, name: 超微（AMD）, region: US }
+    released: "2026-07-23"
+    power: NPU 最高 50 TOPS（精度未註明，不含 GPU）
+    memoryGB: 128
+    watts: 55 W（X100 晶片）
+    prices:
+      - { amount: 5499, currency: USD, kind: estimate, note: "開發平台；媒體作者在留言轉述，原廠新聞稿沒有公布價格", src: kria-cnx }
+    note: x86 架構，原廠計畫 2026 年第四季全面供貨。也有 64 GB 版。AI 運算多半靠內建 GPU，不能只看 NPU 數字。
+    src: kria-cnx
+
+  - id: genio-pro-5100
+    name: 聯發科 Genio Pro 5100
+    maker: { company: mediatek, name: 聯發科, region: TW }
+    released: "2026-03-12"
+    power: 53 TOPS（精度未註明）
+    memoryGB: 30
+    note: 台積電 3 奈米製程，支援 ROS 2，定位在機器人與工業設備。30 GB 是支援上限；價格未公布。
+    src: genio-cnx
+
+  - id: rk3588
+    name: 瑞芯微 RK3588
+    maker: { company: rockchip, name: 瑞芯微, region: CN }
+    released: "2022"
+    power: 6 TOPS（INT4／INT8／INT16 等）
+    prices:
+      - { amount: 309, currency: USD, kind: street, note: "Orange Pi 5 Ultra 16 GB 板子，2026 年 4 月；上市時 125 美元", src: sbc-prices }
+    note: 平價開發板常用的晶片，適合物品辨識這類小模型。記憶體大小與價格要看是哪一塊板子。
+    src: rk3588
+
+  - id: pi5-ai-hat-2
+    name: 樹莓派 5 加 AI HAT+ 2
+    maker: { name: 樹莓派（Raspberry Pi）, region: UK }
+    released: "2026-01-15"
+    power: 40 TOPS（INT4，Hailo-10H 晶片）
+    memoryGB: 8
+    prices:
+      - { amount: 200, currency: USD, kind: list, note: "只有 AI HAT+ 2 擴充板", src: ai-hat-2 }
+      - { amount: 175, currency: USD, kind: list, note: "樹莓派 5 的 8 GB 版，2026 年 11 月漲價後", src: pi5-price }
+    note: 最便宜的入門組合，可以做辨識與小型語言模型。8 GB 是擴充板自己的記憶體。
+    src: ai-hat-2-cnx
+
+tools:
+  - name: Isaac Sim 與 Isaac Lab
+    kind: sim
+    maker: 輝達（NVIDIA）
+    what: Isaac Sim 是擬真的機器人模擬器，Isaac Lab 是架在上面的訓練工具，能同時跑大量虛擬機器人。
+    size: Isaac Sim 6.3.0、Isaac Lab 3.1.0（2026-12）
+    license: Isaac Sim Apache-2.0；Isaac Lab BSD-3
+    url: https://github.com/isaac-sim/IsaacLab
+    src: isaac-lab
+  - name: MuJoCo
+    kind: sim
+    maker: Google DeepMind
+    what: 老牌的物理引擎，擅長計算關節與碰撞。可以直接在瀏覽器試玩，不用安裝。
+    size: 4.2.0（2026-12-16）
+    license: Apache-2.0
+    url: https://mujoco.org
+    src: mujoco
+  - name: Newton
+    kind: sim
+    maker: Linux 基金會
+    what: 由迪士尼研究院、Google DeepMind 與輝達發起的物理引擎，用顯示卡加速，可以混用多種計算方法。
+    size: 1.9.0（2026-12-10）
+    license: Apache-2.0
+    url: https://github.com/newton-physics/newton
+    src: newton
+  - name: Genesis World
+    kind: sim
+    maker: Genesis AI
+    what: 用 Python 寫的模擬平台，支援輝達、超微與蘋果的顯示晶片，也能模擬布料、液體等會變形的東西。
+    size: 1.7.0（2026-12-19）
+    license: Apache-2.0
+    url: https://github.com/Genesis-Embodied-AI/genesis-world
+    src: genesis
+  - name: Gazebo
+    kind: sim
+    maker: Gazebo 開源社群
+    what: 可以和 ROS 2 搭配的開源模擬器，適合測試移動機器人的導航與感測器。
+    size: 長期支援版 Jetty，支援到 2031 年 5 月
+    license: Apache-2.0
+    url: https://gazebosim.org
+    src: gazebo
+  - name: LeRobot
+    kind: train
+    maker: Hugging Face
+    what: 錄示範、訓練到上機一套做完的工具。SO-101 這類平價手臂到宇樹 G1 都支援，新手從這裡開始最快。
+    size: 0.7.1（2026-12-10）
+    license: Apache-2.0
+    url: https://github.com/huggingface/lerobot
+    src: lerobot
+  - name: openpi
+    kind: train
+    maker: Physical Intelligence
+    what: π0 與 π0.5 的官方程式庫，附基礎權重、微調與上機範例。
+    license: Apache-2.0
+    url: https://github.com/Physical-Intelligence/openpi
+    src: openpi
+  - name: ROS 2
+    kind: train
+    maker: 開源社群
+    what: 機器人程式之間互相溝通的共通框架，相機、手臂與導航都靠它串起來。它不訓練模型，但多數機器人會用到。
+    size: 最新版 Lyrical Luth（2026-05），支援到 2031 年 5 月
+    url: https://github.com/ros2/ros2
+    src: ros2
+  - name: Open X-Embodiment
+    kind: data
+    maker: 21 個機構合作
+    what: 把各校的機器人資料整理成同一種格式，並證明混用不同機器人的資料能讓模型變好。
+    size: 22 種機器人、527 種技能
+    url: https://robotics-transformer-x.github.io/
+    src: open-x
+  - name: DROID
+    kind: data
+    maker: 多所大學合作
+    what: 用同一款 Franka 手臂在真實環境錄的操作資料，很多開放模型都拿它訓練與測試。
+    size: 7.6 萬段、350 小時、564 個場景
+    url: https://droid-dataset.github.io/
+    src: droid
+  - name: AgiBot World
+    kind: data
+    maker: 智元機器人
+    what: 100 台機器人錄的雙臂操作資料。2026 年新版改在真實商店與住家錄製，用的是智元 G2。
+    size: 超過 100 萬段（Beta 版）
+    license: 2026 版 CC BY-NC-SA 4.0（禁止商用）
+    url: https://huggingface.co/datasets/agibot-world/AgiBotWorld2026
+    src: agibot-world
+  - name: GR00T X-Embodiment Sim
+    kind: data
+    maker: 輝達（NVIDIA）
+    what: 在模擬器裡產生的操作資料，輝達用它訓練 GR00T N1，下載後可以拿來練自己的模型。
+    size: 人形桌面操作 24 萬段、單臂廚房 7.2 萬段
+    license: CC BY 4.0
+    url: https://huggingface.co/datasets/nvidia/PhysicalAI-Robotics-GR00T-X-Embodiment-Sim
+    src: gr00t-data
+  - name: BEHAVIOR
+    kind: data
+    maker: 史丹佛大學
+    what: 100 種完整家務的模擬測試與遙控示範，每年辦比賽，可以看出模型離真正做家事還有多遠。
+    size: 2 萬段示範、1,950 小時
+    url: https://behavior.stanford.edu/challenge
+    src: behavior
+  - name: HubEgo-100K
+    kind: data
+    maker: HubLabs
+    what: 戴在頭上的手機錄的第一人稱工作影片，八成以上在工作場所拍攝，給模型學人怎麼做事。
+    size: 第一版 10,124 小時；目標 10 萬小時
+    license: CC BY 4.0
+    url: https://huggingface.co/datasets/HubLabs/HubEgo-100K
+    src: hubego
+
+learning:
+  - name: 遙控示範
+    what: 人用搖桿、主從手臂或頭盔操作機器人做一遍，把畫面和動作錄下來，模型再照著學。平價手臂的玩家也是用這個方法。
+    good: 錄到的就是機器人自己的動作，微調小模型約 50 段就能開始。
+    bad: 每個新任務都要重新錄，而且物品換位置就可能失敗。
+    src: lerobot-smolvla
+  - name: 模擬加強化學習
+    what: 在模擬器裡同時跑大量虛擬機器人，讓它們自己試，做對加分、做錯扣分。走路與平衡多半這樣練出來。
+    good: 摔壞不用錢，顯示卡夠多就能加快。
+    bad: 模擬和真實世界有落差，摩擦與軟的東西特別難模擬。
+    src: isaac-lab
+  - name: 看真人影片
+    what: 讓人戴著相機做事，模型從第一人稱影片學物品怎麼動、手怎麼移動，最後再用少量機器人資料對齊。
+    good: 不需要機器人就能收集，資料量可以到 10 萬小時以上。
+    bad: 人手和機器人的關節不同，從影片推算的動作也常有雜訊或缺漏。
+    src: egocraft-page
+  - name: 世界模型
+    what: 先教模型預測「這樣做之後畫面會變怎樣」，再把預測的影片換算成動作。也可以用來大量產生訓練影片。
+    good: 能借用網路影片學到的常識，需要的機器人資料比較少。
+    bad: 生成的影片可能違反物理，或做出機器人做不到的動作，要另外把關。
+    src: 1x-wm
+  - name: 上工後持續學習
+    what: 機器人在真實工作中記錄成功與失敗，再用強化學習更新模型。Skild 用這個方法把組裝 AirPods 的成功率從 64% 練到 92%。
+    good: 直接針對現場的問題改進，越做越準。
+    bad: 練得慢，還要有人把場景復原，所以先從失敗也沒關係的工作開始。
+    src: skild-improve
+
+limits:
+  - { text: "家務還做不完整：BEHAVIOR 2026 比賽有 100 種模擬家務，冠軍只完整做完 48.2%。2025 年的冠軍是 12.4%，題目較少。", src: behavior-board }
+  - { text: "換到真機更難：RoboDojo 的 18 項真機任務，最好的模型成功率 33.9%（2026-12-29 的榜單）。", src: robodojo }
+  - { text: "步驟一多就容易卡住：Dyna 試算，洗衣約有 79 步，就算每步 95% 成功，全程不求助的機會只有 1.7%。", src: dyna21 }
+  - { text: "光線會影響結果：Motubrain 2.0 擦白板的成功率是 40%，加上閃爍燈光與雜物後剩 5%。", src: hf-motubrain }
+  - { text: "沒去過的房子仍常失敗：Helix 2.5 在 30 間新住家有 44% 的家事沒做完，而這已經是原廠自測的成績。", src: helix25 }
+  - { text: "模型本身不管安全：FLUX 3 Action 的官方說明寫明，它不會限制關節速度、力道與活動範圍，要自己加上限制。", src: hf-flux3 }
+
+sources:
+  openpi: { title: "Physical-Intelligence/openpi", publisher: GitHub, url: "https://github.com/Physical-Intelligence/openpi", type: docs, lang: en, accessed: "2027-01-01" }
+  hf-pi05: { title: "lerobot/pi05_base", publisher: Hugging Face, url: "https://huggingface.co/lerobot/pi05_base", type: docs, lang: en, accessed: "2027-01-01" }
+  robodojo: { title: "RoboDojo Leaderboard", publisher: RoboDojo, url: "https://robodojo-benchmark.com/leaderboard", type: leaderboard, lang: en, published: "2026-12-29", accessed: "2027-01-01" }
+  isaac-groot: { title: "NVIDIA/Isaac-GR00T", publisher: GitHub, url: "https://github.com/NVIDIA/Isaac-GR00T", type: docs, lang: en, accessed: "2027-01-01" }
+  gr00t-wbc: { title: "NVlabs/GR00T-WholeBodyControl", publisher: GitHub, url: "https://github.com/NVlabs/GR00T-WholeBodyControl", type: docs, lang: en, accessed: "2027-01-01" }
+  hf-smolvla: { title: "lerobot/smolvla_base", publisher: Hugging Face, url: "https://huggingface.co/lerobot/smolvla_base", type: docs, lang: en, accessed: "2027-01-01" }
+  lerobot-smolvla: { title: "SmolVLA（LeRobot 文件）", publisher: Hugging Face, url: "https://huggingface.co/docs/lerobot/main/en/smolvla", type: docs, lang: en, accessed: "2027-01-01" }
+  lerobot-hw: { title: "Compute HW Guide for LeRobot Training", publisher: Hugging Face, url: "https://huggingface.co/docs/lerobot/main/en/hardware_guide", type: docs, lang: en, accessed: "2027-01-01" }
+  hf-dm1: { title: "Dexmal/DM1-Flash", publisher: Hugging Face, url: "https://huggingface.co/Dexmal/DM1-Flash", type: docs, lang: en, accessed: "2027-01-01" }
+  hf-ora: { title: "Amazon-FAR/Ora-BF16", publisher: Hugging Face, url: "https://huggingface.co/Amazon-FAR/Ora-BF16", type: docs, lang: en, accessed: "2027-01-01" }
+  ora-gh: { title: "amazon-far/Ora", publisher: GitHub, url: "https://github.com/amazon-far/Ora", type: docs, lang: en, accessed: "2027-01-01" }
+  ora-flashrt: { title: "Ora FlashRT serving README", publisher: GitHub, url: "https://github.com/amazon-far/Ora/blob/main/serving/flashrt/README.md", type: docs, lang: en, accessed: "2027-01-01" }
+  molmoact2-blog: { title: "MolmoAct 2: An open foundation for robots that work in the real world", publisher: Ai2, url: "https://allenai.org/blog/molmoact2", type: press-release, lang: en, published: "2026-05-05", accessed: "2027-01-01" }
+  lerobot-molmoact2: { title: "MolmoAct2 Policy（LeRobot 文件）", publisher: Hugging Face, url: "https://huggingface.co/docs/lerobot/main/en/molmoact2", type: docs, lang: en, accessed: "2027-01-01" }
+  hf-rho: { title: "microsoft/rho-base", publisher: Hugging Face, url: "https://huggingface.co/microsoft/rho-base", type: docs, lang: en, accessed: "2027-01-01" }
+  rho-page: { title: "Rho: A Foundation for Efficiently Adaptable VLA Models", publisher: Microsoft Research, url: "https://microsoft.github.io/rhobotics/", type: company-site, lang: en, accessed: "2027-01-01" }
+  xiaomi-gh: { title: "XiaomiRobotics/Xiaomi-Robotics-1", publisher: GitHub, url: "https://github.com/XiaomiRobotics/Xiaomi-Robotics-1", type: docs, lang: en, accessed: "2027-01-01" }
+  hf-lingbot: { title: "robbyant/lingbot-vla-v2-6b", publisher: Hugging Face, url: "https://huggingface.co/robbyant/lingbot-vla-v2-6b", type: docs, lang: en, accessed: "2027-01-01" }
+  lerobot-lingbot: { title: "LingBot-VLA 2.0（LeRobot 文件）", publisher: Hugging Face, url: "https://huggingface.co/docs/lerobot/main/en/lingbot_vla_v2", type: docs, lang: en, accessed: "2027-01-01" }
+  hf-unifolm: { title: "unitreerobotics/UnifoLM-WLA-1.0-Base", publisher: Hugging Face, url: "https://huggingface.co/unitreerobotics/UnifoLM-WLA-1.0-Base", type: docs, lang: en, accessed: "2027-01-01" }
+  unifolm-page: { title: "UnifoLM-WLA-1.0", publisher: Unitree Robotics, url: "https://unigen-x.github.io/unifolm-wla.github.io/", type: company-site, lang: en, accessed: "2027-01-01" }
+  hf-egocraft: { title: "agibot-world/EgoCraft-4B-Base", publisher: Hugging Face, url: "https://huggingface.co/agibot-world/EgoCraft-4B-Base", type: docs, lang: en, accessed: "2027-01-01" }
+  egocraft-page: { title: "EgoCraft: A Recipe for Turning Human Experience into Robot Skills", publisher: AGIBOT, url: "https://egocraft-research.github.io/", type: company-site, lang: en, accessed: "2027-01-01" }
+  lerobot-g05: { title: "OpenGalaxea G0.5（LeRobot 文件）", publisher: Hugging Face, url: "https://huggingface.co/docs/lerobot/main/en/g05", type: docs, lang: en, accessed: "2027-01-01" }
+  hf-xvla: { title: "2toINF/X-VLA-Pt", publisher: Hugging Face, url: "https://huggingface.co/2toINF/X-VLA-Pt", type: docs, lang: en, accessed: "2027-01-01" }
+  lerobot-xvla: { title: "X-VLA（LeRobot 文件）", publisher: Hugging Face, url: "https://huggingface.co/docs/lerobot/main/en/xvla", type: docs, lang: en, accessed: "2027-01-01" }
+  hf-rdt2: { title: "robotics-diffusion-transformer/RDT2-VQ", publisher: Hugging Face, url: "https://huggingface.co/robotics-diffusion-transformer/RDT2-VQ", type: docs, lang: en, accessed: "2027-01-01" }
+  pi1-blog: { title: "π1: Expanding the Horizon of Physical Autonomy", publisher: Physical Intelligence, url: "https://www.pi.website/blog/pi1", type: press-release, lang: en, published: "2026-12-16", accessed: "2027-01-01" }
+  humanoids-daily: { title: "This Week in Humanoids: Figure’s 400-Robot Loop, Physical Intelligence’s π1 and Atlas at Hyundai", publisher: Humanoids Daily, url: "https://www.humanoidsdaily.com/news/weekly-newsletter-figure-the-loop-physical-intelligence-december-22", type: news, lang: en, published: "2026-12-22", accessed: "2027-01-01" }
+  gr00t2: { title: "GR00T 2: Scaling Robot Foundation Models for Generalization, Dexterity, and Adaptation", publisher: NVIDIA Research, url: "https://research.nvidia.com/labs/gear/gr00t-2", type: company-site, lang: en, published: "2026-11-09", accessed: "2027-01-01" }
+  gr00t2-paper: { title: "GR00T 2 whitepaper", publisher: NVIDIA Research, url: "https://research.nvidia.com/labs/gear/gr00t-2/assets/gr00t2_whitepaper.pdf", type: paper, lang: en, published: "2026-12-16", accessed: "2027-01-01" }
+  nv-open-dec: { title: "NVIDIA Open Models Advance Frontier for Enterprises and Industries", publisher: NVIDIA, url: "https://nvidianews.nvidia.com/news/nvidia-open-models-advance-frontier-for-enterprises-and-industries", type: press-release, lang: en, published: "2026-12-01", accessed: "2027-01-01" }
+  gr25-blog: { title: "Gemini Robotics 2.5 accelerates real-world general dexterity", publisher: Google DeepMind, url: "https://deepmind.google/blog/gemini-robotics-2-5-accelerates-real-world-physical-intelligence/", type: press-release, lang: en, published: "2026-11-10", accessed: "2027-01-01" }
+  gr-ondevice: { title: "Gemini Robotics On-Device 2 model card", publisher: Google DeepMind, url: "https://deepmind.google/models/model-cards/gemini-robotics-on-device-2/", type: docs, lang: en, published: "2026-07-30", accessed: "2027-01-01" }
+  helix25: { title: "Helix 2.5: Zero-Shot 30-Home Generalization", publisher: Figure AI, url: "https://www.figure.ai/news/helix-2-5-zero-shot-30-home-generalization", type: press-release, lang: en, published: "2026-09-17", accessed: "2027-01-01" }
+  figure-loop: { title: "Introducing The Loop: Real-World Reinforcement Learning at Fleet Scale", publisher: Figure AI, url: "https://www.figure.ai/news/introducing-the-loop-real-world-reinforcement-learning-at-fleet-scale", type: press-release, lang: en, published: "2026-12-22", accessed: "2027-01-01" }
+  skild-s1: { title: "Introducing S1: In-Context Learning for Robotics", publisher: Skild AI, url: "https://www.skild.ai/blogs/s1", type: press-release, lang: en, published: "2026-08-18", accessed: "2027-01-01" }
+  skild-improve: { title: "Self-Improvement in the Physical World", publisher: Skild AI, url: "https://www.skild.ai/blogs/self-improvement-physical-world", type: press-release, lang: en, published: "2026-12-09", accessed: "2027-01-01" }
+  gen16: { title: "GEN-1.6 / Accelerating Pretraining", publisher: Generalist AI, url: "https://generalistai.com/blog/gen-1.6", type: press-release, lang: en, published: "2026-12-08", accessed: "2027-01-01" }
+  sunday-act2: { title: "ACT-2 Preview: Generalizing Reliability", publisher: Sunday Robotics, url: "https://www.sunday.ai/blog/act-2-preview", type: press-release, lang: en, published: "2026-07-17", accessed: "2027-01-01" }
+  sunday-beta: { title: "Bringing Intelligence Home", publisher: Sunday Robotics, url: "https://www.sunday.ai/blog/beta", type: press-release, lang: en, published: "2026-12-03", accessed: "2027-01-01" }
+  dyna21: { title: "Dyna-2.1: A Physical Agent for End-to-End Workflows", publisher: Dyna Robotics, url: "https://www.dyna.co/dyna-2.1", type: press-release, lang: en, published: "2026-09-29", accessed: "2027-01-01" }
+  dyna2: { title: "Dyna-2: A 1-Million-Hour Scaling Law for World-Action Models", publisher: Dyna Robotics, url: "https://www.dyna.co/dyna-2", type: press-release, lang: en, accessed: "2027-01-01" }
+  gemini-pricing: { title: "Gemini Developer API pricing", publisher: Google, url: "https://aistudio.google.com/docs/pricing", type: docs, lang: en, accessed: "2027-01-01" }
+  er2-blog: { title: "Introducing Gemini Robotics ER 2", publisher: Google, url: "https://blog.google/innovation-and-ai/models-and-research/google-deepmind/gemini-robotics-er-2/", type: press-release, lang: en, published: "2026-07-30", accessed: "2027-01-01" }
+  er2-card: { title: "Gemini Robotics ER 2 model card", publisher: Google DeepMind, url: "https://deepmind.google/models/model-cards/gemini-robotics-er-2/", type: docs, lang: en, published: "2026-07-30", accessed: "2027-01-01" }
+  hf-rynnbrain: { title: "Alibaba-DAMO-Academy/RynnBrain1.1-2B", publisher: Hugging Face, url: "https://huggingface.co/Alibaba-DAMO-Academy/RynnBrain1.1-2B", type: docs, lang: en, accessed: "2027-01-01" }
+  hf-cosmos3: { title: "nvidia/Cosmos3-Edge", publisher: Hugging Face, url: "https://huggingface.co/nvidia/Cosmos3-Edge", type: docs, lang: en, published: "2026-07-20", accessed: "2027-01-01" }
+  lerobot-cosmos3: { title: "Cosmos3（LeRobot 文件）", publisher: Hugging Face, url: "https://huggingface.co/docs/lerobot/main/en/cosmos3", type: docs, lang: en, accessed: "2027-01-01" }
+  flux3-blog: { title: "FLUX 3 Action: A 7B World Action Model for Robot Control", publisher: Black Forest Labs, url: "https://bfl.ai/blog/flux-3-action", type: press-release, lang: en, published: "2026-09-22", accessed: "2027-01-01" }
+  hf-flux3: { title: "black-forest-labs/flux-3-action-base", publisher: Hugging Face, url: "https://huggingface.co/black-forest-labs/flux-3-action-base", type: docs, lang: en, accessed: "2027-01-01" }
+  lerobot-flux3: { title: "FLUX 3 Action（LeRobot 文件）", publisher: Hugging Face, url: "https://huggingface.co/docs/lerobot/main/en/flux3", type: docs, lang: en, accessed: "2027-01-01" }
+  genie4-blog: { title: "Genie 4: A new generation of world simulation", publisher: Google DeepMind, url: "https://deepmind.google/blog/genie-4-a-new-generation-of-world-simulation/", type: press-release, lang: en, published: "2026-10-27", accessed: "2027-01-01" }
+  genie-docs: { title: "Interactive world generation with Genie 4 - Gemini API", publisher: Google, url: "https://aistudio.google.com/docs/genie", type: docs, lang: en, accessed: "2027-01-01" }
+  hf-kairos: { title: "ACERobotics/Kairos3.2-WAM-14B-Generalist", publisher: Hugging Face, url: "https://huggingface.co/ACERobotics/Kairos3.2-WAM-14B-Generalist", type: docs, lang: en, accessed: "2027-01-01" }
+  kairos-paper: { title: "Kairos3.2: Steerability-Centric Scaling of World-Action Pretraining for Reliable Embodied Agents", publisher: arXiv, url: "https://arxiv.org/abs/2612.00978", type: paper, lang: en, published: "2026-12-01", accessed: "2027-01-01" }
+  1x-wm: { title: "1X World Model | From Video to Action: A New Way Robots Learn", publisher: 1X, url: "https://www.1x.tech/discover/world-model-self-learning", type: press-release, lang: en, published: "2026-01-12", accessed: "2027-01-01" }
+  1x-update: { title: "2026 Update", publisher: 1X, url: "https://www.1x.tech/discover/1x-2026-update", type: press-release, lang: en, published: "2026-12-29", accessed: "2027-01-01" }
+  hf-motubrain: { title: "GensPI/Motubrain2.0-Base", publisher: Hugging Face, url: "https://huggingface.co/GensPI/Motubrain2.0-Base", type: docs, lang: en, accessed: "2027-01-01" }
+  behavior: { title: "2026 BEHAVIOR Challenge", publisher: Stanford University, url: "https://behavior.stanford.edu/challenge", type: dataset, lang: en, accessed: "2027-01-01" }
+  behavior-board: { title: "BEHAVIOR Challenge 2026 leaderboard", publisher: Stanford University, url: "https://behavior-1k-2026-challenge-leaderboard.hf.space/", type: leaderboard, lang: en, accessed: "2027-01-01" }
+  jetson-thor: { title: "Jetson Thor | Advanced AI for Physical Robotics", publisher: NVIDIA, url: "https://www.nvidia.com/en-us/autonomous-machines/embedded-systems/jetson-thor/", type: company-site, lang: en, accessed: "2027-01-01" }
+  jetson-orin: { title: "Jetson AGX Orin for Next-Gen Robotics", publisher: NVIDIA, url: "https://www.nvidia.com/en-us/autonomous-machines/embedded-systems/jetson-orin/", type: company-site, lang: en, accessed: "2027-01-01" }
+  jetson-faq: { title: "Jetson FAQ", publisher: NVIDIA Developer, url: "https://developer.nvidia.com/embedded/faq", type: docs, lang: en, accessed: "2027-01-01" }
+  jetson-rise: { title: "NVIDIA increases the price of Jetson modules and devkits by up to 101%", publisher: CNX Software, url: "https://www.cnx-software.com/2026/07/22/nvidia-increases-the-price-of-jetson-modules-and-devkits-by-up-to-101/", type: news, lang: en, published: "2026-07-22", accessed: "2027-01-01" }
+  jetson-t3000: { title: "NVIDIA Introduces New Jetson Thor Computers to Advance Mainstream Robotics and Edge AI", publisher: NVIDIA, url: "https://blogs.nvidia.com/blog/jetson-thor-robotics-edge-ai/", type: press-release, lang: en, published: "2026-07-15", accessed: "2027-01-01" }
+  qualcomm-iq10: { title: "Qualcomm Dragonwing IQ10 Robotics Reference Design", publisher: Qualcomm, url: "https://www.qualcomm.com/news/onq/2026/06/dragonwing-iq10-robotics-reference-design", type: press-release, lang: en, accessed: "2027-01-01" }
+  rdk-s100p: { title: "D-Robotics RDK S100P – A 128 TOPS alternative to NVIDIA Jetson Orin NX 16GB", publisher: CNX Software, url: "https://www.cnx-software.com/2026/08/31/d-robotics-rdk-s100p-a-128-tops-alternative-to-nvidia-jetson-orin-nx-16gb-with-cortex-a78ae-r52-cores/", type: news, lang: en, published: "2026-08-31", accessed: "2027-01-01" }
+  kria-cnx: { title: "AMD launches Ryzen AI Embedded X100 processors, Kria AI SoM, and Physical AI robotics developer platform", publisher: CNX Software, url: "https://www.cnx-software.com/2026/07/24/amd-launches-ryzen-ai-embedded-x100-processors-kria-ai-som-and-physical-ai-robotics-developer-platform/", type: news, lang: en, published: "2026-07-24", accessed: "2027-01-01" }
+  genio-cnx: { title: "MediaTek unveils 50 TOPS Genio Pro 5100 and 7.2 TOPS Genio 420 SoC for AIoT applications", publisher: CNX Software, url: "https://www.cnx-software.com/2026/03/12/mediatek-50-tops-genio-pro-5100-cortex-x925-x4-a720-soc-7-2-tops-genio-420-cortex-a78-a55-soc-for-aiot-applications/", type: news, lang: en, published: "2026-03-12", accessed: "2027-01-01" }
+  rk3588: { title: "RK3588 產品頁", publisher: Rockchip, url: "https://www.rock-chips.com/a/en/products/RK35_Series/2022/0926/1660.html", type: company-site, lang: en, accessed: "2027-01-01" }
+  sbc-prices: { title: "What a difference two years make? Comparing SBC prices in 2024 and 2026", publisher: CNX Software, url: "https://www.cnx-software.com/2026/04/28/what-a-difference-two-years-make-comparing-sbc-prices-in-2024-and-2026/", type: news, lang: en, published: "2026-04-28", accessed: "2027-01-01" }
+  ai-hat-2: { title: "Raspberry Pi AI HAT+ 2", publisher: Raspberry Pi, url: "https://www.raspberrypi.com/products/ai-hat-plus-2/", type: company-site, lang: en, accessed: "2027-01-01" }
+  ai-hat-2-cnx: { title: "Raspberry Pi AI HAT+ 2 targets generative AI (LLM/VLM) with Hailo-10H accelerator", publisher: CNX Software, url: "https://www.cnx-software.com/2026/01/15/raspberry-pi-ai-hat-2/", type: news, lang: en, published: "2026-01-15", accessed: "2027-01-01" }
+  pi5-price: { title: "Raspberry Pi 5 price hike means the 16GB model now costs three times what it did at launch", publisher: TechRadar, url: "https://www.techradar.com/pro/raspberry-pi-5-price-hike-means-the-16gb-model-now-costs-three-times-what-it-did-at-launch-and-of-course-the-global-ram-shortage-is-to-blame", type: news, lang: en, published: "2026-11-07", accessed: "2027-01-01" }
+  isaac-lab: { title: "isaac-sim/IsaacLab", publisher: GitHub, url: "https://github.com/isaac-sim/IsaacLab", type: docs, lang: en, accessed: "2027-01-01" }
+  mujoco: { title: "google-deepmind/mujoco", publisher: GitHub, url: "https://github.com/google-deepmind/mujoco", type: docs, lang: en, accessed: "2027-01-01" }
+  newton: { title: "newton-physics/newton", publisher: GitHub, url: "https://github.com/newton-physics/newton", type: docs, lang: en, accessed: "2027-01-01" }
+  genesis: { title: "Genesis-Embodied-AI/genesis-world", publisher: GitHub, url: "https://github.com/Genesis-Embodied-AI/genesis-world", type: docs, lang: en, accessed: "2027-01-01" }
+  gazebo: { title: "Gazebo Jetty documentation", publisher: Gazebo, url: "https://gazebosim.org/docs/latest/releases/", type: docs, lang: en, accessed: "2027-01-01" }
+  lerobot: { title: "huggingface/lerobot", publisher: GitHub, url: "https://github.com/huggingface/lerobot", type: docs, lang: en, accessed: "2027-01-01" }
+  ros2: { title: "ROS 2 Distributions（ros2_documentation）", publisher: GitHub, url: "https://github.com/ros2/ros2_documentation/blob/rolling/source/Releases.rst", type: docs, lang: en, accessed: "2027-01-01" }
+  open-x: { title: "Open X-Embodiment: Robotic Learning Datasets and RT-X Models", publisher: Open X-Embodiment Collaboration, url: "https://robotics-transformer-x.github.io/", type: dataset, lang: en, accessed: "2027-01-01" }
+  droid: { title: "DROID: A Large-Scale In-The-Wild Robot Manipulation Dataset", publisher: arXiv, url: "https://arxiv.org/abs/2403.12945", type: paper, lang: en, accessed: "2027-01-01" }
+  agibot-world: { title: "OpenDriveLab/AgiBot-World", publisher: GitHub, url: "https://github.com/OpenDriveLab/AgiBot-World", type: dataset, lang: en, accessed: "2027-01-01" }
+  gr00t-data: { title: "nvidia/PhysicalAI-Robotics-GR00T-X-Embodiment-Sim", publisher: Hugging Face, url: "https://huggingface.co/datasets/nvidia/PhysicalAI-Robotics-GR00T-X-Embodiment-Sim", type: dataset, lang: en, accessed: "2027-01-01" }
+  hubego: { title: "HubEgo-100K: In-the-Wild Egocentric Video of Skilled Work for Robot Learning", publisher: arXiv, url: "https://arxiv.org/abs/2611.21938", type: paper, lang: en, published: "2026-11-16", accessed: "2027-01-01" }
+asOf: "2027-01-01"
+editorial: { status: researched, author: brains-agent }

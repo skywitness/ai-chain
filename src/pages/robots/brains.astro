@@ -1,0 +1,196 @@
+---
+/** /robots/brains/ 「機器人的大腦」: how it learns → models you can download → all models by job → computers → tools and data → limits. */
+import BrainBlock from '../../components/robots/BrainBlock.astro';
+import Cites from '../../components/tools/Cites.astro';
+import Sec from '../../components/tools/Sec.astro';
+import Facts from '../../components/topic/Facts.astro';
+import PriceText from '../../components/topic/PriceText.astro';
+import TopicArt from '../../components/topic/TopicArt.astro';
+import TopicLayout from '../../components/topic/TopicLayout.astro';
+import Who from '../../components/topic/Who.astro';
+import Button from '../../components/ui/Button.astro';
+import { sectionHref } from '../../lib/paths';
+import { BRAIN_KIND, byNewest, getBrains, type RobotBrain } from '../../lib/robots';
+import { pageSourcesOf } from '../../lib/topic-kit';
+
+const data = getBrains();
+if (!data) throw new Error('src/data/robots/brains.yaml is missing or invalid: run npx tsx scripts/check-robots.ts');
+const kinds = Object.keys(BRAIN_KIND) as RobotBrain['kind'][];
+const { shown, sources } = pageSourcesOf([data], { learning: data.learning, models: kinds.flatMap((k) => data.models.filter((m) => m.kind === k).sort(byNewest)), computers: [...data.computers].sort((a, b) => b.released.localeCompare(a.released)), tools: data.tools, limits: data.limits });
+const open = shown.models.filter((m) => m.access === 'weights' && !m.previous);
+const TOOL = { sim: '模擬器', train: '訓練與開發工具', data: '公開資料集' } as const;
+const title = '機器人的大腦：模型、運算板與訓練方法';
+const description = `${shown.models.length} 個機器人模型（${open.length} 個可以下載）、${shown.computers.length} 種裝在機器人身上的電腦，以及模擬器、訓練工具與公開資料集，寫明授權、需要的顯示記憶體和用在哪些機器人上。`;
+const toc = [
+  { href: '#learning', label: '怎麼學會動作' }, { href: '#open', label: '可以下載的' },
+  ...kinds.filter((k) => shown.models.some((m) => m.kind === k)).map((k) => ({ href: `#${k}`, label: BRAIN_KIND[k].name })),
+  { href: '#computers', label: '運算板' }, { href: '#tools', label: '模擬器與資料集' }, { href: '#limits', label: '還做不到的' },
+];
+---
+
+<TopicLayout topic="robots" page="robotsBrains" title={title} seoTitle="機器人的大腦：VLA、世界模型與運算板" description={description} lede={data.summary} toc={toc} sources={sources} asOf={data.asOf} keywords={['VLA', 'GR00T', 'π0', 'Gemini Robotics', 'Jetson Thor', 'LeRobot', '世界模型']}>
+  <TopicArt slot="art" hero="robotsBrains" />
+  <Fragment slot="hero">
+    <Button href="#open" variant="primary">看可以下載的模型</Button>
+    <Button href={sectionHref('robotsStart')}>買一台來試</Button>
+  </Fragment>
+
+  <Sec id="learning" title="機器人怎麼學會一個動作">
+    <div class="br-learn">
+      {shown.learning.map((l) => (
+        <article>
+          <h3>{l.name}</h3>
+          <p>{l.what}<Cites keys={[l.src]} /></p>
+          <p><b>好處</b>{l.good}</p>
+          <p><b>缺點</b>{l.bad}</p>
+        </article>
+      ))}
+    </div>
+  </Sec>
+  <Sec id="open" title="可以下載回家跑的" lede="權重公開的模型。能不能商用要看授權；能不能直接控制你的機器人，要看它訓練時用過哪些機體，通常都要再用自己的示範訓練一次。">
+    <div class="scroll-x" role="region" aria-label="可以下載的機器人模型（可左右捲動）" tabindex="0">
+      <table class="br-t">
+        <caption class="sr-only">可以下載的機器人模型的用途、推出時間、大小、授權與需要的電腦</caption>
+        <thead><tr><th scope="col">模型</th><th scope="col">用途</th><th scope="col">推出</th><th scope="col" class="num">參數</th><th scope="col">授權</th><th scope="col">需要的電腦</th></tr></thead>
+        <tbody>
+          {[...open].sort((a, b) => b.released.localeCompare(a.released)).map((m) => (
+            <tr>
+              <th scope="row"><a href={`#${m.id}`}>{m.name}</a><small>{m.maker.name}</small></th>
+              <td>{BRAIN_KIND[m.kind].name}</td>
+              <td class="br-d">{m.released.slice(0, 7)}</td>
+              <td class="num">{m.paramsB ? `${(m.paramsB * 10).toLocaleString('en-US', { maximumFractionDigits: 1 })} 億` : '—'}</td>
+              <td>{m.license ?? '—'}</td>
+              <td class="br-t__w">{m.needs ? <>{m.needs.text}<Cites keys={[m.needs.src]} /></> : '—'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </Sec>
+  {kinds.map((k) => {
+    const list = shown.models.filter((m) => m.kind === k);
+    return list.length > 0 && <Sec id={k} title={BRAIN_KIND[k].name} lede={BRAIN_KIND[k].what}>{list.map((m) => <BrainBlock model={m} />)}</Sec>;
+  })}
+  <Sec id="computers" title="裝在機器人身上的電腦" lede="走路和抓東西等不及把資料送到雲端再回來，所以機器人身上要有自己的電腦。算力要看精度：FP4 和 INT8 的數字不能直接比。">
+    <div class="scroll-x" role="region" aria-label="機器人運算板比較（可左右捲動）" tabindex="0">
+      <table class="br-t">
+        <caption class="sr-only">機器人運算板的算力、記憶體、功耗、價格與使用的機器人</caption>
+        <thead><tr><th scope="col">運算板</th><th scope="col">推出</th><th scope="col">算力</th><th scope="col" class="num">記憶體</th><th scope="col">功耗</th><th scope="col">價格</th><th scope="col">用在</th></tr></thead>
+        <tbody>
+          {shown.computers.map((c) => (
+            <tr id={c.id}>
+              <th scope="row">{c.name}<small><Who maker={c.maker} /></small></th>
+              <td class="br-d">{c.released.slice(0, 7)}</td>
+              <td>{c.power}<Cites keys={[c.src]} /></td>
+              <td class="num">{c.memoryGB ? `${c.memoryGB} GB` : '—'}</td>
+              <td>{c.watts ?? '—'}</td>
+              <td class="br-t__p"><PriceText prices={c.prices} /></td>
+              <td class="br-t__w">{c.usedIn.join('、') || '—'}{c.note && <small>{c.note}</small>}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </Sec>
+  <Sec id="tools" title="模擬器、工具與公開資料集" lede="先在模擬器裡練幾千小時，再搬到真的機器人上，是現在最常見的做法。">
+    {(['sim', 'train', 'data'] as const).map((k) => {
+      const list = shown.tools.filter((t) => t.kind === k);
+      return list.length > 0 && (
+        <div class="br-tools">
+          <h3>{TOOL[k]}</h3>
+          <ul role="list">
+            {list.map((t) => <li><a href={t.url} rel="noopener noreferrer">{t.name}</a><small>{[t.maker, t.license, t.size].filter(Boolean).join('・')}</small><p>{t.what}<Cites keys={[t.src]} /></p></li>)}
+          </ul>
+        </div>
+      );
+    })}
+  </Sec>
+  <Sec id="limits" title="現在還做不到的"><Facts items={shown.limits} wide /></Sec>
+</TopicLayout>
+
+<style>
+  .br-d {
+    white-space: nowrap;
+  }
+  .br-learn {
+    display: grid;
+    gap: var(--space-4);
+  }
+  .br-learn article {
+    display: grid;
+    align-content: start;
+    gap: var(--space-2);
+    padding: var(--space-5);
+    border-radius: var(--radius-l);
+    background: var(--c-bg-elev);
+    line-height: 1.7;
+  }
+  .br-learn :is(h3, p) {
+    margin: 0;
+  }
+  .br-learn b {
+    margin-inline-end: 0.6em;
+  }
+  .br-t {
+    inline-size: 100%;
+    min-inline-size: 60rem;
+    border-collapse: collapse;
+  }
+  .br-t :is(th, td) {
+    padding: var(--space-2) var(--space-3);
+    border-block-end: 1px solid var(--c-border);
+    text-align: start;
+    vertical-align: top;
+    line-height: 1.6;
+  }
+  .br-t th:first-child {
+    padding-inline-start: 0;
+    min-inline-size: 10rem;
+  }
+  .br-t small {
+    display: block;
+    font-size: var(--fs-s);
+    font-weight: var(--fw-regular);
+    color: var(--c-fg-muted);
+  }
+  .br-t .num {
+    text-align: end;
+    white-space: nowrap;
+  }
+  .br-t__w {
+    min-inline-size: 15rem;
+  }
+  .br-t__p {
+    min-inline-size: 12rem;
+  }
+  .br-tools + .br-tools {
+    margin-block-start: var(--space-6);
+  }
+  .br-tools h3 {
+    margin: 0 0 var(--space-3);
+  }
+  .br-tools ul {
+    display: grid;
+    gap: var(--space-4) var(--space-6);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .br-tools a {
+    font-weight: var(--fw-semibold);
+  }
+  .br-tools small {
+    margin-inline-start: 0.6em;
+    color: var(--c-fg-muted);
+  }
+  .br-tools p {
+    margin: 0;
+    line-height: 1.7;
+  }
+  @media (min-width: 48rem) {
+    .br-learn,
+    .br-tools ul {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+</style>

@@ -1,0 +1,76 @@
+---
+/**
+ * /robots/compare/ 「機器人比較」: sizes on one floor → the whole table → one block per robot, by kind.
+ * Data: src/data/robots/catalog/*.yaml; check with npx tsx scripts/check-robots.ts.
+ */
+import ArtSprite from '../../components/robots/ArtSprite.astro';
+import RobotBlock from '../../components/robots/RobotBlock.astro';
+import RobotTable from '../../components/robots/RobotTable.astro';
+import SizeLine from '../../components/robots/SizeLine.astro';
+import Sec from '../../components/tools/Sec.astro';
+import TopicArt from '../../components/topic/TopicArt.astro';
+import TopicLayout from '../../components/topic/TopicLayout.astro';
+import Button from '../../components/ui/Button.astro';
+import { KIND, KINDS, byNewest, getCatalogs } from '../../lib/robots';
+import { FX_MONTH, latest, pageSourcesOf } from '../../lib/topic-kit';
+
+const files = getCatalogs();
+const order = files.flatMap((f) => f.robots);
+const groups = KINDS.map((k) => ({ k, list: order.filter((r) => r.kind === k).sort(byNewest) })).filter((g) => g.list.length > 0);
+const { shown, sources } = pageSourcesOf(files, groups);
+const robots = shown.flatMap((g) => g.list);
+const buyable = robots.filter((r) => r.status === 'sale' || r.status === 'preorder').length;
+const title = `機器人比較：${robots.length} 台的身高、載重、價格與現況`;
+const description = `${robots.length} 台機器人並排比較，從人形、四足到掃地與手術機器人，列出身高、體重、能拿多重、續航、價格，以及現在是買得到、試用中還是研發中。`;
+const toc = [{ href: '#size', label: '身高比一比' }, { href: '#all', label: '全部比較' }, ...groups.map(({ k }) => ({ href: `#${k}`, label: KIND[k].name }))];
+---
+
+<TopicLayout
+  topic="robots"
+  page="robotsCompare"
+  title={title}
+  seoTitle="機器人比較：規格、價格與現況"
+  description={description}
+  lede="規格以原廠公布的為準，沒公布的就空著。很多機器人只有展示影片，所以先看「現況」，再看規格。"
+  toc={toc}
+  sources={sources}
+  asOf={latest(...files)}
+  keywords={['人形機器人', '四足機器人', '機器人價格', '宇樹', 'Optimus', 'Figure']}
+>
+  <TopicArt slot="art" hero="robotsCompare" />
+  <Fragment slot="hero">
+    <ul class="cp-facts" role="list" aria-label="本頁收錄範圍">
+      <li><strong>{robots.length}</strong> 台機器人</li>
+      <li><strong>{groups.length}</strong> 種類型</li>
+      <li><strong>{buyable}</strong> 台買得到或能預訂</li>
+    </ul>
+    <Button href="#all" variant="primary">看完整比較表</Button>
+  </Fragment>
+
+  <ArtSprite kinds={groups.map((g) => g.k)} />
+  <Sec id="size" title="人形機器人身高比一比" lede="用同一個比例畫，中間站著一個 170 公分的人。點名字可以看那一台的介紹。">
+    <SizeLine robots={robots.filter((r) => !r.previous)} />
+  </Sec>
+  <Sec id="all" title="全部放在一起比" lede={`外幣價格用 ${FX_MONTH.replace('-', ' 年 ')} 月的平均匯率換算成新台幣，不含運費、關稅與稅金。`}>
+    <RobotTable robots={robots} />
+  </Sec>
+  {shown.map(({ k, list }) => (
+    <Sec id={k} title={KIND[k].name} lede={KIND[k].what}>
+      {list.map((r) => <RobotBlock robot={r} />)}
+    </Sec>
+  ))}
+</TopicLayout>
+
+<style>
+  .cp-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-5);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .cp-facts strong {
+    font-size: var(--fs-xl);
+  }
+</style>

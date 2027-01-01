@@ -1,0 +1,119 @@
+---
+/** One robot: what it is, its body in numbers, price, what stands out and what it cannot do. */
+import { KIND, STATUS, type Robot } from '../../lib/robots';
+import { num, regionOf } from '../../lib/topic-kit';
+import Cites from '../tools/Cites.astro';
+import Facts from '../topic/Facts.astro';
+import Fold from '../topic/Fold.astro';
+import PriceText from '../topic/PriceText.astro';
+import TopicArt from '../topic/TopicArt.astro';
+import Who from '../topic/Who.astro';
+
+interface Props {
+  robot: Robot;
+}
+const { robot: r } = Astro.props;
+const specs: Array<[string, string, string | undefined]> = [
+  ['身高', r.heightCm ? `${num(r.heightCm, 0)} 公分` : '', undefined],
+  ['臂展', r.reachCm ? `${num(r.reachCm, 0)} 公分` : '', undefined],
+  ['體重', r.weightKg ? `${num(r.weightKg)} 公斤` : '', undefined],
+  ['可以拿', r.payloadKg ? `${num(r.payloadKg)} 公斤` : '', r.payloadNote],
+  ['關節數', r.dof ? `${r.dof} 個` : '', r.dofNote],
+  ['最快', r.speedMps ? `每秒 ${num(r.speedMps)} 公尺` : '', r.speedMps ? `時速 ${num(r.speedMps * 3.6)} 公里` : undefined],
+  ['一次用', r.runtimeH ? `${num(r.runtimeH)} 小時` : '', r.runtimeNote],
+  ['手', r.hands ?? '', undefined],
+  ['內建電腦', r.compute ?? '', undefined],
+];
+const rows = specs.filter(([, v]) => v);
+---
+
+<Fold id={r.id} name={r.name} by={`${r.maker.name}・${STATUS[r.status]}`} what={r.what}>
+  <TopicArt slot="art" robot={r.kind} sprite hue={`var(--hue-${KIND[r.kind].hue})`} class="fold__art rb__art" />
+  {r.previous && <span slot="tag" class="rb__old">上一代</span>}
+  <div class="rb">
+  <div class="rb__main">
+    <p><Who maker={r.maker} />（{regionOf(r.maker)}）・{r.released} 推出・<b>{STATUS[r.status]}</b>{r.statusNote && `：${r.statusNote}`}<Cites keys={[r.src]} /></p>
+    <Facts items={r.traits} limits={r.limits} />
+    <p class="rb__url"><a href={r.url} rel="noopener noreferrer">官方產品頁</a></p>
+  </div>
+  <div class="rb__side">
+    <p class="rb__price"><PriceText prices={r.prices} none="沒有公布價格" /></p>
+    {rows.length > 0 && (
+      <dl>
+        {rows.map(([k, v, note]) => <div><dt>{k}</dt><dd>{v}{note && <small>{note}</small>}</dd></div>)}
+      </dl>
+    )}
+    {r.srcSpec && <p class="rb__src">規格出處<Cites keys={[r.srcSpec]} /></p>}
+  </div>
+  </div>
+</Fold>
+
+<style>
+  @layer components {
+    .rb {
+      display: grid;
+      gap: var(--space-4) var(--space-6);
+    }
+    :global(.rb__art) {
+      inline-size: 4.5rem;
+      border-radius: var(--radius-m);
+      background: color-mix(in oklab, var(--k) var(--room-tint), var(--room-base));
+    }
+    .rb :is(p, dl, dd) {
+      margin: 0;
+    }
+    .rb__old {
+      margin-inline-start: 0.5em;
+      padding: 0.1em 0.6em;
+      border: 1px solid var(--c-border-strong);
+      border-radius: 99px;
+      font-size: var(--fs-s);
+      font-weight: var(--fw-regular);
+      vertical-align: 0.2em;
+    }
+    .rb__src {
+      font-size: var(--fs-s);
+      color: var(--c-fg-muted);
+    }
+    .rb__main {
+      display: grid;
+      align-content: start;
+      gap: var(--space-3);
+      line-height: 1.7;
+    }
+    .rb__side {
+      display: grid;
+      align-self: start;
+      align-content: start;
+      gap: var(--space-3);
+      padding: var(--space-4);
+      border-radius: var(--radius-m);
+      background: var(--c-bg-elev);
+    }
+    .rb__price {
+      font-size: var(--fs-l);
+    }
+    .rb dl {
+      display: grid;
+      gap: var(--space-2);
+    }
+    .rb dl > div {
+      display: grid;
+      grid-template-columns: 5em minmax(0, 1fr);
+      gap: var(--space-3);
+    }
+    .rb dt {
+      color: var(--c-fg-muted);
+    }
+    .rb dd small {
+      display: block;
+      font-size: var(--fs-s);
+      color: var(--c-fg-muted);
+    }
+    @media (min-width: 60rem) {
+      .rb {
+        grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+      }
+    }
+  }
+</style>

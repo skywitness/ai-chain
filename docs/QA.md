@@ -18,6 +18,7 @@
 | 財報模型資料 | `npx tsx scripts/check-forecast.ts` | — | `src/data/memory/forecast/`（價格、群聯、美光）與 `src/data/forecast/`（`<公司>-inputs.yaml`、`-drivers.yaml`、`-model.json`）的 schema（`src/schemas/forecast.ts`）、來源 key、季度連續與排序、佔位字，以及重跑 `scripts/models/*.ts` 後模型 JSON 是否與提交的一致；暫存區用 `--dir <資料夾>` |
 | AI 工具與資安專題資料 | `npx tsx scripts/check-topics.ts` | — | `src/data/tools/`、`src/data/security/` 的 schema、來源 key，以及名冊、文章、模型、名詞與工具 id |
 | 開源模型專題資料 | `npx tsx scripts/check-open-models.ts` | — | `src/data/open-models/` 的 schema、來源 key、名冊與模型 id、版本引用，以及參數、授權與日期是否和 `hf.json` 一致；暫存區用 `--dir <資料夾>` |
+| 機器人、自駕車專題資料 | `npx tsx scripts/check-robots.ts`、`npx tsx scripts/check-driving.ts` | — | `src/data/robots/`、`src/data/driving/` 的 schema、來源 key、名冊 id，以及互相引用的機器人與零件；暫存區用 `--dir <資料夾>` |
 | 覆蓋率報告 | `npm run coverage` | — | 預設只報告；`--strict` 時缺檔即失敗 |
 | 建置 | `npm run build` | — | 建置失敗 |
 | 站內連結 | `npm run links` | `dist/` | 站內失效連結、`#錨點` 不存在 |
@@ -157,13 +158,13 @@ A11Y_ROUTES="company-profile=companies/nvidia/" npx playwright test tests/a11y
 | 每個場景 | `meta.budgetKB`（最多 60 KB） | 場景載入器 `import.meta.glob` 中 `…/scenes/<id>/index.ts` 對應的 chunk ＋ 靜態依賴，扣除 three、所有場景共用的執行環境、頁面初始 JS 與 JSON 資料 chunk |
 | 場景資料 | 300 KB | 檔名對應 `src/data/**/*.json` 的 chunk |
 | 每頁 CSS | 35 KB | `<link rel=stylesheet>` ＋ 內嵌 `<style>`（另列出全站 CSS 總量供參考） |
-| 每頁 HTML | 120 KB；明列例外：`/companies/` 220 KB、`/glossary/` 300 KB、`/memory/` 210 KB | HTML 檔本身 |
+| 每頁 HTML | 120 KB；明列例外：`/companies/` 220 KB、`/glossary/` 300 KB、`/memory/` 212 KB | HTML 檔本身 |
 
 **HTML 例外（`HTML_EXCEPTIONS`）：** 只有「必須是單一頁、深連結指向頁內 `#錨點`」的頁面可以列為例外，例外清單與理由寫在腳本內，摘要表會逐頁列出。
 
 - `/companies/`：220 KB。完整公司表在伺服器端產生，篩選、排序與無 JavaScript 的檢視都不需要另外抓資料。
 - `/glossary/`：300 KB（2026-10-20 實測約 268 KB；2026-12-25 有 320 個名詞，每個名詞最多列 12 個引用頁，約 299 KB，再大量增加名詞前要先想好怎麼分頁）。所有名詞必須在同一頁，因為各頁的 `<Term>` 說明卡片、「完整解釋」連結與搜尋結果都連到 `/glossary/#<名詞 id>`，所以不拆頁。
-- `/memory/`：210 KB（2026-12-24 改版後實測 209.6 KB，**幾乎沒有餘裕**；再加資料前先精簡標記，例如圖表的提示文字與資料表，不要直接調高上限）。`memory.css` 不再 `@import` `memory-core.css`，用到它的頁面要兩個都引用。記憶體與儲存專題把四大類別、59 座廠區、36 項擴產與約 213 筆合併來源放在同一頁：每個 [n] 引用都連到頁內的 `#src-<key>`，其他頁面的專題卡片也連到 `/memory/#<類別>`，所以不拆頁。
+- `/memory/`：212 KB（2026-12-24 改版後實測 209.6 KB；2027-01-01 名詞提示的樣式改成寫在頁面裡，加上導覽列的「專題」選單，多 0.9 KB，實測 210.8 KB，**幾乎沒有餘裕**；再加資料前先精簡標記，例如圖表的提示文字與資料表，不要直接調高上限）。`memory.css` 不再 `@import` `memory-core.css`，用到它的頁面要兩個都引用。記憶體與儲存專題把四大類別、59 座廠區、36 項擴產與約 213 筆合併來源放在同一頁：每個 [n] 引用都連到頁內的 `#src-<key>`，其他頁面的專題卡片也連到 `/memory/#<類別>`，所以不拆頁。
 - `/sources/bibliography.json`（約 2 MB，gzip 約 430 KB）不算頁面預算：`/sources/` 只有在讀者展開某個發布者群組（或網址帶有該群組的 `#錨點`）時才會抓取，一般瀏覽不會載入。
 
 調高例外上限時，請同時更新本文件與 architecture §7.6，並附上實測大小。
@@ -255,6 +256,8 @@ npx tsx scripts/check-memory.ts
 npx tsx scripts/check-forecast.ts
 npx tsx scripts/check-topics.ts
 npx tsx scripts/check-open-models.ts
+npx tsx scripts/check-robots.ts
+npx tsx scripts/check-driving.ts
 npm run coverage
 
 # 2. 建置（只有整合者可以執行；會同時建立 Pagefind 索引）

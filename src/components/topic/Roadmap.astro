@@ -1,0 +1,134 @@
+---
+/** Published dates from now on, one block per year. The mark says how firm a date is, in shape as well as in words. */
+import Cites from '../tools/Cites.astro';
+import { CERTAINTY, ROADMAP_KIND, whenKey, type FutureT } from '../../lib/topic-kit';
+import Who from './Who.astro';
+
+interface Props {
+  items: FutureT['roadmap'];
+}
+const { items } = Astro.props;
+const sorted = [...items].sort((a, b) => whenKey(a).localeCompare(whenKey(b)));
+const years = [...new Set(sorted.map((x) => x.when.slice(0, 4)))].map((y) => ({ y, list: sorted.filter((x) => x.when.startsWith(y)) }));
+const levels = (Object.keys(CERTAINTY) as Array<keyof typeof CERTAINTY>).map((c) => ({ c, n: items.filter((x) => x.certainty === c).length })).filter((x) => x.n > 0);
+const month = (x: FutureT['roadmap'][number]) => x.whenNote ?? (x.when.length > 4 ? `${Number(x.when.slice(5, 7))} 月${x.when.length > 7 ? ` ${Number(x.when.slice(8))} 日` : ''}` : '');
+---
+
+<ul class="rm-key" role="list">
+  {levels.map(({ c, n }) => <li><span class:list={['rm-mark', `is-${c}`]} aria-hidden="true" />{CERTAINTY[c]}（{n} 項）</li>)}
+</ul>
+<ol class="rm" role="list">
+  {
+    years.map(({ y, list }) => (
+      <li>
+        <h3>{y}<small>{list.length} 項</small></h3>
+        <ul role="list">
+          {list.map((x) => (
+            <li>
+              <span class:list={['rm-mark', `is-${x.certainty}`]} title={CERTAINTY[x.certainty]}><span class="sr-only">{CERTAINTY[x.certainty]}：</span></span>
+              <div>
+                <p><b><Who maker={x.who} /></b>{x.what}<Cites keys={[x.src]} /></p>
+                <small>{[month(x), ROADMAP_KIND[x.kind], `${x.saidOn} 公布`].filter(Boolean).join('・')}</small>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </li>
+    ))
+  }
+</ol>
+
+<style>
+  @layer components {
+    .rm-key {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2) var(--space-5);
+      margin: 0 0 var(--space-4);
+      padding: 0;
+      list-style: none;
+      font-size: var(--fs-s);
+    }
+    .rm-key li {
+      display: flex;
+      align-items: center;
+      gap: 0.5em;
+    }
+    .rm-mark {
+      flex: none;
+      inline-size: 0.85rem;
+      block-size: 0.85rem;
+      border: 2px solid var(--c-fg);
+      border-radius: 50%;
+    }
+    .rm-mark.is-scheduled {
+      background: var(--c-fg);
+    }
+    .rm-mark.is-target {
+      background: linear-gradient(90deg, var(--c-fg) 50%, transparent 50%);
+    }
+    .rm-mark.is-forecast {
+      border-style: dashed;
+    }
+    .rm,
+    .rm ul {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .rm > li {
+      display: grid;
+      gap: var(--space-3) var(--space-6);
+      padding-block: var(--space-5);
+      border-block-start: 1px solid var(--c-border);
+    }
+    .rm h3 {
+      margin: 0;
+      font-size: var(--fs-2xl);
+      line-height: 1.2;
+      font-variant-numeric: tabular-nums;
+    }
+    .rm h3 small {
+      display: block;
+      font-size: var(--fs-s);
+      font-weight: var(--fw-regular);
+      color: var(--c-fg-muted);
+    }
+    .rm ul {
+      display: grid;
+      gap: var(--space-4) var(--space-6);
+    }
+    .rm ul li {
+      display: flex;
+      gap: var(--space-3);
+      min-inline-size: 0;
+    }
+    .rm ul .rm-mark {
+      margin-block-start: 0.45em;
+    }
+    .rm p {
+      margin: 0;
+      line-height: 1.65;
+    }
+    .rm p b {
+      margin-inline-end: 0.6em;
+    }
+    .rm div small {
+      color: var(--c-fg-muted);
+      font-size: var(--fs-s);
+    }
+    @media (min-width: 48rem) {
+      .rm > li {
+        grid-template-columns: 7rem minmax(0, 1fr);
+      }
+      .rm h3 {
+        position: sticky;
+        inset-block-start: calc(var(--header-h) + 4.5rem);
+        align-self: start;
+      }
+      .rm ul {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+  }
+</style>

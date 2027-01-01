@@ -1,0 +1,123 @@
+---
+/**
+ * Frame of every page of the 機器人 and 自駕車 topics: title band with a drawing, links to the topic's other pages, the
+ * sections of this page, the sources.
+ *   <TopicLayout topic="robots" page="robotsParts" title="…" seoTitle="…" description="…" lede="…" toc={…} sources={…} asOf="…">
+ *     <svg slot="art" …/> <Fragment slot="hero">facts, buttons</Fragment> sections…
+ */
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import DataAsOf from '../ui/DataAsOf.astro';
+import PageHero from '../ui/PageHero.astro';
+import SourcesList from '../content/SourcesList.astro';
+import { registerSources } from '../content/page-state';
+import Phrases from '../tools/Phrases.astro';
+import TopicBar from '../tools/TopicBar.astro';
+import { sectionHref, type RouteKey } from '../../lib/paths';
+import { articleJsonLd } from '../../lib/seo';
+import type { SourceT } from '../../schemas/common';
+import { TOPICS, type TopicId } from './topics';
+
+interface Props {
+  topic: TopicId;
+  page: RouteKey;
+  title: string;
+  seoTitle?: string | undefined;
+  description: string;
+  lede: string;
+  toc: ReadonlyArray<{ href: string; label: string }>;
+  sources: readonly SourceT[];
+  asOf: string;
+  keywords?: string[] | undefined;
+  sourcesNote?: string | undefined;
+}
+const { topic, page, title, seoTitle = title, description, lede, toc, sources, asOf, keywords = [], sourcesNote } = Astro.props;
+registerSources(Astro, sources);
+const t = TOPICS[topic];
+const here = t.pages.find((p) => p.key === page);
+const isHub = page === topic;
+const jsonLd = articleJsonLd({ title, description, path: Astro.url, site: Astro.site, dateModified: asOf, section: '專題', keywords: [t.name, ...keywords] });
+---
+
+<BaseLayout
+  title={seoTitle}
+  description={description}
+  type="article"
+  breadcrumbs={isHub ? [{ label: `${t.name}專題` }] : [{ label: `${t.name}專題`, href: sectionHref(topic) }, { label: here?.label ?? title }]}
+  section={topic}
+  sources={[...sources]}
+  modifiedTime={asOf}
+  jsonLd={jsonLd}
+>
+  <span hidden data-pagefind-filter="類型:專題"></span>
+  <span hidden data-pagefind-sort={`updated:${asOf}`}></span>
+  <PageHero title={title} lede={lede} accent={t.accent}>
+    <Fragment slot="title"><Phrases text={title} /></Fragment>
+    <slot name="art" slot="art" />
+    {Astro.slots.has('hero') && <div class="tp-hero"><slot name="hero" /></div>}
+    <DataAsOf date={asOf} />
+  </PageHero>
+  <nav class="tp-pages container" aria-label={`${t.name}專題的頁面`} data-pagefind-ignore>
+    <ul role="list">
+      {t.pages.map((p) => <li><a href={sectionHref(p.key)} aria-current={p.key === page ? 'page' : undefined}>{p.label}</a></li>)}
+    </ul>
+  </nav>
+  <TopicBar items={[...toc, { href: '#sources', label: '資料來源' }]} accent={t.accent} />
+  <slot />
+  <section class="container"><SourcesList sources={sources} note={sourcesNote} class="tp-src" /></section>
+</BaseLayout>
+
+<style>
+  @layer components {
+    :global(.page-hero:has(+ .tp-pages)) {
+      margin-block-end: 0;
+    }
+    /* facts on a line of their own, buttons side by side */
+    .tp-hero {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-3);
+    }
+    .tp-hero > :global(:is(ul, dl, p)) {
+      flex-basis: 100%;
+    }
+    @media (min-width: 64rem) {
+      :global(.tp-src .sources__list) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        column-gap: var(--space-6);
+      }
+    }
+    :global(.tp-pages ~ section thead th) {
+      white-space: nowrap;
+    }
+    .tp-pages {
+      padding-block: var(--space-4) var(--space-2);
+    }
+    .tp-pages ul {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .tp-pages a {
+      display: inline-flex;
+      align-items: center;
+      min-block-size: var(--tap);
+      padding: 0 1em;
+      border-radius: var(--radius-m);
+      background: var(--c-bg-elev);
+      color: var(--c-fg);
+      font-weight: var(--fw-semibold);
+      text-decoration: none;
+    }
+    .tp-pages a:hover {
+      background: var(--c-hover);
+    }
+    .tp-pages a[aria-current] {
+      background: var(--c-fg);
+      color: var(--c-bg);
+    }
+  }
+</style>

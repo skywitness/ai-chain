@@ -1,0 +1,26 @@
+---
+/** /driving/future/ 「自駕車的未來發展」. Data: src/data/driving/future.yaml; the sections are shared with /robots/future/. */
+import FutureBody from '../../components/topic/FutureBody.astro';
+import TopicArt from '../../components/topic/TopicArt.astro';
+import TopicLayout from '../../components/topic/TopicLayout.astro';
+import { getFuture } from '../../lib/driving';
+import { futureOrder, pageSourcesOf } from '../../lib/topic-kit';
+
+const data = getFuture();
+if (!data) throw new Error('src/data/driving/future.yaml is missing or invalid: run npx tsx scripts/check-driving.ts');
+const { shown, sources } = pageSourcesOf([data], futureOrder(data));
+const title = '自駕車的未來：什麼時候不用自己開車';
+const description = `${data.roadmap.length} 項公布的時程、${data.forecasts.length} 份長期預測、${data.hurdles.length} 道要跨過的關卡、八種車的成熟順序，以及過去的預測後來有沒有做到。`;
+const toc = [
+  { href: '#summary', label: '結論' }, { href: '#places', label: '哪種車先做到' }, { href: '#hurdles', label: '要跨過的關卡' }, { href: '#roadmap', label: '時程' },
+  { href: '#forecasts', label: '預測' }, { href: '#missed', label: '過去的預測' }, { href: '#scenarios', label: '三種走法' }, { href: '#society', label: '對生活的影響' }, { href: '#taiwan', label: '台灣' },
+];
+const KIND = { robotaxi: '無人計程車', private: '自用車', truck: '無人卡車', all: '整體自駕' };
+const METRIC = { units: '一年新增幾輛', stock: '累計有幾輛在路上', value: '市場金額', price: '每英里成本' };
+const groups = Object.fromEntries(Object.entries(KIND).flatMap(([k, n]) => Object.entries(METRIC).map(([m, t]) => [`${k}-${m}`, k === 'private' && m === 'units' ? '自用車：新車裡有多少比例' : `${n}：${t}`])));
+---
+
+<TopicLayout topic="driving" page="drivingFuture" title={title} seoTitle="自駕車的未來發展：時程、預測與關卡" description={description} lede="自駕車喊了十幾年，直到這幾年才真的有人天天在坐。這一頁把已經排定的時程、各家預測和還沒解決的問題放在一起看。" toc={toc} sources={sources} asOf={data.asOf} keywords={['自駕車預測', 'Robotaxi 2030', 'L4', 'Cybercab', '自駕卡車']}>
+  <TopicArt slot="art" hero="drivingFuture" />
+  <FutureBody data={shown} forecastGroups={groups} labels={{ places: '哪種車會先做到', placesLede: '路線愈固定、環境愈單純，就愈早做到。什麼路都能開的自用車反而最難。', society: '對工作、城市與生活的影響' }} />
+</TopicLayout>

@@ -1,0 +1,63 @@
+---
+/** Robots and a person on one floor, drawn to the same scale. Only robots whose height is published. The page needs an <ArtSprite>. */
+import { KIND, type Robot } from '../../lib/robots';
+import '../plates/plates.css';
+import { person } from '../plates/draw';
+
+interface Props {
+  robots: readonly Robot[];
+}
+const list = Astro.props.robots.filter((r) => r.heightCm && (r.kind === 'humanoid' || r.kind === 'wheeled')).sort((a, b) => a.heightCm! - b.heightCm!);
+const PX = 1.15; // pixels per centimetre
+const TALL = 74; // height of the drawings in topic-art.ts
+const box = (cm: number, w: number) => ({ w: w * ((cm * PX) / TALL), h: cm * PX });
+const you = list.findIndex((r) => r.heightCm! > 170);
+const at = you < 0 ? list.length : you;
+---
+
+<ul class="sz scroll-x" role="list" aria-label="依身高排列的機器人（可左右捲動）" tabindex="0">
+  {[...list.slice(0, at), null, ...list.slice(at)].map((r) => {
+    const cm = r?.heightCm ?? 170;
+    const b = box(cm, 50);
+    return (
+      <li class:list={{ 'is-you': !r }} style={r ? `--k:var(--hue-${KIND[r.kind].hue})` : undefined}>
+        <svg class="art" viewBox="-25 -74 50 74" width={Math.round(b.w)} height={Math.round(b.h)} aria-hidden="true" focusable="false" set:html={r ? `<use href="#art-${r.kind}"/>` : `<g transform="scale(2.17)">${person(0, 0, { top: 'c', skin: 1, hair: 0 })}</g>`} />
+        {r ? <a href={`#${r.id}`}>{r.name}</a> : <b>170 公分的人</b>}
+        {r && <small>{r.heightCm} 公分</small>}
+      </li>
+    );
+  })}
+</ul>
+
+<style>
+  @layer components {
+    .sz {
+      display: flex;
+      align-items: end;
+      gap: var(--space-2);
+      margin: 0;
+      padding: var(--space-5) var(--space-4) var(--space-3);
+      border-radius: var(--radius-l);
+      background: color-mix(in oklab, var(--hue-physical-ai) var(--room-tint), var(--room-base));
+      list-style: none;
+    }
+    .sz li {
+      display: grid;
+      flex: 0 0 auto;
+      inline-size: 8.25rem;
+      grid-template-rows: auto 3.2em 1.5em;
+      justify-items: center;
+      text-align: center;
+      font-size: var(--fs-s);
+      line-height: 1.5;
+    }
+    .sz svg {
+      border-block-end: 3px solid var(--c-fg);
+      box-sizing: content-box;
+      overflow: visible;
+    }
+    .sz small {
+      color: var(--c-fg-muted);
+    }
+  }
+</style>

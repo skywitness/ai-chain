@@ -1,0 +1,24 @@
+---
+/**
+ * Drawings of the 機器人 and 自駕車 pages (topic-art.ts), decorative.
+ *   <TopicArt slot="art" hero="robots" />   <TopicArt robot="quadruped" />   <TopicArt vehicle="truck" />
+ */
+import '../plates/plates.css';
+import type { Robot } from '../../lib/robots';
+import { HEROES, ROBOT_BOX, VEHICLE_BOX, robotArt, vehicleArt, type HeroId, type VEHICLE_ART } from './topic-art';
+
+interface Props {
+  hero?: HeroId | undefined;
+  robot?: Robot['kind'] | undefined;
+  /** The page has an <ArtSprite>: point to its copy of the robot. */
+  sprite?: boolean | undefined;
+  vehicle?: keyof typeof VEHICLE_ART | undefined;
+  hue?: string | undefined;
+  class?: string | undefined;
+}
+const { hero, robot, sprite, vehicle, class: className } = Astro.props;
+const hue = Astro.props.hue ?? (hero?.startsWith('driving') || vehicle ? 'var(--hue-datacenter-infra)' : 'var(--hue-physical-ai)');
+const svg = hero ? HEROES[hero] : robot ? robotArt(robot, sprite) : vehicleArt(vehicle ?? 'car');
+---
+
+<svg class:list={['art', className]} viewBox={hero ? '0 0 480 122' : robot ? ROBOT_BOX : VEHICLE_BOX} preserveAspectRatio="xMidYMax meet" style={`--k: ${hue}`} aria-hidden="true" focusable="false" set:html={svg} />

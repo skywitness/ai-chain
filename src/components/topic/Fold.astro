@@ -1,0 +1,107 @@
+---
+/**
+ * One entry of a long list, closed until asked for: drawing, name, who makes it, one line. A link to its #id opens it.
+ * Headings stay in the summary, so the page outline and the search index are complete.
+ */
+interface Props {
+  id: string;
+  name: string;
+  /** maker and status, in small type */
+  by: string;
+  /** one line on what it is */
+  what: string;
+}
+const { id, name, by, what } = Astro.props;
+---
+
+<details class="fold" id={id}>
+  <summary>
+    <slot name="art" />
+    <span class="fold__n"><h3>{name}<slot name="tag" /></h3><small>{by}</small></span>
+    <span class="fold__w">{what}</span>
+  </summary>
+  <div class="fold__b"><slot /></div>
+</details>
+
+<script>
+  /** A closed <details> does not open by itself when it is the target of a link */
+  const openTarget = () => {
+    const el = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (el instanceof HTMLDetailsElement && el.matches('.fold') && !el.open) {
+      el.open = true;
+      el.scrollIntoView();
+    }
+  };
+  addEventListener('hashchange', openTarget);
+  openTarget();
+</script>
+
+<style>
+  @layer components {
+    .fold {
+      border-block-start: 1px solid var(--c-border);
+      scroll-margin-block-start: calc(var(--header-h) + 4rem);
+    }
+    .fold summary {
+      position: relative;
+      display: grid;
+      align-items: center;
+      gap: var(--space-1) var(--space-5);
+      padding: var(--space-3) 2.5rem var(--space-3) 0;
+      cursor: pointer;
+      list-style: none;
+      line-height: 1.6;
+    }
+    .fold summary::-webkit-details-marker {
+      display: none;
+    }
+    .fold summary::after {
+      content: '';
+      position: absolute;
+      inset-block-start: calc(50% - 0.45rem);
+      inset-inline-end: 0.6rem;
+      inline-size: 0.6rem;
+      block-size: 0.6rem;
+      border: solid var(--c-fg-muted);
+      border-width: 0 2px 2px 0;
+      transform: rotate(45deg);
+    }
+    .fold[open] > summary::after {
+      transform: translateY(0.3rem) rotate(225deg);
+    }
+    .fold summary:hover {
+      background: var(--c-hover);
+    }
+    .fold__n {
+      display: block;
+      min-inline-size: 0;
+    }
+    .fold h3 {
+      margin: 0;
+      font-size: var(--fs-l);
+      word-break: keep-all;
+      overflow-wrap: anywhere;
+    }
+    .fold small {
+      font-size: var(--fs-s);
+      color: var(--c-fg-muted);
+    }
+    .fold__b {
+      padding-block: var(--space-2) var(--space-6);
+    }
+    .fold summary :global(.fold__art) {
+      display: none;
+    }
+    @media (min-width: 60rem) {
+      .fold summary {
+        grid-template-columns: minmax(0, 20rem) minmax(0, 1fr);
+      }
+      .fold summary:has(:global(.fold__art)) {
+        grid-template-columns: 4.5rem minmax(0, 18rem) minmax(0, 1fr);
+      }
+      .fold summary :global(.fold__art) {
+        display: block;
+      }
+    }
+  }
+</style>

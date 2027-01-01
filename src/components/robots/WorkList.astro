@@ -1,0 +1,123 @@
+---
+/** Where robots work today, grouped by how real it is. */
+import { CLAIMED, FIELD, WORK_STAGE, type RobotSite } from '../../lib/robots';
+import { sectionHref } from '../../lib/paths';
+import Cites from '../tools/Cites.astro';
+import Who from '../topic/Who.astro';
+
+interface Props {
+  sites: readonly RobotSite[];
+}
+const { sites } = Astro.props;
+const stages = (Object.keys(WORK_STAGE) as RobotSite['stage'][]).map((s) => ({ s, list: sites.filter((x) => x.stage === s) })).filter((g) => g.list.length > 0);
+const open = new Set<RobotSite['stage']>(['daily', 'pilot']);
+const NOTE: Record<RobotSite['stage'], string> = { daily: '固定排進每天的作業', pilot: '在客戶那裡測試，還不算正式上工', planned: '簽約或宣布了，還沒有開始', demo: '活動或影片中的展示', ended: '合作結束或機器人已撤走' };
+---
+
+<ul class="wk-sum" role="list">
+  {stages.map(({ s, list }) => <li class={`is-${s}`}><b>{list.length}</b><span>{WORK_STAGE[s]}</span><small>{NOTE[s]}</small></li>)}
+</ul>
+{
+  stages.map(({ s, list }) => (
+    <details class="wk" open={open.has(s)}>
+      <summary>{WORK_STAGE[s]}（{list.length}）</summary>
+      <div class="scroll-x" role="region" aria-label={`${WORK_STAGE[s]}的機器人（可左右捲動）`} tabindex="0">
+        <table>
+          <caption class="sr-only">{WORK_STAGE[s]}的機器人、地點、工作內容與公布的成績</caption>
+          <thead><tr><th scope="col">機器人</th><th scope="col">在誰那裡</th><th scope="col">做什麼</th><th scope="col">從何時</th><th scope="col" class="num">台數</th><th scope="col">公布的成績</th><th scope="col">誰說的</th></tr></thead>
+          <tbody>
+            {list.map((x) => (
+              <tr>
+                <th scope="row">{x.robot ? <a href={`${sectionHref('robotsCompare')}#${x.robot}`}>{x.robotName}</a> : x.robotName}<small><Who maker={x.maker} /></small></th>
+                <td><Who maker={x.customer} /><small>{x.place}{!x.place.includes(FIELD[x.field]) && `・${FIELD[x.field]}`}</small></td>
+                <td>{x.task}<Cites keys={[x.src]} /></td>
+                <td class="wk__d">{x.since}</td>
+                <td class="num">{x.units ? x.units.toLocaleString('en-US') : '—'}</td>
+                <td>{x.result ? <>{x.result.text}<Cites keys={[x.result.src]} /></> : '沒有公布'}</td>
+                <td class="wk__d">{CLAIMED[x.claimedBy]}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  ))
+}
+
+<style>
+  @layer components {
+    .wk-sum {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-2);
+      margin: 0 0 var(--space-5);
+      padding: 0;
+      list-style: none;
+    }
+    .wk-sum li {
+      display: grid;
+      align-content: start;
+      padding: var(--space-4);
+      border-radius: var(--radius-m);
+      background: color-mix(in oklab, var(--hue-physical-ai) var(--share, 0%), var(--c-bg-elev));
+    }
+    .wk-sum .is-daily { --share: 40%; }
+    .wk-sum .is-pilot { --share: 20%; }
+    .wk-sum .is-planned { --share: 8%; }
+    .wk-sum b {
+      font-size: var(--fs-2xl);
+      line-height: 1.2;
+    }
+    .wk-sum small {
+      line-height: 1.5;
+    }
+    .wk summary {
+      min-block-size: var(--tap);
+      padding-block: var(--space-3);
+      border-block-start: 1px solid var(--c-border);
+      cursor: pointer;
+      font-size: var(--fs-l);
+      font-weight: var(--fw-semibold);
+    }
+    .wk table {
+      inline-size: 100%;
+      min-inline-size: 64rem;
+      margin-block-end: var(--space-5);
+      border-collapse: collapse;
+    }
+    .wk :is(th, td) {
+      padding: var(--space-2) var(--space-3);
+      border-block-end: 1px solid var(--c-border);
+      text-align: start;
+      vertical-align: top;
+      line-height: 1.6;
+    }
+    .wk th:first-child {
+      padding-inline-start: 0;
+      min-inline-size: 8rem;
+    }
+    .wk td:nth-child(2) {
+      min-inline-size: 10rem;
+    }
+    .wk small {
+      display: block;
+      font-size: var(--fs-s);
+      font-weight: var(--fw-regular);
+      color: var(--c-fg-muted);
+    }
+    .wk__d,
+    .wk .num {
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    .wk .num {
+      text-align: end;
+    }
+    @media (min-width: 60rem) {
+      .wk-sum {
+        grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+        grid-auto-flow: column;
+      }
+    }
+  }
+</style>

@@ -1,0 +1,1501 @@
+# 自駕車裡面有什麼：感測器、定位、電腦、軟體、底盤、遠端支援，以及技術路線、晶片、模型、成本與台灣廠商
+summary: 自駕車用相機、雷達與光達看路，由車上的電腦和 AI 模型做決定，再用電子訊號控制方向盤與煞車。各家最大的差別，是要不要裝光達、要不要靠高精地圖。Waymo 三種感測器都用；特斯拉與小鵬的無人計程車只用相機。零件正在變便宜，禾賽的光達平均單價在 2025 年少了約一半。車用晶片則多了變數：美國在 2026 年 11 月收緊規定，受影響的中國客戶要先通過審查，才能拿到晶片。
+
+parts:
+  - id: camera
+    name: 相機
+    nameEn: Camera
+    like: 像眼睛，負責認顏色、文字與號誌
+    what: 把四周拍成影像，再由 AI 模型認出車道線、紅綠燈、標誌、行人與其他車輛。每一種技術路線都會用到相機，因為號誌的顏色和路牌上的字主要靠它辨認。
+    good: 便宜、畫面細，看得懂顏色與文字。
+    bad: 逆光、黑夜、大雨與沙塵會讓畫面變差，量距離也不如光達直接。
+    count: { text: 'Waymo 第六代車用 13 顆相機，上一代是 29 顆。', src: tnw-ojai }
+    cost: { text: 'Sony 的車用感光晶片 IMX735 在 2023 年發表時，樣品價是一顆 3 萬日圓；這只是晶片，不含鏡頭，量產價會不同。', src: sony-imx735 }
+    suppliers:
+      - { name: Sony, region: JP, what: '影像感測器。IMX735 有 1,742 萬有效畫素', src: sony-imx735 }
+      - { name: 豪威（OmniVision）, region: CN, what: '影像感測器。800 萬畫素的 OX08D30 用來減少 LED 號誌閃爍，已經量產', src: omnivision-theia }
+      - { company: samsung-electronics, name: 三星電子, region: KR, what: '影像感測器。ISOCELL Auto 系列最高 830 萬畫素', src: samsung-auto-cis }
+      - { name: 亞光, region: TW, what: '鏡頭。供應約 5 家自駕系統相關客戶，包含美國、歐洲與日本車廠', src: udn-asia-optical }
+      - { name: 今國光, region: TW, what: '車載鏡頭。公司估 2026 年出貨比 2025 年多', src: cnyes-jinguo }
+      - { name: 同欣電, region: TW, what: '影像感測器封裝', src: cnyes-tonghsing }
+      - { name: 歐特明, region: TW, what: '100 萬到 800 萬畫素的車規相機模組', src: udn-otoz }
+    trends:
+      - { text: 'Waymo 第六代改用 1,700 萬畫素的相機，單顆看得更遠更細，所以可以少裝幾顆。', src: waymo-gen6-start }
+      - { text: '比亞迪 2026 年 12 月把市區導航輔助加進只用相機的入門系統「天神之眼 C」，不另外收費。', src: cnev-byd-c }
+    glossary: [adas]
+
+  - id: lidar
+    name: 光達
+    nameEn: Lidar
+    like: 人沒有這種感官，像用雷射尺到處量距離
+    what: 發出雷射光再接收反射，算出每一個點離車多遠，拼成立體的點雲。它自己會發光，所以晚上也能用。常用來確認相機看到的東西真的在那裡。
+    good: 直接量出距離與形狀，黑夜也能用。
+    bad: 比相機貴，不容易認出顏色與文字，濃霧與大雨會縮短可以看到的距離。
+    count: { text: 'Waymo 第六代車用 4 顆光達，和 13 顆相機、6 顆雷達一起使用。', src: waymo-gen6 }
+    cost: { text: '禾賽的光達平均單價從 2024 年約 530 美元，降到 2025 年約 260 美元。', src: tmt-noa-cost }
+    suppliers:
+      - { company: hesai, name: 禾賽, region: CN, what: '2026 年第三季出貨 729,673 顆，其中約 63.8 萬顆裝在一般車上', src: hesai-q3 }
+      - { company: robosense, name: 速騰聚創, region: CN, what: '2025 年車用光達平均單價約 1,800 元人民幣', src: robosense-2025 }
+      - { name: 圖達通（Seyond）, region: CN, what: '蔚來的光達供應商。2026 年第二季出貨約 27.1 萬顆', src: cnev-seyond }
+      - { company: huawei, name: 華為, region: CN, what: '896 線光達，裝在 2026 年 12 月上市的新款問界 M7 Ultra', src: cnev-aito-m7 }
+      - { name: Innoviz, region: IL, what: '和福斯、Daimler Truck 合作的車用案子還在進行', src: innoviz-q3 }
+      - { name: Aeva, region: US, what: '用連續變頻的雷射，可以同時量到距離與速度', src: aeva }
+    trends:
+      - { text: 'Waymo 共同執行長說，車隊在鳳凰城遇到沙塵暴時，相機幾乎看不清四周，光達仍然偵測到行人。', src: udn-dolgov }
+      - { text: '禾賽表示，2025 年底中國的乘用車約有 19% 裝了光達。', src: cnev-hesai-200 }
+      - { text: 'Mobileye 的長期目標是減少光達，甚至不用，改由成像雷達當相機的備援；公司沒有給時程。', src: mobileye-q3 }
+    glossary: [lidar]
+
+  - id: radar
+    name: 雷達（含 4D 雷達）
+    nameEn: Radar / 4D imaging radar
+    like: 像蝙蝠聽回音，只是用的是無線電波
+    what: 發出無線電波再聽回音，量出距離與對方的速度。傳統雷達量不到高度，所以分不清路上的車和上方的天橋。4D 雷達多了高度資訊，畫面也比較細。
+    good: 雨、霧、黑夜都能用，還能直接量到對方的速度。
+    bad: 畫面比相機和光達粗，不容易看出物體是什麼。
+    count: { text: '輝達的 Hyperion 10 參考設計用 9 顆雷達，另外還有 12 顆超音波感測器。', src: nvidia-uber }
+    cost: { text: '中國媒體估計，一般 77GHz 雷達一顆 200–1,000 元人民幣，4D 雷達 1,000–2,000 元人民幣。', src: qq-radar-price }
+    suppliers:
+      - { name: 恩智浦（NXP）, region: EU, what: '雷達晶片。TEF8388 最多支援 576 個天線通道，首款產品預計 2028 年中量產', src: udn-nxp-radar }
+      - { company: infineon, name: 英飛凌, region: EU, what: '77／79GHz 與 24GHz 車用雷達晶片', src: infineon-radar }
+      - { name: Arbe, region: IL, what: '4D 成像雷達晶片組', src: arbe }
+      - { company: byd, name: 比亞迪, region: CN, what: '自製的 4D 雷達晶片已經量產，公司稱可偵測 400 公尺以上', src: cnev-byd-radar }
+      - { company: mobileye, name: Mobileye, region: IL, what: '自己開發成像雷達，用在自家的自駕系統', src: mobileye-q3 }
+      - { name: 輝創, region: TW, what: '77GHz 商用車死角偵測雷達', src: udn-whetron }
+      - { name: 為升, region: TW, what: '毫米波雷達，也做整套的車隊輔助駕駛系統', src: fugle-cub }
+      - { name: 環隆科技, region: TW, what: '毫米波雷達，供應現代起亞的停車哨兵系統', src: cna-usi-radar }
+    trends:
+      - { text: 'Momenta 的創辦人說，靠演算法可以把雷達從 5 顆減到 3 顆，甚至只用 1 顆。', src: tmt-noa-cost }
+    glossary: [adas]
+
+  - id: map
+    name: 定位與高精地圖
+    nameEn: Localization & HD map
+    like: 像記憶，出發前就知道路長什麼樣
+    what: 車子用衛星定位、慣性感測器與感測器畫面，算出自己在哪一條車道。高精地圖是事先做好的精細地圖，記下車道線、號誌、速限與路口，讓車子還沒看到就知道前面的路。
+    good: 先知道轉彎、號誌與速限；在隧道或高樓之間收不到衛星時，也能靠比對地圖定位。
+    bad: 要先派車測繪，道路一改就要更新，所以擴張到新城市比較慢。
+    suppliers:
+      - { company: alphabet, name: Waymo, region: US, what: '自己測繪。先由真人開著裝滿感測器的車走過每一條街', src: waymo-maps }
+      - { company: mobileye, name: Mobileye, region: IL, what: 'REM 地圖，靠幾百萬輛一般車回傳的資料拼成，每公里約 10 KB', src: mobileye-rem }
+      - { name: HERE, region: EU, what: 'HD Live Map 高精地圖', src: here-hdmap }
+      - { name: TomTom, region: EU, what: 'Orbis Maps，涵蓋各級輔助與自動駕駛用的地圖', src: tomtom-orbis }
+      - { name: Dynamic Map Platform, region: JP, what: '日本高速公路與主要幹道的高精立體地圖資料', src: dynamic-map }
+      - { name: 勤崴國際, region: TW, what: '台灣的電子地圖、輔助駕駛地圖與即時路況', src: udn-kingwaytek }
+      - { name: 啟碁, region: TW, what: '高精度衛星定位天線，CES 2027 展出', src: udn-wnc-ces }
+    trends:
+      - { text: '特斯拉 2026 年 10 月說要做自己的地圖，改善速限、停車與選路的問題。', src: electrek-maps }
+      - { text: 'Momenta 說它的無人貨車不用高精地圖，送貨成本因此比較低。', src: cnev-momenta-van }
+      - { text: '愛立信與聯發科 2026 年 9 月宣布，用商用 5G 網路做到誤差 30 公分以內的戶外定位。', src: udn-mtk-rtk }
+
+  - id: computer
+    name: 車用電腦
+    nameEn: In-vehicle computer
+    like: 像大腦，所有決定都在這裡算
+    what: 把相機、雷達與光達的資料即時算成車道、物體與路線。算力常用 TOPS 表示，意思是每秒做幾兆次運算。數字要連同精度一起看，INT8（8 位元整數）和 FP4（4 位元浮點）不能直接比。
+    good: 在車上直接算，不用等網路；做兩套時，一套故障了，另一套還能接手。
+    bad: 耗電、發熱又貴，記憶體漲價也會推高成本，出廠後很難更換。
+    count: { text: '小鵬的無人計程車裝 4 顆自製的圖靈晶片，合計 3,000 TOPS 有效算力。', src: cnev-xpeng-robotaxi }
+    cost: { text: '一位中國工程師估計，用一顆征程 6M 晶片加一顆光達做市區輔助駕駛，整套硬體約 4,500–5,000 元人民幣。', src: tmt-noa-cost }
+    suppliers:
+      - { company: nvidia, name: 輝達, region: US, what: 'DRIVE AGX Thor，以及 Hyperion 參考設計（2026 年 9 月前叫 DRIVE Hyperion）', src: nvidia-hyperion }
+      - { company: tesla, name: 特斯拉, region: US, what: '自製車用電腦 AI4（HW4），2023 年 1 月開始裝車', src: wiki-hw4 }
+      - { company: qualcomm, name: 高通, region: US, what: 'Snapdragon Ride；其中 Ride Flex 把座艙與輔助駕駛放在同一顆晶片', src: qualcomm-ride }
+      - { company: mobileye, name: Mobileye, region: IL, what: 'EyeQ6 分成入門的 Lite 與高階的 High 兩款', src: mobileye-eyeq6 }
+      - { company: horizon-robotics, name: 地平線, region: CN, what: '征程 7 預計 2027 年第二季初完成設計、送廠試產', src: horizon-h1 }
+      - { company: xpeng, name: 小鵬, region: CN, what: '自製圖靈晶片，也裝在福斯的部分中國車款上', src: cnev-xenith }
+      - { name: 蔚來, region: CN, what: '自製神璣 NX9031，2025 年 3 月隨 ET9 開始裝車', src: cnev-nio-550k }
+      - { company: samsung-electronics, name: 三星電子, region: KR, what: '準備代工特斯拉的 AI5，用德州廠的 2 奈米製程', src: electrek-ai5-2nm }
+      - { company: quanta, name: 廣達, region: TW, what: '正在做以輝達 Hyperion 為基礎的車用控制器', src: nvidia-hyperion }
+      - { company: inventec, name: 英業達, region: TW, what: '車用電子代工，直接和車廠合作', src: udn-inventec }
+    trends:
+      - { text: '美國 2026 年 11 月 19 日收緊出口規定，受影響的中國客戶要先申請、等審查，才能拿到代工廠做好的車用晶片。', src: cnev-tsmc-halt }
+      - { text: '媒體報導，比亞迪自製的璇璣 A3 晶片（單顆超過 700 TOPS）要到 2027 年，才會裝上第一款騰勢新車。', src: cnev-a3-denza }
+      - { text: '小馬智行說，第七代自駕套件的物料成本比上一代低 70%，2026 年生產的還要再降 20%。', src: metal-pony }
+    glossary: [edge-ai]
+
+  - id: software
+    name: 駕駛軟體
+    nameEn: Driving software / AI driver
+    like: 像開車的判斷力與經驗
+    what: 認出路況、猜別人下一步、決定怎麼走，最後輸出方向盤與煞車的動作。過去分成很多段，由工程師寫規則；現在愈來愈多改成從大量駕駛影片學出來的 AI 模型。
+    good: 可以透過網路更新，不用換車就能修正問題、增加功能。
+    bad: 少見的路況仍可能判斷錯，大模型也很難解釋為什麼這樣開。
+    cost: { text: '媒體引述經銷商說，華為乾崑智駕的進階功能包定價 36,000 元人民幣，扣掉補貼後，買家實付約 15,000 元。', src: cnev-ads-price }
+    suppliers:
+      - { company: alphabet, name: Waymo, region: US, what: 'Waymo Foundation Model，用在自家的無人車、模擬器與評分系統', src: waymo-foundation }
+      - { company: tesla, name: 特斯拉, region: US, what: 'FSD v15，2026 年 11 月開始推送，車主仍然要全程監督', src: electrek-v15 }
+      - { company: huawei, name: 華為, region: CN, what: '乾崑智駕 ADS 5，2026 年 4 月發表，供多家中國車廠使用', src: xinhua-ads5 }
+      - { company: momenta, name: Momenta, region: CN, what: 'R7 世界模型，同一個模型要用在轎車、貨車與無人計程車', src: cnev-momenta-van }
+      - { company: wayve, name: Wayve, region: UK, what: '2026 年 9 月和賓士簽下量產協議，兩年內開始裝上新車', src: wayve-mercedes }
+      - { company: xpeng, name: 小鵬, region: CN, what: 'VLA 2.0，福斯是第一個外部客戶', src: cnev-vla2-vw }
+      - { company: nvidia, name: 輝達, region: US, what: 'Alpamayo 系列，可以下載、修改與商用的駕駛模型', src: nvidia-alpamayo-commercial }
+      - { name: comma.ai, region: US, what: 'openpilot，裝在現有汽車上的開放原始碼輔助駕駛', src: comma-openpilot1 }
+      - { name: TIER IV, region: JP, what: '贊助 Autoware 的開放原始碼端到端模型 AutoE2E', src: autoware-e2e }
+      - { name: 台灣智慧駕駛, region: TW, what: '自駕巴士的系統整合，在台北信義路做實驗', src: udn-turing }
+    trends:
+      - { text: 'Autoware 2.0 在 2026 年 11 月推出，可以把 AI 模型和傳統的規則模組放在一起比較或混用。', src: autoware-2 }
+      - { text: '小鵬宣布，2027 年第二季起輔助駕駛改成付費訂閱。', src: cnev-xpeng-aiday }
+      - { text: '比亞迪、小米等車廠也在自己做晶片，讓軟硬體一起設計；小米的 XRING D100 預定 2027 年商用。', src: cnev-d100 }
+    glossary: [end-to-end-driving, vla, world-model]
+
+  - id: chassis
+    name: 線控底盤
+    nameEn: By-wire chassis (brake & steering)
+    like: 像手腳，靠神經訊號而不是拉桿
+    what: 用電子訊號控制煞車與轉向，取代踏板、方向盤和車輪之間的機械或油壓連接。電腦要開車，就得能直接命令煞車和轉向，而且一套壞了還有另一套。
+    good: 反應快又精準，方向盤可以收起來，也方便做兩套備援。
+    bad: 沒有機械連接當後路，電源、感測器與控制器都要備份，驗證門檻高。
+    count: { text: 'Waymo 表示，車上的轉向有第二組馬達、控制器與獨立電源，煞車也另有一整套備用系統。', src: waymo-driver }
+    cost: { text: '媒體報導，電子機械煞車大量生產以後，成本約可減少三成。', src: krasia-emb }
+    suppliers:
+      - { name: 博世（Bosch）, region: EU, what: '不用煞車油的電子機械煞車（EMB），2026 年 12 月在蘇州開始量產', src: marklines-bosch-emb }
+      - { name: ZF, region: EU, what: '2025 年說已拿到 500 萬輛車的電子機械煞車訂單', src: krasia-emb }
+      - { name: 耐世特（Nexteer）, region: US, what: '2026 年 4 月宣布首個線控轉向量產案，電子機械煞車也完成開發', src: udn-nexteer }
+      - { name: 布雷博（Brembo）, region: EU, what: 'Sensify，四個車輪分開控制、不用煞車油的煞車', src: brembo-sensify }
+      - { name: 拿森科技, region: CN, what: '線控煞車，用在商業營運的 L4 無人車上', src: udn-nasen }
+      - { company: tuopu, name: 拓普, region: CN, what: '智慧煞車系統、電動轉向與線控轉向', src: tuopu-idrive }
+      - { name: 伯特利, region: CN, what: '整合式線控煞車，也在做電子機械煞車', src: krasia-emb }
+      - { name: 中華汽車, region: TW, what: '和勤崴國際開發有線控底盤的 L4 物流車', src: udn-aplus }
+    trends:
+      - { text: '理想 2026 年 5 月上市的新款 L9 有線控轉向、四輪轉向與全電子機械煞車。', src: cnev-l9 }
+      - { text: '蔚來 ET9 的線控轉向 2024 年 12 月獲准量產，公司說是中國第一款。', src: cnev-nio-sbw }
+      - { text: '中國的新版煞車國家標準在 2026 年 1 月 1 日生效，寫明電子煞車的備援與安全驗證要求。', src: cnc-emb }
+
+  - id: remote
+    name: 遠端支援
+    nameEn: Remote assistance
+    like: 像開車時打電話問人，不一定是別人幫你開
+    what: 車子遇到看不懂的狀況，會把影像傳給後台，由真人回答問題或建議路線。有些公司只給建議，要不要照做由車子決定；有些公司會讓真人直接從遠端開車。
+    good: 車上沒有人時還有人可以問，一個人可以照顧很多輛車。
+    bad: 靠行動網路連線，會有延遲和斷線的風險；很多車同時求助時，後台可能忙不過來。
+    count: { text: 'Waymo 說 2026 年 2 月車隊有 3,000 輛，全球同一時間約有 70 位遠端人員值班。', src: waymo-remote }
+    suppliers:
+      - { company: alphabet, name: Waymo, region: US, what: '遠端人員只回答問題、給建議，不直接開車', src: waymo-remote }
+      - { company: tesla, name: 特斯拉, region: US, what: '遠端人員可以直接接手開車', src: electrek-remote }
+      - { company: mobileye, name: Mobileye, region: IL, what: '初期規劃一輛車配一位遠端人員，再慢慢改善比例', src: mobileye-q3 }
+      - { name: Vay, region: EU, what: '由遠端駕駛員把出租車開到客人面前，在拉斯維加斯營運', src: vay }
+      - { name: Ottopia, region: IL, what: '遠端營運平台，讓一位人員同時照看多輛車', src: ottopia }
+      - { company: foxconn, name: 富智康（鴻海旗下）, region: TW, what: 'L4 自駕用的車載通訊控制器，可在不同電信業者之間切換', src: udn-fih-ces }
+    trends:
+      - { text: 'Waymo 說，車子連到遠端人員的單程延遲中位數，美國據點約 150 毫秒，海外據點約 250 毫秒。', src: waymo-remote }
+      - { text: '截至 2026 年 10 月，特斯拉交給美國政府的事故報告中，有 5 起是遠端人員開車時撞到東西。', src: electrek-remote }
+      - { text: '2025 年 12 月舊金山大停電時，求助量超過 Waymo 遠端團隊的負荷，有些車停在車道上。', src: electrek-blackout }
+    glossary: [robotaxi]
+
+routes:
+  - name: 多種感測器加高精地圖
+    what: 相機、雷達、光達一起看，再比對事先測好的高精地圖。三種感測器的視野互相重疊，其中一種看不清楚時，還有另外兩種可以確認。
+    who: Waymo；百度的無人計程車也同時用光達、雷達與相機
+    good: 有備援，天氣或光線不好時比較穩。
+    bad: 設備比較貴，每到一個新城市都要先測繪。
+    src: waymo-gen6
+  - name: 純視覺
+    what: 只用相機，不裝光達，也不靠高精地圖，把看路與判斷都交給 AI 模型。特斯拉從 2026 年起也開始用車隊資料建自己的地圖，補上速限與停車資訊。
+    who: 特斯拉；小鵬的無人計程車
+    good: 硬體便宜，也比較容易擴大到沒測繪過的地方。
+    bad: 相機看不清時，沒有別種感測器可以確認。
+    src: electrek-maps
+  - name: 模組化
+    what: 把開車拆成感知、定位、預測、規劃與控制幾段，每一段各自開發與測試，再接起來。很多段是工程師寫的規則。
+    who: Autoware 等開放原始碼軟體；早期的自駕公司大多這樣做
+    good: 每一段都能單獨檢查，出錯時比較容易找到原因。
+    bad: 段與段之間會漏掉資訊，規則也寫不完所有路況。
+    src: autoware-2
+  - name: 端到端
+    what: 一個模型從影像直接算出方向盤、油門與煞車，中間不再由人寫規則。openpilot 1.0 就是用 1,000 萬分鐘的真人駕駛影片訓練出來的。
+    who: comma.ai 的 openpilot；特斯拉的 FSD
+    good: 動作比較像真人，資料愈多，能學到的路況愈多。
+    bad: 像黑盒子，出錯時不容易知道原因，需要另外加安全檢查。
+    src: comma-openpilot1
+  - name: VLA 與世界模型
+    what: VLA（視覺語言動作模型）會看影像、用文字推理，再輸出駕駛動作。世界模型學的是路況接下來會怎麼變，常用來模擬危險情境。大模型通常先在雲端教小模型，再把小模型裝上車。
+    who: 輝達 Alpamayo、小鵬 VLA 2.0、Momenta R7
+    good: 比較能處理少見的路況，也能說出為什麼這樣開。
+    bad: 模型很大，車上的晶片不一定跑得動。
+    src: nvidia-alpamayo-commercial
+  - name: 眾包地圖
+    what: 不派專門的測繪車，改用路上一般車輛回傳的少量資料，拼成會持續更新的地圖。Mobileye 的資料量每公里約 10 KB。
+    who: Mobileye 的 REM；特斯拉也說要用車隊資料建地圖
+    good: 更新快、涵蓋範圍大，也省下測繪車隊的錢。
+    bad: 要先有很多車在路上跑，車少的地方更新就慢。
+    src: mobileye-rem
+
+chips:
+  - id: nvidia-orin
+    name: DRIVE AGX Orin
+    maker: { company: nvidia, name: 輝達, region: US }
+    released: 2019-12
+    power: 254 TOPS（INT8）
+    usedIn: [小鵬 Max 車款（每輛 2 顆）]
+    note: 日期是發表日。輝達的新一代是 Thor，但路上仍有很多 Orin 車，小鵬 2026 年 12 月還替這些車推出精簡版模型。
+    src: nvidia-drive-agx
+  - id: nvidia-thor
+    name: DRIVE AGX Thor
+    maker: { company: nvidia, name: 輝達, region: US }
+    released: 2022-09
+    power: 1,000 TOPS（INT8）／2,000 TFLOPS（FP4）
+    usedIn: [輝達 Hyperion 10 參考設計（2 顆）]
+    note: 日期是發表日。Hyperion 10 是輝達給 L4 車的整套參考設計，配 14 顆相機、9 顆雷達與 1 顆光達。
+    src: nvidia-drive-agx
+  - id: tesla-ai4
+    name: AI4（HW4）
+    maker: { company: tesla, name: 特斯拉, region: US }
+    released: 2023-01
+    power: 特斯拉未公布；媒體估計 2 顆合計約 100–150 TOPS
+    usedIn: [特斯拉現售車款, Cybercab]
+    note: 據報原定接班的 AI4.5 已經取消，新車繼續用 AI4。馬斯克說，記憶體與儲存漲價讓它的成本變成兩倍。
+    src: electrek-ai45
+  - id: tesla-ai5
+    name: AI5
+    maker: { company: tesla, name: 特斯拉, region: US }
+    released: 2026-04
+    power: 未公布；媒體稱算力約是 AI4 的 12 倍
+    process: 台積電 3 奈米；三星 2 奈米
+    usedIn: [Optimus 機器人（優先）]
+    note: 日期是完成設計、送廠試產的時間。馬斯克說會先給機器人用，供應鏈預期 2028 年才會大量裝上汽車。
+    src: electrek-ai5
+  - id: mobileye-eyeq6h
+    name: EyeQ6 High
+    maker: { company: mobileye, name: Mobileye, region: IL }
+    released: 2022-05
+    power: 34 TOPS（INT8，深度學習）
+    process: 7 奈米
+    usedIn: [SuperVision（2 顆）, Chauffeur（3 顆）, Mobileye Drive（4 顆）]
+    note: 日期是發表日。Mobileye 的產品頁還沒有列出下一代 EyeQ7。
+    src: mobileye-eyeq
+  - id: horizon-j6p
+    name: 征程 6P
+    maker: { company: horizon-robotics, name: 地平線, region: CN }
+    released: 2024-04
+    power: 560 TOPS（精度未標示）
+    process: 台積電 7 奈米
+    note: 日期是發表日。媒體報導，下一代征程 7 預定 2027 年量產，最高階款的算力要超過輝達 Thor-X。
+    src: wiki-horizon
+  - id: snapdragon-ride-elite
+    name: Snapdragon Ride Elite（SA8797P）
+    maker: { company: qualcomm, name: 高通, region: US }
+    released: 2026-04
+    power: 原廠沒有公布
+    usedIn: [零跑 D19（2 顆）]
+    note: 日期是零跑 D19 上市的時間。D19 用 2 顆晶片同時管座艙與輔助駕駛，高通這個平台支援 40 個以上的相機與其他感測器。
+    src: ifeng-d19
+  - id: huawei-mdc810
+    name: MDC 810
+    maker: { company: huawei, name: 華為, region: CN }
+    released: 2021-04
+    power: 400 TOPS 以上（精度未標示）
+    note: 這是 2021 年的產品，不是最新一代。2026 年 4 月發表乾崑智駕 ADS 5 的新聞稿沒有寫車用電腦的算力。
+    src: cnev-mdc810
+  - id: xpeng-turing
+    name: 圖靈 AI 晶片
+    maker: { company: xpeng, name: 小鵬, region: CN }
+    released: 2025-07
+    power: 750 TOPS（原廠稱有效算力，精度未標示）
+    usedIn: [小鵬 G7, 小鵬無人計程車（4 顆）, 福斯部分中國車款, Iron 人形機器人]
+    note: 日期是第一款車 G7 開始交車的時間。小鵬正把晶片部門分拆出來，對外供貨。
+    src: cnev-xenith
+  - id: nio-nx9031
+    name: 神璣 NX9031X
+    maker: { name: 蔚來, region: CN }
+    released: 2025-03
+    power: 未公布；同系列 NX9031U 稱等效最高 800 TOPS
+    process: 5 奈米
+    usedIn: [蔚來全部車款, 樂道全部車款]
+    note: 日期是開始裝車的時間。公司說累計出貨超過 30 萬顆。
+    src: cnev-shenji
+  - id: li-mach-m100
+    name: 馬赫 M100
+    maker: { name: 理想, region: CN }
+    released: 2026-05
+    power: 最高 1,280 TOPS（原廠稱，精度未標示）
+    process: 5 奈米
+    usedIn: [理想 L9 Livis（2 顆）]
+    note: L9 Livis 用 2 顆，合計 2,560 TOPS。
+    src: cnev-m100
+  - id: black-sesame-a2000
+    name: 華山 A2000
+    maker: { name: 黑芝麻, region: CN }
+    released: 2026
+    power: 700 TOPS（A2000U，等效算力，精度未標示）
+    note: 2026 年初推出，東風、宇通、奇瑞正在適配。公司計畫 2026 年下半年量產，還沒有看到哪一款車已經上市的消息。
+    src: ths-a2000
+  - id: waymo-asic
+    name: Waymo 自製感測器晶片
+    maker: { company: alphabet, name: Waymo, region: US }
+    released: 2026-08
+    power: 1,000 TOPS 以上（多顆合計，精度未公布）
+    process: 5 奈米
+    usedIn: [Waymo 無人計程車]
+    note: 日期是公開說明的時間。這顆晶片專門處理感測器的原始資料，數字不是整台車的總算力。
+    src: waymo-trunk
+  - id: mediatek-cx1
+    name: Dimensity Auto C-X1
+    maker: { company: mediatek, name: 聯發科, region: TW }
+    released: 2025-04
+    power: 原廠沒有公布
+    process: 3 奈米
+    note: 這是座艙晶片，內建輝達 Blackwell 繪圖核心。輔助駕駛用的晶片另外和 DENSO 合作開發中。
+    src: mtk-cx1
+
+models:
+  - id: alpamayo-2-super
+    name: Alpamayo 2 Super
+    maker: { company: nvidia, name: 輝達, region: US }
+    released: 2026-08-04
+    access: weights
+    repo: nvidia/Alpamayo2-Super
+    license: OpenMDW-1.1（可商用）
+    what: 會邊推理邊開車的 340 億參數模型。主要在雲端用，負責產生訓練資料、教出能裝上車的小模型。
+    facts:
+      - { text: '用約 11.5 萬小時的多鏡頭駕駛影片訓練。', src: hf-alpamayo2-super }
+      - { text: '原廠實測，執行時最多用到約 70 GB 的顯示卡記憶體。', src: hf-alpamayo2-super }
+      - { text: '輝達說，授權允許微調、做衍生模型，也可以商業再散布；整個 Alpamayo 系列都適用。', src: nvidia-alpamayo-commercial }
+      - { text: '第一代 Alpamayo 1 用 8 萬小時的駕駛影片訓練，會算出未來 6.4 秒的行車路線。', src: hf-alpamayo1 }
+    src: hf-alpamayo2-super
+  - id: alpamayo-2-edge
+    name: Alpamayo 2 Edge
+    maker: { company: nvidia, name: 輝達, region: US }
+    released: 2026-11-10
+    access: weights
+    repo: nvidia/Alpamayo2-Edge
+    license: OpenMDW-1.1（可商用）
+    what: Alpamayo 2 的小型版，約 20 億參數，設計成可以直接在車上跑，會輸出行車路線與原因說明。
+    facts:
+      - { text: '原廠建議至少準備 16 GB 的顯示卡記憶體。', src: hf-alpamayo2-edge }
+    src: hf-alpamayo2-edge
+  - id: openpilot-1
+    name: openpilot 1.0
+    maker: { name: comma.ai, region: US }
+    released: 2026-12-15
+    access: weights
+    repo: commaai/openpilot
+    license: MIT
+    what: 裝在現有汽車上的開放原始碼輔助駕駛。方向盤、油門與煞車第一次都由同一個端到端模型控制。
+    facts:
+      - { text: '用 1,000 萬分鐘的真人駕駛影片訓練。', src: comma-openpilot1 }
+      - { text: '支援 26 個品牌、335 款車。', src: comma-openpilot1 }
+      - { text: '有大、小兩個模型；小模型 Scarab 是用蒸餾的方式，向大模型 Springbok 學來的。', src: comma-modelcard }
+      - { text: '授權是 MIT，任何人都可以用、改、再散布。', src: gh-openpilot }
+    src: comma-openpilot1
+  - id: autoe2e
+    name: AutoE2E 1.0
+    maker: { name: Autoware 基金會／TIER IV, region: JP }
+    released: 2026-11-11
+    access: weights
+    repo: AutowareFoundation/auto_e2e
+    license: 程式碼 Apache-2.0；權重 CC BY-NC-SA 4.0，不可商用
+    what: 只用 6 顆相機就能規劃路線的端到端模型，可以當輔助駕駛，也能加上光達與雷達做無人車。
+    facts:
+      - { text: '只有 7,990 萬個參數，比多數駕駛模型小很多。', src: autoware-e2e }
+      - { text: '新聞稿說可以商用，但模型頁寫明權重用到有非商業限制的訓練資料，商用要另外取得許可。', src: hf-autoe2e }
+    src: autoware-e2e
+  - id: cosmos-drive-dreams
+    name: Cosmos-Drive-Dreams
+    maker: { company: nvidia, name: 輝達, region: US }
+    released: 2025-06-10
+    access: weights
+    repo: nv-tlabs/Cosmos-Drive-Dreams
+    license: 程式碼 Apache-2.0；權重 NVIDIA Open Model License
+    what: 用來產生駕駛影片的世界模型工具，可以做出少見的天氣與路況，補真實資料的不足。
+    facts:
+      - { text: '同時公開 81,802 段影片資料，附高精地圖與光達資料。', src: gh-cosmos-drive }
+      - { text: '權重授權允許商業使用，也可以再散布。', src: hf-cosmos-av }
+    src: gh-cosmos-drive
+  - id: uniad
+    name: UniAD
+    maker: { name: OpenDriveLab, region: CN }
+    released: 2023-03
+    access: weights
+    repo: OpenDriveLab/UniAD
+    license: Apache-2.0
+    what: 把感知、預測與規劃放進同一個網路的研究模型，是端到端自駕常被引用的論文。
+    facts:
+      - { text: '得到電腦視覺會議 CVPR 2023 的最佳論文獎。', src: gh-uniad }
+    src: gh-uniad
+  - id: onevl
+    name: OneVL
+    maker: { company: xiaomi, name: 小米, region: CN }
+    released: 2026-05
+    access: weights
+    repo: xiaomi-research/OneVL_NAVSIM
+    license: Apache-2.0
+    what: 小米的研究模型。訓練時學會推理與預測接下來的畫面，上車時只輸出路線，速度比較快。
+    facts:
+      - { text: '以開放模型 Qwen3-VL-4B 為基礎改成。', src: hf-onevl }
+      - { text: '團隊說，在 NAVSIM 測試中，速度是先寫出推理文字再開車的 1.5 倍。', src: hf-onevl }
+    src: hf-onevl
+  - id: waymo-foundation-model
+    name: Waymo Foundation Model
+    maker: { company: alphabet, name: Waymo, region: US }
+    released: 2025-12-09
+    access: closed
+    what: Waymo 自家的基礎模型，同時用來開車、做模擬與評分。日期是公開說明的時間，外界不能下載。
+    facts:
+      - { text: '先訓練很大的「老師」模型，再蒸餾成能在車上即時執行的「學生」模型。', src: waymo-foundation }
+      - { text: '車上另外有一層獨立的檢查，確認模型算出來的路線安全才執行。', src: waymo-foundation }
+      - { text: '2024 年 10 月的 EMMA 是公開論文，用 Gemini 從相機畫面直接算出行車路線。', src: waymo-emma }
+      - { text: '2026 年 2 月的 Waymo World Model 以 Genie 3 為基礎，能模擬相機與光達畫面。', src: waymo-world }
+    src: waymo-foundation
+  - id: gaia-4
+    name: GAIA-4
+    maker: { company: wayve, name: Wayve, region: UK }
+    released: 2026-08-03
+    access: closed
+    what: 用來做模擬測試的世界模型。自駕軟體在裡面開車，畫面會跟著它的動作改變；官網沒有提供下載。
+    facts:
+      - { text: '除了相機畫面，也能產生雷達資料。', src: wayve-gaia4 }
+      - { text: '上一代 GAIA-3 在 2025 年 12 月發表，有 150 億個參數。', src: wayve-gaia3 }
+    src: wayve-gaia4
+  - id: tesla-fsd-v15
+    name: FSD v15
+    maker: { company: tesla, name: 特斯拉, region: US }
+    released: 2026-11-21
+    access: closed
+    what: 特斯拉的端到端駕駛模型，改善看標誌、避開坑洞與學校區域的速限。車主仍然要監督。
+    facts:
+      - { text: '馬斯克說，負責開車的部分用了一個 30 億參數的編碼器模型。', src: electrek-v15-ai4 }
+      - { text: '馬斯克說 AI4 的記憶體頻寬是瓶頸，媒體認為 v15 是 AI4 做到無人監督的最後機會。', src: electrek-v15-ai4 }
+    src: electrek-v15
+  - id: xpeng-vla-2
+    name: 小鵬 VLA 2.0
+    maker: { company: xpeng, name: 小鵬, region: CN }
+    released: 2026-03
+    access: partner
+    what: 不靠高精地圖的端到端大模型，用在小鵬量產車與無人計程車，也賣給福斯使用。
+    facts:
+      - { text: '福斯是第一個外部客戶。', src: cnev-vla2-vw }
+      - { text: '2026 年 12 月起，把精簡版 VLA 2.0 Lite 推送給 6 款用舊晶片的車。', src: cnev-xpeng-aiday }
+      - { text: '2026 年 11 月發表下一代架構 VLA 3.0，預計 2027 年推出專用的無人計程車。', src: cnev-xpeng-aiday }
+    src: cnev-vla2-vw
+  - id: momenta-r7
+    name: Momenta R7
+    maker: { company: momenta, name: Momenta, region: CN }
+    released: 2026-04
+    access: partner
+    what: Momenta 的世界模型，賣給車廠使用，也用在自家的無人貨車與無人計程車。
+    facts:
+      - { text: '2026 年 4 月第一次裝上量產車。', src: cnev-momenta-van }
+      - { text: '用這個模型的無人貨車已在蘇州送快遞與跑夜間配送。', src: cnev-momenta-van }
+    src: cnev-momenta-van
+
+costs:
+  - { who: { company: alphabet, name: Waymo, region: US }, what: '第五代車整車（Jaguar I-PACE 加自駕設備）', date: 2026-08, value: 200000, currency: USD, kind: estimate, note: '媒體引用的估計。其中車子約 75,000 美元，自駕設備約 125,000 美元', src: cnc-waymo-cost }
+  - { who: { company: alphabet, name: Waymo, region: US }, what: '第六代車整車（極氪製造的 Ojai 加自駕設備）', date: 2026-05, value: 125000, currency: USD, kind: estimate, note: '摩根士丹利估計。另一家媒體用進口報單推算約 103,000 美元，不含最後組裝', src: tnw-ojai }
+  - { who: { company: alphabet, name: Waymo, region: US }, what: '第六代自駕設備一套，不含車子', date: 2026-08, value: 25000, currency: USD, kind: estimate, note: '外界估計 20,000–25,000 美元，這裡取上限；另一家媒體說 25,000 是 Waymo 自己揭露的。上一代是 100,000–125,000 美元', src: aw-waymo-chip }
+  - { who: { company: tesla, name: 特斯拉, region: US }, what: 'Cybercab 雙座無人計程車的售價', date: 2026-12, value: 29990, currency: USD, kind: actual, note: '這是已經開賣的售價，不是製造成本。另收運費 1,390 美元，還要每月付 299 美元訂閱費', src: electrek-cybercab }
+  - { who: { company: baidu, name: 百度, region: CN }, what: 'RT6 無人計程車整車（含自駕設備）', date: 2024-05, value: 204600, currency: CNY, kind: actual, note: '百度在發表會上出示的發票金額，媒體說比上一代便宜一半以上。沒有查到 2026 年的新數字', src: cnc-rt6 }
+  - { who: { company: hesai, name: 禾賽, region: CN }, what: '一顆光達的平均售價（所有產品平均）', date: 2025, value: 260, currency: USD, kind: actual, note: '媒體引用禾賽年報。2024 年約 530 美元，下降主因是便宜的車用款賣得多', src: tmt-noa-cost }
+  - { who: { company: hesai, name: 禾賽, region: CN }, what: '一顆 ATX 車用前向光達', date: 2026-07, value: 1400, currency: CNY, kind: estimate, note: '媒體說的大約單價。用於補盲點的 FTX 約 800 元人民幣', src: qq-radar-price }
+  - { who: { name: 東莞證券, region: CN }, what: '一套市區輔助駕駛的主要感測器採購金額', date: 2025, value: 6210, currency: CNY, kind: estimate, note: '券商估計，不含車用電腦。同樣的感測器數量，2024 年要 9,330 元', src: tmt-noa-cost }
+  - { who: { name: comma.ai, region: US }, what: 'comma four 輔助駕駛裝置，買回來自己裝', date: 2026-12, value: 999, currency: USD, kind: actual, note: '官網售價。裝在現有的車上，屬於輔助駕駛，不是無人駕駛', src: comma-four }
+
+taiwan:
+  - { company: mediatek, name: 聯發科, ticker: '2454', part: computer, what: '和 DENSO 合作開發輔助駕駛晶片，支援相機、雷達與光達的資料融合。', stage: dev, date: 2025-12, src: mtk-denso }
+  - { company: tsmc, name: 台積電, ticker: '2330', part: computer, what: 'Waymo 把它列為車上運算系統的合作夥伴。', stage: shipping, date: 2026-08, src: waymo-trunk }
+  - { name: 創意, ticker: '3443', part: computer, what: '總經理在法說會上說，2026 年預計會有車用客戶的自駕晶片開發案加入。', stage: dev, date: 2026-01, src: udn-guc-law }
+  - { company: quanta, name: 廣達, ticker: '2382', part: computer, what: '計畫增資美國子公司 4,300 萬美元，用來擴充車用電子的產能。', stage: shipping, date: 2026-12, src: udn-quanta }
+  - { company: inventec, name: 英業達, ticker: '2356', part: computer, what: '公司在法說會上說，2026 年車用營收可望比前一年多一倍。', stage: shipping, date: 2026-05, src: udn-inventec-may }
+  - { name: 胡連, ticker: '6279', part: computer, what: '智慧控制盒已經開發完成，負責控制全車用電，董事長說將出貨給 3 家品牌車廠。', stage: dev, date: 2026-03, src: udn-hulane }
+  - { name: 亞光, ticker: '3019', part: camera, what: '供應鏡頭給約 5 家自駕系統相關客戶。2025 年車載鏡頭出貨約 773 萬顆。', stage: shipping, date: 2026-03, src: udn-asia-optical }
+  - { name: 今國光, ticker: '6209', part: camera, what: '車載鏡頭，公司估 2026 年出貨比前一年增加。', stage: shipping, date: 2026-08, src: cnyes-jinguo }
+  - { name: 同欣電, ticker: '6271', part: camera, what: '做影像感測器封裝等業務，車用約占營收 6 成。', stage: shipping, date: 2026-08, src: cnyes-tonghsing }
+  - { name: 光焱科技, ticker: '7728', part: camera, what: '車用影像感測器的檢測設備，已經進入客戶的量產線。', stage: shipping, date: 2026-09, src: udn-enlitech }
+  - { name: 歐特明, ticker: '2256', part: camera, what: '和台灣智慧駕駛一起在 Computex 展出無人載具用的車規相機與視覺 AI。', stage: dev, date: 2026-06, src: udn-otoz }
+  - { name: 輝創, ticker: '6722', part: radar, what: '推出符合聯合國 R151 法規的 77GHz 商用車死角偵測雷達。', stage: announced, date: 2026-04, src: udn-whetron }
+  - { name: 為升, ticker: '2231', part: radar, what: '雷達輔助駕駛系統打進美國大型電商車隊，公司預計 2026 年下半年開始有營收。', stage: dev, date: 2025-12, src: fugle-cub }
+  - { name: 環隆科技, ticker: '2413', part: radar, what: '車用雷達每月出貨約 8 萬件給現代起亞，用在停車時的監視功能，不是自駕。', stage: shipping, date: 2025-12, src: cna-usi-radar }
+  - { name: 金寶, ticker: '2312', part: radar, what: 'CES 2027 將展出毫米波雷達與智慧座艙方案。', stage: announced, date: 2026-12, src: udn-kinpo-ces }
+  - { name: 勤崴國際, ticker: '6516', part: map, what: '即時路況與輔助駕駛地圖獲 BMW 等車廠採用，也替 TOYOTA 做聯網系統。', stage: shipping, date: 2026-01, src: udn-kingwaytek }
+  - { name: 啟碁, ticker: '6285', part: map, what: 'CES 2027 將展出高精度衛星定位天線與 5G 車用模組。', stage: announced, date: 2026-12, src: udn-wnc-ces }
+  - { name: 中華汽車, ticker: '2204', part: chassis, what: '和勤崴國際開發有線控底盤與 L4 系統的物流車。這項研發計畫在 2026 年 6 月通過經濟部審議。', stage: dev, date: 2026-06, src: udn-aplus }
+  - { company: foxconn, name: 富智康（鴻海旗下）, ticker: 2038.HK, part: remote, what: '開發 L4 自駕用的車載通訊控制器，用多個數據機互相備援。', stage: dev, date: 2026-12, src: udn-fih-ces }
+  - { company: foxconn, name: 鴻海, ticker: '2317', part: service, what: '和輝達合作，計畫 2028 年在高雄開始無人計程車服務，先跑機場到市區。', stage: announced, date: 2026-05, src: nvidia-hyperion-2606 }
+  - { name: 鴻華先進, ticker: '2258', part: vehicle, what: '和聯發科、輝達開發第二代智慧座艙平台，預計 2028–2029 年上市。', stage: dev, date: 2026-12, src: udn-foxtron }
+  - { company: bizlink, name: 貿聯, ticker: '3665', part: vehicle, what: '供應特斯拉的電源管理線束與充電站線材。', stage: shipping, date: 2026-10, src: udn-tesla-tw-oct }
+  - { name: 佳和, ticker: '1449', part: vehicle, what: '打入一家國際品牌的自駕計程車供應鏈，公司說車用產品已量產出貨。', stage: shipping, date: 2026-12, src: udn-jiahe }
+  - { name: 台灣智慧駕駛, part: service, what: '2021 年起在台北信義路做自駕巴士實驗，也取得日本開放道路的自駕許可。', stage: dev, date: 2026-10, src: udn-turing }
+
+sources:
+  tnw-ojai:
+    title: 'Waymo’s new Ojai robotaxi is cheaper to build, harder to break, and made in China'
+    publisher: 'The Next Web'
+    url: https://thenextweb.com/news/waymo-ojai-robotaxi-geely-sixth-generation-fleet-cost
+    type: news
+    lang: en
+    published: '2026-05-28'
+    accessed: '2027-01-01'
+  sony-imx735:
+    title: 'Sony Semiconductor Solutions to Release CMOS Image Sensor for Automotive Cameras with Industry-Leading 17.42-Effective MegapixelsDelivering sophisticated sensing and recognition performance and contributing to  safe, secure automated driving｜News Releases｜Sony Semiconductor Solutions Group'
+    publisher: 'Sony Semiconductor Solutions'
+    url: https://www.sony-semicon.com/en/news/2023/2023091201.html
+    type: press-release
+    lang: en
+    published: '2023-09-12'
+    accessed: '2027-01-01'
+  omnivision-theia:
+    title: 'OMNIVISION Announces New TheiaCel™ Image Sensor with Industry-Leading LED Flicker Mitigation in Exterior Automotive Cameras | OMNIVISION'
+    publisher: 'OMNIVISION'
+    url: https://www.ovt.com/press-releases/omnivision-announces-new-theiacel-image-sensor-with-industry-leading-led-flicker-mitigation-in-exterior-automotive-cameras/
+    type: press-release
+    lang: en
+    published: '2026-09-21'
+    accessed: '2027-01-01'
+  samsung-auto-cis:
+    title: 'Automotive Image Sensor | ISOCELL | Samsung Semiconductor Global'
+    publisher: 'Samsung Semiconductor'
+    url: https://semiconductor.samsung.com/image-sensor/automotive-image-sensor/
+    type: company-site
+    lang: en
+    accessed: '2027-01-01'
+  udn-asia-optical:
+    title: '亞光：今年數位相機動能強　車用鏡頭回溫'
+    publisher: '經濟日報'
+    url: https://money.udn.com/money/story/5612/9374299
+    type: news
+    lang: zh-TW
+    published: '2026-03-11'
+    accessed: '2027-01-01'
+  cnyes-jinguo:
+    title: '今國光H1獲利超越去年全年EPS 1.53元 在台建置紅外線鏡頭Q4量產'
+    publisher: '鉅亨網'
+    url: https://news.cnyes.com/news/id/6576620
+    type: news
+    lang: zh-TW
+    published: '2026-08-14'
+    accessed: '2027-01-01'
+  cnyes-tonghsing:
+    title: '同欣電Q3營收估季增4-6% 800G光通訊產品明年放量'
+    publisher: '鉅亨網'
+    url: https://news.cnyes.com/news/id/6560822
+    type: news
+    lang: zh-TW
+    published: '2026-08-05'
+    accessed: '2027-01-01'
+  udn-otoz:
+    title: '歐特明攜手台智駕 展出Physical AI無人載具'
+    publisher: '經濟日報'
+    url: https://money.udn.com/money/story/5640/9541841
+    type: news
+    lang: zh-TW
+    published: '2026-06-03'
+    accessed: '2027-01-01'
+  waymo-gen6-start:
+    title: 'Beginning fully autonomous operations with the 6th-generation Waymo Driver'
+    publisher: 'Waymo'
+    url: https://waymo.com/blog/2026/02/ro-on-6th-gen-waymo-driver/
+    type: company-site
+    lang: en
+    published: '2026-02-12'
+    accessed: '2027-01-01'
+  cnev-byd-c:
+    title: 'BYD brings Tesla FSD-like city navigation to budget models like Seagull, covering 3 million users in China'
+    publisher: 'CnEVPost'
+    url: https://cnevpost.com/2026/12/27/byd-brings-tesla-fsd-like-city-navigation-to-budget-models/
+    type: news
+    lang: en
+    published: '2026-12-27'
+    accessed: '2027-01-01'
+  waymo-gen6:
+    title: 'Meet the 6th-generation Waymo Driver: Optimized for costs, designed to handle more weather, and coming to riders faster than before'
+    publisher: 'Waymo'
+    url: https://waymo.com/blog/2024/08/meet-the-6th-generation-waymo-driver/
+    type: company-site
+    lang: en
+    published: '2024-08-19'
+    accessed: '2027-01-01'
+  tmt-noa-cost:
+    title: '城区NOA下探10万元，智驾产业链为利润苦战'
+    publisher: '鈦媒體'
+    url: https://tmtpost.com/8250677.html
+    type: news
+    lang: zh-CN
+    accessed: '2027-01-01'
+  hesai-q3:
+    title: 'Hesai Group Reports Third Quarter 2026 Unaudited Financial Results'
+    publisher: '禾賽（Finviz 轉載）'
+    url: https://finviz.com/news/419744/hesai-group-reports-third-quarter-2026-unaudited-financial-results
+    type: press-release
+    lang: en
+    published: '2026-11-10'
+    accessed: '2027-01-01'
+  robosense-2025:
+    title: 'RoboSense Technology: Annual Results Announcement for the Year Ended December 31, 2025'
+    publisher: '香港交易所披露易'
+    url: https://www1.hkexnews.hk/listedco/listconews/sehk/2026/0325/2026032501102.pdf
+    type: filing
+    lang: en
+    published: '2026-03-25'
+    accessed: '2027-01-01'
+  cnev-seyond:
+    title: 'Nio supplier Seyond’s Q2 LiDAR shipments surge 385% as Robin series takes off'
+    publisher: 'CnEVPost'
+    url: https://cnevpost.com/2026/07/07/seyond-q2-lidar-shipments-surge/
+    type: news
+    lang: en
+    published: '2026-07-07'
+    accessed: '2027-01-01'
+  cnev-aito-m7:
+    title: 'Huawei-backed Aito launches new M7 SUV with lower starting price, upgraded 800V platform'
+    publisher: 'CnEVPost'
+    url: https://cnevpost.com/2026/12/15/aito-launches-new-m7/
+    type: news
+    lang: en
+    published: '2026-12-15'
+    accessed: '2027-01-01'
+  innoviz-q3:
+    title: 'Innoviz Reports Third Quarter 2026 Results'
+    publisher: 'Innoviz（PR Newswire）'
+    url: https://www.prnewswire.com/news-releases/innoviz-reports-third-quarter-2026-results-302936411.html
+    type: press-release
+    lang: en
+    published: '2026-11-11'
+    accessed: '2027-01-01'
+  aeva:
+    title: 'Aeva – 4DLiDAR for Autonomous Navigation'
+    publisher: 'Aeva'
+    url: https://www.aeva.com/
+    type: company-site
+    lang: en
+    accessed: '2027-01-01'
+  udn-dolgov:
+    title: '馬斯克稱光達「徒勞之舉」！Waymo執行長嗆：純視覺難達真正自動駕駛'
+    publisher: '經濟日報'
+    url: https://money.udn.com/money/story/5599/9678075
+    type: news
+    lang: zh-TW
+    published: '2026-08-07'
+    accessed: '2027-01-01'
+  cnev-hesai-200:
+    title: 'In China, even electric two-wheelers are starting to use LiDAR'
+    publisher: 'CnEVPost'
+    url: https://cnevpost.com/2026/03/18/in-china-even-electric-two-wheelers-use-lidar/
+    type: news
+    lang: en
+    published: '2026-03-18'
+    accessed: '2027-01-01'
+  mobileye-q3:
+    title: 'Mobileye (MBLY) Q3 2026 Earnings Call: Guidance Raised as EyeQ Demand Grows'
+    publisher: 'TradingKey'
+    url: https://tradingkey.com/news/transcripts/262255618-tradingkey
+    type: earnings-call
+    lang: en
+    published: '2026-10-29'
+    accessed: '2027-01-01'
+  nvidia-uber:
+    title: 'NVIDIA Makes the World Robotaxi-Ready With Uber Partnership to Support Global Expansion'
+    publisher: 'NVIDIA'
+    url: https://nvidianews.nvidia.com/news/nvidia-uber-robotaxi
+    type: press-release
+    lang: en
+    published: '2025-10-28'
+    accessed: '2027-01-01'
+  qq-radar-price:
+    title: '智驾正在被拉下神坛？'
+    publisher: '騰訊新聞'
+    url: https://news.qq.com/rain/a/20260708A027G400
+    type: news
+    lang: zh-CN
+    published: '2026-07-08'
+    accessed: '2027-01-01'
+  udn-nxp-radar:
+    title: 'NXP推第三代車用雷達收發器'
+    publisher: '經濟日報'
+    url: https://money.udn.com/money/story/5640/9417395
+    type: news
+    lang: zh-TW
+    published: '2026-04-02'
+    accessed: '2027-01-01'
+  infineon-radar:
+    title: 'Radar sensors for automotive | Infineon Technologies'
+    publisher: 'Infineon'
+    url: https://www.infineon.com/products/sensor/radar-sensors/radar-sensors-for-automotive
+    type: company-site
+    lang: en
+    accessed: '2027-01-01'
+  arbe:
+    title: '4D Imaging Radar Technology | Arbe'
+    publisher: 'Arbe'
+    url: https://arberobotics.com/
+    type: company-site
+    lang: en
+    accessed: '2027-01-01'
+  cnev-byd-radar:
+    title: 'BYD starts mass production of new 4D radar chip, deepening in-house push'
+    publisher: 'CnEVPost'
+    url: https://cnevpost.com/2026/09/02/byd-mass-production-new-4d-radar-chip/
+    type: news
+    lang: en
+    published: '2026-09-02'
+    accessed: '2027-01-01'
+  udn-whetron:
+    title: '輝創聚焦邊緣運算感測、智慧座艙安全技術步入收割'
+    publisher: '經濟日報'
+    url: https://money.udn.com/money/story/5612/9441307
+    type: news
+    lang: zh-TW
+    published: '2026-04-14'
+    accessed: '2027-01-01'
+  fugle-cub:
+    title: '【為升法說會重點內容備忘錄】未來展望趨勢 20251223 - 富果直送｜白話投資好文'
+    publisher: '富果直送'
+    url: https://blog.fugle.tw/post/earnings-call-2231-2025-12-23
+    type: news
+    lang: zh-TW
+    published: '2026-03-13'
+    accessed: '2027-01-01'
+  cna-usi-radar:
+    title: '環科明年營收拚雙位數成長　毫米波雷達與網通電源帶動'
+    publisher: '中央社'
+    url: https://www.cna.com.tw/news/afe/202512180032.aspx
+    type: news
+    lang: zh-TW
+    published: '2025-12-18'
+    accessed: '2027-01-01'
+  waymo-maps:
+    title: 'The Waymo Driver Handbook: How our highly-detailed maps help unlock new locations for autonomous driving'
+    publisher: 'Waymo'
+    url: https://waymo.com/blog/2020/09/the-waymo-driver-handbook-mapping/
+    type: company-site
+    lang: en
+    published: '2020-09-21'
+    accessed: '2027-01-01'
+  mobileye-rem:
+    title: 'Mobileye REM™ | Road Experience Management'
+    publisher: 'Mobileye'
+    url: https://www.mobileye.com/technology/rem/
+    type: company-site
+    lang: en
+    accessed: '2027-01-01'
+  here-hdmap:
+    title: 'HERE HD Live Map | Autonomous Driving System | Platform | HERE'
+    publisher: 'HERE Technologies'
+    url: https://www.here.com/platform/HD-live-map
+    type: company-site
+    lang: en
+    accessed: '2027-01-01'
+  tomtom-orbis:
+    title: 'Orbis Maps for Automated Driving | TomTom'
+    publisher: 'TomTom'
+    url: https://www.tomtom.com/products/orbis-maps-for-automation/
+    type: company-site
+    lang: en
+    accessed: '2027-01-01'
+  dynamic-map:
+    title: 'Dynamic Map Platform Co., Ltd. | To replicate the real world in digital space with high-precision 3D data, and co-create innovation in various industrial fields.'
+    publisher: 'Dynamic Map Platform'
+    url: https://www.dynamic-maps.co.jp/en/
+    type: company-site
+    lang: en
+    accessed: '2027-01-01'
+  udn-kingwaytek:
+    title: '車聯網驅動智慧移動佈局海外 勤崴國際打造AI導航新價值'
+    publisher: '經濟日報'
+    url: https://money.udn.com/money/story/5640/9289325
+    type: news
+    lang: zh-TW
+    published: '2026-01-26'
+    accessed: '2027-01-01'
+  udn-wnc-ces:
+    title: '啟碁前進 CES 2027 秀聚焦 AI 連網的家庭、車用與 Physical AI 應用'
+    publisher: '經濟日報'
+    url: https://money.udn.com/money/story/5612/9966820
+    type: news
+    lang: zh-TW
+    published: '2026-12-28'
+    accessed: '2027-01-01'
+  electrek-maps:
+    title: 'Tesla now says it needs its own maps for FSD after years of dismissing maps'
+    publisher: 'Electrek'
+    url: https://electrek.co/2026/10/22/tesla-building-own-maps-fsd-after-mocking-maps/
+    type: news
+    lang: en
+    published: '2026-10-22'
+    accessed: '2027-01-01'
+  cnev-momenta-van:
+    title: 'Momenta confirms robovan entry in push beyond robotaxis'
+    publisher: 'CnEVPost'
+    url: https://cnevpost.com/2026/07/27/momenta-confirms-robovan-entry/
+    type: news
+    lang: en
+    published: '2026-07-27'
+    accessed: '2027-01-01'
+  udn-mtk-rtk:
+    title: '愛立信攜聯發科突破5G 定位精準度 加速自駕車、無人機與智慧製造應用'
+    publisher: '經濟日報'
+    url: https://money.udn.com/money/story/5612/9760182
+    type: news
+    lang: zh-TW
+    published: '2026-09-17'
+    accessed: '2027-01-01'
+  cnev-xpeng-robotaxi:
+    title: 'Xpeng opens robotaxi service to public, starting with Guangzhou'
+    publisher: 'CnEVPost'
+    url: https://cnevpost.com/2026/12/22/xpeng-opens-robotaxi-service-to-public/
+    type: news
+    lang: en
+    published: '2026-12-22'
+    accessed: '2027-01-01'
+  nvidia-hyperion:
+    title: 'NVIDIA Expands Global Hyperion Ecosystem to Accelerate the Road to Full Autonomy'
+    publisher: 'NVIDIA'
+    url: https://blogs.nvidia.com/blog/global-drive-hyperion-ecosystem-full-autonomy/
+    type: company-site
+    lang: en
+    published: '2026-01-05'
+    accessed: '2027-01-01'
+  wiki-hw4:
+    title: 'Tesla Autopilot hardware'
+    publisher: 'Wikipedia'
+    url: https://en.wikipedia.org/wiki/Tesla_Autopilot_hardware
+    type: other
+    lang: en
+    accessed: '2027-01-01'
+  qualcomm-ride:
+    title: 'Snapdragon Ride Platform'
+    publisher: 'Qualcomm'
+    url: https://www.qualcomm.com/automotive/solutions/snapdragon-ride.md
+    type: company-site
+    lang: en
+    accessed: '2027-01-01'
+  mobileye-eyeq6:
+    title: 'Meet EyeQ®6: Our Most Advanced Driver-Assistance Chips Yet | Mobileye Blog'
+    publisher: 'Mobileye'
+    url: https://www.mobileye.com/blog/eyeq6-system-on-chip/
+    type: company-site
+    lang: en
+    published: '2022-05-25'
+    accessed: '2027-01-01'
+  horizon-h1:
+    title: 'Horizon Robotics: Interim Results Announcement for the Six Months Ended June 30, 2026'
+    publisher: '香港交易所披露易'
+    url: https://www1.hkexnews.hk/listedco/listconews/sehk/2026/0831/2026083101009.pdf
+    type: filing
+    lang: en
+    published: '2026-08-31'
+    accessed: '2027-01-01'
+  cnev-xenith:
+    title: 'Xpeng announces new external supply partnership for chip unit following spin-off report'
+    publisher: 'CnEVPost'
+    url: https://cnevpost.com/2026/12/28/xpeng-external-supply-partnership-chip-unit/
+    type: news
+    lang: en
+    published: '2026-12-28'
+    accessed: '2027-01-01'
+  cnev-nio-550k:
+    title: 'Nio’s in-house chip production exceeds 550,000 units, says William Li'
+    publisher: 'CnEVPost'
+    url: https://cnevpost.com/2026/03/19/nio-in-house-chip-production-exceeds-550000/
+    type: news
+    lang: en
+    published: '2026-03-19'
+    accessed: '2027-01-01'
+  electrek-ai5-2nm:
+    title: 'Samsung’s Texas fab enters production for Tesla’s AI5 chip on 2nm'
+    publisher: 'Electrek'
+    url: https://electrek.co/2026/07/13/samsung-taylor-fab-tesla-ai5-chip-2nm/
+    type: news
+    lang: en
+    published: '2026-07-13'
+    accessed: '2027-01-01'
+  udn-inventec:
+    title: '英業達車用產品出貨看增三倍'
+    publisher: '經濟日報'
+    url: https://money.udn.com/money/story/5710/9277820
+    type: news
+    lang: zh-TW
+    published: '2026-01-21'
+    accessed: '2027-01-01'
+  cnev-tsmc-halt:
+    title: 'TSMC, Samsung reportedly halt some Chinese automotive chip projects as US tightens export controls'
+    publisher: 'CnEVPost'
+    url: https://cnevpost.com/2026/12/08/tsmc-samsung-halt-some-chinese-automotive-chip-projects-report/
+    type: news
+    lang: en
+    published: '2026-12-08'
+    accessed: '2027-01-01'
+  cnev-a3-denza:
+    title: 'BYD plans 2027 debut of in-house smart driving chip on Denza cars, report says'
+    publisher: 'CnEVPost'
+    url: https://cnevpost.com/2026/06/28/byd-plans-2027-debut-adas-chip-denza-cars/
+    type: news
+    lang: en
+    published: '2026-06-28'
+    accessed: '2027-01-01'
+  metal-pony:
+    title: 'Pony.ai Gen-7 Robotaxi Achieves Major Profitability Milestone, Targets Tripling Fleet Next Year - Shanghai Metals Market (SMM)'
+    publisher: 'Shanghai Metals Market'
+    url: https://news.metal.com/en/newscontent/103639265
+    type: news
+    lang: en
+    published: '2025-11-25'
+    accessed: '2027-01-01'
+  cnev-ads-price:
+    title: 'Huawei’s premium driver-assist package to cost more on chip prices'
+    publisher: 'CnEVPost'
+    url: https://cnevpost.com/2026/06/18/huawei-driver-assist-package-cost-more-chip-prices/
+    type: news
+    lang: en
+    published: '2026-06-18'
+    accessed: '2027-01-01'
+  waymo-foundation:
+    title: 'Demonstrably Safe AI For Autonomous Driving'
+    publisher: 'Waymo'
+    url: https://waymo.com/blog/2025/12/demonstrably-safe-ai-for-autonomous-driving/
+    type: company-site
+    lang: en
+    published: '2025-12-09'
+    accessed: '2027-01-01'
+  electrek-v15:
+    title: 'Tesla launches FSD v15, targets its biggest weaknesses, from signs to potholes'
+    publisher: 'Electrek'
+    url: https://electrek.co/2026/11/21/tesla-fsd-v15-rollout-25x-safety-reality-view/
+    type: news
+    lang: en
+    published: '2026-11-21'
+    accessed: '2027-01-01'
+  xinhua-ads5:
+    title: '2026华为乾崑技术大会在京举行  乾崑智驾ADS 5等解决方案正式发布'
+    publisher: '新華網'
+    url: https://www.news.cn/auto/20260426/f779d41eea1f4b1b88a631fd7fc5be2f/c.html
+    type: news
+    lang: zh-CN
+    published: '2026-04-26'
+    accessed: '2027-01-01'
+  wayve-mercedes:
+    title: 'Wayve and Mercedes-Benz announce production agreement'
+    publisher: 'Wayve'
+    url: https://wayve.ai/press/wayve-mercedes-benz-announce-production-agreement/
+    type: press-release
+    lang: en
+    published: '2026-09-22'
+    accessed: '2027-01-01'
+  cnev-vla2-vw:
+    title: 'Xpeng secures VW as first customer for VLA 2.0; targets 1 million overseas EV sales by 2030'
+    publisher: 'CnEVPost'
+    url: https://cnevpost.com/2026/02/24/xpeng-secures-vw-first-customer-vla-2-targets-1-million-overseas-sales-2030/
+    type: news
+    lang: en
+    published: '2026-02-24'
+    accessed: '2027-01-01'
+  nvidia-alpamayo-commercial:
+    title: 'NVIDIA Alpamayo 2 Super, the Frontier Open Model for Robotaxis and Autonomous Vehicles, Now Available for Commercial Use'
+    publisher: 'NVIDIA'
+    url: https://blogs.nvidia.com/blog/alpamayo-2-super-open-model-now-available/
+    type: company-site
+    lang: en
+    published: '2026-08-04'
+    accessed: '2027-01-01'
+  comma-openpilot1:
+    title: 'Introducing openpilot 1.0'
+    publisher: 'comma.ai'
+    url: https://blog.comma.ai/openpilot1.0/
+    type: company-site
+    lang: en
+    published: '2026-12-15'
+    accessed: '2027-01-01'
+  autoware-e2e:
+    title: 'AWF Robotaxi WG releases AutoE2E, an open-source end-to-end AI model designed to scale from L2++ to L4 autonomy — Autoware Foundation'
+    publisher: 'Autoware Foundation'
+    url: https://autoware.org/news/autoware-foundation-and-tier-iv-join-forces-to-releases-autoe2e-an-open-source-ai-model-for-end-to-end-autonomy
+    type: press-release
+    lang: en
+    published: '2026-11-11'
+    accessed: '2027-01-01'
+  udn-turing:
+    title: '台灣智慧駕駛登上 ITS 世界大會 發表 TuRN Program 號召全球車輛科技夥伴'
+    publisher: '經濟日報'
+    url: https://money.udn.com/money/story/5635/9831710
+    type: news
+    lang: zh-TW
+    published: '2026-10-23'
+    accessed: '2027-01-01'
+  autoware-2:
+    title: 'Autoware Foundation releases Autoware 2.0 to Expand AI Support for Open-Source Autonomous Driving — Autoware Foundation'
+    publisher: 'Autoware Foundation'
+    url: https://autoware.org/news/autoware-foundation-releases-autoware-2-0-to-expand-ai-support-for-open-source-autonomous-driving
+    type: press-release
+    lang: en
+    published: '2026-11-02'
+    accessed: '2027-01-01'
+  cnev-xpeng-aiday:
+    title: 'Xpeng ramps up physical AI push with Q2 2027 Iron robot launch and global smart driving subscriptions'
+    publisher: 'CnEVPost'
+    url: https://cnevpost.com/2026/11/25/xpeng-ramps-up-physical-ai-push-2026-ai-day/
+    type: news
+    lang: en
+    published: '2026-11-25'
+    accessed: '2027-01-01'
+  cnev-d100:
+    title: 'Xiaomi unveils 3-nm Xring D100 smart-driving chip, plans commercial use in 2027'
+    publisher: 'CnEVPost'
+    url: https://cnevpost.com/2026/08/24/xiaomi-unveils-xring-d100-smart-driving-chip/
+    type: news
+    lang: en
+    published: '2026-08-24'
+    accessed: '2027-01-01'
+  waymo-driver:
+    title: 'Self-Driving Car Technology for a Reliable Ride - Waymo Driver'
+    publisher: 'Waymo'
+    url: https://waymo.com/waymo-driver/
+    type: company-site
+    lang: en
+    accessed: '2027-01-01'
+  krasia-emb:
+    title: 'China’s automakers gear up for EMB mass production, and its first major patent battle'
+    publisher: 'KrASIA'
+    url: https://kr-asia.com/chinas-automakers-gear-up-for-emb-mass-production-and-its-first-major-patent-battle
+    type: news
+    lang: en
+    published: '2025-12-17'
+    accessed: '2027-01-01'
+  marklines-bosch-emb:
+    title: '[Gen-AI Analysis] Bosch starts mass production of fully dry electromechanical braking system (EMB) in Suzhou - MarkLines Automotive Information & Gen-AI Platform'
+    publisher: 'MarkLines'
+    url: https://www.marklines.com/en/news/355638
+    type: news
+    lang: en
+    published: '2026-12-11'
+    accessed: '2027-01-01'
+  udn-nexteer:
+    title: '耐世特全球首個線控轉向系統量產'
+    publisher: '經濟日報'
+    url: https://money.udn.com/money/story/123828/9465209
+    type: news
+    lang: zh-TW
+    published: '2026-04-26'
+    accessed: '2027-01-01'
+  brembo-sensify:
+    title: 'Sensify - intelligent braking system  | Brembo EN'
+    publisher: 'Brembo'
+    url: https://www.brembo.com/en/sensify
+    type: company-site
+    lang: en
+    accessed: '2027-01-01'
+  udn-nasen:
+    title: '中國線控底盤領導者拿森科技成功登陸香港交易所'
+    publisher: '經濟日報'
+    url: https://money.udn.com/money/story/123828/9678216
+    type: news
+    lang: zh-TW
+    published: '2026-08-07'
+    accessed: '2027-01-01'
+  tuopu-idrive:
+    title: 'Intelligent Driving System - 拓普·科技平台型企业'
+    publisher: '拓普集團'
+    url: https://www.tuopu.com/en/product_category/intelligent-driving-system
+    type: company-site
+    lang: en
+    accessed: '2027-01-01'
+  udn-aplus:
+    title: 'A+計畫審議通過3計畫 推動智慧物流自駕車落地 布局6G及智慧海事應用'
+    publisher: '經濟日報'
+    url: https://money.udn.com/money/story/7307/9543902
+    type: news
+    lang: zh-TW
+    published: '2026-06-03'
+    accessed: '2027-01-01'
+  cnev-l9:
+    title: 'Li Auto launches updated L9 to revive flagship SUV sales, international version to roll out in Q3'
+    publisher: 'CnEVPost'
+    url: https://cnevpost.com/2026/05/15/li-auto-launches-updated-l9/
+    type: news
+    lang: en
+    published: '2026-05-15'
+    accessed: '2027-01-01'
+  cnev-nio-sbw:
+    title: 'Nio explains in detail how steer-by-wire tech benefits ET9'
+    publisher: 'CnEVPost'
+    url: https://cnevpost.com/2024/12/09/nio-explains-how-steer-by-wire-benefits-et9/
+    type: news
+    lang: en
+    published: '2024-12-09'
+    accessed: '2027-01-01'
+  cnc-emb:
+    title: 'China’s Brake‑by‑Wire leap: Electronic Mechanical Braking suppliers gear up for 2026 mass production push'
+    publisher: 'CarNewsChina'
+    url: https://carnewschina.com/2026/02/10/chinas-brake-by-wire-leap-electronic-mechanical-braking-suppliers-gear-up-for-2026-mass-production-push/
+    type: news
+    lang: en
+    published: '2026-02-10'
+    accessed: '2027-01-01'
+  waymo-remote:
+    title: 'February 17, 2026 - From the road - Waymo'
+    publisher: 'Waymo'
+    url: https://waymo.com/blog/shorts/advice-not-control-the-role-of-remote-assistance/
+    type: company-site
+    lang: en
+    published: '2026-02-17'
+    accessed: '2027-01-01'
+  electrek-remote:
+    title: 'Tesla remote operators keep crashing its ‘Robotaxis,’ data shows'
+    publisher: 'Electrek'
+    url: https://electrek.co/2026/10/15/tesla-remote-operators-crashing-robotaxis/
+    type: news
+    lang: en
+    published: '2026-10-15'
+    accessed: '2027-01-01'
+  vay:
+    title: 'Vay | Cars on demand, delivered & parked driverless'
+    publisher: 'Vay'
+    url: https://vay.io/
+    type: company-site
+    lang: en
+    accessed: '2027-01-01'
+  ottopia:
+    title: 'Remote Operations Platform for Physical AI Fleets | Ottopia'
+    publisher: 'Ottopia'
+    url: https://ottopia.tech/
+    type: company-site
+    lang: en
+    accessed: '2027-01-01'
+  udn-fih-ces:
+    title: '前進 CES 鴻海旗下富智康 展示新一代車用電子電氣架構與自駕通訊技術'
+    publisher: '經濟日報'
+    url: https://money.udn.com/money/story/5612/9966809
+    type: news
+    lang: zh-TW
+    published: '2026-12-28'
+    accessed: '2027-01-01'
+  electrek-blackout:
+    title: 'Tesla admits it still needs drivers and remote operators — then argues that’s better than Waymo'
+    publisher: 'Electrek'
+    url: https://electrek.co/2026/02/19/tesla-admits-needs-drivers-and-remote-operators-argues-better-than-waymo/
+    type: news
+    lang: en
+    published: '2026-02-19'
+    accessed: '2027-01-01'
+  nvidia-drive-agx:
+    title: 'DRIVE AGX Autonomous Vehicle Development Platform | NVIDIA Developer'
+    publisher: 'NVIDIA'
+    url: https://developer.nvidia.com/drive/agx
+    type: company-site
+    lang: en
+    accessed: '2027-01-01'
+  electrek-ai45:
+    title: 'Tesla reportedly kills AI4.5 chip, leaving cars with no next computer'
+    publisher: 'Electrek'
+    url: https://electrek.co/2026/12/03/tesla-ai4-5-chip-cancelled-no-next-car-computer/
+    type: news
+    lang: en
+    published: '2026-12-03'
+    accessed: '2027-01-01'
+  electrek-ai5:
+    title: 'This might be the real reason Musk is sending Tesla’s AI5 chip to Optimus'
+    publisher: 'Electrek'
+    url: https://electrek.co/2026/11/27/tesla-ai5-optimus-real-reason-tsmc-3nm/
+    type: news
+    lang: en
+    published: '2026-11-27'
+    accessed: '2027-01-01'
+  mobileye-eyeq:
+    title: 'The Evolution of EyeQ'
+    publisher: 'Mobileye'
+    url: https://www.mobileye.com/technology/eyeq-chip/
+    type: company-site
+    lang: en
+    accessed: '2027-01-01'
+  wiki-horizon:
+    title: 'Horizon Robotics'
+    publisher: 'Wikipedia'
+    url: https://en.wikipedia.org/wiki/Horizon_Robotics
+    type: other
+    lang: en
+    accessed: '2027-01-01'
+  ifeng-d19:
+    title: '【网通社快报】零跑D19上市，全球首批搭载双骁龙8797芯片实现舱驾融合'
+    publisher: '鳳凰網汽車'
+    url: https://auto.ifeng.com/c/8sObFxLCebn
+    type: news
+    lang: zh-CN
+    published: '2026-04-17'
+    accessed: '2027-01-01'
+  cnev-mdc810:
+    title: 'Huawei didn’t say ’all in’ in their self-driving efforts, they came straight out with an ace in the hole'
+    publisher: 'CnEVPost'
+    url: https://cnevpost.com/2021/04/18/huawei-didnt-say-all-in-in-their-self-driving-efforts-they-came-straight-out-with-an-ace-in-the-hole/
+    type: news
+    lang: en
+    published: '2021-04-18'
+    accessed: '2027-01-01'
+  cnev-shenji:
+    title: 'Nio chip unit showcases multiple chips at WAIC 2026 in Shanghai'
+    publisher: 'CnEVPost'
+    url: https://cnevpost.com/2026/07/17/nio-shenji-showcases-chips-waic-2026/
+    type: news
+    lang: en
+    published: '2026-07-17'
+    accessed: '2027-01-01'
+  cnev-m100:
+    title: 'Li Auto unveils in-house developed M100 chip to power new L9 Livis'
+    publisher: 'CnEVPost'
+    url: https://cnevpost.com/2026/05/12/li-auto-unveils-in-house-m100-chip/
+    type: news
+    lang: en
+    published: '2026-05-12'
+    accessed: '2027-01-01'
+  ths-a2000:
+    title: '从智驾芯片到端侧AI平台：黑芝麻智能的进击逻辑'
+    publisher: '同花順財經'
+    url: https://stock.10jqka.com.cn/20260907/c679664613.shtml
+    type: news
+    lang: zh-CN
+    published: '2026-09-07'
+    accessed: '2027-01-01'
+  waymo-trunk:
+    title: 'A look under our trunk: what’s in our compute'
+    publisher: 'Waymo'
+    url: https://waymo.com/blog/2026/08/look-under-our-trunk/
+    type: company-site
+    lang: en
+    published: '2026-08-20'
+    accessed: '2027-01-01'
+  mtk-cx1:
+    title: 'Dimensity Auto Cockpit Platform C-X1'
+    publisher: 'MediaTek'
+    url: https://www.mediatek.com/tek-talk-blogs/dimensity-auto-cockpit-platform-c-x1
+    type: company-site
+    lang: en
+    published: '2025-05-04'
+    accessed: '2027-01-01'
+  hf-alpamayo2-super:
+    title: 'nvidia/Alpamayo2-Super'
+    publisher: 'Hugging Face'
+    url: https://huggingface.co/nvidia/Alpamayo2-Super
+    type: docs
+    lang: en
+    accessed: '2027-01-01'
+  hf-alpamayo1:
+    title: 'nvidia/Alpamayo-R1-10B'
+    publisher: 'Hugging Face'
+    url: https://huggingface.co/nvidia/Alpamayo-R1-10B
+    type: docs
+    lang: en
+    accessed: '2027-01-01'
+  hf-alpamayo2-edge:
+    title: 'nvidia/Alpamayo2-Edge'
+    publisher: 'Hugging Face'
+    url: https://huggingface.co/nvidia/Alpamayo2-Edge
+    type: docs
+    lang: en
+    accessed: '2027-01-01'
+  comma-modelcard:
+    title: 'openpilot 1.0: Model Card'
+    publisher: 'comma.ai'
+    url: https://blog.comma.ai/1.0release-model-card/
+    type: company-site
+    lang: en
+    published: '2026-12-15'
+    accessed: '2027-01-01'
+  gh-openpilot:
+    title: 'GitHub - commaai/openpilot: openpilot is an operating system for robotics. Currently, it upgrades the driver assistance system on 300+ supported cars.'
+    publisher: 'GitHub'
+    url: https://github.com/commaai/openpilot
+    type: docs
+    lang: en
+    accessed: '2027-01-01'
+  hf-autoe2e:
+    title: 'AutowareFoundation/auto_e2e'
+    publisher: 'Hugging Face'
+    url: https://huggingface.co/AutowareFoundation/auto_e2e
+    type: docs
+    lang: en
+    accessed: '2027-01-01'
+  gh-cosmos-drive:
+    title: 'GitHub - nv-tlabs/Cosmos-Drive-Dreams: Cosmos-Drive-Dreams: Scalable Synthetic Driving Data Generation with World Foundation Models'
+    publisher: 'GitHub'
+    url: https://github.com/nv-tlabs/Cosmos-Drive-Dreams
+    type: docs
+    lang: en
+    accessed: '2027-01-01'
+  hf-cosmos-av:
+    title: 'nvidia/Cosmos-Transfer1-7B-Sample-AV'
+    publisher: 'Hugging Face'
+    url: https://huggingface.co/nvidia/Cosmos-Transfer1-7B-Sample-AV
+    type: docs
+    lang: en
+    accessed: '2027-01-01'
+  gh-uniad:
+    title: 'GitHub - OpenDriveLab/UniAD: [CVPR 2023 Best Paper Award] Planning-oriented Autonomous Driving'
+    publisher: 'GitHub'
+    url: https://github.com/OpenDriveLab/UniAD
+    type: docs
+    lang: en
+    accessed: '2027-01-01'
+  hf-onevl:
+    title: 'xiaomi-research/OneVL_NAVSIM'
+    publisher: 'Hugging Face'
+    url: https://huggingface.co/xiaomi-research/OneVL_NAVSIM
+    type: docs
+    lang: en
+    accessed: '2027-01-01'
+  waymo-emma:
+    title: 'Introducing Waymo''s Research on an End-to-End Multimodal Model for Autonomous Driving'
+    publisher: 'Waymo'
+    url: https://waymo.com/blog/2024/10/introducing-emma/
+    type: company-site
+    lang: en
+    published: '2024-10-30'
+    accessed: '2027-01-01'
+  waymo-world:
+    title: 'The Waymo World Model: A New Frontier For Autonomous Driving Simulation'
+    publisher: 'Waymo'
+    url: https://waymo.com/blog/2026/02/the-waymo-world-model-a-new-frontier-for-autonomous-driving-simulation/
+    type: company-site
+    lang: en
+    published: '2026-02-06'
+    accessed: '2027-01-01'
+  wayve-gaia4:
+    title: 'GAIA-4'
+    publisher: 'Wayve'
+    url: https://wayve.ai/thinking/gaia-4/
+    type: company-site
+    lang: en
+    published: '2026-08-03'
+    accessed: '2027-01-01'
+  wayve-gaia3:
+    title: 'GAIA-3'
+    publisher: 'Wayve'
+    url: https://wayve.ai/thinking/gaia-3/
+    type: company-site
+    lang: en
+    published: '2025-12-02'
+    accessed: '2027-01-01'
+  electrek-v15-ai4:
+    title: 'Tesla FSD v15 is AI4’s last shot as Musk reveals how little compute is left'
+    publisher: 'Electrek'
+    url: https://electrek.co/2026/11/23/tesla-fsd-v15-ai4-last-shot-compute-limit/
+    type: news
+    lang: en
+    published: '2026-11-23'
+    accessed: '2027-01-01'
+  cnc-waymo-cost:
+    title: 'Why Alphabet’s Waymo is importing 3,200+ Chinese Zeekr robotaxis despite 102.5% tariffs'
+    publisher: 'CarNewsChina'
+    url: https://carnewschina.com/2026/08/12/why-alphabets-waymo-is-importing-3200-chinese-zeekr-robotaxis-despite-102-5-tariffs/
+    type: news
+    lang: en
+    published: '2026-08-12'
+    accessed: '2027-01-01'
+  aw-waymo-chip:
+    title: 'Waymo reveals a custom chip powering its robotaxi fleet'
+    publisher: 'Automotive World'
+    url: https://www.automotiveworld.com/news/waymo-reveals-a-custom-chip-powering-its-robotaxi-fleet/
+    type: news
+    lang: en
+    published: '2026-08-21'
+    accessed: '2027-01-01'
+  electrek-cybercab:
+    title: 'Tesla Cybercab won’t drive on highways or below 28°F, MKBHD says'
+    publisher: 'Electrek'
+    url: https://electrek.co/2026/12/30/tesla-cybercab-mkbhd-no-highways-28-degrees/
+    type: news
+    lang: en
+    published: '2026-12-30'
+    accessed: '2027-01-01'
+  cnc-rt6:
+    title: 'Baidu launches 6th generation robotaxi - costs less than a Xiaomi SU7'
+    publisher: 'CarNewsChina'
+    url: https://carnewschina.com/2024/05/15/baidu-launches-6th-generation-robotaxi-costs-less-than-a-xiaomi-su7/
+    type: news
+    lang: en
+    published: '2024-05-15'
+    accessed: '2027-01-01'
+  comma-four:
+    title: 'comma four — comma shop'
+    publisher: 'comma.ai'
+    url: https://comma.ai/shop/comma-four
+    type: company-site
+    lang: en
+    accessed: '2027-01-01'
+  mtk-denso:
+    title: '聯發科技攜手 DENSO　共同開發 ADAS 車用系統單晶片'
+    publisher: '聯發科技'
+    url: https://www.mediatek.com/zh-tw/press-room/mediatek-and-denso-collaborate-on-automotive-socs-for-advanced-driver-assistance-systems
+    type: press-release
+    lang: zh-TW
+    published: '2025-12-26'
+    accessed: '2027-01-01'
+  udn-guc-law:
+    title: '創意看好今明年營運 新一代 CPU 委託設計案、自駕車晶片開發案有望到手'
+    publisher: '經濟日報'
+    url: https://money.udn.com/money/story/5710/9299618
+    type: news
+    lang: zh-TW
+    published: '2026-01-30'
+    accessed: '2027-01-01'
+  udn-quanta:
+    title: '廣達注資美國子公司4,300萬美元 擴大車用電子布局'
+    publisher: '經濟日報'
+    url: https://money.udn.com/money/story/5612/9941929
+    type: news
+    lang: zh-TW
+    published: '2026-12-15'
+    accessed: '2027-01-01'
+  udn-inventec-may:
+    title: '英業達法說會／PC 全年出貨量持平 車用翻倍成長'
+    publisher: '經濟日報'
+    url: https://money.udn.com/money/story/5612/9497851
+    type: news
+    lang: zh-TW
+    published: '2026-05-12'
+    accessed: '2027-01-01'
+  udn-hulane:
+    title: '胡連財報／去年全年 EPS 10.74元 獲德國豪華車認證 跨入 AI 自駕車'
+    publisher: '經濟日報'
+    url: https://money.udn.com/money/story/5607/9371809
+    type: news
+    lang: zh-TW
+    published: '2026-03-10'
+    accessed: '2027-01-01'
+  udn-enlitech:
+    title: '光焱開拓車用 CIS 檢測出貨拚大增'
+    publisher: '經濟日報'
+    url: https://money.udn.com/money/story/5612/9762430
+    type: news
+    lang: zh-TW
+    published: '2026-09-18'
+    accessed: '2027-01-01'
+  udn-kinpo-ces:
+    title: '金寶前進美國 CES 大展 將秀出智慧座艙、毫米波雷達車電方案'
+    publisher: '經濟日報'
+    url: https://money.udn.com/money/story/5612/9964819
+    type: news
+    lang: zh-TW
+    published: '2026-12-27'
+    accessed: '2027-01-01'
+  nvidia-hyperion-2606:
+    title: 'NVIDIA Hyperion Becomes the Global Platform for a Robotaxi-Ready World'
+    publisher: 'NVIDIA'
+    url: https://nvidianews.nvidia.com/news/nvidia-drive-hyperion-becomes-the-global-platform-for-a-robotaxi-ready-world
+    type: press-release
+    lang: en
+    published: '2026-05-31'
+    accessed: '2027-01-01'
+  udn-foxtron:
+    title: '鴻華先進明年拚轉盈 董座李秉彥看好台灣電動車市場成長'
+    publisher: '經濟日報'
+    url: https://money.udn.com/money/story/5710/9969303
+    type: news
+    lang: zh-TW
+    published: '2026-12-29'
+    accessed: '2027-01-01'
+  udn-tesla-tw-oct:
+    title: '馬斯克定調特斯拉發展藍圖 衝刺機器人、自駕車 台鏈吃下定心丸'
+    publisher: '經濟日報'
+    url: https://money.udn.com/money/story/5612/9824840
+    type: news
+    lang: zh-TW
+    published: '2026-10-20'
+    accessed: '2027-01-01'
+  udn-jiahe:
+    title: '佳和轉型傳捷報！打入自駕計程車供應鏈 小金雞明年1月興櫃'
+    publisher: '經濟日報'
+    url: https://money.udn.com/money/story/5612/9948070
+    type: news
+    lang: zh-TW
+    published: '2026-12-18'
+    accessed: '2027-01-01'
+
+asOf: '2027-01-01'
+editorial: { status: researched, author: tech-agent }

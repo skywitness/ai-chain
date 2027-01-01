@@ -1,0 +1,77 @@
+---
+/** /robots/parts/ 「零件與供應商」: cut-open robot → ten parts → what it costs → Taiwan → risks. Data: src/data/robots/parts.yaml. */
+import CostBreakdown from '../../components/robots/CostBreakdown.astro';
+import Scene3D from '../../components/scene/Scene3D.astro';
+import Sec from '../../components/tools/Sec.astro';
+import Facts from '../../components/topic/Facts.astro';
+import PartList from '../../components/topic/PartList.astro';
+import TaiwanTable from '../../components/topic/TaiwanTable.astro';
+import TopicArt from '../../components/topic/TopicArt.astro';
+import TopicLayout from '../../components/topic/TopicLayout.astro';
+import Button from '../../components/ui/Button.astro';
+import { PARTS, getParts } from '../../lib/robots';
+import { pageSourcesOf } from '../../lib/topic-kit';
+
+const data = getParts();
+if (!data) throw new Error('src/data/robots/parts.yaml is missing or invalid: run npx tsx scripts/check-robots.ts');
+const { shown, sources } = pageSourcesOf([data], { parts: PARTS.map((id) => data.parts.find((p) => p.id === id)!), costs: data.costs, taiwan: data.taiwan, risks: data.risks });
+const names = { ...Object.fromEntries(shown.parts.map((p) => [p.id, p.name])), whole: '整機與系統整合', maker: '組裝與代工' };
+const makers = new Set(shown.parts.flatMap((p) => p.suppliers.map((s) => s.name))).size;
+const title = '機器人的零件：拆開一台人形機器人';
+const description = `把人形機器人拆成十個部分，說明每個零件做什麼、一台要幾個、為什麼貴、有哪些做法，以及 ${makers} 家供應商和 ${new Set(shown.taiwan.map((t) => t.name)).size} 家台灣廠商的進度。`;
+const toc = [{ href: '#look', label: '看圖' }, { href: '#parts', label: '十個零件' }, { href: '#cost', label: '成本' }, { href: '#taiwan', label: '台灣廠商' }, { href: '#risks', label: '風險' }];
+---
+
+<TopicLayout topic="robots" page="robotsParts" title={title} seoTitle="機器人零件與供應商：減速機、螺桿、靈巧手" description={description} lede={data.summary} toc={toc} sources={sources} asOf={data.asOf} keywords={['減速機', '滾柱螺桿', '靈巧手', '致動器', '機器人供應鏈', '上銀']}>
+  <TopicArt slot="art" hero="robotsParts" />
+  <Fragment slot="hero">
+    <Button href="#parts" variant="primary">看十個零件</Button>
+    <Button href="#taiwan">台灣廠商的進度</Button>
+  </Fragment>
+
+  <Sec id="look" title="先看一台剖開的機器人" lede="用圖下的按鈕，依序看它怎麼感覺、怎麼決定、怎麼動。">
+    <Scene3D id="physical-ai" variant="robot" />
+  </Sec>
+  <Sec id="parts" title="十個零件，一個一個看">
+    <ul class="pa-index" role="list">
+      {shown.parts.map((p) => <li><a href={`#${p.id}`}><b>{p.name}</b><span>{p.like}</span></a></li>)}
+    </ul>
+    <PartList parts={shown.parts} />
+  </Sec>
+  <Sec id="cost" title="一台的成本花在哪裡" lede="每家機構估的機器人、年份和算法都不同，所以分開放，不能拿來平均。"><CostBreakdown costs={shown.costs} /></Sec>
+  <Sec id="taiwan" title="台灣廠商做到哪裡" lede="只收公司公告、法說會、年報或主流媒體寫明的進度，分清楚已經出貨、送樣、開發中和只有宣布。「概念股」清單不算。"><TaiwanTable rows={shown.taiwan} parts={names} /></Sec>
+  <Sec id="risks" title="供應鏈的風險"><Facts items={shown.risks} wide /></Sec>
+</TopicLayout>
+
+<style>
+  .pa-index {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+    margin: 0 0 var(--space-6);
+    padding: 0;
+    list-style: none;
+  }
+  .pa-index a {
+    display: grid;
+    block-size: 100%;
+    align-content: start;
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-m);
+    background: var(--c-bg-elev);
+    color: var(--c-fg);
+    text-decoration: none;
+  }
+  .pa-index a:hover {
+    background: var(--c-hover);
+  }
+  .pa-index span {
+    font-size: var(--fs-s);
+    color: var(--c-fg-muted);
+  }
+  @media (min-width: 60rem) {
+    .pa-index {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+  }
+</style>

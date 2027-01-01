@@ -1,0 +1,47 @@
+---
+/** Prices of one product: what you can pay first, then targets and estimates, each with its NT$ amount and source. */
+import Cites from '../tools/Cites.astro';
+import { mainPrice, money, priceLabel, twdText, type PriceT } from '../../lib/topic-kit';
+
+interface Props {
+  prices: readonly PriceT[];
+  /** only the first one, for tables */
+  short?: boolean | undefined;
+  none?: string | undefined;
+}
+const { prices, short = false, none = '—' } = Astro.props;
+const main = mainPrice(prices);
+const list = short ? (main ? [main] : []) : [...(main ? [main] : []), ...prices.filter((p) => p !== main)];
+---
+
+{list.length === 0 && none}
+{
+  list.map((p) => (
+    <span class="pr">
+      <b>{money(p.amount, p.currency)}</b>
+      <small>{[priceLabel(p), twdText(p)].filter(Boolean).join('，')}{!short && p.note && `。${p.note}`}{!short && <Cites keys={[p.src]} />}</small>
+    </span>
+  ))
+}
+
+<style>
+  @layer components {
+    .pr {
+      display: block;
+    }
+    .pr + .pr {
+      margin-block-start: var(--space-2);
+    }
+    .pr b {
+      font-weight: var(--fw-semibold);
+      white-space: nowrap;
+    }
+    .pr small {
+      display: block;
+      line-height: 1.6;
+      font-size: var(--fs-s);
+      font-weight: var(--fw-regular);
+      color: var(--c-fg-muted);
+    }
+  }
+</style>

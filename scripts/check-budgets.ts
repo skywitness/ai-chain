@@ -60,9 +60,9 @@ const HTML_EXCEPTIONS: Record<string, { budget: number; reason: string }> = {
     reason: 'the whole company table is server-rendered, so filters, sorting and the no-JS view need no data fetch',
   },
   '/memory/': {
-    budget: 210 * KB,
+    budget: 212 * KB,
     reason:
-      'memory topic: four markets, 59 fabs, 36 expansions and ~213 merged sources on one page; every [n] citation links to /memory/#src-<key> and the topic cards on other pages link to /memory/#<market>; measured ≈ 163 KB on the dev server (2026-10-23); ≈ 200.1 KB gzip after the 2026-12-11 update (NAND 2027 Q1 forecast point adds a column to every NAND chart), so the budget was raised from 200 KB to 210 KB',
+      'memory topic: four markets, 59 fabs, 36 expansions and ~213 merged sources on one page; every [n] citation links to /memory/#src-<key> and the topic cards on other pages link to /memory/#<market>; measured ≈ 163 KB on the dev server (2026-10-23); ≈ 200.1 KB gzip after the 2026-12-11 update (NAND 2027 Q1 forecast point adds a column to every NAND chart), so the budget was raised from 200 KB to 210 KB; ≈ 210.8 KB on 2027-01-01 (+0.9 KB: Astro now inlines the <Term> styles, plus the 「專題」 menu of the navigation) → 212 KB',
   },
   '/glossary/': {
     budget: 300 * KB,

@@ -1,0 +1,243 @@
+---
+/**
+ * Long-term forecasts, one row per report. Every report keeps its own row: the definitions differ, so nothing is joined.
+ * The scale starts at zero. Where the reports are more than 30 times apart it is logarithmic instead, and says so.
+ * A group with a single number has nothing to compare, so it is written out without a scale.
+ */
+import Cites from '../tools/Cites.astro';
+import { countText, countUnit, num, type FutureT } from '../../lib/topic-kit';
+
+type Row = FutureT['forecasts'][number];
+interface Props {
+  items: FutureT['forecasts'];
+  /** heading of each group, by `${segment}-${metric}`; the order is kept */
+  groups: Record<string, string>;
+}
+const { items, groups } = Astro.props;
+/** 「%（占中國新車）」 and 「%（占全球新車）」 share one 0–100 scale; what they are a share of is in the row */
+const unitOf = (f: Row) => f.unit.replace(/^%.*/, '%');
+const rows = (key: string) => items.filter((f) => `${f.segment}-${f.metric}` === key).sort((a, b) => b.published.localeCompare(a.published));
+const shown = Object.entries(groups).map(([key, title]) => ({ key, title, units: [...new Set(rows(key).map(unitOf))].map((u) => ({ u, list: rows(key).filter((f) => unitOf(f) === u) })) })).filter((g) => g.units.length > 0);
+const scale = (list: Row[], unit: string) => {
+  const all = list.flatMap((f) => f.points.flatMap((p) => [p.value, p.low ?? p.value, p.high ?? p.value]));
+  const max = Math.max(...all), linear = unit === '%' || max / Math.min(...all) < 30;
+  if (linear) {
+    const mag = 10 ** Math.floor(Math.log10(max / 5)), step = unit === '%' ? 20 : [1, 2, 2.5, 5, 10].find((m) => m * mag >= max / 5)! * mag;
+    const top = unit === '%' ? 100 : Math.ceil(max / step - 1e-9) * step;
+    return { linear, x: (v: number) => (v / top) * 100, ticks: Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step) };
+  }
+  const lo = Math.floor(Math.log10(Math.min(...all)) + 1e-9), hi = Math.max(lo + 1, Math.ceil(Math.log10(Math.max(...all)) - 1e-9));
+  const x = (v: number) => ((Math.log10(v) - lo) / (hi - lo)) * 100;
+  return { linear, x, ticks: Array.from({ length: hi - lo + 1 }, (_, i) => 10 ** (lo + i)) };
+};
+/** Dots that would touch share one label above and the next one below */
+const placed = (f: Row, x: (v: number) => number) => {
+  let last = -99, up = true;
+  return [...f.points].sort((a, b) => a.value - b.value).map((p) => { const at = x(p.value); up = at - last < 13 ? !up : true; last = at; return { p, at, up }; });
+};
+const val = (v: number, unit: string) => `${/元|圓|歐/.test(unit) ? num(v, v < 100 ? 2 : 0) : countText(v)}`;
+const full = (v: number, unit: string) => (unit === '%' ? `${v}%` : /元|圓|歐/.test(unit) ? `${val(v, unit)} ${unit}` : countUnit(v, unit));
+---
+
+{
+  shown.map((g) => (
+    <section class="fc">
+      <h3>{g.title}</h3>
+      {g.units.map(({ u, list }) => {
+        if (list.flatMap((f) => f.points).length === 1) {
+          const f = list[0]!, p = f.points[0]!;
+          return <p class="fc__one"><b>{p.year} 年 {p.low && p.high ? `${full(p.low, u)}到 ${full(p.high, u)}` : full(p.value, u)}</b><span>{f.agency}（{f.published}）<Cites keys={[f.src]} /></span><span>{f.definition}</span></p>;
+        }
+        const { linear, x, ticks } = scale(list, u);
+        return (
+          <div class="fc__plot">
+            <div class="fc__axis" aria-hidden="true">
+              <span class="fc__unit">單位：{u}{!linear && <small>每一格差十倍</small>}</span>
+              <div>{ticks.map((t) => <span style={`--x:${x(t)}%`}>{val(t, u)}</span>)}</div>
+            </div>
+            {list.map((f) => (
+              <div class="fc__row" id={`forecast-${f.id}`}>
+                <div class="fc__who">
+                  <b>{f.agency}</b><small>{f.published}<Cites keys={[f.src]} /></small>
+                </div>
+                <div class="fc__track">
+                  {ticks.map((t) => <i style={`--x:${x(t)}%`} />)}
+                  {f.points.filter((p) => p.low && p.high).map((p) => <em style={`--x:${x(p.low!)}%;--w:${x(p.high!) - x(p.low!)}%`} />)}
+                  {placed(f, x).map(({ p, at, up }) => (
+                    <span class:list={['fc__dot', { 'is-down': !up, 'is-end': at > 88, 'is-start': at < 8 }]} style={`--x:${at}%`}>
+                      <span><b>{p.year}</b> {p.low && p.high && p.low === p.value ? `${val(p.low, u)}–${val(p.high, u)}` : `${val(p.value, u)}${p.low && p.high ? `（${val(p.low, u)}–${val(p.high, u)}）` : ''}`}</span>
+                    </span>
+                  ))}
+                </div>
+                <p>{f.definition}</p>
+              </div>
+            ))}
+          </div>
+        );
+      })}
+    </section>
+  ))
+}
+<p class="fc-note">每家機構的算法不同，同一年的數字可能差很多，不能接成一條線來看。</p>
+
+<style>
+  @layer components {
+    .fc + .fc {
+      margin-block-start: var(--space-7);
+    }
+    .fc h3 {
+      margin: 0 0 var(--space-3);
+      font-size: var(--fs-xl);
+    }
+    .fc__plot + .fc__plot {
+      margin-block-start: var(--space-5);
+    }
+    .fc__one {
+      display: grid;
+      gap: var(--space-1);
+      margin: 0;
+      padding-block: var(--space-4);
+      border-block-start: 1px solid var(--c-border);
+      line-height: 1.6;
+    }
+    .fc__one b {
+      font-size: var(--fs-l);
+    }
+    .fc__one span {
+      font-size: var(--fs-s);
+      color: var(--c-fg-muted);
+    }
+    .fc__axis {
+      display: none;
+      font-size: var(--fs-s);
+      color: var(--c-fg-muted);
+    }
+    .fc__row {
+      display: grid;
+      gap: var(--space-2) var(--space-5);
+      padding-block: var(--space-4);
+      border-block-start: 1px solid var(--c-border);
+    }
+    .fc__who b {
+      margin-inline-end: 0.6em;
+    }
+    .fc__who small,
+    .fc__row p {
+      font-size: var(--fs-s);
+      color: var(--c-fg-muted);
+    }
+    .fc__row p {
+      margin: 0;
+      line-height: 1.6;
+    }
+    .fc__dot > span {
+      font-variant-numeric: tabular-nums;
+    }
+    /* phones: a plain list of years */
+    .fc__track {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-1) var(--space-4);
+    }
+    .fc__track :is(i, em) {
+      display: none;
+    }
+    .fc-note {
+      margin: var(--space-4) 0 0;
+      font-size: var(--fs-s);
+      color: var(--c-fg-muted);
+    }
+    @media (min-width: 60rem) {
+      .fc__axis,
+      .fc__row {
+        display: grid;
+        grid-template-columns: 11rem minmax(0, 1fr);
+      }
+      .fc__axis > div {
+        position: relative;
+        block-size: 1.6em;
+        margin-inline: 1rem;
+      }
+      .fc__axis div span {
+        position: absolute;
+        inset-inline-start: var(--x);
+        transform: translateX(-50%);
+        white-space: nowrap;
+      }
+      .fc__axis div span:last-child {
+        transform: translateX(calc(1rem - 100%));
+      }
+      .fc__unit {
+        align-self: end;
+      }
+      .fc__unit small {
+        display: block;
+        font-size: inherit;
+      }
+      .fc__row {
+        column-gap: 0;
+      }
+      .fc__row p {
+        grid-column: 2;
+        margin-inline: 1rem;
+      }
+      .fc__who small {
+        display: block;
+      }
+      .fc__track {
+        position: relative;
+        display: block;
+        block-size: 4.6rem;
+        margin-inline: 1rem;
+      }
+      .fc__track :is(i, em) {
+        display: block;
+        position: absolute;
+        inset-inline-start: var(--x);
+      }
+      .fc__track i {
+        inset-block: 0;
+        inline-size: 1px;
+        background: var(--c-border);
+      }
+      .fc__track em {
+        inset-block-start: calc(50% - 3px);
+        inline-size: max(var(--w), 2px);
+        block-size: 6px;
+        border-radius: 3px;
+        background: color-mix(in oklab, var(--c-accent) 35%, var(--c-bg));
+      }
+      .fc__dot {
+        position: absolute;
+        inset-block-start: 50%;
+        inset-inline-start: var(--x);
+        inline-size: 12px;
+        block-size: 12px;
+        margin: -6px 0 0 -6px;
+        border-radius: 50%;
+        background: var(--c-accent);
+        box-shadow: 0 0 0 2px var(--c-bg);
+      }
+      .fc__dot > span {
+        position: absolute;
+        inset-block-end: calc(100% + 0.2rem);
+        inset-inline-start: 50%;
+        transform: translateX(-50%);
+        font-size: var(--fs-s);
+        line-height: 1.3;
+        white-space: nowrap;
+      }
+      .fc__dot.is-down > span {
+        inset-block: calc(100% + 0.2rem) auto;
+      }
+      .fc__dot.is-end > span {
+        inset-inline: auto -4px;
+        transform: none;
+      }
+      .fc__dot.is-start > span {
+        inset-inline-start: -4px;
+        transform: none;
+      }
+    }
+  }
+</style>
